@@ -15,6 +15,12 @@ internal static class Program
     {
         try
         {
+            if (args is ["native-directory-eio", var directory, var mode])
+            {
+                DirectoryEioProbe.Run(directory, mode);
+                return 0;
+            }
+
             if (args is ["integrated-fsync-eio", var flushPinned, var flushParent])
             {
                 await IntegratedFsyncEioProbe.RunAsync(flushPinned, flushParent).ConfigureAwait(false);
