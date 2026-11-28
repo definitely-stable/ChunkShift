@@ -1,0 +1,62 @@
+name: Repository native directory EIO capability
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-directory-eio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  directory-eio:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test journal geometry and native syscall oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_directory_eio_oracle.py -v
+      - name: Witness real directory fsync EIO after successful exclusive create
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_directory_eio.py
+          python -B -c 'import hashlib,json,pathlib,sys; p=pathlib.Path(sys.argv[1]); r=json.loads((p/"result.json").read_text()); m=json.loads((p/"manifest.json").read_text()); assert m["commit"]==sys.argv[2] and r["journal_blocks"]==1024 and r["block"]==4096 and r["control"]["syscalls"]=={"entry_create":True,"same_directory_fd":True,"fsync_errno":0,"close_confirmed":True} and r["failure"]["syscalls"]=={"entry_create":True,"same_directory_fd":True,"fsync_errno":5,"close_confirmed":True} and r["failure"]["worker"]["state"]=="FailedAfterOpenAttempt" and r["failure"]["worker"]["completed"]=="ValidateDirectory" and r["failure"]["worker"]["errno"]==5 and r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["linear"]==r["restored_table"]; assert all((p/f"journal-{k}.bin").stat().st_size==4194304 and hashlib.sha256((p/f"journal-{k}.bin").read_bytes()).hexdigest()==r[f"journal_{k}_sha256"] for k in ("before","after"))' "$RUNNER_TEMP/repository-directory-eio-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-directory-eio-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-directory-eio-evidence/
+          if-no-files-found: warn
+          retention-days: 90
