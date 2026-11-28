@@ -34,15 +34,18 @@ internal static class DirectoryEioProbe
             failure = error;
         }
 
-        Require(fault
+        bool expectedResult = fault
             ? failure is { Operation: "fsync", ErrorDomain: "errno", NativeError: 5 } &&
                 barrier.State == DirectoryBarrierState.FailedAfterOpenAttempt &&
                 barrier.LastAttempted == DirectoryBarrierStage.Flush &&
                 barrier.LastCompleted == DirectoryBarrierStage.ValidateDirectory
             : failure is null && barrier.State == DirectoryBarrierState.BarrierObserved &&
                 barrier.LastAttempted == DirectoryBarrierStage.Close &&
-                barrier.LastCompleted == DirectoryBarrierStage.Close,
-            "Unexpected directory barrier result.");
+                barrier.LastCompleted == DirectoryBarrierStage.Close;
+        if (!expectedResult)
+        {
+            throw new InvalidDataException("Unexpected directory barrier result.", failure);
+        }
         Require(barrier.OwnershipConfirmed && barrier.CloseAttempted && barrier.CloseConfirmed,
             "Native directory handle cleanup not confirmed.");
 

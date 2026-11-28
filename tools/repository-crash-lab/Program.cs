@@ -15,9 +15,9 @@ internal static class Program
     {
         try
         {
-            if (args is ["native-directory-eio", var directory, var mode])
+            if (args is ["native-directory-eio", var eioDirectory, var eioMode])
             {
-                DirectoryEioProbe.Run(directory, mode);
+                DirectoryEioProbe.Run(eioDirectory, eioMode);
                 return 0;
             }
 
