@@ -1,6 +1,6 @@
 # R1-C.3a — private intent and preparation evidence (abstract model)
 
-Status: IMPLEMENTED / MODEL_ONLY / QUALIFICATION PENDING. Refs #10 #133 #144.
+Status: ACCEPTED / MODEL_ONLY (#523). Exact-head 094095d64b99032a5c8e9a5cbed2253d8baf859d, model run 46302242050 24/24 per hosted OS, six applicable workflows PASS. Refs #10 #133 #144.
 Authority RFC-0001 §12.6, R0 and R1-C.2b.1. No persisted schema, public API,
 production backend, durable receipt, automatic retry, deletion or publication.
 
