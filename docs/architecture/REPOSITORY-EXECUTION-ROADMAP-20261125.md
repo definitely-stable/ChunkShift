@@ -84,3 +84,5 @@ destructive GC in current slice. No per-chunk staging optimization without
 a measured bottleneck in the actual pack path.
 
 R1-B4e.5 sealed holdout ACCEPTED (#497; PERFORMANCE_ELIGIBLE, default DEFER). R1-C.1 process termination ACCEPTED (#498); R1-C.2a platform capabilities ACCEPTED (#499; CAPABILITY_ONLY). Next [R1-C.2b.1 private persistence preparation contract](REPOSITORY-R1C-PERSISTENCE-CONTRACT-20261126.md), model only; no cache/worker change without targeted evidence. No durability claim from process kill or native flush success alone.
+
+R1-C.2b.5d.2 accepted (#522; INTEGRATED_DIRECTORY_WITH_MARKER_ONLY). Native fault qualification is bounded to observed scenarios; no production promotion. Next [R1-C.3a private intent model](REPOSITORY-R1C-INTENT-MODEL-20261129.md), then replay/framing, concrete backend and publication protocol gates.
