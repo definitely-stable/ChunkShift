@@ -1,6 +1,6 @@
 # R1-C.2b.5d.1 — native directory fsync EIO capability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / DIRECTORY_SYSCALL_ONLY.
+Status: ACCEPTED / DIRECTORY_SYSCALL_ONLY (#521). See integrated follow-up for exact-head evidence.
 Refs #133 #144. #520 accepted at 9dd6dd9fb4fb7d804ea02e3576ff7bbc587e3243,
 tree ebe0de3e7691e74919a5f88452b677d02b31383c equals qualified
 b8691afc70ed91407780510c8bd0819a25b41b28. Twelve applicable workflows
