@@ -8,6 +8,24 @@ JOURNAL_BLOCKS = 1024
 SECTORS = SIZE // 512
 
 
+def mount_policy(visible, effective):
+    """Require positive effective policy, not a default-suppressing mount listing."""
+    listed = visible.split(",")
+    full = effective.splitlines()
+    for options in (listed, full):
+        require(options.count("rw") == 1 and "ro" not in options and
+                "emergency_ro" not in options and "shutdown" not in options,
+                "filesystem is not unambiguously writable")
+    for key, expected in (("errors", "errors=remount-ro"), ("commit", "commit=600")):
+        def values(options):
+            return [option for option in options
+                    if option == key or option.startswith(key + "=")]
+        require(values(full) == [expected], "unexpected effective " + key + " policy")
+        observed = values(listed)
+        require(not observed or observed == [expected], "conflicting listed " + key + " policy")
+    require("commit=600" in listed, "missing non-default listed commit interval")
+
+
 def journal_extent(header, inode):
     require(re.search(r"^Block size:\s+4096\s*$", header, re.M) is not None and
             re.search(r"^Journal inode:\s+8\s*$", header, re.M) is not None and

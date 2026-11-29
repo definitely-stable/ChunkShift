@@ -35,6 +35,28 @@ New exclusive entry must succeed; only subsequent directory fsync may
 fail with errno 5. EROFS, early create/open failure or fsync success are
 failed gates, not alternative PASS outcomes.
 
+## Mount-policy preflight correction
+
+Original #521 run 46196719287 failed on both ABIs before either syscall
+experiment: findmnt did not satisfy the literal error/commit option check,
+then cleanup reported an ambiguous mount. The original logs do not retain
+the observed options. Linux ext4 _ext4_show_options suppresses an error
+policy equal to the superblock default in normal mount listings; its
+ext4_seq_options_show proc entry instead requests all effective options.
+See https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux/+/79c168e2aa957ed0054c93db17caba653b95e377/fs/ext4/super.c
+
+Require explicit effective errors=remount-ro and commit=600 from the
+device-bound /proc/fs/ext4/<kernel-block-name>/options, with no conflicting
+visible options, and retain both observations separately for each mount.
+Missing or conflicting effective policy, read-only/emergency/shutdown
+state and wrong device identity fail closed. Archive initial superblock
+offline. A successful mount command is recorded before policy checks;
+cleanup independently verifies mapper UUID and mounted device before
+ordinary unmount. An ambiguous command outcome remains quarantined.
+No change to the fault model, actual syscall or managed lifecycle oracle.
+New policy tests cover omitted defaults, conflicting/missing options,
+unsafe error modes and read-only states. Requalification pending.
+
 ## Independent syscall and lifecycle oracle
 
 Trace actual openat, close, fsync, fdatasync with strace -ff -ttt -yy.

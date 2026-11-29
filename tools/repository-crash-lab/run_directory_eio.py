@@ -9,7 +9,7 @@ import tempfile
 import uuid
 
 from dm_error_preflight import owned_loop, owned_mapper, run, table
-from directory_eio_oracle import BLOCK, SIZE, SECTORS, journal_extent, journal_table, worker, syscall_witness
+from directory_eio_oracle import BLOCK, SIZE, SECTORS, journal_extent, journal_table, mount_policy, worker, syscall_witness
 from run_ext4_read_eio import check_mount, unmount, switch
 from run_integrated_fsync_eio import switch_live
 from integrated_crash_oracle import require, sha
@@ -22,10 +22,27 @@ def mount_rw(point, device):
     # commits before the intended sync; it is not a timing guarantee.
     run("sudo", "mount", "-t", "ext4", "-o",
         "rw,nodev,nosuid,noexec,noatime,errors=remount-ro,commit=600", device, point)
+    # Return immediately after the mount command. The caller records that
+    # state before attempting any further fallible qualification.
+
+
+def qualify_mount(point, device, name, token, evidence, label):
+    require(owned_mapper(name, token) == device, "mapper changed")
     check_mount(point, device, False)
-    options = run("findmnt", "--noheadings", "--output", "OPTIONS", "--mountpoint", point)
-    require("errors=remount-ro" in options.split(",") and "commit=600" in options.split(","),
-            "unexpected mount error/commit policy")
+    visible = run("findmnt", "--noheadings", "--output", "OPTIONS", "--mountpoint", point)
+    (evidence / (label + "-mount-options.txt")).write_text(visible + "\n", encoding="utf-8")
+    # The ext4 proc entry prints effective options including defaults.
+    # Derive the kernel block name from the already UUID-checked device,
+    # not a guessed dm-N or a user-supplied path.
+    dev = device.stat().st_rdev
+    sys = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}").resolve(strict=True)
+    require(sys.name == device.name, "kernel block name mismatch")
+    proc = Path("/proc/fs/ext4") / sys.name / "options"
+    effective = proc.read_text(encoding="utf-8")
+    (evidence / (label + "-effective-options.txt")).write_text(effective, encoding="utf-8")
+    require(owned_mapper(name, token) == device, "mapper changed during qualification")
+    check_mount(point, device, False)
+    mount_policy(visible, effective)
 
 
 def observed_unmount(point, device):
@@ -107,10 +124,14 @@ def main():
         run("sudo", "mkfs.ext4", "-F", "-q", "-b", str(BLOCK), "-m", "0",
             "-J", "size=4", "-O", "^fast_commit", "-e", "remount-ro",
             "-E", "lazy_itable_init=0,lazy_journal_init=0", device)
+        # Record filesystem defaults only while unmounted.
+        (evidence / "initial-superblock.txt").write_text(
+            run("dumpe2fs", "-h", image) + "\n", encoding="utf-8")
         # Establish a clean test directory and control with no active fault.
         mount_attempted = True
         mount_rw(point, device)
         mounted = True
+        qualify_mount(point, device, name, token, evidence, "control")
         run("sudo", "chown", f"{os.getuid()}:{os.getgid()}", "--", point)
         directory = point / "private"
         directory.mkdir()
@@ -135,6 +156,7 @@ def main():
         mount_attempted = True
         mount_rw(point, device)
         mounted = True
+        qualify_mount(point, device, name, token, evidence, "fault")
         require(directory.stat().st_dev == device.stat().st_rdev and
                 (directory / "control-entry").is_file() and not (directory / "fault-entry").exists(),
                 "private directory identity/control differs")
@@ -168,6 +190,10 @@ def main():
             require(not transition, "ambiguous mapper transition; fixture retained")
             require(not mount_attempted or mounted, "ambiguous mount; fixture retained")
             if mounted:
+                # A policy rejection after a successful mount does not
+                # erase ownership. Revalidate UUID and actual mount before
+                # ordinary checked unmount; never unmount a foreign device.
+                require(owned_mapper(name, token) == device, "cleanup mapper changed")
                 observed_unmount(point, device)
             require(not os.path.ismount(point), "mount still active")
             require(not loop_attempted or loop is not None, "ambiguous loop; fixture retained")

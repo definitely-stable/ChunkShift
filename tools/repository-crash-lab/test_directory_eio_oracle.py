@@ -1,5 +1,5 @@
 import unittest
-from directory_eio_oracle import journal_extent, journal_table, worker, syscall_witness
+from directory_eio_oracle import journal_extent, journal_table, mount_policy, worker, syscall_witness
 
 
 class DirectoryEioOracleTests(unittest.TestCase):
@@ -17,6 +17,32 @@ class DirectoryEioOracleTests(unittest.TestCase):
         self.result = dict(kind="native-directory-eio", mode="fault", entry_created=True,
                            state="FailedAfterOpenAttempt", attempted="Flush", completed="ValidateDirectory",
                            owned=True, close_attempted=True, closed=True, operation="fsync", domain="errno", errno=5)
+
+    def test_effective_mount_policy(self):
+        effective = "rw\nerrors=remount-ro\ncommit=600\ndata=ordered\n"
+        for visible in ("rw,nodev,commit=600", "rw,nodev,errors=remount-ro,commit=600"):
+            with self.subTest(visible=visible):
+                mount_policy(visible, effective)
+
+    def test_bad_effective_mount_policy_rejected(self):
+        effective = "rw\nerrors=remount-ro\ncommit=600\n"
+        visible = "rw,nodev,commit=600"
+        for bad in ("", effective.replace("errors=remount-ro\n", ""),
+                    effective.replace("remount-ro", "panic"),
+                    effective.replace("remount-ro", "continue"),
+                    effective.replace("remount-ro", "unknown"),
+                    effective + "errors=panic\n", effective + "errors=remount-ro\n",
+                    effective.replace("600", "5"), effective.replace("commit=600\n", ""),
+                    effective + "commit=600\n", effective.replace("rw\n", "ro\n"),
+                    effective + "ro\n", effective + "emergency_ro\n", effective + "shutdown\n"):
+            with self.subTest(effective=bad), self.assertRaises(ValueError):
+                mount_policy(visible, bad)
+        for bad in ("ro,commit=600", "rw,ro,commit=600", "rw,commit=5", "rw",
+                    "rw,commit=600,errors=panic", "rw,commit=600,errors=continue",
+                    "rw,commit=600,errors=remount-ro,errors=continue",
+                    "rw,commit=600,commit=600"):
+            with self.subTest(visible=bad), self.assertRaises(ValueError):
+                mount_policy(bad, effective)
 
     def test_exact_geometry(self):
         start, count = journal_extent(self.header, self.inode)
