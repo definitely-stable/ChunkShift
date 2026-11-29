@@ -1,6 +1,6 @@
 # R1-C.2b.5d.2 — integrated directory fsync EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_DIRECTORY_WITH_MARKER_ONLY.
+Status: ACCEPTED / INTEGRATED_DIRECTORY_WITH_MARKER_ONLY (#522). See R1-C.3a for exact-head evidence.
 Refs #133 #144. #521 accepted at 33d85db9ad9a4809554fe45cbe0ca76a87f104e3, exact tree
 2eef2f4cefdc63e67d3fac305ef4ed518d662b0d equals qualified aa7ed6b3783ff15a9aecaffbed384049892ded1a.
 All 13 applicable workflows passed, native capability 46271405731: both ABIs
