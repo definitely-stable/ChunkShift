@@ -15,6 +15,13 @@ internal static class Program
     {
         try
         {
+            if (args is ["integrated-directory-eio", var directoryPinned, var directoryParent, var directoryMode])
+            {
+                await IntegratedDirectoryEioProbe.RunAsync(directoryPinned, directoryParent, directoryMode)
+                    .ConfigureAwait(false);
+                return 0;
+            }
+
             if (args is ["native-directory-eio", var eioDirectory, var eioMode])
             {
                 DirectoryEioProbe.Run(eioDirectory, eioMode);
