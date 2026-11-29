@@ -26,7 +26,25 @@ def mount_policy(visible, effective):
     require("commit=600" in listed, "missing non-default listed commit interval")
 
 
-def journal_extent(header, inode):
+def validate_extents(extents):
+    # At most four ordinary inline inode extents; no external extent-tree
+    # blocks, gaps, overlap or inferred physical addresses.
+    require(1 <= len(extents) <= 4, "unsupported journal extent count")
+    logical = 0
+    physical = []
+    for offset, start, count in extents:
+        require(offset == logical and count > 0 and start > 0 and
+                (start + count) * BLOCK < SIZE, "invalid journal extent geometry")
+        logical += count
+        physical.append((start, start + count))
+    require(logical == JOURNAL_BLOCKS, "incomplete logical journal")
+    physical.sort()
+    require(all(left[1] <= right[0] for left, right in zip(physical, physical[1:])),
+            "overlapping physical journal extents")
+    return physical
+
+
+def journal_extents(header, inode):
     require(re.search(r"^Block size:\s+4096\s*$", header, re.M) is not None and
             re.search(r"^Journal inode:\s+8\s*$", header, re.M) is not None and
             re.search(r"^Filesystem features:.*\bhas_journal\b", header, re.M) is not None and
@@ -35,26 +53,49 @@ def journal_extent(header, inode):
     require(re.search(r"^Inode:\s+8\s+Type:\s+regular\b", inode, re.M) is not None and
             re.search(r"\bSize:\s+4194304\b", inode) is not None,
             "unexpected journal inode or size")
-    # Only one ordinary contiguous extent, no external journal or extent tree.
-    # Refuse more complex layouts instead of guessing metadata locations.
     marker = inode.split("EXTENTS:\n")
     require(len(marker) == 2, "missing or ambiguous journal extents")
-    extent = re.fullmatch(r"\s*\(0-1023\):(\d+)-(\d+)\s*", marker[1])
-    require(extent is not None, "noncontiguous or unexpected journal extent")
-    start, end = map(int, extent.groups())
-    require(0 < start <= end and end - start + 1 == JOURNAL_BLOCKS and
-            (end + 1) * BLOCK < SIZE, "journal extent outside private mapping")
-    return start, JOURNAL_BLOCKS
+    extents = []
+    for field in marker[1].strip().split(","):
+        extent = re.fullmatch(r"\s*\((\d+)(?:-(\d+))?\):(\d+)(?:-(\d+))?\s*", field)
+        require(extent is not None, "unsupported journal extent syntax")
+        first, last, start, end = extent.groups()
+        first, last = int(first), int(last or first)
+        start, end = int(start), int(end or start)
+        require(last >= first and end - start == last - first, "journal extent length differs")
+        extents.append((first, start, last - first + 1))
+    validate_extents(extents)
+    return extents
 
 
-def journal_table(identity, start, count):
-    require(re.fullmatch(r"\d+:\d+", identity) is not None and
-            count == JOURNAL_BLOCKS and start > 0 and (start + count) * BLOCK < SIZE,
-            "invalid journal table geometry")
-    first, length = start * 8, count * 8
-    return (f"0 {first} linear {identity} 0\n"
-            f"{first} {length} error\n"
-            f"{first+length} {SECTORS-first-length} linear {identity} {first+length}")
+def journal_table(identity, extents):
+    require(re.fullmatch(r"\d+:\d+", identity) is not None, "invalid backing identity")
+    physical = validate_extents(extents)
+    # Coalesce only adjacent physical journal blocks, never the intervening
+    # nonjournal sectors. Device mapper table must cover the exact image.
+    merged = []
+    for start, end in physical:
+        if merged and merged[-1][1] == start:
+            merged[-1] = (merged[-1][0], end)
+        else:
+            merged.append((start, end))
+    rows = []
+    cursor = 0
+    for start, end in merged:
+        first, limit = start * 8, end * 8
+        if first > cursor:
+            rows.append(f"{cursor} {first-cursor} linear {identity} {cursor}")
+        rows.append(f"{first} {limit-first} error")
+        cursor = limit
+    rows.append(f"{cursor} {SECTORS-cursor} linear {identity} {cursor}")
+    return "\n".join(rows)
+
+
+def journal_bytes(image, extents):
+    validate_extents(extents)
+    require(len(image) == SIZE, "wrong backing image extent")
+    return b"".join(image[start*BLOCK:(start+count)*BLOCK]
+                    for _, start, count in extents)
 
 
 def worker(result, fault):

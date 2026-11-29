@@ -9,7 +9,7 @@ import tempfile
 import uuid
 
 from dm_error_preflight import owned_loop, owned_mapper, run, table
-from directory_eio_oracle import BLOCK, SIZE, SECTORS, journal_extent, journal_table, mount_policy, worker, syscall_witness
+from directory_eio_oracle import BLOCK, SIZE, SECTORS, journal_extents, journal_table, journal_bytes, mount_policy, worker, syscall_witness
 from run_ext4_read_eio import check_mount, unmount, switch
 from run_integrated_fsync_eio import switch_live
 from integrated_crash_oracle import require, sha
@@ -146,11 +146,11 @@ def main():
         inode = run("debugfs", "-R", "stat <8>", image)
         (evidence / "superblock.txt").write_text(header + "\n", encoding="utf-8")
         (evidence / "journal-inode.txt").write_text(inode + "\n", encoding="utf-8")
-        start, count = journal_extent(header, inode)
+        extents = journal_extents(header, inode)
         initial = image.read_bytes()
-        require(len(initial) == SIZE and initial[start*BLOCK:start*BLOCK+4] == bytes.fromhex("c03b3998"),
-                "journal magic or image extent differs")
-        fault = journal_table(identity, start, count)
+        before_journal = journal_bytes(initial, extents)
+        require(before_journal[:4] == bytes.fromhex("c03b3998"), "journal magic differs")
+        fault = journal_table(identity, extents)
         # Re-mount while journal is still accessible. Switch only after
         # normal suspend has synchronized the already clean filesystem.
         mount_attempted = True
@@ -171,19 +171,21 @@ def main():
         mounted = mount_attempted = False
         after = image.read_bytes()
         require(len(after) == SIZE, "failed image extent differs")
-        (evidence / "journal-before.bin").write_bytes(initial[start*BLOCK:(start+count)*BLOCK])
-        (evidence / "journal-after.bin").write_bytes(after[start*BLOCK:(start+count)*BLOCK])
+        after_journal = journal_bytes(after, extents)
+        (evidence / "journal-before.bin").write_bytes(before_journal)
+        (evidence / "journal-after.bin").write_bytes(after_journal)
         transition = True
         restored = switch(point, name, token, fault, linear)
         transition = False
         active_fault = False
         # Deliberately do not remount/replay/repair the aborted journal.
         # This is a failure witness, not recovery qualification.
-        row = dict(control=control, failure=failed, journal_start=start, journal_blocks=count,
+        row = dict(control=control, failure=failed, journal_start=extents[0][1],
+                   journal_extents=extents, journal_blocks=sum(count for _, _, count in extents),
                    block=BLOCK, linear=linear, fault_table=observed, restored_table=restored,
                    before_image_sha256=sha(initial), after_image_sha256=sha(after),
-                   journal_before_sha256=sha(initial[start*BLOCK:(start+count)*BLOCK]),
-                   journal_after_sha256=sha(after[start*BLOCK:(start+count)*BLOCK]),
+                   journal_before_sha256=sha(before_journal),
+                   journal_after_sha256=sha(after_journal),
                    final_mount_options=options, outcome="pass")
     finally:
         try:

@@ -22,9 +22,10 @@ initialized inode tables/journal, errors=remount-ro (never panic),
 and mount with commit=600. Run positive exclusive empty file create
 and real directory barrier, then clean unmount. Read only the unmounted
 backing image with dumpe2fs/debugfs; require journal inode 8, exact
-4 MiB size and single contiguous allocated extent, bounded by private
-device geometry, check raw JBD2 magic. No guessing journal block IDs
-or assuming arbitrary filesystem layouts. Record header and inode output.
+4 MiB size and up to four ordinary inline allocated extents with full
+logical coverage and nonoverlapping bounded physical ranges, check raw
+JBD2 magic at logical block zero. No guessing journal block IDs or
+assuming arbitrary filesystem layouts. Record header and inode output.
 
 Remount with linear mapping, confirm same private directory, then
 normal filesystem-locking suspend/load/resume to an error target
@@ -55,7 +56,31 @@ cleanup independently verifies mapper UUID and mounted device before
 ordinary unmount. An ambiguous command outcome remains quarantined.
 No change to the fault model, actual syscall or managed lifecycle oracle.
 New policy tests cover omitted defaults, conflicting/missing options,
-unsafe error modes and read-only states. Requalification pending.
+unsafe error modes and read-only states.
+
+## Exact-head hosted findings and extent correction
+
+Run 46271096953 at 97b92d005464872346bfd9baa3b6f5497bdf611c passed
+policy validation and positive native directory fsync on both ABIs;
+both then rejected the actual journal layout before fault activation.
+Original ZIPs 15313518828 (x64 SHA256
+17ca69af21ddee77a91348dfeb0365a41257416294a8972752ee24c541202f02)
+and 15313769790 (ARM64 SHA256
+3854f7a0a145e30447e73652fc3c791e5b70397eac707be6628bef43e7171db0):
+outer digest, ZIP CRC and all 17 internal SHA entries per archive verified.
+Both list rw,nosuid,nodev,noexec,noatime,commit=600 and separately
+effective errors=remount-ro, confirming the original diagnosis.
+Both report journal inode 8, 4 MiB and exactly
+(0-9):9-18, (10-24):20-34, (25-1023):292-1290.
+The single-extent assumption was wrong; the actual inline geometry is
+valid. Require at most four ordinary extents, exact ordered logical
+coverage, equal lengths, nonoverlapping in-range physical blocks;
+reject extent-tree metadata, unwritten extent markers and malformed
+or incomplete maps. Map only validated physical journal sectors to
+error targets, leaving all intervening sectors linear. Reassemble
+archived journal bytes in logical order. Regression tests include the
+observed map, physical order independence and adjacent coalescing.
+No new syscall acceptance rule; requalification pending.
 
 ## Independent syscall and lifecycle oracle
 

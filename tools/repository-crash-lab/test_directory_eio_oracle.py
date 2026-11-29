@@ -1,5 +1,5 @@
 import unittest
-from directory_eio_oracle import journal_extent, journal_table, mount_policy, worker, syscall_witness
+from directory_eio_oracle import journal_extents, journal_table, journal_bytes, mount_policy, BLOCK, SIZE, worker, syscall_witness
 
 
 class DirectoryEioOracleTests(unittest.TestCase):
@@ -45,22 +45,51 @@ class DirectoryEioOracleTests(unittest.TestCase):
                 mount_policy(bad, effective)
 
     def test_exact_geometry(self):
-        start, count = journal_extent(self.header, self.inode)
-        self.assertEqual((start, count), (1000, 1024))
-        self.assertEqual(journal_table("7:2", start, count),
+        extents = journal_extents(self.header, self.inode)
+        self.assertEqual(extents, [(0, 1000, 1024)])
+        self.assertEqual(journal_table("7:2", extents),
                          "0 8000 linear 7:2 0\n8000 8192 error\n16192 16576 linear 7:2 16192")
+
+    def test_hosted_fragmented_journal(self):
+        # Exact geometry observed on both hosted ABIs in 46271096953.
+        inode = self.inode.replace("(0-1023):1000-2023",
+                                   "(0-9):9-18, (10-24):20-34, (25-1023):292-1290")
+        extents = journal_extents(self.header, inode)
+        self.assertEqual(extents, [(0, 9, 10), (10, 20, 15), (25, 292, 999)])
+        self.assertEqual(journal_table("7:2", extents),
+                         "0 72 linear 7:2 0\n72 80 error\n152 8 linear 7:2 152\n"
+                         "160 120 error\n280 2056 linear 7:2 280\n"
+                         "2336 7992 error\n10328 22440 linear 7:2 10328")
+        image = bytearray(SIZE)
+        for _, start, count in extents:
+            image[start*BLOCK:(start+count)*BLOCK] = bytes([start % 256]) * (count*BLOCK)
+        self.assertEqual(journal_bytes(image, extents),
+                         bytes([9])*(10*BLOCK) + bytes([20])*(15*BLOCK) + bytes([36])*(999*BLOCK))
+
+    def test_physical_order_and_adjacent_coalescing(self):
+        extents = [(0, 1500, 512), (512, 988, 512)]
+        self.assertEqual(journal_table("7:2", extents),
+                         "0 7904 linear 7:2 0\n7904 8192 error\n16096 16672 linear 7:2 16096")
 
     def test_bad_journal_rejected(self):
         for inode in (self.inode.replace("Type: regular", "Type: directory"),
-                      self.inode.replace("4194304", "4096"), self.inode.replace("1000-2023", "4000-5023"),
+                      self.inode.replace("4194304", "4096"),
+                      self.inode.replace("1000-2023", "4000-5023"),
                       self.inode.replace("1000-2023", "1000-2022"),
-                      self.inode.replace("(0-1023):1000-2023", "(0-511):1-512, (512-1023):2000-2511")):
+                      self.inode.replace("(0-1023):1000-2023", "(0-511):1-512, (513-1023):2000-2510"),
+                      self.inode.replace("(0-1023):1000-2023", "(0-511):1-512, (512-1023):500-1011"),
+                      self.inode.replace("(0-1023):1000-2023", "(ETB0):99, (0-1023):1000-2023"),
+                      self.inode.replace("(0-1023):1000-2023", "(0-1023):1000-2023[u]"),
+                      self.inode.replace("(0-1023):1000-2023",
+                                         "(0):10, (1):20, (2):30, (3):40, (4-1023):100-1119")):
             with self.subTest(inode=inode), self.assertRaises(ValueError):
-                journal_extent(self.header, inode)
+                journal_extents(self.header, inode)
         with self.assertRaises(ValueError):
-            journal_extent(self.header.replace("Journal inode: 8", "Journal inode: 9"), self.inode)
+            journal_extents(self.header.replace("Journal inode: 8", "Journal inode: 9"), self.inode)
         with self.assertRaises(ValueError):
-            journal_table("/dev/sda", 1000, 1024)
+            journal_table("/dev/sda", [(0, 1000, 1024)])
+        with self.assertRaises(ValueError):
+            journal_bytes(b"", [(0, 1000, 1024)])
 
     def test_exact_syscall_and_state(self):
         worker(self.result, True)
