@@ -28,12 +28,24 @@ two successful appends after empty creation; collision preservation; altered
 prefix; same-byte replacement with old inode retained; lab-only post-write
 exception (NOT native EIO); pre-cancel; invalid frame size. Positive independent
 syscall witness requires create, three actual file fsync successes, six
-successful native closes, exact append offsets and reopen sequence. Full
+successful native closes, exact append offsets and reopen sequence. Require
+three held-parent opens/closes and one actual directory fsync, after the
+initial readback close and before the parent close; no append directory fsync. Full
 bytes independently compared and scanned as UNANCHORED, not trusted recovery.
 Save exact inputs, observations, traces, manifest and checksums; checked
-unmount and mapper/loop cleanup, no force/lazy unmount. Two oracle test
+unmount and mapper/loop cleanup, no force/lazy unmount. Four oracle test
 methods cover missing events, wrong flags, failed sync, short write, fd and
-offset mismatch. No runtime qualification outside hosted CI.
+offset mismatch, wrong ordering, failed opens without fd annotations and
+live descriptor aliasing. Archive actual observed bytes and original replaced
+inode bytes, not regenerated expected data. No runtime qualification outside hosted CI.
+Initial evidence at 04cf425d54c9dcaae28445eb52ee215cfe08c879:
+run 46431511183 passed 7/7 cases each ABI; artifacts 15384129245 and
+15384019462 outer SHA256, ZIP CRC, 35 internal hashes each and actual traces
+independently reviewed, including directory fsync. Heavy validation
+46431510220 cancelled without jobs; failed-jobs rerun rejected HTTP 403.
+No acceptance on that head. Expanded witness and raw image archival require
+fresh exact-head qualification.
+
 Next: exact-head acceptance, concrete append native failure and restart
 boundaries before any anchor persistence. Model authority remains separate;
 no joint rollback or power-loss claim. Production DEFER.

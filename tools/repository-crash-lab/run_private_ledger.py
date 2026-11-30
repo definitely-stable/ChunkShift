@@ -104,8 +104,9 @@ def main():
                 row = invoke(["private-ledger",source,parent,mode],evidence,mode)
                 syscalls = None
             # Bounded observation after worker exit. Do not repair or adopt.
-            require(path.stat().st_size == len(want) and path.read_bytes() == want,
-                    "independent image differs")
+            require(path.stat().st_size == len(want), "independent image extent differs")
+            actual = path.read_bytes()
+            require(actual == want, "independent image differs")
             require(row["mode"] == mode and row["bytes"] == len(want) and row["sha256"] == sha(want),
                     "worker image report differs")
             require(row["state"] == ("Observed" if mode == "success" else "ReconciliationRequired"),
@@ -126,14 +127,16 @@ def main():
                 keys = ("attempted","completed","writer_closed","reader_closed","parent_closed","observed_bytes")
                 require(tuple(row[k] for k in keys) == expected_markers[mode], "failure markers differ")
             if mode == "replacement":
-                require((parent/"intent.lab.original").read_bytes() == want,"original changed")
+                original = (parent/"intent.lab.original").read_bytes()
+                require(original == want,"original changed")
+                (evidence/"replacement-original.bin").write_bytes(original)
             require(source.read_bytes() == data,"fixture changed")
             # Deliberately do not use fixture anchor as recovery authority.
-            diagnostic = scan(want,ledger_id)
+            diagnostic = scan(actual,ledger_id)
             if mode == "success":
                 require(diagnostic.state is ScanState.UNANCHORED and diagnostic.records == records,
                         "independent semantic replay differs")
-            (evidence/(mode+".bin")).write_bytes(want)
+            (evidence/(mode+".bin")).write_bytes(actual)
             rows.append(dict(mode=mode,worker=row,syscalls=syscalls,scan=diagnostic.state.name,outcome="pass"))
         observed_unmount(point,device)
         mounted = mount_attempted = False
