@@ -96,3 +96,5 @@ R1-C.3b.2 ACCEPTED (#525; MODEL_ONLY). Next [R1-C.3c.1 private ledger I/O capabi
 R1-C.3c.1 ACCEPTED (#527; LAB_CAPABILITY_ONLY). Next [R1-C.3c.1b.1 native ledger same-block fsync EIO](REPOSITORY-R1C-LEDGER-FSYNC-EIO-20261130.md), no anchor or publication authority.
 
 R1-C.3c.1b.1 ACCEPTED (#528; SAME_BLOCK_LEDGER_FSYNC_ONLY). Next [R1-C.3c.1b.2 native ledger readback EIO](REPOSITORY-R1C-LEDGER-READBACK-EIO-20261130.md); no anchor or publication authority.
+
+R1-C.3c.1b.2 ACCEPTED (#529; SAME_BLOCK_LEDGER_READBACK_ONLY). Next [R1-C.3c.1b.3 ledger process termination](REPOSITORY-R1C-LEDGER-PROCESS-TERMINATION-20261201.md); no anchor or publication authority.

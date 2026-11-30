@@ -1,6 +1,6 @@
 # R1-C.3c.1b.2 — same-block native ledger readback EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / SAME_BLOCK_LEDGER_READBACK_ONLY.
+Status: ACCEPTED / SAME_BLOCK_LEDGER_READBACK_ONLY (#529). Exact-head 6a09148fc140c12b01f78a65dd5247b21b1c7508; all 17 applicable workflows PASS; 46505790293 two real EIO and two paired controls, original artifact audit.
 Refs #10 #133 #144. #528 accepted 25485532ee19f76beea70e418b2f5de01eb6046d; qualified tree
 e7c1074e94ff8cd5e49966eac49d2d7d350d55e8 equals 743e53683855ca3b6fe07cb7f1b65718f9a1788d.
 All 16 applicable workflows PASS. Run 46437529358 originals 15387971405
