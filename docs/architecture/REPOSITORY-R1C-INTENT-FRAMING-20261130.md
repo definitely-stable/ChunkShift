@@ -1,6 +1,6 @@
 # R1-C.3b — bounded experimental intent framing and anchored replay
 
-Status: IMPLEMENTED / MODEL_ONLY / QUALIFICATION PENDING. Refs #10 #133 #144.
+Status: ACCEPTED / MODEL_ONLY (#524). Exact-head 83f5003103307562f8fdf52a60722e2551503687, model run 46304409301 33/33 per hosted OS, six applicable workflows PASS. Refs #10 #133 #144.
 Authority RFC-0001 §12.6, R1-C.3a. Predecessor #523 accepted at 116bd010ca48b3a40b9ba926458155ee26647881;
 tree b8e23b6c6e72cc4478fd277d06a60348639ef170 equals qualified
 094095d64b99032a5c8e9a5cbed2253d8baf859d. All six applicable workflows

@@ -88,3 +88,5 @@ R1-B4e.5 sealed holdout ACCEPTED (#497; PERFORMANCE_ELIGIBLE, default DEFER). R1
 R1-C.2b.5d.2 accepted (#522; INTEGRATED_DIRECTORY_WITH_MARKER_ONLY). Native fault qualification is bounded to observed scenarios; no production promotion. Next [R1-C.3a private intent model](REPOSITORY-R1C-INTENT-MODEL-20261129.md), then replay/framing, concrete backend and publication protocol gates.
 
 R1-C.3a ACCEPTED (#523; MODEL_ONLY). Next [R1-C.3b bounded experimental intent framing](REPOSITORY-R1C-INTENT-FRAMING-20261130.md). An independent current anchor is a model assumption, not a qualified backend. No format freeze.
+
+R1-C.3b ACCEPTED (#524; MODEL_ONLY). Next [R1-C.3b.2 anchor establishment and uncertain advance](REPOSITORY-R1C-ANCHOR-PROTOCOL-20261130.md). Independent current authority remains modeled; local crash consistency is not anti-rollback. Concrete private ledger capability follows only after qualification.
