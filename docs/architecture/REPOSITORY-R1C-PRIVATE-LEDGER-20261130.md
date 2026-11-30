@@ -1,6 +1,6 @@
 # R1-C.3c.1 — private ledger I/O capability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / LAB_CAPABILITY_ONLY.
+Status: ACCEPTED / LAB_CAPABILITY_ONLY (#527). Exact-head 49493a37d1632f0daaa9481d0c1ab4ae9ef97b88; all 15 applicable workflows PASS; run 46435582574 seven cases per ABI; independent original audit 72 hashes, 16 actual image files, 48 ordered syscalls.
 Refs #10 #133 #144. #525 accepted e6af254f1aee1421aae8226f685b77b1d67d0bb3, exact tree
 3160a1a30ebc23754cb820c8a5ddfe8ca7bf4e5d equals qualified
 d04d2623301b2e9e97f851e6bef7f87df0f8b5a6. Six workflows PASS,

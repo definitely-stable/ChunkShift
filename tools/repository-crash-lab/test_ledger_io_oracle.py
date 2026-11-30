@@ -61,3 +61,22 @@ class LedgerIoOracleTests(unittest.TestCase):
             calls[i] = calls[i].replace("4<","3<")
         with self.assertRaises(ValueError):
             witness(self.trace(calls),self.path)
+
+    def test_native_fsync_failure_exact(self):
+        calls = self.calls[:20] + [self.calls[20],self.calls[23]]
+        calls[19] = calls[19].replace("= 0","= -1 EIO (Input/output error)")
+        self.assertEqual(witness(self.trace(calls),self.path,fault=True),dict(
+            exclusive_create=True,file_fsyncs=2,native_closes=5,append_offsets=[0,192],
+            parent_fsyncs=1,parent_closes=3,failed_fsync_errno=5))
+        with self.assertRaises(ValueError):
+            witness(self.trace(calls),self.path)
+        with self.assertRaises(ValueError):
+            witness(self.trace(self.calls),self.path,fault=True)
+        for old,new in (("EIO (Input/output error)","ENOSPC (No space left on device)"),
+                        ("4<","9<"),("-1 EIO (Input/output error)","0")):
+            altered = calls.copy()
+            altered[19] = altered[19].replace(old,new)
+            with self.subTest(new=new),self.assertRaises(ValueError):
+                witness(self.trace(altered),self.path,fault=True)
+        with self.assertRaises(ValueError):
+            witness(self.trace(calls[:-1]+self.calls[21:]),self.path,fault=True)
