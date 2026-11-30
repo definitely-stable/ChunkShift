@@ -1,0 +1,63 @@
+name: Repository private ledger capability
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-private-ledger.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  directory-eio:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test ledger syscall oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_ledger_io_oracle.py -v
+      - name: Witness bounded private ledger append and readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_private_ledger.py
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and len(rows)==7 and {r["mode"] for r in rows}=={"success","collision","prefix","replacement","after-write","cancel","invalid-frame"} and all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" for r in rows); s=next(r for r in rows if r["mode"]=="success"); assert s["scan"]=="UNANCHORED" and s["syscalls"]=={"exclusive_create":True,"file_fsyncs":3,"native_closes":6,"append_offsets":[0,192],"parent_fsyncs":1,"parent_closes":3} and all(r["worker"]["state"]=="ReconciliationRequired" for r in rows if r["mode"]!="success")' "$RUNNER_TEMP/repository-private-ledger-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-private-ledger-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-private-ledger-evidence/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,6 +1,6 @@
 # R1-C.3b.2 — anchor establishment and uncertain advance (model)
 
-Status: IMPLEMENTED / MODEL_ONLY / QUALIFICATION PENDING. Refs #10 #133 #144.
+Status: ACCEPTED / MODEL_ONLY (#525). Exact-head d04d2623301b2e9e97f851e6bef7f87df0f8b5a6; run 46320337243 42/42 per OS; six applicable workflows PASS. Refs #10 #133 #144.
 #524 accepted at dd9f265fbc549ca9d8ed24b2ce8794e4e9bfa35c, tree f3b40e0671cfd157f6a4a97064d61db98816659a
 equals exact qualified 83f5003103307562f8fdf52a60722e2551503687.
 Six applicable workflow PASS; R0 model 46304409301, 33/33 each Linux/Windows;
