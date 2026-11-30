@@ -1,6 +1,6 @@
 # R1-C.3c.1b.1 — native ledger same-block file fsync EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / SAME_BLOCK_LEDGER_FSYNC_ONLY.
+Status: ACCEPTED / SAME_BLOCK_LEDGER_FSYNC_ONLY (#528). Exact-head 743e53683855ca3b6fe07cb7f1b65718f9a1788d; all 16 applicable workflows PASS; 46437529358 two real EIO and two paired controls, independent original artifact audit.
 Refs #10 #133 #144. #527 accepted at 42b41b6f50503e4a85975d09b249196eb6f85cec, exact tree
 ef765887b6c6df120b3bf2695fb3dcda635200b6 equals qualified
 49493a37d1632f0daaa9481d0c1ab4ae9ef97b88. All 15 applicable workflows PASS.

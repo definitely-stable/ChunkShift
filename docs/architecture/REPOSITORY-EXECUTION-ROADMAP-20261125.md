@@ -94,3 +94,5 @@ R1-C.3b ACCEPTED (#524; MODEL_ONLY). Next [R1-C.3b.2 anchor establishment and un
 R1-C.3b.2 ACCEPTED (#525; MODEL_ONLY). Next [R1-C.3c.1 private ledger I/O capability](REPOSITORY-R1C-PRIVATE-LEDGER-20261130.md), tools-only Linux ext4, no anchor or publication authority.
 
 R1-C.3c.1 ACCEPTED (#527; LAB_CAPABILITY_ONLY). Next [R1-C.3c.1b.1 native ledger same-block fsync EIO](REPOSITORY-R1C-LEDGER-FSYNC-EIO-20261130.md), no anchor or publication authority.
+
+R1-C.3c.1b.1 ACCEPTED (#528; SAME_BLOCK_LEDGER_FSYNC_ONLY). Next [R1-C.3c.1b.2 native ledger readback EIO](REPOSITORY-R1C-LEDGER-READBACK-EIO-20261130.md); no anchor or publication authority.
