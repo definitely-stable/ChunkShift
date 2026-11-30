@@ -114,6 +114,17 @@ def main():
             if mode == "success":
                 require(row["observed_bytes"] == 384 and all(row[k] for k in
                         ("writer_closed","reader_closed","parent_closed")),"success close markers")
+            if mode != "success":
+                expected_markers = {
+                    "collision": ("CreateExclusive", "OpenParent", False, False, True, 0),
+                    "prefix": ("VerifyPrefix", "OpenExisting", True, False, True, 192),
+                    "replacement": ("OpenExisting", "OpenParent", True, False, True, 192),
+                    "after-write": ("AppendFrame", "VerifyPrefix", True, False, True, 192),
+                    "cancel": ("None", "None", False, False, False, 192),
+                    "invalid-frame": ("None", "None", False, False, False, 192),
+                }
+                keys = ("attempted","completed","writer_closed","reader_closed","parent_closed","observed_bytes")
+                require(tuple(row[k] for k in keys) == expected_markers[mode], "failure markers differ")
             if mode == "replacement":
                 require((parent/"intent.lab.original").read_bytes() == want,"original changed")
             require(source.read_bytes() == data,"fixture changed")

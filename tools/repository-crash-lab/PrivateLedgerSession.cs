@@ -54,6 +54,8 @@ internal sealed class PrivateLedgerSession
         {
             _stopped = true;
             State = "ReconciliationRequired";
+            LastAttempted = LastCompleted = "None";
+            WriterClosed = ReaderClosed = ParentClosed = false;
             throw new ArgumentException("Invalid bounded append.", nameof(frame));
         }
 

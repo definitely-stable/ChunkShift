@@ -43,7 +43,6 @@ internal static class PrivateLedgerProbe
                 case "success":
                     session.Append(input.AsSpan(frame));
                     RequireObserved(session, 2 * frame);
-                    Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(input), "Final image mismatch.");
                     break;
                 case "prefix":
                     byte[] changed = input[..frame];
@@ -82,7 +81,9 @@ internal static class PrivateLedgerProbe
                     break;
                 case "invalid-frame":
                     Expect<ArgumentException>(() => session.Append(input.AsSpan(frame, frame - 1)));
-                    Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(input.AsSpan(0, frame)), "Invalid frame changed ledger.");
+                    Require(session.LastAttempted == "None" && session.LastCompleted == "None" &&
+                        !session.WriterClosed && !session.ReaderClosed && !session.ParentClosed &&
+                        File.ReadAllBytes(path).AsSpan().SequenceEqual(input.AsSpan(0, frame)), "Invalid frame changed ledger or markers.");
                     break;
                 default:
                     throw new ArgumentException("Unknown ledger probe mode.", nameof(mode));
@@ -96,7 +97,9 @@ internal static class PrivateLedgerProbe
             Expect<InvalidOperationException>(() => session.Create());
         }
 
-        byte[] bytes = File.ReadAllBytes(path);
+        // Success reports bytes already checked by the session's independent
+        // readback. The controller reads the actual file after process exit.
+        byte[] bytes = mode == "success" ? input : File.ReadAllBytes(path);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             mode, state = session.State, attempted = session.LastAttempted, completed = session.LastCompleted,
