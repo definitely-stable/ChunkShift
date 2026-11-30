@@ -15,6 +15,12 @@ internal static class Program
     {
         try
         {
+            if (args is ["ledger-readback-eio", var ledgerReadbackSource, var ledgerReadbackParent, var ledgerReadbackMode])
+            {
+                LedgerReadbackEioProbe.Run(ledgerReadbackSource, ledgerReadbackParent, ledgerReadbackMode);
+                return 0;
+            }
+
             if (args is ["ledger-fsync-eio", var fsyncSource, var fsyncParent, var fsyncMode])
             {
                 LedgerFsyncEioProbe.Run(fsyncSource, fsyncParent, fsyncMode);

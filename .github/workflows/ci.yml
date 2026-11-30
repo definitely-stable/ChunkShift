@@ -47,6 +47,11 @@ jobs:
       - name: Build
         run: dotnet build ChunkShift.slnx -c Release --no-restore
 
+      # The non-packable crash-lab is outside the solution. A broken command
+      # dispatcher must fail ordinary CI before expensive native qualification.
+      - name: Build Repository crash-lab
+        run: dotnet build tools/repository-crash-lab/ChunkShift.Repository.CrashLab.csproj -c Release
+
       - name: Test (serialized project and framework hosts)
         if: matrix.os != 'ubuntu-24.04'
         # Hosted Windows repeatedly timed out starting concurrent VSTest
