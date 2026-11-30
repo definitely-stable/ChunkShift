@@ -219,9 +219,14 @@ def main():
         kernel=os.uname().release,sdk=run("dotnet","--version"),ledger_id=ledger_id.hex(),
         fixture_sha256=sha(fixture),qualification="same-block-ledger-readback-eio-only"),indent=2),encoding="utf-8")
     try:
-        with (evidence/"build.log").open("x",encoding="utf-8") as log:
-            subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release"],
-                           cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        build_log=evidence/"build.log"
+        try:
+            with build_log.open("x",encoding="utf-8") as log:
+                subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release"],
+                               cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        except subprocess.CalledProcessError:
+            print(build_log.read_text(encoding="utf-8",errors="replace"),file=sys.stderr,flush=True)
+            raise
         with (evidence/"cases.jsonl").open("x",encoding="utf-8") as out:
             for fault in (False,True):
                 out.write(json.dumps(case(root,evidence,source,fixture,ledger_id,fault))+"\n")

@@ -27,3 +27,19 @@ x64/ARM64, paired control and fault. This is readback error qualification,
 not native pwrite error or power-loss durability. Next process termination
 cuts and separate assessment of append syscall fault reachability; then
 anchor persistence under explicit support tier. Production DEFER.
+
+## Qualification correction
+
+Initial exact head e35b91fc222964871c474f6a8baca4e295754a9e: 6/17 applicable
+workflows PASS, 11 FAIL. Original x64 artifact 15404887392 from run
+46475496571 independently verified outer SHA256
+d6103836cae61e1c4881a20537e6b9b04816b26ed4d4caf4c2203071fe271158,
+ZIP CRC, manifest exact head and all three internal hashes. Build log:
+CS0128 duplicate readbackParent in Program.cs dispatcher, CS0165 and two
+CS8604 derivative errors. Specialized native experiment did not execute.
+Crash-lab outside ChunkShift.slnx was not covered by normal CI build.
+Fix command-specific variable names and build the non-packable crash-lab
+explicitly in ordinary hosted Linux and Windows CI. Also emit failed build
+log in the readback workflow before rethrow; keep original artifact.
+No runtime behavior/acceptance criterion changed, no partial acceptance.
+Require fresh exact-head all-workflow qualification before next slice.
