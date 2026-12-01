@@ -16,6 +16,7 @@ from compression_a0 import LAB, ROOT, PROJECT, DLL, digest, require
 from compression_a1b import strict_json
 from audit_a1d import inspect
 from audit_a1b import crc32c
+from calibration_replay_lock import check_calibration
 
 MIB = 1048576
 CHUNK = 65536
@@ -265,6 +266,9 @@ def main():
                             row["candidate_sha256"],row["chosen"],row["chosen_bytes"],
                             {n:{f:v for f,v in row[n].items() if f!="LatencyTicks"} for n in ("random","sequential")})
                 require(len(rows)==4 and all(identity(row)==identity(rows[0]) for row in rows),"physical repeat drift")
+    replay_lock=strict_json((LAB/"a2-calibration-lock.json").read_text(encoding="utf-8"))
+    checked=check_calibration(samples,replay_lock)
+    (evidence/"calibration-replay-check.json").write_text(json.dumps(checked,indent=2),encoding="utf-8")
     (evidence/"samples.jsonl").write_text("".join(json.dumps(s,separators=(",",":"))+"\n" for s in samples),encoding="utf-8")
     (evidence/"summary.json").write_text(json.dumps(dict(phase=PHASE,decision="DEFER",conditions=summaries(samples)),indent=2),encoding="utf-8")
     files=sorted(p for p in evidence.rglob("*") if p.is_file())

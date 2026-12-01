@@ -1,0 +1,38 @@
+{
+  "phase": "A2_0_DETERMINISTIC_METROLOGY_LOCK_V1",
+  "head": "35e66254afe153caf5f553888b0f033b17162eb8",
+  "run": 46733403535,
+  "artifacts": {
+    "linux_x64": {
+      "id": 15534093434,
+      "zip_sha256": "4c072da070de9f48c75f789867e09a0831865e46c0788edea863f5638e65076f"
+    },
+    "linux_arm64": {
+      "id": 15534344560,
+      "zip_sha256": "6af8666bdd616d09e7286f1a7d758894ca5909c9a5de8db3a0f0aa22588ba8d1"
+    },
+    "windows_x64": {
+      "id": 15534283633,
+      "zip_sha256": "a486b17a4d75f1ba50dc7867f3d5f4afa4123735ff958ed52e0f71cf0b0d0f10"
+    }
+  },
+  "canonical_sha256": "b9c45d989c4fa6d71a49480c810274b0f92ee9adf70c7940c874b044df239791",
+  "conditions": {
+    "mixed-sha256-C0": "5cd140647a91bb90cb5d244b0272392de6bd02143fc44aee69e9cb5f948b847c",
+    "mixed-sha256-C1": "04634ce397afe6cf116ee300370037d765da6de047adfe1c9610ea184b925b48",
+    "mixed-sha256-C3": "f03b1e32ae7d2832b5620f78c3d3bb7f6e4c94cc9ed53355b739ff2a8e741080",
+    "mixed-sha256-C2": "0d2a2fd919cd6507e90ae836775586966c0f91d7b6266c2bbf76a8c06621c38a",
+    "mixed-blake3-C0": "0df5a26d7d140f72b8a545822ee2be9e5d30d710bb97018686339a1db579687a",
+    "mixed-blake3-C1": "2b63f3b66130a8b7bfa7c3bd0048158f7b6fd105bb02b3a300f588b704ca119c",
+    "mixed-blake3-C3": "3868ad081797093313a585bfc397b5f50c9499b31ff6d92deae7e6f323bedd37",
+    "mixed-blake3-C2": "37246a50300b09d528532dda59c558c214fadf65cc8a42d567e2116f1da1a5d6",
+    "incompressible-sha256-C0": "bdc4d822760410e86aff8fa8450272b7ecdcc4c1a80749a16e855b013d187ff5",
+    "incompressible-sha256-C1": "03c9d4bfd6ff7f9f5dbd7923da474cb5afb6eee760ccf20bd4e39dcfb3877295",
+    "incompressible-sha256-C3": "35b66a6a08ce4995504d6d361b60436a8be41bcd69277bd018df8adcd589c064",
+    "incompressible-sha256-C2": "4f697a5bbebefbcadbd8a148b861e456da275f30bb09c388d65c3f8ea7923115",
+    "incompressible-blake3-C0": "7c89bf69e9a9586f9c479d53d22182519926f652582bbdc82a6c48b02e490839",
+    "incompressible-blake3-C1": "a5a97a97f7052db6dfbc65c0737bfa7400f09e388e8d75c2fa6fefb192ee01a0",
+    "incompressible-blake3-C3": "9012bc8386ec5a25580039157bd0bf9c4aaff31da6979b8f21c424af388b2743",
+    "incompressible-blake3-C2": "6207a48953b6aece94bcfb72e81864581b1c73aac8f4b66f4ec57616f540182d"
+  }
+}

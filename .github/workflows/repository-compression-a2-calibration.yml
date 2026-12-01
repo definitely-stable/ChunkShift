@@ -1,11 +1,5 @@
 name: Repository compression A2 calibration
 on:
-  push:
-    branches: ['research/repo-comp-001-a2-calibration']
-    paths:
-      - 'tools/repository-compression-lab/**'
-      - '.github/workflows/repository-compression-a2-calibration.yml'
-      - 'docs/benchmarks/REPO-COMP-001-A2-0-PROTOCOL.md'
   pull_request:
     branches: [main]
     paths:
@@ -43,6 +37,8 @@ jobs:
           python-version: "3.14"
       - name: Calibration ledger unit tests
         run: python -B -m unittest discover -s tools/repository-compression-lab -p "test_compression_a2_calibration.py"
+      - name: Calibration replay lock tests
+        run: python -B -m unittest discover -s tools/repository-compression-lab -p "test_calibration_replay_lock.py"
       - name: Fresh-process metrology and actual image oracle
         shell: pwsh
         run: |
