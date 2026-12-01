@@ -15,6 +15,12 @@ internal static class Program
     {
         try
         {
+            if (args is ["ledger-process-termination", var ledgerCrashSource, var ledgerCrashParent, var ledgerCrashBoundary])
+            {
+                LedgerProcessTerminationProbe.Run(ledgerCrashSource, ledgerCrashParent, ledgerCrashBoundary);
+                return 0;
+            }
+
             if (args is ["ledger-readback-eio", var ledgerReadbackSource, var ledgerReadbackParent, var ledgerReadbackMode])
             {
                 LedgerReadbackEioProbe.Run(ledgerReadbackSource, ledgerReadbackParent, ledgerReadbackMode);
