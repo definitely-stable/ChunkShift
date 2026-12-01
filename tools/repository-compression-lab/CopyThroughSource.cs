@@ -12,14 +12,14 @@ internal sealed class CopyThroughSource
 {
     internal sealed record Chunk(string Key, int Offset, int Length);
     internal sealed record Group(long Offset, int Stored, int Raw, int Encoding, uint Crc,
-        string EncodedSha256, Chunk[] Chunks);
+        string EncodedSha256, IReadOnlyList<Chunk> Chunks);
 
     private readonly Stream _stream;
     private readonly long _physical;
     internal HashSuiteId Suite { get; }
     internal int Bound { get; }
     internal string ImageSha256 { get; }
-    internal Group[] Groups { get; }
+    internal IReadOnlyList<Group> Groups { get; }
 
     internal CopyThroughSource(Stream stream, HashSuiteId suite, string expectedImageSha256)
     {
@@ -42,7 +42,7 @@ internal sealed class CopyThroughSource
             byte[] e = ReadAt(hs + 36L * i, 36);
             keys[I32(e, 32)] = Convert.ToHexStringLower(e.AsSpan(0, 32));
         }
-        Groups = new Group[count];
+        var groups = new Group[count];
         for (int i = 0; i < count; i++)
         {
             byte[] g = ReadAt(gs + 32L * i, 32);
@@ -57,9 +57,10 @@ internal sealed class CopyThroughSource
             byte[] body = ReadAt(offset, stored);
             uint crc = BinaryPrimitives.ReadUInt32LittleEndian(g.AsSpan(28));
             Require(~RawPackCrc32C.Append(uint.MaxValue, body) == crc, "Qualification CRC.");
-            Groups[i] = new Group(offset, stored, raw, I32(g, 24), crc,
-                Convert.ToHexStringLower(SHA256.HashData(body)), members);
+            groups[i] = new Group(offset, stored, raw, I32(g, 24), crc,
+                Convert.ToHexStringLower(SHA256.HashData(body)), Array.AsReadOnly(members));
         }
+        Groups = Array.AsReadOnly(groups);
         CheckImage();
     }
 
@@ -75,7 +76,7 @@ internal sealed class CopyThroughSource
     // in the movement path. A stale or corrupted selected extent fails closed.
     internal byte[] ReadEncoded(int ordinal)
     {
-        Require(ordinal >= 0 && ordinal < Groups.Length && _stream.Length == _physical, "Source extent/ordinal.");
+        Require(ordinal >= 0 && ordinal < Groups.Count && _stream.Length == _physical, "Source extent/ordinal.");
         Group group = Groups[ordinal];
         byte[] bytes = ReadAt(group.Offset, group.Stored);
         Require(~RawPackCrc32C.Append(uint.MaxValue, bytes) == group.Crc &&

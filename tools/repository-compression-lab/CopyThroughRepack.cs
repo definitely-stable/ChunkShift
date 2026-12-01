@@ -10,7 +10,7 @@ internal static class CopyThroughRepack
     internal sealed record Selection(CopyThroughSource Source, IReadOnlyList<string> Keys);
     internal sealed record Movement(int Source, int Group, string EncodedSha256, int Stored, int Raw, int Encoding);
     internal sealed record Result(long PayloadReadBytes, long PayloadWrittenBytes, long MetadataWrittenBytes,
-        long PhysicalBytes, long DestinationSealReadBytes, int Groups, int Chunks, int RawBytes,
+        long PhysicalBytes, long OutputWriteBytes, long DestinationSealReadBytes, int Groups, int Chunks, int RawBytes,
         Movement[] Movements);
 
     private sealed record Planned(int Source, int Ordinal, CopyThroughSource.Group Group);
@@ -29,12 +29,12 @@ internal static class CopyThroughRepack
                 "Selection suite/count.");
             var requested = new HashSet<string>(input.Keys, StringComparer.Ordinal);
             CopyThroughSource.Require(requested.Count == input.Keys.Count, "Duplicate requested key.");
-            for (int g = 0; g < input.Source.Groups.Length; g++)
+            for (int g = 0; g < input.Source.Groups.Count; g++)
             {
                 var group = input.Source.Groups[g];
                 int selected = group.Chunks.Count(c => requested.Contains(c.Key));
                 if (selected == 0) continue;
-                CopyThroughSource.Require(selected == group.Chunks.Length, "Partial group requires rewrite.");
+                CopyThroughSource.Require(selected == group.Chunks.Count, "Partial group requires rewrite.");
                 CopyThroughSource.Require(group.Raw <= bound, "Destination group bound.");
                 foreach (var chunk in group.Chunks)
                 {
@@ -87,10 +87,10 @@ internal static class CopyThroughRepack
                 output.Write(group.Stored);
                 output.Write(group.Raw);
                 output.Write(first);
-                output.Write(group.Chunks.Length);
+                output.Write(group.Chunks.Count);
                 output.Write(group.Encoding);
                 output.Write(group.Crc);
-                first += group.Chunks.Length;
+                first += group.Chunks.Count;
             }
             long cs = stream.Position;
             foreach (Entry e in entries)
@@ -139,7 +139,7 @@ internal static class CopyThroughRepack
             output.Write(seal);
             output.Flush();
             CopyThroughSource.Require(stream.Length == physical, "Output extent.");
-            return new Result(moved, moved, metadata, physical, sealAt, planned.Count,
+            return new Result(moved, moved, metadata, physical, physical + 64, sealAt, planned.Count,
                 entries.Count, checked((int)raw), movements.ToArray());
         }
         catch

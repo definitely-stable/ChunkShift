@@ -56,7 +56,7 @@ internal static class CompressionA1C
             using var bStream = new MemoryStream(bBytes, writable: true);
             var a = new CopyThroughSource(aStream, suite, Sha(aBytes));
             var b = new CopyThroughSource(bStream, suite, Sha(bBytes));
-            int lastA = a.Groups.Length - 1, lastB = b.Groups.Length - 1;
+            int lastA = a.Groups.Count - 1, lastB = b.Groups.Count - 1;
             var selections = new CopyThroughRepack.Selection[]
             {
                 new(b, Keys(b, lastB)), new(a, Keys(a, 0, lastA))
@@ -113,17 +113,18 @@ internal static class CompressionA1C
             aBytes[at] ^= 1;
             string existing = Path.Combine(output, tag + "-existing");
             File.WriteAllBytes(existing, [1, 2, 3]);
+            bool denied = false;
             try
             {
                 _ = CopyThroughRepack.Write(existing, suite, bound, selections);
-                throw new InvalidDataException("Replaced existing output.");
             }
-            catch (IOException ex) when (ex is not InvalidDataException)
+            catch (IOException)
             {
-                CopyThroughSource.Require(File.ReadAllBytes(existing).AsSpan().SequenceEqual(new byte[] { 1, 2, 3 }),
-                    "Existing output changed.");
-                negatives.Add(tag + ":existing-output");
+                denied = true;
             }
+            CopyThroughSource.Require(denied && File.ReadAllBytes(existing).AsSpan().SequenceEqual(new byte[] { 1, 2, 3 }),
+                "Existing output changed or was accepted.");
+            negatives.Add(tag + ":existing-output");
             File.Delete(existing);
         }
         File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
