@@ -51,10 +51,16 @@ def main():
     loop = device = None
     loop_attempted = mapper_attempted = created = mount_attempted = mounted = False
     rows = []
+    unmount_attempted = False
     try:
-        with (evidence/"build.log").open("x",encoding="utf-8") as log:
-            subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release"],
-                           cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        build_log=evidence/"build.log"
+        try:
+            with build_log.open("x",encoding="utf-8") as log:
+                subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release"],
+                               cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        except subprocess.CalledProcessError:
+            print(build_log.read_text(encoding="utf-8",errors="replace"),file=sys.stderr,flush=True)
+            raise
         with image.open("xb") as stream:
             stream.truncate(SIZE)
         loop_attempted = True
@@ -127,12 +133,14 @@ def main():
                 syscalls=witness(trace,parent)
             require(source.read_bytes()==data,"fixture changed")
             rows.append(dict(mode=mode,worker=row,syscalls=syscalls,outcome="pass"))
+        unmount_attempted = True
         observed_unmount(point,device)
         mounted = mount_attempted = False
     finally:
         try:
             require(not mount_attempted or mounted,"ambiguous mount; retain fixture")
             if mounted:
+                require(not unmount_attempted,"ambiguous unmount; retain fixture, no retry")
                 require(owned_mapper(name,token) == device,"cleanup mapper changed")
                 observed_unmount(point,device)
             require(not os.path.ismount(point),"mount active")
@@ -148,7 +156,6 @@ def main():
             image.unlink(missing_ok=True)
             point.rmdir()
             work.rmdir()
-            require(len(rows)==5,"incomplete case matrix")
             (evidence/"cases.jsonl").write_text("".join(json.dumps(dict(r,cleanup="confirmed"))+"\n" for r in rows),
                                                encoding="utf-8")
         finally:
@@ -156,6 +163,7 @@ def main():
                 for p in sorted(evidence.iterdir()):
                     if p.is_file() and p.name != "sha256.txt":
                         out.write(f"{digest(p)}  {p.name}\n")
+    require(len(rows)==5,"incomplete case matrix")
     print("Anchor I/O: 5/5 PASS; capability only")
 
 

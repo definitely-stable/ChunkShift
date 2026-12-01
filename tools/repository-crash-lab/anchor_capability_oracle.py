@@ -110,6 +110,7 @@ def witness(trace,path):
     lock_index,lock=locks[0]
     renames=[(i,e) for i,e in enumerate(events) if e[0]=="rename"]
     require(len(renames)==3,"wrong rename count")
+    parent_closes=[]
     for n,(index,rename) in enumerate(renames):
         require(rename[2:]==(n,"RENAME_NOREPLACE" if n==0 else "0") and index>lock_index,
                 "wrong install mode/order")
@@ -119,12 +120,15 @@ def witness(trace,path):
                 all(e[2]==n for e in before) and len({e[1] for e in before[:4]})==1 and
                 len({e[1] for e in before[4:]})==1,"temporary lifecycle differs")
         end=renames[n+1][0] if n<2 else len(events)
-        barriers=[e for e in events[index+1:end] if e[0]=="parent-sync"]
-        require(barriers==[("parent-sync",rename[1])],"parent barrier differs")
-        require(("parent-close",rename[1]) in events[index+1:end] and rename[1]!=lock[1],
+        parent_fd=rename[1]
+        barriers=[i for i in range(index+1,end) if events[i][0]=="parent-sync"]
+        closes=[i for i in range(index+1,end) if events[i]==("parent-close",parent_fd)]
+        require(len(barriers)==1 and events[barriers[0]]==("parent-sync",parent_fd),
+                "parent barrier differs")
+        require(len(closes)==1 and barriers[0]<closes[0] and parent_fd!=lock[1],
                 "parent lifetime differs")
+        parent_closes.append(closes[0])
     lease_closes=[i for i,e in enumerate(events) if e==("parent-close",lock[1]) and i>lock_index]
-    final_parent_close=next(i for i,e in enumerate(events) if i>renames[-1][0] and e==("parent-close",renames[-1][1]))
-    require(len(lease_closes)==1 and lease_closes[0]>final_parent_close,"lease released early")
+    require(len(lease_closes)==1 and lease_closes[0]>parent_closes[-1],"lease released early")
     return dict(exclusive_installs=1,atomic_replaces=2,file_fsyncs=3,
                 parent_fsyncs=3,temporary_readbacks=3,exclusive_lease=True)

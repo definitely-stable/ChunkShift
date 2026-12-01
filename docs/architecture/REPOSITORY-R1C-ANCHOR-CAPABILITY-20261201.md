@@ -60,3 +60,20 @@ failure). Native witness additionally requires exact installed-current
 read/EOF/close on one fd AFTER each directory fsync and BEFORE parent
 close; lease close must follow final per-operation parent close. Negative
 oracle cases remove each required event or mutate readback order/fd.
+
+## Qualification correction
+
+Initial exact head d85a1e4e59c264691c79a3892f98d3943bad03ee: 18/19
+applicable workflows PASS. Run 46592798990 original jobs 142454528084
+(ARM64) and 142454528532 (x64) failed in Test anchor syscall oracle,
+before any physical experiment; no artifacts generated. StopIteration
+at line 127: renames[-1][1] is the nested rename event tuple, not
+its parent fd. Record exact close index for each operation inside its
+own rename window, require exactly one barrier and close in order,
+and require lease close after final parent close. Preserve all prior
+native predicates. Additional regression for reused descriptors,
+missing/duplicate/wrong close and premature lease release. Driver now
+prints build failures, preserves partial case rows and primary failure
+instead of masking it by an incomplete-matrix check in finally, and
+does not retry an ambiguous normal unmount. Physical protocol unchanged;
+no partial acceptance. Fresh exact-head qualification required.

@@ -48,3 +48,23 @@ class AnchorCapabilityOracleTests(unittest.TestCase):
         for bad in (early,wrong):
             with self.assertRaises(ValueError):
                 witness("\n".join(bad),Path("/lab/success"))
+
+    def test_parent_descriptor_reuse_and_lease_order(self):
+        calls=self.trace()
+        # Descriptor 4 is reused for each parent lifetime; none can borrow
+        # its predecessor's or successor's close.
+        self.assertTrue(witness("\n".join(calls),Path("/lab/success"))["exclusive_lease"])
+        parent_close='close(4</lab/success>) = 0'
+        positions=[i for i,line in enumerate(calls) if line==parent_close]
+        self.assertEqual(len(positions),3)
+        for i in positions:
+            for replacement in ([],[parent_close,parent_close],['close(9</lab/success>) = 0']):
+                bad=calls[:i]+replacement+calls[i+1:]
+                with self.subTest(i=i,replacement=replacement),self.assertRaises(ValueError):
+                    witness("\n".join(bad),Path("/lab/success"))
+        # All three renames can succeed even though the lease is lost before
+        # final readback/close. That must still be rejected.
+        last=positions[-1]
+        early=calls[:last]+[calls[-1]]+calls[last:-1]
+        with self.assertRaises(ValueError):
+            witness("\n".join(early),Path("/lab/success"))
