@@ -1,7 +1,7 @@
 name: Repository compression A1d
 on:
   pull_request:
-    branches: [main, 'research/repo-comp-001-a1c']
+    branches: [main]
     paths:
       - 'tools/repository-compression-lab/**'
       - '.github/workflows/repository-compression-a1d.yml'

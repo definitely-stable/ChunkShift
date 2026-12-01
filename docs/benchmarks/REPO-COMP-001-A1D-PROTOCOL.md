@@ -1,6 +1,6 @@
 # REPO-COMP-001 A1d — matched live-set lifecycle qualification
 
-Refs #138 #144 #147. **SYNTHETIC_MATCHED_LIVE_SET_ONLY**. Stacked on unaccepted A1c.1 #537 exact head 7b20aff637232a6db204688bd8a46374a6587301. Do not merge before parent accepted, retarget/integrate onto accepted main, and rerun applicable exact-head CI. No production GC, physical authority, durability, format freeze, throughput or adoption claim.
+Refs #138 #144 #147. **SYNTHETIC_MATCHED_LIVE_SET_ONLY**. A1c.1 #537 accepted at main d64b98e7cd9b36e2931da241fd6c198bb9611589. Historical stacked A1d run 46725177155 passed and original images audited; integrated revision requires fresh applicable exact-head CI. No production GC, physical authority, durability, format freeze, throughput or adoption claim.
 
 ## Frozen design
 
