@@ -14,6 +14,7 @@ from compression_a1e0 import FAMILIES, VERSIONS, SUITES, split_versions, verify_
 from compression_a0 import LAB, ROOT, INGEST, PROJECT, DLL, prepare, digest, require
 from compression_a1b import strict_json
 from audit_a1e1b import audit
+from physical_replay_lock import check_replay
 
 PHASE="A1E1B_PHYSICAL_LIFECYCLE_ONLY"
 LOCK={
@@ -148,6 +149,12 @@ def main():
                         if row["lane"]!="C0":require(row["source_kind"]=="compressed","compressed all-dead")
                 reports.append(dict(family=kind,suite=suite,pack=ordinal,**result))
     require(len(reports)==16 and sum(len(r["rows"]) for r in reports)==192,"complete replay")
+    replay_lock=strict_json((LAB/"a1e1b-physical-lock.json").read_text(encoding="utf-8"))
+    locked_plans={f'{r["family"]}-{r["suite"]}-p{r["pack"]}':
+        strict_json((evidence/f'{r["family"]}-{r["suite"]}-p{r["pack"]}.plan.json').read_text(encoding="utf-8"))
+        for r in reports}
+    checked=check_replay(reports,locked_plans,replay_lock)
+    (evidence/"physical-replay-check.json").write_text(json.dumps(checked,indent=2),encoding="utf-8")
     (evidence/"physical.json").write_text(json.dumps(dict(phase=PHASE,reports=reports),indent=2),encoding="utf-8")
     files=sorted(p for p in evidence.iterdir() if p.is_file())
     (evidence/"complete.json").write_text(json.dumps(dict(phase=PHASE,run_id=run_id,pack_reports=16,rows=192,

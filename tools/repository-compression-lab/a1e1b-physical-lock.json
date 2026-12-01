@@ -1,0 +1,38 @@
+{
+  "phase": "A1E1B_PHYSICAL_REPLAY_LOCK_V1",
+  "head": "aa6a752d051cd92ee53dca5594c949100b3a7b36",
+  "run": 46731994812,
+  "artifacts": {
+    "linux_x64": {
+      "id": 15535266579,
+      "zip_sha256": "75c0d84ba78cd4376407b9cd144b8bccc6a0761705091de1ce23fff114920fc2"
+    },
+    "linux_arm64": {
+      "id": 15534668963,
+      "zip_sha256": "9455f87e4fbcb94908bd19bfb2d3a2bf8770eb94bc0bec3c098aca4d47b41d30"
+    },
+    "windows_x64": {
+      "id": 15533577686,
+      "zip_sha256": "122ade60edd384e20a6e0070365299737023c05a1ff0209f7c37ab027d6faff2"
+    }
+  },
+  "canonical_sha256": "891216a57d68b7d19b751c139f8f892c5519d65c869425db94bd16c51b868824",
+  "reports": {
+    "win-versioned-sha256-p0": "bab04e7b342eceef3fa65d044505f14068f8a61ee462e82010c8323c925bcd6b",
+    "win-versioned-sha256-p1": "875f926e3139854900f68a64dad64eaaea8d4a1bf42ab063a62f90c76e662051",
+    "win-versioned-sha256-p2": "bb376b60a070772c1bb4bebddb8535cef73a23830d711819d18cfa4b9c3346d5",
+    "win-versioned-blake3-p0": "5147165726b25f5332d7d54cff43ca8638e3337b379305dd2fa66b3fab549662",
+    "win-versioned-blake3-p1": "065773295b31e74d7cdcd97f3aa947a38bd2bb2f93ddc93b2a29d7327750ce42",
+    "win-versioned-blake3-p2": "47380c1ff4dd9e622377314ba13fb3dbcdd2beea02cb618be9f6097a1a616c98",
+    "linux-versioned-sha256-p0": "c20d0197a4ec07a626f96cd54ee8ecaa5e98d17d2ea41e8948463da62a2f8036",
+    "linux-versioned-sha256-p1": "ddd7449331054a18d6d66b033d669fc8eb7bbd3111d7ad27176321f96152ed5a",
+    "linux-versioned-sha256-p2": "0e2c2cbc9d62a60f7e8d72c20732754ea2cc4998c1f418026b6db6379efa35bd",
+    "linux-versioned-blake3-p0": "2e0907478a44df4c42cb49ae6da69067b42febef20972997230f18b5d80e240c",
+    "linux-versioned-blake3-p1": "39e6ad90e539725e64fda6d4b4932e791e6f93ebbf35e2102c28a33531441fd3",
+    "linux-versioned-blake3-p2": "71ebfe8a2f642a55a50b2f5704de7550cc8a098302541321ab17a04bef8e409b",
+    "incompressible-half-sha256-p0": "8843839365fdbe9960013a8fd2eed5305e129b3a8089490aebe8914868fe3e35",
+    "incompressible-half-blake3-p0": "f10b18852ab32288cd5a5e81fe8d72a981ccfa1befbc72f8ccbb0eba2b7c4da2",
+    "compressible-empty-sha256-p0": "6b0743638a6935af80fb6044e7029ae32688f45a52f5c0f54c4254af6da06e0f",
+    "compressible-empty-blake3-p0": "d988a81f34a5faddadc433df1f016be989e1cd0653946709bc4f862291f89b81"
+  }
+}

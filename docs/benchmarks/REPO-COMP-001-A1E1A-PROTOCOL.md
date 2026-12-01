@@ -1,6 +1,6 @@
 # REPO-COMP-001 A1e.1a — bounded lifecycle pack assembly
 
-Refs #138 #144 #147. **BOUNDED_ASSEMBLER_ONLY**. Preparatory branch based on unaccepted A1e.0 #539 exact head 666eab202ba29a7814a85673fc30e08d8cc516b2. No third stacked PR while #538/#539 pending; dedicated branch-push hosted qualification only. Do not integrate until parent stages accepted, retarget to accepted main and fresh applicable exact-head CI. No production GC, physical authority, format freeze, deletion permission, timing or adoption claim.
+Refs #138 #144 #147. **BOUNDED_ASSEMBLER_ONLY**. A1e.0 #539 accepted in main 6c72b28505d36f5bb57b30a4017527dc6ca39d9c. Historical A1e.1a branch run 46729132451 PASS all three hosts and original images audited. Integrated PR requires fresh applicable exact-head CI. No production GC, physical authority, format freeze, deletion permission, timing or adoption claim.
 
 ## Problem and scope
 

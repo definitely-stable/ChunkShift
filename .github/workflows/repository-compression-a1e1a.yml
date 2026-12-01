@@ -1,11 +1,5 @@
 name: Repository compression A1e1a
 on:
-  push:
-    branches: ['research/repo-comp-001-a1e1a']
-    paths:
-      - 'tools/repository-compression-lab/**'
-      - '.github/workflows/repository-compression-a1e1a.yml'
-      - 'docs/benchmarks/REPO-COMP-001-A1E1A-PROTOCOL.md'
   pull_request:
     branches: [main]
     paths:
