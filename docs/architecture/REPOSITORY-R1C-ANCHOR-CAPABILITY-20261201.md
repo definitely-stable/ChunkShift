@@ -1,0 +1,55 @@
+# R1-C.3c.2b — concrete private anchor capability
+
+Status: IMPLEMENTED / QUALIFICATION PENDING / LAB_CAPABILITY_ONLY.
+Refs #10 #133 #144. #531 accepted 9c50ef78dce50e4171655d045b8378ed8551d58a, exact tree 19fbb8b27163757a6edb7d81724029f4392ceb30 equals
+a351ea3984ac7462cce0dfc5c663ca5a0136dd49. Ten applicable workflows PASS.
+Model run 46586329344 original jobs 142433016579/142433017013, exact
+checkout, 52/52 each hosted Windows/Linux.
+
+## Scope and implementation
+
+Python tools-only native anchor controller uses the qualified C# ledger
+session as a persistent subprocess. This is not a production C# anchor
+API. One fresh per-case namespace allocated via mkdirat under trusted
+private ext4 root, fsync outer directory, open new directory and acquire
+nonblocking exclusive flock on its inode. All cooperative operations use
+the same lease; no lock-file unlink/recreation hazard. No generic reopen
+or resume. Independently allocated IDs are fixed fixture values, NOT
+a production ID allocator; virgin admission comes from actual exclusive
+mkdir, never missing current anchor. Existing namespace rejected even
+when empty/missing. Namespace stability and cooperative writers remain
+preconditions; no hostile path or distributed fencing claim. Lease not
+inherited by C# subprocess; parent holds it across the live command/ACK
+and anchor barriers. Process crash with child still live is not qualified.
+
+Each real ledger command returns live Observed, exact count, hash and
+close flags. Controller checks actual bytes before and after the command;
+no anchor advancement inferred from offline bytes. Existing bounded
+semantic planner and 14-stage model drive actual directory-relative
+openat, O_NOFOLLOW, O_EXCL, exact 160-byte write, file fsync, checked close,
+bounded readback, inode/bytes check current and temp, Linux glibc renameat2
+RENAME_NOREPLACE for genesis, flags 0 for advance, directory fsync,
+fresh readback of current and exact ledger, checked parent close and ACK.
+Lease remains held across all operations; separate parent handle for each
+anchor write. No rename fallback, no delete/retry on uncertain operation.
+Short writes fail closed. File type/size/link/device and stable fstat checks,
+no implicit repair. Model ACK is local lab observation, not trusted recovery.
+
+## Qualification
+
+Five cases per hosted Linux x64/ARM64: positive create and two advances;
+missing existing anchor rejects before append; temp name collision after
+live append preserves sentinel; identical-byte current replacement during
+recheck rejected by inode, retains prior and proposed temp; bootstrap
+collision between recheck and exclusive install rejected by real EEXIST.
+Deliberate negative namespace mutations are test fixtures outside the
+cooperative contract. Each case tests a separate OS process denied the
+lock while held and admitted after release, and exclusive namespace
+reallocation refusal. Actual final files/anchor snapshots, exact-head
+manifest, hashes, original stdout/stderr and positive strace retained.
+Positive native witness checks temp writer/reader fd sequence, exact
+write/EOF, file fsync, three rename modes and corresponding parent fsync,
+held lease. No actual Pack preparation, recovery authority, production
+format, power-loss or antirollback claim. Native error and process crash
+matrix follows; explicitly qualify child supervision/lease loss before
+allowing restart. Production DEFER.

@@ -1,6 +1,6 @@
 # R1-C.3c.2a — bounded local anchor contract and framing
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / MODEL_ONLY.
+Status: ACCEPTED / MODEL_ONLY (#531). Exact-head a351ea3984ac7462cce0dfc5c663ca5a0136dd49; ten applicable workflows PASS; model 46586329344 52/52 each hosted OS.
 Refs #10 #133 #144. #530 accepted at 008b0500b6ed95a588da6fde98c401ca1899113c; qualified tree
 fde7393b218c7dc452766651d2bb2d7b7d4dc68e equals c0d29f58d6f74256621304d9f940a20741f97221.
 18 applicable workflows PASS. Run 46508707160 original artifacts

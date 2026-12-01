@@ -1,0 +1,36 @@
+import unittest
+from pathlib import Path
+from anchor_capability_oracle import witness
+
+
+class AnchorCapabilityOracleTests(unittest.TestCase):
+    def trace(self):
+        p="/lab/success"
+        lines=[f'flock(3<{p}>, LOCK_EX|LOCK_NB) = 0']
+        for n in range(3):
+            t=f"{p}/anchor-{n}.tmp"
+            flag="RENAME_NOREPLACE" if n==0 else "0"
+            lines += [
+                f'openat(4<{p}>, "anchor-{n}.tmp", O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0600) = 5<{t}>',
+                f'write(5<{t}>, "x", 160) = 160',f'fsync(5<{t}>) = 0',f'close(5<{t}>) = 0',
+                f'openat(4<{p}>, "anchor-{n}.tmp", O_RDONLY|O_NOFOLLOW) = 5<{t}>',
+                f'read(5<{t}>, "x", 161) = 160',f'read(5<{t}>, "", 1) = 0',f'close(5<{t}>) = 0',
+                f'renameat2(4<{p}>, "anchor-{n}.tmp", 4<{p}>, "anchor.lab", {flag}) = 0',
+                f'fsync(4<{p}>) = 0',f'close(4<{p}>) = 0']
+        return lines+[f'close(3<{p}>) = 0']
+
+    def test_exact_and_missing(self):
+        calls=self.trace()
+        self.assertEqual(witness("\n".join(calls),Path("/lab/success"))["atomic_replaces"],2)
+        for i in range(len(calls)):
+            with self.subTest(i=i),self.assertRaises(ValueError):
+                witness("\n".join(calls[:i]+calls[i+1:]),Path("/lab/success"))
+
+    def test_wrong_rename_fd_and_flags(self):
+        calls=self.trace()
+        for old,new in (("RENAME_NOREPLACE","0"),("4</lab/success>","9</lab/success>"),
+                        ("= 0","= -1 EIO (Input/output error)")):
+            bad=calls.copy()
+            bad[9]=bad[9].replace(old,new,1)
+            with self.assertRaises(ValueError):
+                witness("\n".join(bad),Path("/lab/success"))

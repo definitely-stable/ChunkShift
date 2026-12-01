@@ -1,0 +1,63 @@
+name: Repository anchor capability
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-anchor-capability.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  anchor-capability:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test anchor syscall oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_anchor_capability_oracle.py -v
+      - name: Witness bounded anchor install and replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_anchor_capability.py
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and len(rows)==5 and [r["mode"] for r in rows]==["success","missing","temp-collision","replaced","bootstrap-collision"] and all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["worker"]["lock_blocked"] and r["worker"]["lock_released"] and r["worker"]["reallocation_rejected"] for r in rows); s=rows[0]; assert s["worker"]["count"]==2 and s["syscalls"]=={"exclusive_installs":1,"atomic_replaces":2,"file_fsyncs":3,"parent_fsyncs":3,"temporary_readbacks":3,"exclusive_lease":True} and all(r["worker"]["stopped"] for r in rows[1:])' "$RUNNER_TEMP/repository-anchor-capability-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-anchor-capability-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-anchor-capability-evidence/
+          if-no-files-found: warn
+          retention-days: 90

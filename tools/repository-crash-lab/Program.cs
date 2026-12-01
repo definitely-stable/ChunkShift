@@ -15,6 +15,12 @@ internal static class Program
     {
         try
         {
+            if (args is ["anchor-ledger-worker", var anchorLedgerSource, var anchorLedgerParent])
+            {
+                AnchorLedgerWorker.Run(anchorLedgerSource, anchorLedgerParent);
+                return 0;
+            }
+
             if (args is ["ledger-process-termination", var ledgerCrashSource, var ledgerCrashParent, var ledgerCrashBoundary])
             {
                 LedgerProcessTerminationProbe.Run(ledgerCrashSource, ledgerCrashParent, ledgerCrashBoundary);
