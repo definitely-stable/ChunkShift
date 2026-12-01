@@ -1,0 +1,52 @@
+name: Repository compression A1d
+on:
+  pull_request:
+    branches: [main, 'research/repo-comp-001-a1c']
+    paths:
+      - 'tools/repository-compression-lab/**'
+      - '.github/workflows/repository-compression-a1d.yml'
+      - 'docs/benchmarks/REPO-COMP-001-A1D-PROTOCOL.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Matched live-set policies and independent image oracle
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP/comp-a1d"
+          dotnet run --project tools/repository-compression-lab -c Release -- --compression-a1d $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-compression-lab/audit_a1d.py $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $identity = [ordered]@{ head = (git rev-parse HEAD).Trim(); run = "$env:GITHUB_RUN_ID"; attempt = "$env:GITHUB_RUN_ATTEMPT"; lane = "${{ matrix.os }}"; sdk = (dotnet --version).Trim(); python = (python --version); phase = "A1D_MATCHED_LIVE_SET_SYNTHETIC_ONLY"; audit_sha256 = (Get-FileHash "$out/audit.json" -Algorithm SHA256).Hash.ToLowerInvariant(); result_sha256 = (Get-FileHash "$out/result.json" -Algorithm SHA256).Hash.ToLowerInvariant() }
+          $identity | ConvertTo-Json | Set-Content -Encoding utf8 "$out/manifest.json"
+      - name: Retain synthetic source and destination images
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-compression-a1d-${{ matrix.os }}
+          path: ${{ runner.temp }}/comp-a1d/
+          if-no-files-found: warn
+          retention-days: 14
