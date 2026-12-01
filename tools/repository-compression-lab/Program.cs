@@ -4,6 +4,18 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--compression-a1b", var indexedSuite, var indexedSource, var indexedHash, var indexedParent])
+        {
+            try
+            {
+                return await CompressionA1B.RunAsync(indexedSuite, indexedSource, indexedHash, indexedParent).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a1a", var output])
         {
             try
