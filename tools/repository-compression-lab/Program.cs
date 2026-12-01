@@ -64,6 +64,18 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a2-calibration", var fixture, var measureSuite, var measureLane, var measureOutput])
+        {
+            try
+            {
+                return await CompressionA2Calibration.RunAsync(fixture, measureSuite, measureLane, measureOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is not ["--compression-a0", var suite, var source, var sha256, var parent])
         {
             Console.Error.WriteLine("Usage: --compression-a0 sha256|blake3 source expectedSha256 privateParent");
