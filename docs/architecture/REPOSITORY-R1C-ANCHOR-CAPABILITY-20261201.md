@@ -53,3 +53,10 @@ held lease. No actual Pack preparation, recovery authority, production
 format, power-loss or antirollback claim. Native error and process crash
 matrix follows; explicitly qualify child supervision/lease loss before
 allowing restart. Production DEFER.
+
+Self-review hardening: retain the outer allocation handle in its lexical
+scope until the inner lease is closed (no leaked lease on outer-close
+failure). Native witness additionally requires exact installed-current
+read/EOF/close on one fd AFTER each directory fsync and BEFORE parent
+close; lease close must follow final per-operation parent close. Negative
+oracle cases remove each required event or mutate readback order/fd.

@@ -16,7 +16,11 @@ class AnchorCapabilityOracleTests(unittest.TestCase):
                 f'openat(4<{p}>, "anchor-{n}.tmp", O_RDONLY|O_NOFOLLOW) = 5<{t}>',
                 f'read(5<{t}>, "x", 161) = 160',f'read(5<{t}>, "", 1) = 0',f'close(5<{t}>) = 0',
                 f'renameat2(4<{p}>, "anchor-{n}.tmp", 4<{p}>, "anchor.lab", {flag}) = 0',
-                f'fsync(4<{p}>) = 0',f'close(4<{p}>) = 0']
+                f'fsync(4<{p}>) = 0',
+                f'openat(4<{p}>, "anchor.lab", O_RDONLY|O_NOFOLLOW) = 5<{p}/anchor.lab>',
+                f'read(5<{p}/anchor.lab>, "x", 161) = 160',
+                f'read(5<{p}/anchor.lab>, "", 1) = 0',
+                f'close(5<{p}/anchor.lab>) = 0',f'close(4<{p}>) = 0']
         return lines+[f'close(3<{p}>) = 0']
 
     def test_exact_and_missing(self):
@@ -32,5 +36,15 @@ class AnchorCapabilityOracleTests(unittest.TestCase):
                         ("= 0","= -1 EIO (Input/output error)")):
             bad=calls.copy()
             bad[9]=bad[9].replace(old,new,1)
+            with self.assertRaises(ValueError):
+                witness("\n".join(bad),Path("/lab/success"))
+
+    def test_current_readback_before_barrier_or_wrong_fd(self):
+        calls=self.trace()
+        early=calls.copy()
+        early[10:15]=early[11:15]+early[10:11]
+        wrong=calls.copy()
+        wrong[12]=wrong[12].replace("5</lab/success/anchor.lab>","9</lab/success/anchor.lab>")
+        for bad in (early,wrong):
             with self.assertRaises(ValueError):
                 witness("\n".join(bad),Path("/lab/success"))

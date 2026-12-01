@@ -14,12 +14,31 @@ def witness(trace,path):
     current=parent+"/anchor.lab"
     lines=[line.strip() for line in trace.splitlines()]
     events=[]
+    current_events=[]
     temps=[f"{parent}/anchor-{n}.tmp" for n in range(3)]
     def fd(line,name):
         m=re.search(r"(\d+)<"+re.escape(name)+r">",line)
         require(m is not None,"missing fd annotation")
         return int(m[1])
-    for line in lines:
+    for ordinal,line in enumerate(lines):
+        if f"<{current}>" in line:
+            handle=fd(line,current)
+            if "openat(" in line:
+                flags=line.split('"anchor.lab", ',1)[-1].split(")",1)[0]
+                require("O_RDONLY" in flags and "O_NOFOLLOW" in flags and
+                        not any(x in flags for x in ("O_WRONLY","O_RDWR","O_CREAT","O_TRUNC")),
+                        "unexpected current anchor open")
+                kind="open"
+            elif "read(" in line:
+                require(re.search(r", 161\)\s+= 160$",line) is not None or
+                        re.search(r", 1\)\s+= 0$",line) is not None,"unexpected current read")
+                kind="read" if re.search(r"= 160$",line) else "eof"
+            elif "close(" in line:
+                require(re.search(r"\)\s+= 0$",line) is not None,"current close failed")
+                kind="close"
+            else:
+                raise ValueError("unexpected current syscall: "+line)
+            current_events.append((ordinal,kind,handle))
         if "renameat2(" in line and f"<{parent}>" in line:
             m=re.search(r'renameat2\((\d+)<'+re.escape(parent)+r'>, "anchor-(\d+)\.tmp", (\d+)<'+
                         re.escape(parent)+r'>, "anchor\.lab", (RENAME_NOREPLACE|0)\)\s+= 0$',line)
@@ -68,6 +87,24 @@ def witness(trace,path):
                 else:
                     raise ValueError("unexpected temporary syscall: "+line)
                 events.append((kind,handle,n))
+    # Each successful rename must be followed by its own held-parent
+    # barrier and exactly one complete current readback before parent close.
+    # Parse source order, not timestamp guesses or managed close markers.
+    installs=[(i,l) for i,l in enumerate(lines) if "renameat2(" in l and f"<{parent}>" in l]
+    require(len(installs)==3,"missing native install")
+    for ordinal,line in installs:
+        handle=fd(line,parent)
+        syncs=[i for i,l in enumerate(lines) if i>ordinal and
+               re.search(r"fsync\("+str(handle)+r"<"+re.escape(parent)+r">\)\s+= 0$",l)]
+        closes=[i for i,l in enumerate(lines) if i>ordinal and
+                re.search(r"close\("+str(handle)+r"<"+re.escape(parent)+r">\)\s+= 0$",l)]
+        require(syncs and closes and ordinal<syncs[0]<closes[0],"installed parent barrier/close order")
+        reads=[(kind,h) for i,kind,h in current_events if syncs[0]<i<closes[0]]
+        require([k for k,_ in reads]==["open","read","eof","close"] and
+                len({h for _,h in reads})==1 and reads[0][1]!=handle,
+                "installed current readback lifecycle differs")
+        require(not any(ordinal<i<syncs[0] for i,_,_ in current_events),
+                "current readback before directory barrier")
     locks=[(i,e) for i,e in enumerate(events) if e[0]=="lock"]
     require(len(locks)==1,"missing exclusive lease")
     lock_index,lock=locks[0]
@@ -87,6 +124,7 @@ def witness(trace,path):
         require(("parent-close",rename[1]) in events[index+1:end] and rename[1]!=lock[1],
                 "parent lifetime differs")
     lease_closes=[i for i,e in enumerate(events) if e==("parent-close",lock[1]) and i>lock_index]
-    require(lease_closes and lease_closes[0]>renames[-1][0],"lease released early")
+    final_parent_close=next(i for i,e in enumerate(events) if i>renames[-1][0] and e==("parent-close",renames[-1][1]))
+    require(len(lease_closes)==1 and lease_closes[0]>final_parent_close,"lease released early")
     return dict(exclusive_installs=1,atomic_replaces=2,file_fsyncs=3,
                 parent_fsyncs=3,temporary_readbacks=3,exclusive_lease=True)

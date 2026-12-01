@@ -249,9 +249,9 @@ def virgin_lease(root,name,device):
         require(os.fstat(outer).st_dev==device,"wrong private mount")
         os.mkdir(name,0o700,dir_fd=outer)
         os.fsync(outer)
-        fd=open_dir(name,dir_fd=outer)
-    with owned(fd) as lease:
-        require(os.fstat(lease).st_dev==device,"wrong namespace device")
-        fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        yield lease
-        # Closing the sole lease descriptor releases the kernel lock.
+        with owned(open_dir(name,dir_fd=outer)) as lease:
+            require(os.fstat(lease).st_dev==device,"wrong namespace device")
+            fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            yield lease
+            # Closing the sole lease descriptor releases the kernel lock.
+    # Outer handle is also closed exactly once, including on failure.
