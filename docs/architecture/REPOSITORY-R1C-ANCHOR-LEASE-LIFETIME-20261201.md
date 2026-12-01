@@ -1,0 +1,52 @@
+# R1-C.3c.2c.1 — inherited writer lease lifetime
+
+Status: IMPLEMENTED / QUALIFICATION PENDING / PROCESS_LEASE_ONLY.
+Refs #10 #133 #144. #532 accepted 82c06118ac851d4b43ee73890e08c72f5b7739f3; qualified tree a4248fc13d08b16a7efa78c792c10b5513f9ea59
+equals 4d7a816febdfd0073408134c4b15020f9d160ef4. All 19 applicable
+workflows PASS; run 46603078240 original artifacts ARM64 15464657388
+SHA256 8d11e469ead7004e9e7e8831baa93cbf243fa20cfd569e607b030c8df9bb48c8,
+x64 15464562873 SHA256 c8a8de14ffbf87ccb9ce1f65d4a5953786c823304c10db7f7b701f0d274261ab.
+Independent CRC, 94 internal hashes, independent framing/all actual
+images, ten cases and six native install/replace sequences audited.
+
+## Risk and scope
+
+The previous controller alone held flock; process death could release
+it while a child still writes. Now pass exactly the existing descriptor
+via subprocess pass_fds; child checks inherited directory identity and
+/proc/self/fdinfo exclusive FLOCK, sets FD_CLOEXEC with fcntl, retains
+raw descriptor until process exit, never LOCK_UN, no independent lock
+acquisition. Controller and child share one open file description;
+the final reference release, not controller death, unlocks it. On idle
+EOF child exits without a new operation. Explicit quit and ordinary
+positive/negative anchor capability remain regression gates. Trusted
+cooperative stable namespace only; no hostile-process protection,
+reopen, recovery, antirollback, power-loss or production authority.
+
+## Locked matrix, actual Linux ext4 x64/ARM64
+
+Controller creates real genesis via existing Session and C# worker.
+Active cuts call Session.perform(1), worker pauses inside actual
+PrivateLedgerSession AppendFrame completion (after write, before fsync),
+emits marker but no receipt; controller parks without anchor update.
+Independent supervisor validates parent/child relation and owned group,
+opens pidfds, archives fdinfo and inode evidence, checks independent
+contender blocked. Controller-first: SIGKILL controller, worker remains
+alive and holds lock, contender blocked, SIGKILL worker, reap both.
+Worker-first: SIGKILL worker, controller remains alive with lock,
+contender blocked, SIGKILL controller, reap both. Idle EOF: kill
+controller after genesis, idle worker exits zero on EOF, contender
+acquires only after both exits. Actual wait status -9/-9 or -9/0;
+supervisor is a Linux child subreaper, adopts and reaps orphan worker;
+pidfd signals avoid PID reuse. Final contender acquires but performs
+no writes. Fresh read-only inspection after both exits: genesis exact,
+ledger 192 bytes in active cuts, empty in idle, no temp/extra files;
+existing namespace allocation rejected. No trusted recovery verdict.
+Original markers, fdinfo, independent contender results, actual images,
+exact head and inventory preserved. 3 cases/ABI, 10 actual SIGKILLs
+total and two EOF exits planned. Three oracle methods and existing
+regression matrix. Native anchor error/crash cuts follow acceptance.
+
+Limit: process kill tests at one active append cut plus idle, not arbitrary
+kernel write/power-loss or child-descendant fencing. No actual Pack,
+no repair/adopt/delete/publication, no production C# backend. Production DEFER.

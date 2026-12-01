@@ -51,7 +51,7 @@ def main():
     failure=None
     with virgin_lease(root,mode,int(device)) as lease:
         contender(path,True)
-        worker=LedgerWorker(path,source,fixture)
+        worker=LedgerWorker(path,source,fixture,lease)
 
         def hook(stage,parent,count):
             if mode=="bootstrap-collision" and count==0 and stage=="before-install":
