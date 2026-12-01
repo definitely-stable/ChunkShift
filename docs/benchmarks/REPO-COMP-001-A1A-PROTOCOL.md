@@ -1,0 +1,17 @@
+# REPO-COMP-001 A1a — serialized lab representation and parser qualification
+
+Refs #138 #144 #146. Base 4bbed6ccb0465ebdd9b42658105e08b67e213b68 (A0/A0.1 accepted calibration). LAB_FORMAT_ONLY; no Pack v1 freeze, public API, durability, index authority, benchmark or adoption claim. A0 remains the real raw pack / modeled compression baseline.
+
+## Format (private CSCLAB01, little endian)
+
+32-byte header: magic 8, suite u32 (1 BLAKE3, 2 SHA256), raw group cap u32 (256 KiB/1 MiB), group count u32, chunk count u32, total raw bytes u32, reserved zero u32. For each group: 24-byte header (raw length, stored length, chunk count, encoding 0 raw / 1 zstd, stored CRC32C, reserved zero; all u32); then count 36-byte entries (32-byte logical key, u32 length); then exactly stored payload bytes. Implied chunk offsets are cumulative; group physical offsets are derived by parsing. Final 32-byte SHA256 of all prior bytes is self-consistency only, not trusted provenance. Exact physical bytes = payload + 64 + 24*groups + 36*chunks. No sorted index, pack identity, random lookup, trusted descriptor, or copy-through repack yet; cannot compare this format's metadata directly to production-equivalent raw pack metadata. Raw fallback selected on strictly smaller payload because group record overhead is equal for both encodings. Real pack-level fallback with comparable indexes belongs to A1b.
+
+Independent reader parses stream with cap 40 MiB file, 32 MiB raw total, 8192 groups/chunks, max 256 KiB chunk, max 1 MiB decoded group; validates seal before parsing, bounded extents before allocation, CRC32C, single dictionary-free zstd frame with exact declared length and window, every logical key and duplicate rejection, no trailing bytes. No writer-side offsets or geometry used. Requires stable exclusively owned source; no concurrent modification or power-loss claims. Sequential full verification only; not random-access performance.
+
+## Qualification
+
+Deterministic seven unique synthetic chunks (lengths 32768,65536,32768,262144,65536,131072,16384). Even index repeated byte index+1; odd index concatenation of SHA256 of little-endian i32 index and i32 block ordinal. Both suites, R0 forced raw single chunks (not existing raw pack), C1 per-chunk zstd level 3, C2 <=256 KiB groups, C3 <=1 MiB groups. Actual 8 files per host; native Python 3.14 compression.zstd independent decoder regenerates each fixture, recalculates CRC32C, SHA256, exact metadata, validates file seal and SHA256 suite keys. BLAKE3 keys verified by C# only; Python validates BLAKE3 lane decoded raw bytes and cross-checks C# reported keys, not independent BLAKE3 implementation. C# 21 rejection cases per suite: outer seal, truncation, header and group caps/flags, CRC, logical key, repaired-seal malformed zstd and trailing bytes. Python verifies positive images and reported negative case coverage, not negative execution independently. No external input; upload all synthetic images, result and audit JSON, exact-head manifest. 3 hosted lanes => 24 images, 126 negative checks. Fail closed on any mismatch.
+
+## Gate and next
+
+A1a acceptance only after all hosted checks and original artifact audit, no false accepts. A1b: add real source-locked pack replay, actual equivalent raw/index metadata, physical pack fallback and random lookup, expanded adversarial corpus, independent negative image audit, bounded copy-through/repack. No timing until A2; production DEFER.
