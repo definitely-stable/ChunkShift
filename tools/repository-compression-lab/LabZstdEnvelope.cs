@@ -7,10 +7,9 @@ internal static class LabZstdEnvelope
 {
     internal static void Validate(ReadOnlySpan<byte> frame, int raw)
     {
-        int p = 0;
         LabPackReader.Require(frame.Length >= 5 && BinaryPrimitives.ReadUInt32LittleEndian(frame) == 0xfd2fb528,
             "Zstd magic.");
-        p = 4;
+        int p = 4;
         byte d = frame[p++];
         LabPackReader.Require((d & 0x18) == 0 && (d & 3) == 0, "Zstd descriptor or dictionary.");
         bool single = (d & 32) != 0;

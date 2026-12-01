@@ -33,7 +33,7 @@ def crc32c(data):
 
 
 def inspect(path, suite, lane):
-    require(156 <= path.stat().st_size <= 40 * 1048576, "physical cap")
+    require(125 <= path.stat().st_size <= 40 * 1048576, "physical cap")
     image = path.read_bytes()
     require(hashlib.sha256(image[:-32]).digest() == image[-32:], "seal")
     magic, sid, bound, groups, count, raw_total, reserved = struct.unpack_from("<8s6I", image)

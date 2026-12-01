@@ -17,7 +17,7 @@ internal static class LabPackReader
 
     internal static Result Verify(Stream source, HashSuiteId expectedSuite)
     {
-        Require(source.CanRead && source.CanSeek && source.Length is >= 156 and <= 40L * MiB, "File extent.");
+        Require(source.CanRead && source.CanSeek && source.Length is >= 125 and <= 40L * MiB, "File extent.");
         long end = source.Length - 32;
         // Seal is internal consistency, not external authenticity.
         source.Position = 0;
