@@ -98,3 +98,5 @@ R1-C.3c.1 ACCEPTED (#527; LAB_CAPABILITY_ONLY). Next [R1-C.3c.1b.1 native ledger
 R1-C.3c.1b.1 ACCEPTED (#528; SAME_BLOCK_LEDGER_FSYNC_ONLY). Next [R1-C.3c.1b.2 native ledger readback EIO](REPOSITORY-R1C-LEDGER-READBACK-EIO-20261130.md); no anchor or publication authority.
 
 R1-C.3c.1b.2 ACCEPTED (#529; SAME_BLOCK_LEDGER_READBACK_ONLY). Next [R1-C.3c.1b.3 ledger process termination](REPOSITORY-R1C-LEDGER-PROCESS-TERMINATION-20261201.md); no anchor or publication authority.
+
+R1-C.3c.1b.3 ACCEPTED (#530; PROCESS_TERMINATION_ONLY). Next [R1-C.3c.2a bounded anchor contract and framing](REPOSITORY-R1C-ANCHOR-STORAGE-CONTRACT-20261201.md), MODEL_ONLY; no physical anchor or recovery authority. Follow with concrete local backend, native fault/process cuts, integrated reconciliation and separate publication CAS.

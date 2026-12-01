@@ -1,6 +1,6 @@
 # R1-C.3c.1b.3 — ledger process termination
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PROCESS_TERMINATION_ONLY.
+Status: ACCEPTED / PROCESS_TERMINATION_ONLY (#530). Exact-head c0d29f58d6f74256621304d9f940a20741f97221; all 18 applicable workflows PASS; run 46508707160 52 SIGKILL cuts and two controls, original artifact audit.
 Refs #10 #133 #144. #529 accepted ae5d3219b5d860d675dbb028a70f501dec60e10c; qualified tree
 8c2f71b70fe1681a106d608a761477d2b5737ff8 equals exact
 6a09148fc140c12b01f78a65dd5247b21b1c7508. All 17 applicable workflows PASS.
