@@ -1,0 +1,57 @@
+name: Repository compression A1e1b
+on:
+  push:
+    branches: ['research/repo-comp-001-a1e1b']
+    paths:
+      - 'tools/repository-compression-lab/**'
+      - '.github/workflows/repository-compression-a1e1b.yml'
+      - 'docs/benchmarks/REPO-COMP-001-A1E1B-PROTOCOL.md'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-compression-lab/**'
+      - 'tools/repository-ingest-lab/**'
+      - 'src/ChunkShift.Repository/**'
+      - 'src/ChunkShift/**'
+      - 'Directory.Packages.props'
+      - '.github/workflows/repository-compression-a1e1b.yml'
+      - 'docs/benchmarks/REPO-COMP-001-A1E1B-PROTOCOL.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Locked real physical lifecycle and independent raw/compressed oracle
+        shell: pwsh
+        run: |
+          python -B tools/repository-compression-lab/compression_a1e1b.py "$env:RUNNER_TEMP/comp-a1e1b" "${{ matrix.os }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain only trace and physical ledgers
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-compression-a1e1b-${{ matrix.os }}
+          path: ${{ runner.temp }}/comp-a1e1b/evidence/
+          if-no-files-found: warn
+          retention-days: 14
