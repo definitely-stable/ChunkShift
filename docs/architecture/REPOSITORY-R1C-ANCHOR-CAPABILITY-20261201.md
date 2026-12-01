@@ -77,3 +77,29 @@ prints build failures, preserves partial case rows and primary failure
 instead of masking it by an incomplete-matrix check in finally, and
 does not retry an ambiguous normal unmount. Physical protocol unchanged;
 no partial acceptance. Fresh exact-head qualification required.
+
+## Second qualification correction
+
+Exact 33a6ca0d3fe864dcdeaf402acbaa28b64e2b4a81: 18/19 applicable
+workflows PASS; run 46597199050 both four oracle tests PASS, then
+native witness failed "missing native install" and cleanup attempted
+dmsetup info on intent.lab. Original artifacts ARM64 15462815137
+SHA256 4e4abac9376059cb8e30cb490aa749d17caf36e60be166d4995c2a4f9274b5d0,
+x64 15461926695 SHA256 2c20fe862f6e3ee706af6586e68bfbe60e5ba3342c044231e4e573d7dc81db60:
+independently verified ZIP CRC, exact manifest, 23+23 inner hashes,
+independently reconstructed all three anchor records and both ledger
+frames, actual final 160/384 bytes exact; three live receipts and
+three anchor history ACKs on each. Only one actual renameat2 per
+trace (genesis). Two ordinary replacements not captured by trace
+filter; libc renameat2(flags=0) may dispatch to renameat. No
+qualification of those unobserved syscalls or negative cases.
+Explicit os.rename with both dirfds for ordinary advance, trace
+renameat and renameat2, require exact mode-specific native call.
+Exclusive bootstrap unchanged. Replace name-shadowing file loop
+variable so UUID-bound mapper name survives cleanup.
+Oracle now parses actual syscall names, relative opens, live descriptor
+ownership and exact ordered per-operation lifecycle, including
+pre/recheck current reads and final temp absence. Source code strings
+cannot masquerade as syscalls. Additional realistic timestamped
+and source-string adversarial tests. Full fresh CI required;
+no partial acceptance, no production changes.

@@ -96,7 +96,7 @@ def main():
                      str(source),str(evidence),str(device.stat().st_rdev)]
             if mode=="success":
                 command=["strace","-ff","-ttt","-yy","-s","4096","-qq",
-                         "-e","trace=openat,close,write,read,fsync,flock,renameat2",
+                         "-e","trace=openat,close,write,read,fsync,flock,renameat,renameat2",
                          "-o",str(evidence/"success-trace"),*command]
             with subprocess.Popen(command,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                                   text=True,encoding="utf-8",start_new_session=True) as child:
@@ -115,12 +115,12 @@ def main():
             parent=point/mode
             ledger,files=expected[mode]
             require(set(p.name for p in parent.iterdir())==set(files)|{"intent.lab"},"directory inventory differs")
-            for name,want in dict(files,**{"intent.lab":ledger}).items():
-                file=parent/name
+            for filename,want in dict(files,**{"intent.lab":ledger}).items():
+                file=parent/filename
                 require(file.stat().st_size==len(want),"file extent differs")
                 actual=file.read_bytes()
                 require(actual==want,"actual file differs")
-                (evidence/f"{mode}-final-{name}.bin").write_bytes(actual)
+                (evidence/f"{mode}-final-{filename}.bin").write_bytes(actual)
             require(len(row["history"])==(3 if mode=="success" else 0 if mode=="bootstrap-collision" else 1),
                     "ACK history differs")
             for h in row["history"]:

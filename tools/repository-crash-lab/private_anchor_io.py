@@ -83,13 +83,17 @@ def observation(data):
 
 
 def install(parent,temp,*,bootstrap):
-    # Linux glibc renameat2; no racy exists+rename fallback.
+    # Exclusive genesis must use renameat2 NOREPLACE, with no fallback.
+    # Ordinary replacement explicitly uses renameat: glibc may implement
+    # renameat2(flags=0) using renameat, so do not equate API and syscall.
+    if not bootstrap:
+        os.rename(temp,CURRENT,src_dir_fd=parent,dst_dir_fd=parent)
+        return
     libc=ctypes.CDLL(None,use_errno=True)
     rename=libc.renameat2
     rename.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
     rename.restype=ctypes.c_int
-    if rename(parent,os.fsencode(temp),parent,os.fsencode(CURRENT),
-              RENAME_NOREPLACE if bootstrap else 0)!=0:
+    if rename(parent,os.fsencode(temp),parent,os.fsencode(CURRENT),RENAME_NOREPLACE)!=0:
         error=ctypes.get_errno()
         raise OSError(error,os.strerror(error))
 
