@@ -30,7 +30,7 @@ internal static class CompressionA1EPhysical
             digest.Finish().Value.FixedTimeEquals(Key(suite,f.Key).ChunkId.Value), "Logical bytes.");
     }
 
-    private static async Task<long> WriteRaw(string path, HashSuiteId suite, Frame[] frames, IReadOnlyList<byte[]> data)
+    private static async Task<long> WriteRaw(string path, HashSuiteId suite, Frame[] frames, List<byte[]> data)
     {
         Require(frames.Length == data.Count, "Raw write inventory.");
         if (frames.Length == 0) return 0;
