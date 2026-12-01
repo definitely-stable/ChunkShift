@@ -37,6 +37,8 @@ internal static class CompressionA1B
             Require(packs.Length is > 0 and <= 32, "Pack cap.");
             var locations = packs.SelectMany((p, index) => p.GetLocations().Select(l =>
                 (Location: l, Pack: index))).ToDictionary(v => v.Location.Key);
+            File.WriteAllText(Path.Combine(root, "occurrences.json"), JsonSerializer.Serialize(occurrences.Select(o =>
+                new { key = o.Key.ChunkId.Value.ToHexLower(), length = o.Length, pack = locations[o.Key].Pack })));
             long rawPhysical = packs.Sum(p => p.Descriptor.PhysicalBytes);
             long rawPayload = locations.Values.Sum(v => v.Location.Length);
             Require(rawPhysical == rawPayload + 168L * packs.Length + 68L * locations.Count &&
@@ -171,12 +173,12 @@ internal static class CompressionA1B
                     foreach (var reader in readers) reader?.Dispose();
                     foreach (var stream in streams) stream?.Dispose();
                 }
-                foreach (string file in Directory.GetFiles(root, "*.cslab2")) File.Delete(file);
+                // Keep bounded private images until the independent Python oracle completes.
             }
         }
         using (var source = File.OpenRead(path))
             Require(Convert.ToHexStringLower(SHA256.HashData(source)) == expectedHash, "Source changed.");
-        Directory.Delete(root, recursive: true);
+        // The driver independently decodes every image, then removes this private sample root.
         return 0;
     }
 

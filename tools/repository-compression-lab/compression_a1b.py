@@ -5,10 +5,12 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 
 from compression_a0 import LAB, ROOT, INGEST, PROJECT, DLL, prepare, digest, require
+from audit_a1b import audit_real, parse_image
 
 LANES = ("C0", "C1", "C2", "C3")
 NEGATIVE = ("count-overflow", "header-index", "footer-index", "group-gap", "group-stored",
@@ -123,6 +125,13 @@ def main():
     negatives = strict_json((evidence / "indexed-negative.json").read_text(encoding="utf-8"))
     require(len(negatives) == 36 and set(negatives) == {s + ":" + n for s in ("sha256", "blake3") for n in NEGATIVE},
             "negative coverage")
+    # Retain actual synthetic images; independently parse and regenerate bytes.
+    for suite in ("sha256", "blake3"):
+        import io
+        decoded = io.BytesIO()
+        actual, _ = parse_image(evidence / (suite + "-indexed.cslab2"), suite, decoded, "C2")
+        require(decoded.getvalue() == bytes([17]) * 32768 + bytes([39]) * 65536 + bytes([71]) * 262144,
+                "synthetic independent restore")
     sources = output / "sources"
     prepare(sources, lock)
     (evidence / "replay.json").write_bytes((sources / "holdout-preflight.json").read_bytes())
@@ -132,14 +141,24 @@ def main():
             path = sources / spec["file"]
             require(path.stat().st_size == spec["bytes"] and digest(path) == spec["sha256"], "source preflight")
             for suite in ("sha256", "blake3"):
-                command = ["dotnet", str(DLL), "--compression-a1b", suite, str(path), spec["sha256"], str(output / "private")]
-                child = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=900)
                 name = f"{family}-{suite}"
+                private = output / "private" / name
+                command = ["dotnet", str(DLL), "--compression-a1b", suite, str(path), spec["sha256"], str(private)]
+                child = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=900)
                 (evidence / (name + ".stdout")).write_text(child.stdout, encoding="utf-8")
                 (evidence / (name + ".stderr")).write_text(child.stderr, encoding="utf-8")
                 require(child.returncode == 0, f"{name}: child failed")
                 rows = [strict_json(line) for line in child.stdout.splitlines()]
                 validate(rows, spec, suite, baseline["families"][family])
+                roots = list(private.iterdir())
+                require(len(roots) == 1 and roots[0].is_dir(), "sample root")
+                occurrences_path = roots[0] / "occurrences.json"
+                occurrences = strict_json(occurrences_path.read_text(encoding="utf-8"))
+                audited = audit_real(roots[0], rows, occurrences, spec, suite)
+                (evidence / (name + ".audit.json")).write_text(json.dumps(dict(
+                    family=family, suite=suite, occurrence_sha256=digest(occurrences_path), rows=audited), indent=2),
+                    encoding="utf-8")
+                shutil.rmtree(private)
                 for row in rows:
                     out.write(json.dumps(dict(row, family=family, run_id=run_id, command=command)) + "\n")
                     total += 1
@@ -147,7 +166,7 @@ def main():
     require(total == 32, "incomplete replay")
     (evidence / "complete.json").write_text(json.dumps(dict(run_id=run_id, rows=total,
         samples_sha256=digest(evidence / "samples.jsonl"), verdict="PHYSICAL_LOOKUP_ONLY")), encoding="utf-8")
-    print("32/32 exact physical rows; 36/36 indexed negative cases; no timing claim")
+    print("32/32 exact physical rows; 24 independently restored candidate lanes; 36/36 indexed negative cases; no timing claim")
 
 
 if __name__ == "__main__":
