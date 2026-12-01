@@ -4,6 +4,18 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--compression-a1e1b", var physicalSuite, var physicalPlan, var physicalSource, var physicalOutput])
+        {
+            try
+            {
+                return await CompressionA1EPhysical.RunAsync(physicalSuite, physicalPlan, physicalSource, physicalOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a1e1a", var assemblerOutput])
         {
             try
