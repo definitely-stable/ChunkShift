@@ -1,7 +1,7 @@
 name: Repository compression A1c
 on:
   pull_request:
-    branches: [main, 'research/repo-comp-001-a1b']
+    branches: [main]
     paths:
       - 'tools/repository-compression-lab/**'
       - '.github/workflows/repository-compression-a1c.yml'
@@ -40,7 +40,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-compression-lab/audit_a1c.py $out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $identity = [ordered]@{ head = (git rev-parse HEAD).Trim(); run = "$env:GITHUB_RUN_ID"; attempt = "$env:GITHUB_RUN_ATTEMPT"; lane = "${{ matrix.os }}"; sdk = (dotnet --version).Trim(); python = (python --version); phase = "A1C_COPY_THROUGH_SYNTHETIC_ONLY"; audit_sha256 = (Get-FileHash "$out/audit.json" -Algorithm SHA256).Hash.ToLowerInvariant(); result_sha256 = (Get-FileHash "$out/result.json" -Algorithm SHA256).Hash.ToLowerInvariant() }
+          python -B tools/repository-compression-lab/fallback_a1c.py $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $identity = [ordered]@{ head = (git rev-parse HEAD).Trim(); run = "$env:GITHUB_RUN_ID"; attempt = "$env:GITHUB_RUN_ATTEMPT"; lane = "${{ matrix.os }}"; sdk = (dotnet --version).Trim(); python = (python --version); phase = "A1C_COPY_THROUGH_SYNTHETIC_ONLY"; audit_sha256 = (Get-FileHash "$out/audit.json" -Algorithm SHA256).Hash.ToLowerInvariant(); result_sha256 = (Get-FileHash "$out/result.json" -Algorithm SHA256).Hash.ToLowerInvariant(); fallback_sha256 = (Get-FileHash "$out/fallback/complete.json" -Algorithm SHA256).Hash.ToLowerInvariant() }
           $identity | ConvertTo-Json | Set-Content -Encoding utf8 "$out/manifest.json"
       - name: Upload synthetic images and audit
         if: always()
