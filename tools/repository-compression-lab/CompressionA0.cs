@@ -5,7 +5,7 @@ using ChunkShift.Repository;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
 
-namespace ChunkShift.Repository.IngestLab;
+namespace ChunkShift.Repository.CompressionLab;
 
 // A0 correctness/size calibration only. Candidate payload spool is NOT Pack v1.
 internal static class CompressionA0

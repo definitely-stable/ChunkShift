@@ -7,12 +7,15 @@ import platform
 import subprocess
 import sys
 
-from prepare_holdout import prepare, digest, require
-
 LAB = Path(__file__).resolve().parent
 ROOT = LAB.parents[1]
-PROJECT = LAB / "ChunkShift.Repository.IngestLab.csproj"
-DLL = LAB / "bin/Release/net10.0/ChunkShift.Repository.IngestLab.dll"
+INGEST = LAB.parent / "repository-ingest-lab"
+# Reuse only the accepted, unchanged acquisition helper and source lock.
+sys.path.insert(0, str(INGEST))
+from prepare_holdout import prepare, digest, require
+
+PROJECT = LAB / "ChunkShift.Repository.CompressionLab.csproj"
+DLL = LAB / "bin/Release/net10.0/ChunkShift.Repository.CompressionLab.dll"
 
 
 def validate(rows, spec, suite):
@@ -65,7 +68,7 @@ def main():
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
     require(not git("status", "--porcelain"), "dirty checkout")
     commit = git("rev-parse", "HEAD")
-    lock_path = LAB / "holdout-lock.json"
+    lock_path = INGEST / "holdout-lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     lane = sys.argv[2]
     arch = platform.machine().lower()
@@ -76,13 +79,14 @@ def main():
     now = dt.datetime.now(dt.timezone.utc)
     run_id = f"REPO-COMP-001/RUN-{now:%Y%m%d}-{os.environ['GITHUB_RUN_ID']}{os.environ['GITHUB_RUN_ATTEMPT']}-{commit[:12]}-{lane}"
     fingerprint_paths = [Path(__file__), LAB / "CompressionA0.cs", PROJECT, lock_path,
-                         LAB / "prepare_holdout.py", ROOT / "docs/benchmarks/REPO-COMP-001-A0-PROTOCOL.md",
+                         INGEST / "prepare_holdout.py", LAB / "Program.cs", LAB / "test_compression_a0.py",
+                         ROOT / "src/ChunkShift.Repository/ChunkShift.Repository.csproj", ROOT / "Directory.Packages.props", ROOT / "docs/benchmarks/REPO-COMP-001-A0-PROTOCOL.md",
                          ROOT / ".github/workflows/repository-compression-a0.yml"]
     manifest = dict(experiment="REPO-COMP-001", phase="A0_CALIBRATION_ONLY", issues=[138, 144, 146],
                     run_id=run_id, commit=commit, dirty=False, started_utc=now.isoformat(),
                     runner=lane, image=os.getenv("ImageVersion"), host=platform.platform(), arch=arch,
                     runtime=subprocess.check_output(["dotnet", "--info"], text=True), codec="ZstdSharp.Port 0.8.8",
-                    fingerprints={str(p.relative_to(ROOT)): digest(p) for p in fingerprint_paths},
+                    fingerprints={p.relative_to(ROOT).as_posix(): digest(p) for p in fingerprint_paths},
                     sample_count=8, isolation="one fresh JIT process per family/suite; fixed lanes, no timing")
     (evidence / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     sources = output / "sources"

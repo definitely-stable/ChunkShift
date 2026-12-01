@@ -6,7 +6,6 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ZstdSharp.Port" />
     <ProjectReference Include="../../src/ChunkShift.Repository/ChunkShift.Repository.csproj" />
   </ItemGroup>
 </Project>

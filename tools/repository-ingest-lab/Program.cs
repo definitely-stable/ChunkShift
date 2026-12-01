@@ -13,19 +13,6 @@ internal static class Program
     private const int MiB = 1024 * 1024;
     private static async Task<int> Main(string[] args)
     {
-        if (args is ["--compression-a0", var compressionSuite, var compressionSource, var compressionSha256, var compressionParent])
-        {
-            try
-            {
-                return await CompressionA0.RunAsync(compressionSuite, compressionSource, compressionSha256, compressionParent).ConfigureAwait(false);
-            }
-            catch (Exception failure)
-            {
-                Console.Error.WriteLine(failure);
-                return 1;
-            }
-        }
-
         if (args is ["--geometry", var geometrySuite, var geometryPath])
         {
             await HoldoutGeometry.RunAsync(geometrySuite, geometryPath).ConfigureAwait(false);
