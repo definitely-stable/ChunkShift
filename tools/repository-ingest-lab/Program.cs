@@ -13,11 +13,11 @@ internal static class Program
     private const int MiB = 1024 * 1024;
     private static async Task<int> Main(string[] args)
     {
-        if (args is ["--compression-a0", var suiteName, var source, var sha256, var parent])
+        if (args is ["--compression-a0", var compressionSuite, var compressionSource, var compressionSha256, var compressionParent])
         {
             try
             {
-                return await CompressionA0.RunAsync(suiteName, source, sha256, parent).ConfigureAwait(false);
+                return await CompressionA0.RunAsync(compressionSuite, compressionSource, compressionSha256, compressionParent).ConfigureAwait(false);
             }
             catch (Exception failure)
             {

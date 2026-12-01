@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.14"
+      - name: A0 ledger validation tests
+        run: python -B -m unittest discover -s tools/repository-ingest-lab -p "test_compression_a0.py"
       - name: Source-locked physical compression calibration
         shell: pwsh
         run: |

@@ -1,6 +1,5 @@
 """Hosted A0 calibration. No performance or format-adoption verdict."""
 import datetime as dt
-import hashlib
 import json
 import os
 from pathlib import Path
