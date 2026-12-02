@@ -38,10 +38,18 @@ jobs:
           python-version: "3.14"
       - name: Pilot ledger tests
         run: python -B -m unittest discover -s tools/repository-compression-lab -p "test_compression_a2_1a.py"
+      - name: Independent artifact auditor tests
+        run: python -B -m unittest discover -s tools/repository-compression-lab -p "test_audit_a2_1a_evidence.py"
       - name: Prebuilt real-pack read-only process pilot
         shell: pwsh
         run: |
           python -B tools/repository-compression-lab/compression_a2_1a.py "$env:RUNNER_TEMP/comp-a2-1a" "${{ matrix.os }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Independent sealed evidence audit
+        shell: pwsh
+        run: |
+          $head = (git rev-parse HEAD).Trim()
+          python -B tools/repository-compression-lab/audit_a2_1a_evidence.py --directory "$env:RUNNER_TEMP/comp-a2-1a/evidence" --lock tools/repository-compression-lab/a2-1a-source-lock.json --head $head --run "$env:GITHUB_RUN_ID" --attempt "$env:GITHUB_RUN_ATTEMPT" --host "${{ matrix.os }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain sealed ledgers and synthetic fallback images
         if: always()

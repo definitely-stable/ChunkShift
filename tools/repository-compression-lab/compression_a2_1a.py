@@ -122,7 +122,15 @@ def prepare_pack(tag,suite,plan,source,root,evidence,locked):
         stored=comp_stored if image["representation"]=="compressed" else raw_stored
         expected[lane]=dict(random=expected_reads(keys,data,stored,order),
                             sequential=expected_reads(keys,data,stored,list(range(len(keys)))))
+    # Retain exact ordinal-aligned encoded geometry after the real images
+    # are deleted. This enables independent artifact-only read accounting.
+    stored_frames=[dict(ordinal=i,key=k,raw_bytes=len(data[k]),stored_bytes=len(g["encoded"]),
+                        encoding=g["encoding"]) for i,(k,g) in enumerate(zip(keys,groups))]
+    require(len(stored_frames)==len(keys) and
+            sum(f["stored_bytes"] for f in stored_frames)+168+100*len(keys)==comp["Physical"],
+            "encoded extent ledger")
     report=dict(tag=tag,suite=suite,plan_sha256=canonical(plan),raw_sha256=rh,
+        stored_frames=stored_frames,
         candidate_sha256=comp["Sha256"],raw_bytes=raw,candidate_bytes=comp["Physical"],
         images=images,random_order=order,expected=expected)
     (evidence/(tag+".prepared.json")).write_text(json.dumps(report,indent=2),encoding="utf-8")
