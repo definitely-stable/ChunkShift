@@ -136,6 +136,18 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a2-profile-read", var profileSuite, var profileLane, var profileMode, var profileKind, var profilePlan, var profileImage, var profileHash])
+        {
+            try
+            {
+                return await CompressionA2RealRead.ReadAsync(profileSuite, profileLane, profileMode, profileKind, profilePlan, profileImage, profileHash, true, true).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a2-reuse-selftest", var reuseOutput])
         {
             try

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using ChunkShift.Primitives;
 using ChunkShift.Repository;
@@ -23,6 +24,7 @@ internal sealed class IndexedLabPackReader : IDisposable
     private readonly int[] _ordinals;
     private readonly Decompressor _decoder;
     private readonly long _physical;
+    private readonly ReaderOperationProfile? _profile;
     private readonly byte[]? _storedScratch;
     private readonly byte[]? _rawScratch;
     internal int PayloadScratchBytes => (_storedScratch?.Length ?? 0) + (_rawScratch?.Length ?? 0);
@@ -38,9 +40,11 @@ internal sealed class IndexedLabPackReader : IDisposable
     internal int ChunkCount => _entries.Length;
     internal int RawBytes { get; }
 
-    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite, bool reuseSingleChunkBuffers = false)
+    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite, bool reuseSingleChunkBuffers = false, ReaderOperationProfile? profile = null)
     {
         Require(source.CanRead && source.CanSeek && source.Length is >= 269 and <= 40L * 1048576, "File extent.");
+        Require(profile is null || reuseSingleChunkBuffers, "Profiling requires B1.");
+        _profile = profile;
         _source = source;
         _suite = expectedSuite;
         _physical = source.Length;
@@ -168,12 +172,14 @@ internal sealed class IndexedLabPackReader : IDisposable
 
     internal ReadResult Read(string key, int expectedLength, bool useCache)
     {
+        long started = _profile is null ? 0 : Stopwatch.GetTimestamp();
         Require(_verified && _source.Length == _physical, "Unverified or changed source.");
         int index = Array.BinarySearch(_sorted, key, StringComparer.Ordinal);
         Require(index >= 0, "Missing key.");
         int ordinal = _ordinals[index];
         Entry entry = _entries[ordinal];
         Require(entry.Length == expectedLength, "Expected chunk length.");
+        _profile?.Record(ReaderOperationProfile.Stage.Lookup, started);
         if (_rawScratch is not null)
             return ReadReusable(ordinal, useCache);
         bool hit = useCache && _cached == entry.Group && _cache is not null;
@@ -199,7 +205,9 @@ internal sealed class IndexedLabPackReader : IDisposable
         Require(entry.Offset == 0 && entry.Length == group.Raw && group.Count == 1, "C1 extent.");
         if (!useCache)
         {
+            long started = _profile is null ? 0 : Stopwatch.GetTimestamp();
             byte[] result = new byte[entry.Length];
+            _profile?.Record(ReaderOperationProfile.Stage.OutputAlloc, started, entry.Length);
             DecodeInto(entry.Group, result);
             VerifyChunk(ordinal, result);
             return new ReadResult(result, group.Stored, group.Raw);
@@ -219,7 +227,10 @@ internal sealed class IndexedLabPackReader : IDisposable
         }
         else
             VerifyChunk(ordinal, buffer);
-        return new ReadResult(buffer.ToArray(), hit ? 0 : group.Stored, hit ? 0 : group.Raw);
+        long copyStart = _profile is null ? 0 : Stopwatch.GetTimestamp();
+        byte[] copy = buffer.ToArray();
+        _profile?.Record(ReaderOperationProfile.Stage.OutputCopy, copyStart, entry.Length);
+        return new ReadResult(copy, hit ? 0 : group.Stored, hit ? 0 : group.Raw);
     }
 
     private void DecodeInto(int index, Span<byte> destination)
@@ -228,14 +239,22 @@ internal sealed class IndexedLabPackReader : IDisposable
         Group g = _groups[index];
         Require(destination.Length == g.Raw, "Decoded extent.");
         Span<byte> body = g.Encoding == 0 ? destination : _storedScratch!.AsSpan(0, g.Stored);
+        long started = _profile is null ? 0 : Stopwatch.GetTimestamp();
         _source.Position = g.Offset;
         _source.ReadExactly(body);
+        _profile?.Record(ReaderOperationProfile.Stage.PayloadRead, started, g.Stored);
+        started = _profile is null ? 0 : Stopwatch.GetTimestamp();
         Require(~RawPackCrc32C.Append(uint.MaxValue, body) == g.Crc, "Stored CRC.");
+        _profile?.Record(ReaderOperationProfile.Stage.StoredCrc, started, g.Stored);
         if (g.Encoding == 0) return;
+        started = _profile is null ? 0 : Stopwatch.GetTimestamp();
         LabZstdEnvelope.Validate(body, g.Raw);
+        _profile?.Record(ReaderOperationProfile.Stage.ZstdEnvelope, started, g.Stored);
         try
         {
+            started = _profile is null ? 0 : Stopwatch.GetTimestamp();
             Require(_decoder.Unwrap(body, destination) == g.Raw, "Decoded extent.");
+            _profile?.Record(ReaderOperationProfile.Stage.ZstdDecode, started, g.Raw);
         }
         catch (ZstdException ex)
         {
@@ -271,10 +290,14 @@ internal sealed class IndexedLabPackReader : IDisposable
 
     private void VerifyChunk(int ordinal, ReadOnlySpan<byte> decoded)
     {
+        long started = _profile is null ? 0 : Stopwatch.GetTimestamp();
         Entry e = _entries[ordinal];
-        using var digest = new ChunkDigest(_suite);
-        digest.Append(decoded.Slice(e.Offset, e.Length));
-        Require(digest.Finish().Value.ToHexLower() == _keys[ordinal], "Logical key.");
+        using (var digest = new ChunkDigest(_suite))
+        {
+            digest.Append(decoded.Slice(e.Offset, e.Length));
+            Require(digest.Finish().Value.ToHexLower() == _keys[ordinal], "Logical key.");
+        }
+        _profile?.Record(ReaderOperationProfile.Stage.LogicalHash, started, e.Length);
     }
 
     private byte[] ReadAt(long offset, int count)
