@@ -1,6 +1,6 @@
 # R1-C.3c.2c.2c — native anchor post-fsync, pre-ACK cuts
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PREACK_PROCESS_ONLY.
+Status: ACCEPTED / PREACK_PROCESS_ONLY (#548).
 Refs #10 #133 #144. #547 accepted at f1c1a4d9c5dfd9eafe07f29396e08793c1992fad,
 exact qualified tree deb414498857a3e329de7b83f23e6a3ce0846b06; 22 applicable
 workflows PASS. Native run 46880740085, original independent audit in
@@ -45,3 +45,5 @@ boundary, not a power-loss proof. Source hook/receipts, not independent
 syscall tracing. No reopen/resume/repair, recovery or publication authority,
 antirollback or production adoption. Native anchor error matrix follows.
 Production DEFER.
+
+Final qualification: exact 3e29417a4b48df5f55a9cd733c554c9e9acee2bf, 23 applicable workflows PASS, native run 46883554819; independent audit #548 comment 7345998773, 56 hashes, four cases, eight images, 12 child receipts. Squash 02e669bc213b7238307f1c572186f2d8f7fb4db5 exact tree 43930449cb27f1f086c1a7fedc27466c1d8f1ff7. Production DEFER.

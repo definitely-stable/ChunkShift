@@ -201,6 +201,8 @@ class Session:
             begin(Step.CHECK_CURRENT)
             done(Step.CHECK_CURRENT,self._check_current(parent))
             begin(Step.CREATE_TEMP)
+            if self.hook is not None:
+                self.hook("before-create-temp",parent,count)
             with owned(os.open(temp,CREATE_FLAGS,0o600,dir_fd=parent)) as writer:
                 info=os.fstat(writer)
                 require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and

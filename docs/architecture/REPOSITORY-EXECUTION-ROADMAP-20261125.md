@@ -110,3 +110,5 @@ R1-C.3c.2c.1 ACCEPTED (#533; PROCESS_LEASE_ONLY). Next [R1-C.3c.2c.2a native anc
 R1-C.3c.2c.2a ACCEPTED (#546; PREINSTALL_PROCESS_ONLY). Next [R1-C.3c.2c.2b native anchor post-install, pre-parent-flush process cuts](REPOSITORY-R1C-ANCHOR-POSTINSTALL-CUTS-20261202.md); observed rename is not durable commit or recovery authority.
 
 R1-C.3c.2c.2b ACCEPTED (#547; POSTINSTALL_PROCESS_ONLY). Next [R1-C.3c.2c.2c native anchor post-fsync pre-ACK process cuts](REPOSITORY-R1C-ANCHOR-PREACK-CUTS-20261202.md), no recovery or publication authority.
+
+R1-C.3c.2c.2c ACCEPTED (#548; PREACK_PROCESS_ONLY). Next [R1-C.3c.2c.3a native anchor temp fsync journal EIO](REPOSITORY-R1C-ANCHOR-TEMP-EIO-20261202.md), no recovery or publication authority.
