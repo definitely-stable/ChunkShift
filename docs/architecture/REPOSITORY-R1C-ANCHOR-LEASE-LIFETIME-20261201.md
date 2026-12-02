@@ -1,6 +1,6 @@
 # R1-C.3c.2c.1 — inherited writer lease lifetime
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PROCESS_LEASE_ONLY.
+Status: ACCEPTED / PROCESS_LEASE_ONLY (#533).
 Refs #10 #133 #144. #532 accepted 82c06118ac851d4b43ee73890e08c72f5b7739f3; qualified tree a4248fc13d08b16a7efa78c792c10b5513f9ea59
 equals 4d7a816febdfd0073408134c4b15020f9d160ef4. All 19 applicable
 workflows PASS; run 46603078240 original artifacts ARM64 15464657388
@@ -68,3 +68,5 @@ A real harmless live-child negative control checks strict rejection.
 Integrate against the current main after #545 and run fresh exact-head
 GitHub-hosted CI. No prior failed run is acceptance evidence; no recovery,
 durability, antirollback or publication authority. Production DEFER.
+
+Final qualification: exact b98e241a51499c6f98b55cc80a495e16ca2bf612, 20 applicable workflows PASS; run 46857218952, independent original artifact audit in #533 comment 7342789871. Both ABI ZIPs verified, 84 inner hashes, 16 no-child receipts, 6 cases and 12 actual images. Squash 0dd22474350729995ea88bbff013b16311251b03 exact tree. Production DEFER.

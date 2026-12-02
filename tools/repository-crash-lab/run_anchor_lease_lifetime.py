@@ -24,13 +24,20 @@ from anchor_framing import Identity, Record as AnchorRecord, encode as encode_an
 
 
 def main():
+    run_matrix(MODES,lambda mode,point,device,source,data,anchors,evidence:
+               case(mode,point,device,source,data,anchors[0],evidence),
+               evidence_name="repository-anchor-lease-lifetime-evidence",
+               qualification="anchor-lease-lifetime-only")
+
+
+def run_matrix(modes,run_case,*,evidence_name,qualification):
     require(os.environ.get("GITHUB_ACTIONS") == "true" and
             os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and os.getuid() != 0,
             "restricted to unprivileged hosted Linux")
     root = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(ROOT != root and ROOT not in root.parents and
             not run("git", "-C", ROOT, "status", "--porcelain"), "unsafe or dirty checkout")
-    evidence = root / "repository-anchor-lease-lifetime-evidence"
+    evidence = root / evidence_name
     evidence.mkdir()
     ledger_id = bytes.fromhex("ab"*32)
     binding = Binding("01"*32,"02"*32,"03"*32,65850)
@@ -41,7 +48,7 @@ def main():
     (evidence / "manifest.json").write_text(json.dumps(dict(
         commit=run("git","-C",ROOT,"rev-parse","HEAD"), machine=os.uname().machine,
         kernel=os.uname().release, sdk=run("dotnet","--version"), ledger_id=ledger_id.hex(),
-        fixture_sha256=sha(data), repository_id="cd"*32, qualification="anchor-lease-lifetime-only"),indent=2),encoding="utf-8")
+        fixture_sha256=sha(data), repository_id="cd"*32, qualification=qualification),indent=2),encoding="utf-8")
     work = Path(tempfile.mkdtemp(prefix="chunkshift-lease-",dir=root))
     image,point = work/"backing.img",work/"mount"
     point.mkdir()
@@ -87,9 +94,9 @@ def main():
         assert_no_children(evidence,"before-subreaper")
         enable_subreaper()
         assert_no_children(evidence,"after-subreaper")
-        for mode in MODES:
+        for mode in modes:
             assert_no_children(evidence,mode+"-before")
-            rows.append(case(mode,point,device,source,data,anchors[0],evidence))
+            rows.append(run_case(mode,point,device,source,data,anchors,evidence))
             require(source.read_bytes()==data,"fixture changed")
         unmount_attempted = True
         observed_unmount(point,device)
@@ -121,8 +128,8 @@ def main():
                 for p in sorted(evidence.iterdir()):
                     if p.is_file() and p.name != "sha256.txt":
                         out.write(f"{digest(p)}  {p.name}\n")
-    require(len(rows)==3,"incomplete case matrix")
-    print("Anchor lease lifetime: 3/3 PASS; process-only capability")
+    require(len(rows)==len(modes),"incomplete case matrix")
+    print(f"{qualification}: {len(rows)}/{len(modes)} PASS; process-only capability")
 
 
 if __name__ == "__main__":
