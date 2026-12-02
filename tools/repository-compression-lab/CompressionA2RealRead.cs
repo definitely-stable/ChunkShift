@@ -228,7 +228,7 @@ internal static class CompressionA2RealRead
         phases.Add(Delta("sequential_one_group_cache", start, Take(process)));
         Phase envelope = Delta("measured_envelope", begin, Take(process));
         Require(Sha(stream) == expectedImageSha, "Image postflight.");
-        Console.WriteLine(JsonSerializer.Serialize(new
+        var result = new
         {
             phase = "A2_1A_REAL_READ_PILOT_ONLY", suite = suiteName, lane, mode, representation,
             pid = Environment.ProcessId, runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
@@ -236,7 +236,16 @@ internal static class CompressionA2RealRead
             image_sha256 = expectedImageSha, physical_bytes = physical, random_order = random,
             phases, envelope, random = randomReads, sequential = sequentialReads,
             warm_random = warmRandom, warm_sequential = warmSequential
-        }));
+        };
+        if (reuseSingleChunkBuffers)
+        {
+            var report = JsonSerializer.SerializeToNode(result)!.AsObject();
+            report["reuse_requested"] = true;
+            report["payload_scratch_bytes"] = reader?.PayloadScratchBytes ?? 0;
+            Console.WriteLine(report.ToJsonString());
+        }
+        else
+            Console.WriteLine(JsonSerializer.Serialize(result));
         return 0;
     }
 }
