@@ -1,6 +1,6 @@
 # R1-C.3c.2c.3a — native anchor temporary file fsync journal EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / TEMP_JOURNAL_EIO_ONLY.
+Status: ACCEPTED / TEMP_JOURNAL_EIO_ONLY (#549).
 Refs #10 #133 #144. #548 accepted 02e669bc213b7238307f1c572186f2d8f7fb4db5; 23 applicable workflows
 PASS, original independent audit in #548 comment 7345998773.
 
@@ -42,3 +42,9 @@ ordered same-fd trace (including control readback, rename, barrier and close),
 negative missing/reordered event tests, record lease/parent identity and
 planned/active mapping separately, fail closed on unknown children before
 cleanup. Original EIO acceptance criteria unchanged. Fresh native CI required.
+
+## Acceptance (2026-12-02)
+
+Accepted at df501eefb716515bcd807bc8ee8aa5da6bd1b741, exact qualified head 225bcc632803498e52c815572c0ae2602791bec9,
+24 applicable workflows PASS. Independent original evidence audit in #549 comment
+7347302979. Next R1-C.3c.2c.3b parent directory barrier EIO; production DEFER.

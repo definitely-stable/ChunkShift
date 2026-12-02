@@ -1,4 +1,4 @@
-"""Hosted-only native anchor temp fsync under internal-journal fault."""
+"""Hosted-only anchor journal EIO lab; separate temporary and parent barrier matrices."""
 import json
 import stat
 import os
@@ -28,13 +28,15 @@ from intent_framing import encode_history
 from anchor_framing import Identity,Record as AnchorRecord,encode as encode_anchor
 
 
-def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
+def traced(point,device,source,fixture,anchors,evidence,label,fault,arm,*,parent_barrier=False):
     path=point/label
     prefix=evidence/(label+"-trace")
     command=["strace","-ff","-ttt","-yy","-s","4096","-qq",
              "-e","trace=openat,close,write,read,fsync,fdatasync,pwrite64,renameat,renameat2,flock",
              "-o",str(prefix),sys.executable,"-B",str(LAB/"anchor_temp_eio_controller.py"),
              str(point),label,str(source),str(device.stat().st_rdev)]
+    if parent_barrier:
+        command.append("--parent-barrier")
     with (evidence/(label+".stderr")).open("x",encoding="utf-8") as stderr:
         with subprocess.Popen(command,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=stderr,text=True,encoding="utf-8",start_new_session=True,
@@ -48,7 +50,7 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
                 require(not reader.is_alive() and child.poll() is None,"controller not parked")
                 (evidence/(label+"-checkpoint.json")).write_text(line,encoding="utf-8")
                 marker=json.loads(line)
-                marker_check(marker,label,fixture)
+                marker_check(marker,label,fixture,parent_barrier=parent_barrier)
                 pid=marker["pid"]; worker=marker["worker_pid"]
                 status=Path(f"/proc/{pid}/status").read_text()
                 wstatus=Path(f"/proc/{worker}/status").read_text()
@@ -68,11 +70,20 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
                     worker_cloexec=clo)),encoding="utf-8")
                 contend(path,evidence,label+"-initial","blocked")
                 with owned(open_dir(path)) as fd:
-                    before,_=read_at(fd,"anchor.lab",RECORD_BYTES)
+                    before,prior_inode=read_at(fd,"anchor.lab",RECORD_BYTES)
                     ledger,_=read_at(fd,"intent.lab",MAX_BYTES)
+                    pending,pending_inode=read_at(fd,"anchor-1.tmp",RECORD_BYTES,missing=True)
                 require(before==anchors[0] and ledger==fixture[:192] and
-                        sorted(p.name for p in path.iterdir())==["anchor.lab","intent.lab"],
+                        sorted(p.name for p in path.iterdir())==
+                        (["anchor-1.tmp","anchor.lab","intent.lab"] if parent_barrier else ["anchor.lab","intent.lab"]),
                         "prior anchor/ledger differs")
+                require(pending==(anchors[1] if parent_barrier else None),"pre-install temporary bytes differ")
+                if parent_barrier:
+                    require(pending_inode is not None and prior_inode!=pending_inode and
+                            prior_inode[0]==pending_inode[0]==pi[0],"pre-install inode differs")
+                    (evidence/(label+"-before-temp.bin")).write_bytes(pending)
+                    (evidence/(label+"-before-inodes.json")).write_text(json.dumps(dict(
+                        prior=list(prior_inode),temporary=list(pending_inode))),encoding="utf-8")
                 (evidence/(label+"-prior-anchor.bin")).write_bytes(before)
                 (evidence/(label+"-prior-ledger.bin")).write_bytes(ledger)
                 arm()
@@ -81,33 +92,39 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
                 stdout,_=child.communicate(timeout=90)
                 (evidence/(label+"-result.json")).write_text(stdout,encoding="utf-8")
                 require(child.returncode==0,"controller failed: "+(evidence/(label+".stderr")).read_text(encoding="utf-8",errors="replace")[-4000:])
-                row=json.loads(stdout);result_check(row,label,fixture)
+                row=json.loads(stdout);result_check(row,label,fixture,parent_barrier=parent_barrier)
                 syscalls=trace_check(Path(str(prefix)+"."+str(pid)).read_text(),path,
-                                     marker["parent_fd"],marker["lease_fd"],fault)
+                                     marker["parent_fd"],marker["lease_fd"],fault,parent_barrier=parent_barrier)
             finally:
                 if child.poll() is None:
                     os.killpg(child.pid,signal.SIGKILL);child.wait(timeout=30)
                 reader.join(timeout=5)
     assert_no_children(evidence,label+"-after")
     contend(path,evidence,label+"-final","acquired")
+    temp_fault=fault and not parent_barrier
     with owned(open_dir(path)) as fd:
-        current,_=read_at(fd,"anchor.lab",RECORD_BYTES)
+        current,installed_inode=read_at(fd,"anchor.lab",RECORD_BYTES)
         after,_=read_at(fd,"intent.lab",MAX_BYTES)
-        temp=os.stat("anchor-1.tmp",dir_fd=fd,follow_symlinks=False) if fault else None
+        temp=os.stat("anchor-1.tmp",dir_fd=fd,follow_symlinks=False) if temp_fault else None
     names=sorted(p.name for p in path.iterdir())
-    require(current==anchors[0 if fault else 1] and after==fixture[:192] and
-            names==(["anchor-1.tmp","anchor.lab","intent.lab"] if fault else ["anchor.lab","intent.lab"]),
+    require(current==anchors[0 if temp_fault else 1] and after==fixture[:192] and
+            names==(["anchor-1.tmp","anchor.lab","intent.lab"] if temp_fault else ["anchor.lab","intent.lab"]),
             "post-operation namespace differs")
-    if fault:
+    if temp_fault:
         require(stat.S_ISREG(temp.st_mode) and temp.st_nlink==1 and
                 temp.st_dev==path.stat().st_dev and temp.st_size==160,"fault temp metadata differs")
     (evidence/(label+"-after-anchor.bin")).write_bytes(current)
     (evidence/(label+"-after-ledger.bin")).write_bytes(after)
-    return dict(marker=marker,result=row,syscalls=syscalls,names=names,
-                temp_size=temp.st_size if fault else None,authority="NONE",outcome="pass")
+    output=dict(marker=marker,result=row,syscalls=syscalls,names=names,
+                temp_size=temp.st_size if temp_fault else None,authority="NONE",outcome="pass")
+    if parent_barrier:
+        require(installed_inode==pending_inode and installed_inode!=prior_inode,"installed inode differs")
+        output["inodes"]=dict(prior=list(prior_inode),temporary=list(pending_inode),installed=list(installed_inode))
+        (evidence/(label+"-after-inodes.json")).write_text(json.dumps(output["inodes"]),encoding="utf-8")
+    return output
 
 
-def case(root,evidence,source,fixture,anchors):
+def case(root,evidence,source,fixture,anchors,*,parent_barrier=False):
     suite="anchor"
     work = Path(tempfile.mkdtemp(prefix="chunkshift-anchor-temp-eio-", dir=root))
     image, point = work / "backing.img", work / "mount"
@@ -147,7 +164,7 @@ def case(root,evidence,source,fixture,anchors):
         enable_subreaper()
         subreaper_active=True
         assert_no_children(evidence,"after-subreaper")
-        control = traced(point,device,source,fixture,anchors,evidence,"control",False,lambda:None)
+        control = traced(point,device,source,fixture,anchors,evidence,"control",False,lambda:None,parent_barrier=parent_barrier)
         unmount_attempted=True
         observed_unmount(point, device)
         mounted = mount_attempted = False
@@ -177,7 +194,7 @@ def case(root,evidence,source,fixture,anchors):
             (evidence/"fault-active-table.txt").write_text(observed+"\n",encoding="utf-8")
 
         assert_no_children(evidence,"fault-before")
-        failed = traced(point,device,source,fixture,anchors,evidence,"fault",True,arm)
+        failed = traced(point,device,source,fixture,anchors,evidence,"fault",True,arm,parent_barrier=parent_barrier)
         require(active_fault and observed is not None, "fault not activated")
         unmount_attempted=True
         options = observed_unmount(point, device)
@@ -232,12 +249,14 @@ def case(root,evidence,source,fixture,anchors):
     return row
 
 
-def main():
+def main(*,parent_barrier=False):
+    require(type(parent_barrier) is bool,"unknown boundary")
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     root=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(ROOT!=root and ROOT not in root.parents and not run("git","-C",ROOT,"status","--porcelain"),"unsafe checkout")
     require(all(shutil.which(x) for x in ("strace","debugfs","dumpe2fs","mkfs.ext4")),"missing tools")
-    evidence=root/"repository-anchor-temp-eio-evidence"
+    boundary="parent" if parent_barrier else "temp"
+    evidence=root/f"repository-anchor-{boundary}-eio-evidence"
     evidence.mkdir()
     lid=bytes.fromhex("ab"*32);identity=Identity(bytes.fromhex("cd"*32),lid)
     binding=Binding("01"*32,"02"*32,"03"*32,65850)
@@ -247,7 +266,7 @@ def main():
     source=evidence/"fixture.bin";source.write_bytes(fixture)
     (evidence/"manifest.json").write_text(json.dumps(dict(commit=run("git","-C",ROOT,"rev-parse","HEAD"),
         machine=os.uname().machine,kernel=os.uname().release,sdk=run("dotnet","--version"),
-        qualification="anchor-temp-journal-eio-only",fixture_sha256=sha(fixture))),encoding="utf-8")
+        qualification=f"anchor-{boundary}-journal-eio-only",fixture_sha256=sha(fixture))),encoding="utf-8")
     try:
         build_log=evidence/"build.log"
         try:
@@ -256,9 +275,9 @@ def main():
         except subprocess.CalledProcessError:
             print(build_log.read_text(encoding="utf-8",errors="replace"),file=sys.stderr,flush=True)
             raise
-        result=case(root,evidence,source,fixture,anchors)
+        result=case(root,evidence,source,fixture,anchors,parent_barrier=parent_barrier)
         (evidence/"result.json").write_text(json.dumps(result),encoding="utf-8")
-        print("Anchor temp journal EIO: control/fault PASS; no durability authority")
+        print(f"Anchor {boundary} journal EIO: control/fault PASS; no durability authority")
     finally:
         with (evidence/"sha256.txt").open("x",encoding="utf-8") as out:
             for p in sorted(evidence.iterdir()):
