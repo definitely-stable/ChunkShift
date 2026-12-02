@@ -15,8 +15,14 @@ internal static class RawPackReader
 {
     private const int Window = 64 * 1024;
 
-    internal static async Task<VerifiedRawPack> VerifyAsync(Stream source, RawPackReadLimits limits,
-        RawPackDescriptor? expected = null, CancellationToken cancellationToken = default, bool acceleratedCrc = false)
+    // Preserve the established portable entry point and positional callers.
+    internal static Task<VerifiedRawPack> VerifyAsync(Stream source, RawPackReadLimits limits,
+        RawPackDescriptor? expected = null, CancellationToken cancellationToken = default) =>
+        VerifyWithCrcAsync(source, limits, false, expected, cancellationToken);
+
+    // Explicit research opt-in; cancellation remains the last parameter.
+    internal static async Task<VerifiedRawPack> VerifyWithCrcAsync(Stream source, RawPackReadLimits limits,
+        bool acceleratedCrc, RawPackDescriptor? expected = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(limits);

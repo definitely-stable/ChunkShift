@@ -170,7 +170,7 @@ internal static class CompressionA2RealRead
         long physical = stream.Length;
         profile?.Record(ReaderOperationProfile.Stage.ImageSha, profileStart, physical);
         profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
-        var raw = representation == "raw" ? await RawPackReader.VerifyAsync(stream, Limits, acceleratedCrc: acceleratedCrc).ConfigureAwait(false) : null;
+        var raw = representation == "raw" ? await RawPackReader.VerifyWithCrcAsync(stream, Limits, acceleratedCrc).ConfigureAwait(false) : null;
         if (raw is not null)
             profile?.Record(ReaderOperationProfile.Stage.RawVerify, profileStart);
         profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();

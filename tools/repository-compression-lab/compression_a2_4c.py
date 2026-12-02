@@ -95,7 +95,8 @@ def selftest(output,evidence,host):
         require(row["phase"]=="A2_4C_CRC_EQUIVALENCE" and row["backend"]==expected_backend and
                 all(row[k]==v for k,v in reference.items()),"CRC vector/backend identity "+kind)
         labels={s+":"+t for s in SUITES for t in ("raw-read","raw-verify","raw-trailer","compressed-read","compressed-verify")}
-        require(len(row["labels"])==10 and set(row["labels"])==labels and len(row["images"])==2 and
+        require(type(row["cancellation_cases"]) is int and row["cancellation_cases"]==4 and
+                len(row["labels"])==10 and set(row["labels"])==labels and len(row["images"])==2 and
                 {v["suite"] for v in row["images"]}==set(SUITES),"selftest coverage")
         expected_data=[bytes(262144),fixture(65537),bytes([17])*16385]
         for im in row["images"]:

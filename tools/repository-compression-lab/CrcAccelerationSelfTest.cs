@@ -60,6 +60,19 @@ internal static class CrcAccelerationSelfTest
         throw new InvalidDataException("Expected CRC rejection: "+label);
     }
 
+    private static async Task CheckCancellation(Func<Task> action, CancellationToken token)
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == token)
+        {
+            return;
+        }
+        throw new InvalidDataException("Expected cancellation from verifier.");
+    }
+
     internal static async Task<int> RunAsync(string output)
     {
         Directory.CreateDirectory(output);
@@ -94,6 +107,7 @@ internal static class CrcAccelerationSelfTest
             cases++;
         }
         var labels=new List<string>();
+        int cancellationCases=0;
         var images=new List<object>();
         foreach (var (name,suite) in new[]{("sha256",HashSuiteIds.Sha256V1),("blake3",HashSuiteIds.Blake3256V1)})
         {
@@ -112,8 +126,15 @@ internal static class CrcAccelerationSelfTest
             var limits=new RawPackReadLimits(40L*1048576,8192,8192*68,262144);
             using(var stream=new MemoryStream((byte[])rawBytes.Clone(),writable:true))
             {
+                var canceled=new CancellationToken(canceled:true);
+                stream.Position=7;
+                await CheckCancellation(async()=>{_ = await RawPackReader.VerifyAsync(stream,limits,descriptor,canceled).ConfigureAwait(false);},canceled).ConfigureAwait(false);
+                Require(stream.Position==7,"Portable canceled verifier read source.");
+                await CheckCancellation(async()=>{_ = await RawPackReader.VerifyWithCrcAsync(stream,limits,true,descriptor,canceled).ConfigureAwait(false);},canceled).ConfigureAwait(false);
+                Require(stream.Position==7,"Accelerated canceled verifier read source.");
+                cancellationCases+=2;
                 var a=await RawPackReader.VerifyAsync(stream,limits,descriptor).ConfigureAwait(false);
-                var b=await RawPackReader.VerifyAsync(stream,limits,descriptor,acceleratedCrc:true).ConfigureAwait(false);
+                var b=await RawPackReader.VerifyWithCrcAsync(stream,limits,true,descriptor).ConfigureAwait(false);
                 for(int i=0;i<data.Length;i++)
                 {
                     var x=await a.ReadFrameAsync(stream,ObjectKey(keys[i],suite),data[i].Length).ConfigureAwait(false);
@@ -122,10 +143,10 @@ internal static class CrcAccelerationSelfTest
                 }
                 stream.Position=64;stream.WriteByte((byte)(rawBytes[64]^1));
                 await Reject(async()=>{_ = await b.ReadFrameAsync(stream,ObjectKey(keys[0],suite),data[0].Length).ConfigureAwait(false);},labels,name+":raw-read").ConfigureAwait(false);
-                await Reject(async()=>{_ = await RawPackReader.VerifyAsync(stream,limits,acceleratedCrc:true).ConfigureAwait(false);},labels,name+":raw-verify").ConfigureAwait(false);
+                await Reject(async()=>{_ = await RawPackReader.VerifyWithCrcAsync(stream,limits,true).ConfigureAwait(false);},labels,name+":raw-verify").ConfigureAwait(false);
                 stream.Position=64;stream.WriteByte(rawBytes[64]);
                 stream.Position=rawBytes.Length-8;stream.WriteByte((byte)(rawBytes[^8]^1));
-                await Reject(async()=>{_ = await RawPackReader.VerifyAsync(stream,limits,acceleratedCrc:true).ConfigureAwait(false);},labels,name+":raw-trailer").ConfigureAwait(false);
+                await Reject(async()=>{_ = await RawPackReader.VerifyWithCrcAsync(stream,limits,true).ConfigureAwait(false);},labels,name+":raw-trailer").ConfigureAwait(false);
             }
             IndexedLabPackWriter.Write(compPath,suite,262144,true,data);
             byte[] compBytes=File.ReadAllBytes(compPath);
@@ -151,7 +172,7 @@ internal static class CrcAccelerationSelfTest
         File.WriteAllText(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new
         {
             phase="A2_4C_CRC_EQUIVALENCE",backend=RawPackCrc32C.AcceleratedBackend,cases,split_cases=splitCases,
-            vectors_sha256=Convert.ToHexStringLower(vectors.GetHashAndReset()),labels,images
+            vectors_sha256=Convert.ToHexStringLower(vectors.GetHashAndReset()),labels,images,cancellation_cases=cancellationCases
         }));
         return 0;
     }
