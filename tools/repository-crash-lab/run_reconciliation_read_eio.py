@@ -3,6 +3,7 @@ import ctypes
 import fcntl
 import json
 import mmap
+import re
 import os
 from pathlib import Path
 import shutil
@@ -48,6 +49,10 @@ def cold(path, size):
 
 def observe(parent,evidence,label,target,fault,images):
     dev,ino=inode(parent.stat())
+    mount_info=run("findmnt","--noheadings","--output","FSTYPE,OPTIONS","--target",parent)
+    (evidence/(label+"-mount.txt")).write_text(mount_info+"\n",encoding="utf-8")
+    fs,opts=mount_info.split(None,1)
+    require(fs=="ext4" and {"ro","noatime"}<=set(opts.split(",")),"unsafe observation mount")
     cache={n:cold(parent/n,len(data)) for n,data in images.items()}
     (evidence/(label+"-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
     prefix=evidence/(label+"-trace")
@@ -71,7 +76,15 @@ def observe(parent,evidence,label,target,fault,images):
     traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
     syscalls=witness(traces,parent,target,fault)
     fdinfo=(evidence/(label+"-fdinfo.txt")).read_text()
-    require("FLOCK" in fdinfo and "WRITE" in fdinfo,"lease witness missing")
+    lock=re.search(r"FLOCK\s+ADVISORY\s+WRITE\s+(\d+)\s+([0-9a-f]+):([0-9a-f]+):(\d+)\s+0 EOF",fdinfo)
+    flags=re.search(r"^flags:\s+([0-7]+)$",fdinfo,re.M)
+    number=re.search(r"^ino:\s+(\d+)$",fdinfo,re.M)
+    require(lock is not None and flags is not None and number is not None and
+            int(lock[1])==syscalls["pid"] and
+            (int(lock[2],16),int(lock[3],16),int(lock[4]))==(os.major(dev),os.minor(dev),ino) and
+            int(number[1])==ino and bool(int(flags[1],8)&os.O_CLOEXEC),"lease witness differs")
+    held=json.loads((evidence/(label+"-held-contender.json")).read_text())
+    require(held==dict(returncode=23,stdout="blocked\n",stderr=""),"blocked contender differs")
     row=None
     emitted={p.name for p in evidence.glob(label+"-*.bin")}
     if fault:

@@ -53,6 +53,14 @@ class ReadEioOracleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.check(lines[:i+1]+[lines[i]]+lines[i+1:],target,True)
 
+    def test_failed_open_and_extra_flock_rejected(self):
+        for target in ROLES:
+            lines=self.trace(target,True)
+            extra='openat(3</private>, "'+target+'", O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC) = -1 ENOENT (No such file or directory)'
+            for line in (extra,"flock(3</private>, LOCK_UN) = 0"):
+                with self.assertRaises(ValueError):
+                    self.check(lines[:1]+[line]+lines[1:],target,True)
+
     def test_exact_refusal(self):
         err="Traceback (most recent call last):\nOSError: [Errno 5] Input/output error\n"
         check_result(1,"",err,True)

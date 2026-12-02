@@ -10,12 +10,16 @@ SIZES = (160, 192)
 def witness(traces, parent, target, fault):
     require(target in ROLES and type(fault) is bool, "unknown boundary")
     paths = [str(parent)+"/"+n for n in ROLES]
+    def relevant_line(s):
+        return (any("<"+p+">" in s for p in paths) or
+                ("<"+str(parent)+">" in s and
+                 any('"'+n+'"' in s for n in ROLES)))
     lines = []
     owners = []
     for pid, trace in traces.items():
         relevant = [re.sub(r"^\d+\.\d+\s+", "", s.strip())
                     for s in trace.splitlines()
-                    if any("<"+p+">" in s for p in paths)]
+                    if relevant_line(s)]
         if relevant:
             owners.append(pid)
             lines.extend(relevant)
@@ -24,7 +28,8 @@ def witness(traces, parent, target, fault):
     parent_tag = re.escape(str(parent))
     lease = re.findall(r"^\d+\.\d+\s+flock\((\d+)<"+parent_tag+
                        r">, LOCK_EX\|LOCK_NB\)\s+= 0$", traces[owner], re.M)
-    require(len(lease)==1, "missing exclusive observer flock")
+    require(len(lease)==1 and len(re.findall(r"^\d+\.\d+\s+flock\([^\n]*<"+parent_tag+r">", traces[owner], re.M))==1,
+            "missing or repeated exclusive observer flock")
     lease_tag = lease[0]+"<"+str(parent)+">"
     lock_line = re.search(r"^\d+\.\d+\s+flock\("+re.escape(lease_tag)+
                           r", LOCK_EX\|LOCK_NB\)\s+= 0$", traces[owner], re.M)
@@ -33,7 +38,7 @@ def witness(traces, parent, target, fault):
     require(len(close_line)==1 and lock_line.start()<close_line[0].start(),
             "observer lease close differs")
     for raw in traces[owner].splitlines():
-        if any("<"+p+">" in raw for p in paths):
+        if relevant_line(raw):
             # exact target operations must occur between lock and checked close.
             stamp = raw.split()[0]
             require(lock_line.group().split()[0] <= stamp <= close_line[0].group().split()[0],
