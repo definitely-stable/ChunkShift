@@ -1,4 +1,10 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
+from lease_lifetime_cases import assert_no_children
 from lease_lifetime_oracle import MODES,verify
 
 
@@ -34,3 +40,25 @@ class LeaseLifetimeOracleTests(unittest.TestCase):
             for field,value in (("survivor",None),("survivor_fd",[8,43]),("survivor_exclusive_flock",False)):
                 with self.assertRaises(ValueError):
                     verify(dict(self.row(mode),**{field:value}))
+
+    def test_isolated_supervisor_rejects_live_child(self):
+        with tempfile.TemporaryDirectory() as directory:
+            evidence=Path(directory)
+            assert_no_children(evidence,"empty")
+            self.assertEqual(json.loads((evidence/"empty-children.json").read_text()),
+                             dict(no_children=True,children=[]))
+            # A harmless real child blocks on stdin until our cleanup. The
+            # supervisor must refuse acceptance, not signal or ignore it.
+            with subprocess.Popen([sys.executable,"-c","import sys; sys.stdin.read()"],
+                                  stdin=subprocess.PIPE) as child:
+                try:
+                    with self.assertRaisesRegex(ValueError,"unexpected adopted child"):
+                        assert_no_children(evidence,"live")
+                    report=json.loads((evidence/"live-children.json").read_text())
+                    self.assertFalse(report["no_children"])
+                    self.assertEqual(report["waitpid"],0)
+                    self.assertIn(child.pid,[item["pid"] for item in report["children"]])
+                    self.assertIsNone(child.poll())
+                finally:
+                    child.communicate(timeout=10)
+            assert_no_children(evidence,"reaped")

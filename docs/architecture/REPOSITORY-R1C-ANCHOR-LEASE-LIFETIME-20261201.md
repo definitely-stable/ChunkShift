@@ -50,3 +50,21 @@ regression matrix. Native anchor error/crash cuts follow acceptance.
 Limit: process kill tests at one active append cut plus idle, not arbitrary
 kernel write/power-loss or child-descendant fencing. No actual Pack,
 no repair/adopt/delete/publication, no production C# backend. Production DEFER.
+
+## Supervisor isolation correction (2026-12-02)
+
+Original head 17db6953bfc35247e7dd2a137693d9cabfe074b2, run
+46611070600, failed on both hosted ABIs at final child cleanup:
+`unexpected live adopted child`. The original subreaper was enabled
+before dotnet build and filesystem setup; orphaned build/setup helpers
+are a plausible explanation, not a proven identity from the old logs.
+Disable persistent build servers and activate the subreaper only after
+all preparation. Require ECHILD at entry, after activation, before
+each case and after known controller/worker cleanup. Record sealed child
+boundary receipts; on any unexpected child record waitpid and available
+/proc identity/group/state and fail, including unexpected exited children.
+Do not signal unknown children or relax lease/contender/marker/image checks.
+A real harmless live-child negative control checks strict rejection.
+Integrate against the current main after #545 and run fresh exact-head
+GitHub-hosted CI. No prior failed run is acceptance evidence; no recovery,
+durability, antirollback or publication authority. Production DEFER.

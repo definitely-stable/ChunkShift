@@ -27,6 +27,38 @@ def enable_subreaper():
         raise OSError(error,os.strerror(error))
 
 
+def assert_no_children(evidence,label):
+    """Fail closed on ANY unaccounted child, including an exited orphan."""
+    try:
+        pid,status=os.waitpid(-1,os.WNOHANG)
+    except ChildProcessError:
+        (evidence/(label+"-children.json")).write_text(
+            json.dumps(dict(no_children=True,children=[])),encoding="utf-8")
+        return
+    # waitpid==0 means a live child; >0 means an unexpected child was reaped.
+    # Snapshot all supervisor threads' child lists without signalling anyone.
+    children=set()
+    for task in Path("/proc/self/task").iterdir():
+        try:
+            children.update(int(value) for value in (task/"children").read_text(
+                encoding="utf-8").split())
+        except FileNotFoundError:
+            continue
+    observations=[]
+    for child_pid in sorted(children):
+        try:
+            status_text=Path(f"/proc/{child_pid}/status").read_text(encoding="utf-8")
+            fields={line.split(":",1)[0]:line.split(":",1)[1].strip()
+                    for line in status_text.splitlines()
+                    if line.startswith(("Name:","State:","PPid:","Tgid:"))}
+            observations.append(dict(pid=child_pid,pgid=os.getpgid(child_pid),**fields))
+        except (FileNotFoundError,ProcessLookupError):
+            observations.append(dict(pid=child_pid,observation="exited during snapshot"))
+    report=dict(no_children=False,waitpid=pid,wait_status=status,children=observations)
+    (evidence/(label+"-children.json")).write_text(json.dumps(report),encoding="utf-8")
+    raise ValueError(f"unexpected adopted child at {label}: {report}")
+
+
 def dead(fd,timeout=30):
     p=select.poll()
     p.register(fd,select.POLLIN)
@@ -171,11 +203,5 @@ def case(mode,point,device,source,data,genesis,evidence):
                 os.close(controller_fd)
             if reader is not None:
                 reader.join(timeout=5)
-            # Adopted children of this isolated supervisor only. No silent
-            # cleanup success while an unexpected child is still alive.
-            while True:
-                try:
-                    pid,_=os.waitpid(-1,os.WNOHANG)
-                except ChildProcessError:
-                    break
-                require(pid>0,"unexpected live adopted child")
+            # No silent cleanup success for live OR exited unknown children.
+            assert_no_children(evidence,mode+"-after")

@@ -14,7 +14,7 @@ from directory_eio_oracle import BLOCK, SIZE, SECTORS
 from run_directory_eio import mount_rw, qualify_mount, observed_unmount
 from integrated_crash_oracle import require, sha
 from run import ROOT, LAB, DLL, digest, invoke
-from lease_lifetime_cases import enable_subreaper, case
+from lease_lifetime_cases import enable_subreaper, assert_no_children, case
 from lease_lifetime_oracle import MODES
 
 sys.path.insert(0, str(ROOT / "tools/repository-preflight"))
@@ -30,7 +30,6 @@ def main():
     root = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(ROOT != root and ROOT not in root.parents and
             not run("git", "-C", ROOT, "status", "--porcelain"), "unsafe or dirty checkout")
-    enable_subreaper()
     evidence = root / "repository-anchor-lease-lifetime-evidence"
     evidence.mkdir()
     ledger_id = bytes.fromhex("ab"*32)
@@ -56,7 +55,7 @@ def main():
         build_log=evidence/"build.log"
         try:
             with build_log.open("x",encoding="utf-8") as log:
-                subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release"],
+                subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release","--disable-build-servers"],
                                cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
         except subprocess.CalledProcessError:
             print(build_log.read_text(encoding="utf-8",errors="replace"),file=sys.stderr,flush=True)
@@ -83,7 +82,13 @@ def main():
         anchor_identity=Identity(bytes.fromhex("cd"*32),ledger_id)
         anchors=[encode_anchor(AnchorRecord(anchor_identity,encode_history(ledger_id,records[:n])[1]))
                  for n in range(3)]
+        # The isolated subreaper must not adopt compiler/MSBuild servers or
+        # preparation helpers. Activate only after all build/mount setup.
+        assert_no_children(evidence,"before-subreaper")
+        enable_subreaper()
+        assert_no_children(evidence,"after-subreaper")
         for mode in MODES:
+            assert_no_children(evidence,mode+"-before")
             rows.append(case(mode,point,device,source,data,anchors[0],evidence))
             require(source.read_bytes()==data,"fixture changed")
         unmount_attempted = True

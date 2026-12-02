@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-11-26",
+  "updated": "2026-12-01",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -523,8 +523,10 @@
         144
       ],
       "area": "repository-compression",
-      "status": "PLANNED",
-      "question": "bounded seekable compression groups"
+      "status": "EVIDENCE_READY",
+      "question": "bounded seekable compression groups",
+      "protocol": "docs/benchmarks/REPO-COMP-001-A0-PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-COMP-001-A0-EVIDENCE-20261201-001.md"
     },
     {
       "id": "REPO-COMP-002",
