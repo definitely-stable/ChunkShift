@@ -32,64 +32,120 @@ def result_check(r,mode,fixture):
 
 
 def trace_check(trace,path,parent_fd,lease_fd,fault):
-    parent=str(path); temp=parent+"/anchor-1.tmp"; current=parent+"/anchor.lab"
-    calls=[]
+    """Match the complete target operation, after its exclusive temp create.
+
+    The earlier genesis is not the fault target. Track opened descriptors,
+    ordered reads, successful closes and all relevant target syscalls.
+    """
+    parent=str(path)
+    temp=parent+"/anchor-1.tmp"
+    current=parent+"/anchor.lab"
+    ledger=parent+"/intent.lab"
+    targets={temp,current,ledger,parent}
+    parent_tag=f"{parent_fd}<{parent}>"
+    lease_tag=f"{lease_fd}<{parent}>"
+    events=[]
+    phase="seek"
+    writer=None
+    reader=None
     for raw in trace.splitlines():
         m=re.fullmatch(r"(?:\d+\.\d+ )?([a-zA-Z0-9_]+)\((.*)\)\s+= (.*)",raw.strip())
-        if m:
-            calls.append(m.groups())
-        elif f"<{temp}>" in raw:
-            raise ValueError("unparsed target syscall")
-    events=[]; writer=None; writer_closed=False; installed=False; parent_sync=0
-    operation_close=False; lease_close=False
-    for call,args,result in calls:
-        if call=="openat":
-            m=re.fullmatch(r'([^,]+), "anchor-1\.tmp", ([A-Z0-9_|]+)(?:, 0[0-7]+)?',args)
-            if m:
-                require(m[1]==f"{parent_fd}<{parent}>","wrong temp parent")
-                flags=set(m[2].split("|"))
-                fd=re.fullmatch(r"(\d+)<"+re.escape(temp)+r">",result)
-                if writer is None:
-                    require(fd is not None and {"O_CREAT","O_EXCL","O_WRONLY","O_NOFOLLOW","O_CLOEXEC"}<=flags,
-                            "wrong exclusive create")
-                    writer=int(fd[1]);events.append("create")
-                else:
-                    require(not fault and writer_closed and not flags&{"O_CREAT","O_WRONLY","O_RDWR","O_TRUNC"},
-                            "unexpected temp reopen")
-            elif f"<{temp}>" in result:
-                raise ValueError("unexpected temp open")
-        if writer is None:
+        if not m:
+            require(not (phase!="seek" and any(f"<{p}>" in raw for p in targets)),
+                    "unparsed target syscall")
             continue
+        call,args,result=m.groups()
         first=args.split(",",1)[0]
-        if first==f"{writer}<{temp}>" and not writer_closed:
-            if call=="write":
-                require(re.fullmatch(r'.*, 160',args) is not None and result=="160","wrong write")
-                events.append("write")
-            elif call=="fsync":
-                require(result==("-1 EIO (Input/output error)" if fault else "0"),"wrong fsync result")
-                events.append("fsync")
-            elif call=="close":
-                require(result=="0","writer close failed");events.append("close");writer_closed=True
-            elif call in ("fdatasync","pwrite64"):
-                raise ValueError("unexpected target I/O")
-        elif call in ("write","fsync","fdatasync","pwrite64") and (f"<{temp}>" in args or f"<{current}>" in args):
-            raise ValueError("unexpected target I/O after writer lifecycle")
-        if call in ("renameat","renameat2","rename") and f"<{parent}>" in args:
-            require(not fault and writer_closed and not installed and call=="renameat" and
-                    args==f'{parent_fd}<{parent}>, "anchor-1.tmp", {parent_fd}<{parent}>, "anchor.lab"' and result=="0",
-                    "unexpected install")
-            installed=True
-        if call in ("fsync","fdatasync") and first==f"{parent_fd}<{parent}>":
-            require(not fault and installed and call=="fsync" and result=="0","unexpected parent barrier")
-            parent_sync+=1
-        if call=="close" and first==f"{parent_fd}<{parent}>":
-            require(writer_closed and not operation_close and result=="0","operation close differs")
-            operation_close=True
-        if call=="close" and first==f"{lease_fd}<{parent}>":
-            require(operation_close and not lease_close and result=="0","lease close differs")
-            lease_close=True
-    require(events==["create","write","fsync","close"] and
-            operation_close and lease_close and installed==(not fault) and
-            parent_sync==(0 if fault else 1),"writer or parent lifecycle differs")
+        if phase=="seek":
+            if call!="openat" or '"anchor-1.tmp"' not in args:
+                continue
+            opened=re.fullmatch(r'([^,]+), "anchor-1\.tmp", ([A-Z0-9_|]+), 0600',args)
+            fd=re.fullmatch(r"(\d+)<"+re.escape(temp)+r">",result)
+            require(opened is not None and opened[1]==parent_tag and fd is not None,
+                    "wrong exclusive temp create")
+            flags=set(opened[2].split("|"))
+            require({"O_CREAT","O_EXCL","O_WRONLY","O_NOFOLLOW","O_CLOEXEC"}<=flags and
+                    not flags&{"O_RDWR","O_TRUNC"} and int(fd[1]) not in (parent_fd,lease_fd),
+                    "wrong exclusive create flags or descriptor")
+            writer=f"{fd[1]}<{temp}>"
+            phase="write"
+            events.append("create")
+            continue
+
+        relevant=any(f"<{p}>" in args or f"<{p}>" in result for p in targets)
+        if not relevant:
+            continue
+        if phase=="write":
+            require(call=="write" and first==writer and args.endswith(", 160") and result=="160",
+                    "wrong writer write")
+            events.append("write")
+            phase="sync"
+        elif phase=="sync":
+            require(call=="fsync" and args==writer and
+                    result==("-1 EIO (Input/output error)" if fault else "0"),"wrong fsync result")
+            events.append("fsync")
+            phase="writer-close"
+        elif phase=="writer-close":
+            require(call=="close" and args==writer and result=="0","writer close failed")
+            events.append("close")
+            phase="parent-close" if fault else "temp-open"
+        elif phase in ("temp-open","recheck-open","current-open","ledger-open","temp-missing"):
+            name={"temp-open":"anchor-1.tmp","recheck-open":"anchor.lab",
+                  "current-open":"anchor.lab","ledger-open":"intent.lab","temp-missing":"anchor-1.tmp"}[phase]
+            opened=re.fullmatch(r'([^,]+), "([^"]+)", ([A-Z0-9_|]+)',args)
+            require(call=="openat" and opened is not None and opened[1]==parent_tag and
+                    opened[2]==name,"wrong readback open")
+            flags=set(opened[3].split("|"))
+            require({"O_RDONLY","O_NOFOLLOW","O_CLOEXEC"}<=flags and
+                    not flags&{"O_CREAT","O_WRONLY","O_RDWR","O_TRUNC"},"unsafe readback flags")
+            if phase=="temp-missing":
+                require(result=="-1 ENOENT (No such file or directory)","temporary name survived")
+                events.append("temp-missing")
+                phase="ledger-open"
+            else:
+                fd=re.fullmatch(r"(\d+)<"+re.escape(parent+"/"+name)+r">",result)
+                require(fd is not None and int(fd[1]) not in (parent_fd,lease_fd),"wrong reader descriptor")
+                reader=f"{fd[1]}<{parent}/{name}>"
+                phase=phase.replace("-open","-read")
+        elif phase.endswith("-read"):
+            want="192" if phase=="ledger-read" else "160"
+            require(call=="read" and first==reader and result==want,"wrong readback bytes")
+            phase=phase.replace("-read","-eof")
+        elif phase.endswith("-eof"):
+            require(call=="read" and first==reader and result=="0","wrong readback EOF")
+            phase=phase.replace("-eof","-close")
+        elif phase in ("temp-close","recheck-close","current-close","ledger-close"):
+            require(call=="close" and args==reader and result=="0","reader close failed")
+            events.append(phase)
+            reader=None
+            phase={"temp-close":"recheck-open","recheck-close":"install",
+                   "current-close":"temp-missing","ledger-close":"parent-close"}[phase]
+        elif phase=="install":
+            require(call=="renameat" and
+                    args==f'{parent_tag}, "anchor-1.tmp", {parent_tag}, "anchor.lab"' and
+                    result=="0","wrong native install")
+            events.append("install")
+            phase="parent-sync"
+        elif phase=="parent-sync":
+            require(call=="fsync" and args==parent_tag and result=="0","wrong parent barrier")
+            events.append("parent-sync")
+            phase="current-open"
+        elif phase=="parent-close":
+            require(call=="close" and args==parent_tag and result=="0","operation close differs")
+            events.append("parent-close")
+            phase="lease-close"
+        elif phase=="lease-close":
+            require(call=="close" and args==lease_tag and result=="0","lease close differs")
+            events.append("lease-close")
+            phase="done"
+        else:
+            raise ValueError("unexpected target syscall after lease close")
+    expected=["create","write","fsync","close"]
+    if not fault:
+        expected+=["temp-close","recheck-close","install","parent-sync","current-close",
+                   "temp-missing","ledger-close"]
+    expected+=["parent-close","lease-close"]
+    require(phase=="done" and events==expected,"incomplete ordered native lifecycle")
     return dict(write=160,fsync_errno=5 if fault else 0,writer_closed=True,
-                operation_parent_closed=True,lease_closed=True,installed=installed,parent_sync=parent_sync)
+                operation_parent_closed=True,lease_closed=True,installed=not fault,
+                parent_sync=0 if fault else 1,events=events)

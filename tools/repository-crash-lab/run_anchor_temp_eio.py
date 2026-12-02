@@ -7,6 +7,7 @@ import queue
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -16,9 +17,9 @@ from directory_eio_oracle import BLOCK, SIZE, SECTORS, journal_extents, journal_
 from run_directory_eio import mount_rw, qualify_mount, observed_unmount
 from run_ext4_read_eio import switch
 from run_integrated_fsync_eio import switch_live
-from integrated_crash_oracle import NAME, PACK_BYTES, fixture_witness, check_inspection, require, sha
+from integrated_crash_oracle import require, sha
 from anchor_temp_eio_oracle import marker_check,result_check,trace_check
-from run import ROOT, LAB, DLL, invoke, digest
+from run import ROOT, LAB, digest
 from private_anchor_io import inode,owned,open_dir,read_at,RECORD_BYTES,MAX_BYTES
 from lease_lifetime_cases import enable_subreaper,assert_no_children,fd_observation,contend
 sys.path.insert(0,str(ROOT/"tools/repository-preflight"))
@@ -31,7 +32,7 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
     path=point/label
     prefix=evidence/(label+"-trace")
     command=["strace","-ff","-ttt","-yy","-s","4096","-qq",
-             "-e","trace=openat,close,write,fsync,fdatasync,pwrite64,renameat,renameat2,rename",
+             "-e","trace=openat,close,write,read,fsync,fdatasync,pwrite64,renameat,renameat2,flock",
              "-o",str(prefix),sys.executable,"-B",str(LAB/"anchor_temp_eio_controller.py"),
              str(point),label,str(source),str(device.stat().st_rdev)]
     with (evidence/(label+".stderr")).open("x",encoding="utf-8") as stderr:
@@ -57,7 +58,14 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
                         "wrong owned tracee/worker")
                 ci,_=fd_observation(pid,marker["lease_fd"],path,evidence,label+"-controller")
                 wi,clo=fd_observation(worker,marker["lease_fd"],path,evidence,label+"-worker")
-                require(ci==wi==list(inode(path.stat())) and clo,"lease differs")
+                parent_ref=Path(f"/proc/{pid}/fd/{marker['parent_fd']}")
+                pi=list(inode(parent_ref.stat()))
+                require(ci==wi==pi==list(inode(path.stat())) and clo and
+                        os.readlink(parent_ref)==str(path),"lease or operation parent differs")
+                (evidence/(label+"-identity.json")).write_text(json.dumps(dict(
+                    controller_pid=pid,worker_pid=worker,tracer_pid=child.pid,
+                    controller_inode=ci,worker_inode=wi,parent_inode=pi,
+                    worker_cloexec=clo)),encoding="utf-8")
                 contend(path,evidence,label+"-initial","blocked")
                 with owned(open_dir(path)) as fd:
                     before,_=read_at(fd,"anchor.lab",RECORD_BYTES)
@@ -72,7 +80,7 @@ def traced(point,device,source,fixture,anchors,evidence,label,fault,arm):
                 child.stdin.write("continue\n");child.stdin.flush()
                 stdout,_=child.communicate(timeout=90)
                 (evidence/(label+"-result.json")).write_text(stdout,encoding="utf-8")
-                require(child.returncode==0,"controller failed")
+                require(child.returncode==0,"controller failed: "+(evidence/(label+".stderr")).read_text(encoding="utf-8",errors="replace")[-4000:])
                 row=json.loads(stdout);result_check(row,label,fixture)
                 syscalls=trace_check(Path(str(prefix)+"."+str(pid)).read_text(),path,
                                      marker["parent_fd"],marker["lease_fd"],fault)
@@ -112,6 +120,7 @@ def case(root,evidence,source,fixture,anchors):
     transition = active_fault = False
     observed = None
     unmount_attempted=False
+    subreaper_active=False
     try:
         with image.open("xb") as stream:
             stream.truncate(SIZE)
@@ -136,6 +145,7 @@ def case(root,evidence,source,fixture,anchors):
         run("sudo", "chown", f"{os.getuid()}:{os.getgid()}", "--", point)
         assert_no_children(evidence,"before-subreaper")
         enable_subreaper()
+        subreaper_active=True
         assert_no_children(evidence,"after-subreaper")
         control = traced(point,device,source,fixture,anchors,evidence,"control",False,lambda:None)
         unmount_attempted=True
@@ -159,10 +169,12 @@ def case(root,evidence,source,fixture,anchors):
 
         def arm():
             nonlocal transition, active_fault, observed
+            (evidence/"fault-planned-table.txt").write_text(fault+"\n",encoding="utf-8")
             transition = True
             observed = switch_live(point, device, name, token, linear, fault)
             transition = False
             active_fault = True
+            (evidence/"fault-active-table.txt").write_text(observed+"\n",encoding="utf-8")
 
         assert_no_children(evidence,"fault-before")
         failed = traced(point,device,source,fixture,anchors,evidence,"fault",True,arm)
@@ -185,17 +197,27 @@ def case(root,evidence,source,fixture,anchors):
                    linear=linear, fault_table=observed, restored_table=restored,
                    final_mount_options=options, authority="NONE", outcome="pass")
     finally:
+        # Even on a trace/marker exception, do not unmount or restore while
+        # an unknown controller/worker child may still hold the lease.
+        if subreaper_active:
+            assert_no_children(evidence,"cleanup-before")
         require(not transition, "ambiguous mapper transition; fixture retained")
         require(not mount_attempted or mounted, "ambiguous mount; fixture retained")
         if mounted:
             require(not unmount_attempted,"ambiguous unmount; retain fixture")
             require(owned_mapper(name, token) == device, "cleanup mapper changed")
+            unmount_attempted=True
             observed_unmount(point, device)
+            mounted=mount_attempted=False
+            unmount_attempted=False
         require(not os.path.ismount(point), "mount still active")
         require(not loop_attempted or loop is not None, "ambiguous loop; fixture retained")
         require(not mapper_attempted or created, "ambiguous mapper; fixture retained")
         if active_fault:
             switch(point, name, token, fault, linear)
+            active_fault=False
+        require(not loop_attempted or loop is not None,"ambiguous loop; retain fixture")
+        require(not mapper_attempted or created,"ambiguous mapper; retain fixture")
         if created:
             owned_mapper(name, token)
             run("sudo", "dmsetup", "remove", name)
@@ -227,8 +249,13 @@ def main():
         machine=os.uname().machine,kernel=os.uname().release,sdk=run("dotnet","--version"),
         qualification="anchor-temp-journal-eio-only",fixture_sha256=sha(fixture))),encoding="utf-8")
     try:
-        with (evidence/"build.log").open("x",encoding="utf-8") as log:
-            subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release","--disable-build-servers"],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        build_log=evidence/"build.log"
+        try:
+            with build_log.open("x",encoding="utf-8") as log:
+                subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release","--disable-build-servers"],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+        except subprocess.CalledProcessError:
+            print(build_log.read_text(encoding="utf-8",errors="replace"),file=sys.stderr,flush=True)
+            raise
         result=case(root,evidence,source,fixture,anchors)
         (evidence/"result.json").write_text(json.dumps(result),encoding="utf-8")
         print("Anchor temp journal EIO: control/fault PASS; no durability authority")

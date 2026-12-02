@@ -31,3 +31,14 @@ power loss or publication authority. Fresh exact-head qualification and
 independent artifact audit required. Native fault may differ by kernel;
 fail closed if exact EIO at FLUSH_TEMP cannot be reproduced.
 Production DEFER.
+
+## Qualification correction (2026-12-02)
+
+Exact first head fd2a81700d20b6966e6d915bdd01d8824e03c03c failed native workflow 46886484403 on both
+architectures at module import (missing sys); no physical fault was attempted,
+no artifacts uploaded. 23 other applicable workflows passed. Fix import,
+add driver/controller import smoke gate before privilege use, require complete
+ordered same-fd trace (including control readback, rename, barrier and close),
+negative missing/reordered event tests, record lease/parent identity and
+planned/active mapping separately, fail closed on unknown children before
+cleanup. Original EIO acceptance criteria unchanged. Fresh native CI required.

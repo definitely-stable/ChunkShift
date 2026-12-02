@@ -45,6 +45,9 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.14"
+      - name: Import anchor EIO driver and controller
+        working-directory: tools/repository-crash-lab
+        run: python -B -c 'import run_anchor_temp_eio, anchor_temp_eio_controller; assert callable(run_anchor_temp_eio.main) and callable(anchor_temp_eio_controller.main)'
       - name: Test anchor temp journal EIO oracle
         run: python -B -m unittest discover -s tools/repository-crash-lab -p test_anchor_temp_eio_oracle.py -v
       - name: Witness actual anchor temp fsync journal EIO
