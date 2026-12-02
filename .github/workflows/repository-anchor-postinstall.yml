@@ -1,0 +1,63 @@
+name: Repository anchor post-install cuts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-anchor-postinstall.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postinstall:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test anchor post-install oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_anchor_postinstall_cut_oracle.py -v
+      - name: Witness actual anchor post-install pre-fsync process cuts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_anchor_postinstall_cut.py
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and m["qualification"]=="anchor-postinstall-process-only" and [r["mode"] for r in rows]==["bootstrap-before-parent-flush","advance-before-parent-flush"] and all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["authority"]=="NONE" and r["worker_cloexec"] and not r["acknowledged"] and r["installed_inode"]==r["temp_inode_before_install"] and r["names"]==["anchor.lab","intent.lab"] and r["contention"]==["blocked","acquired"] for r in rows); assert [r["controller_exit"] for r in rows]==[-9,-9] and [r["worker_exit"] for r in rows]==[0,0] and [r["anchor_count"] for r in rows]==[0,1] and [r["temp_count"] for r in rows]==[None,None] and [r["ledger_bytes"] for r in rows]==[0,192]' "$RUNNER_TEMP/repository-anchor-postinstall-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-anchor-postinstall-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-anchor-postinstall-evidence/
+          if-no-files-found: warn
+          retention-days: 90
