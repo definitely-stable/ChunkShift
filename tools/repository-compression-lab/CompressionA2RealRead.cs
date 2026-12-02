@@ -36,7 +36,7 @@ internal static class CompressionA2RealRead
     private static ChunkObjectKey Key(HashSuiteId suite, string key) =>
         new(suite, new ChunkId(Hash256.FromBytes(Convert.FromHexString(key))));
 
-    private static string Sha(Stream s)
+    private static string Sha(FileStream s)
     {
         s.Position = 0;
         string digest = Convert.ToHexStringLower(SHA256.HashData(s));
