@@ -1,0 +1,107 @@
+{
+  "phase": "A2_1A_PREBUILT_SOURCE_LOCK_V1",
+  "origin_head": "16e62eb11eb4003f88afc3bbd29bef238ccd8ba6",
+  "origin_run": 46736710537,
+  "origin_artifact": 15536368339,
+  "origin_zip_sha256": "ad1a5bf57d9beb386caa24306a2fd6cd924db988cafc22253c58fe949026f827",
+  "packs": {
+    "win-versioned-sha256-p0": {
+      "chunks": 406,
+      "raw_bytes": 33539584,
+      "candidate_bytes": 15410118,
+      "candidate_sha256": "a0ccaa990a927a1572901e1c131a6851bd2e9733e82270536435be22af4237a6",
+      "plan_sha256": "dcb26b88e5b9f69715ac9df42cc7f79ffe227f47ecdc93251313694cd17c83a8"
+    },
+    "win-versioned-sha256-p1": {
+      "chunks": 404,
+      "raw_bytes": 33525599,
+      "candidate_bytes": 16215685,
+      "candidate_sha256": "3cdf4c00ab075ba7cd6e2f4ec169f30962c7bf05b75c99af24d483f32e44e0d3",
+      "plan_sha256": "d47a05c622137562906932340fc7ac0fc7dcf1d503c3f2c0c8520559b230004c"
+    },
+    "win-versioned-sha256-p2": {
+      "chunks": 56,
+      "raw_bytes": 4792481,
+      "candidate_bytes": 2231761,
+      "candidate_sha256": "5f71c2675e3b8d7894c04045c7f703fa65d5eb7aba38a5d0c4151e650b79fb7c",
+      "plan_sha256": "241ab1e4518b9be9e39b3b0860e193d585608df713425e507e0453e315155149"
+    },
+    "win-versioned-blake3-p0": {
+      "chunks": 406,
+      "raw_bytes": 33539584,
+      "candidate_bytes": 15410118,
+      "candidate_sha256": "ff36df32bda4dfdac35211717b1f5d25e892595daf880b5e12aa7779335de3ea",
+      "plan_sha256": "9b300745efdf65c87e5cad0cbfc4bea6abff9bdcb8faabc68b90ecfa796c9ef4"
+    },
+    "win-versioned-blake3-p1": {
+      "chunks": 404,
+      "raw_bytes": 33525599,
+      "candidate_bytes": 16215685,
+      "candidate_sha256": "21615c65f2dffcb0247ee7220ef534ad94b42227ab7c34f60f484a73ac64424e",
+      "plan_sha256": "7cf0f6edd24ad92d0bb8b44571fa9f3ba28d40cf9164953c61485a66708c4641"
+    },
+    "win-versioned-blake3-p2": {
+      "chunks": 56,
+      "raw_bytes": 4792481,
+      "candidate_bytes": 2231761,
+      "candidate_sha256": "a77a44f53c621e93a7470e01dddd855fc5615d48bcac3923ff48847dd470edae",
+      "plan_sha256": "444e122ba78acbcd083a0bc7aef1097251340591f08606c73e91baf070e75e1e"
+    },
+    "linux-versioned-sha256-p0": {
+      "chunks": 398,
+      "raw_bytes": 33462127,
+      "candidate_bytes": 15448050,
+      "candidate_sha256": "02947d8a4c6c79e0e381f134e683e0d455d7b1e1f8e92e73f1a1d22f865f16c1",
+      "plan_sha256": "cb3f4aef1cb5c6a418e1573043f9754f680a5d23b9f3bbb6e006897fcb51b06d"
+    },
+    "linux-versioned-sha256-p1": {
+      "chunks": 420,
+      "raw_bytes": 33543013,
+      "candidate_bytes": 15822966,
+      "candidate_sha256": "d337f9cdbd0a9d8b877aec34f28bdfee3934bbd0cb019d1bfdcb0833782bd8fd",
+      "plan_sha256": "76fd88bf192c4543e9279eae23126dbcce005e108dd0c01b43d347d61c65832e"
+    },
+    "linux-versioned-sha256-p2": {
+      "chunks": 55,
+      "raw_bytes": 5178987,
+      "candidate_bytes": 1884216,
+      "candidate_sha256": "2d824679a86ae75edbdeae7c332c08c5be5d68b476ac1016c3f7cf84d0691f80",
+      "plan_sha256": "6d9bee2b85ba56ee67552e936e8a4452e57a174aeb7de1c79f07a56dcfa9d2f4"
+    },
+    "linux-versioned-blake3-p0": {
+      "chunks": 398,
+      "raw_bytes": 33462127,
+      "candidate_bytes": 15448050,
+      "candidate_sha256": "cba04c4cc8b2af600d446e7c9ff97b62d05459335e1065bdba29625ae5146b88",
+      "plan_sha256": "f74e5aa1b492fbd5e929940755f1ec775a85dae9a5da43c0ad5cc8d7f143387b"
+    },
+    "linux-versioned-blake3-p1": {
+      "chunks": 420,
+      "raw_bytes": 33543013,
+      "candidate_bytes": 15822966,
+      "candidate_sha256": "28b750360d8bb1bf82bc6fb82ba2b020ad120936d820e4fce70d8aed15f448e0",
+      "plan_sha256": "1f9bff10683f72d0c72f8979ab7fb2606c5de5e05cb3c2e927f6879e1bbfd34e"
+    },
+    "linux-versioned-blake3-p2": {
+      "chunks": 55,
+      "raw_bytes": 5178987,
+      "candidate_bytes": 1884216,
+      "candidate_sha256": "1b35d28838d4312ed416e0e3e0a7133e41931db0e7185917875338b9febfca5d",
+      "plan_sha256": "b0622c5ea05978ad5eeeeb8335914ddc69af2288c5ac96cbe697417aba991616"
+    },
+    "incompressible-half-sha256-p0": {
+      "chunks": 55,
+      "raw_bytes": 4198212,
+      "candidate_bytes": 4199972,
+      "candidate_sha256": "630ab6606e47d7689ba3605b3b647317762d786ba5fbb5c72fb3b59c76973a3e",
+      "plan_sha256": "475bfb7274ae3eba9ea1622ef40bd4367a97b570527761a2dd116b7c3c7ba105"
+    },
+    "incompressible-half-blake3-p0": {
+      "chunks": 55,
+      "raw_bytes": 4198212,
+      "candidate_bytes": 4199972,
+      "candidate_sha256": "a0baff723fb8adc83c2f1cb7845ffe13fb9ffeeec9cf12b09a2dd9e382caec02",
+      "plan_sha256": "f6bec1e59e35b3bf3ef871f5ec739d68a25deb2b4ac1cb9cd135983ac6cc7fa7"
+    }
+  }
+}
