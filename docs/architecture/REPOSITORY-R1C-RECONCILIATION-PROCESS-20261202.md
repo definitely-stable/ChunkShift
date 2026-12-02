@@ -1,6 +1,6 @@
 # R1-C.3c.3b.1 — fresh read-only process observation
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PROCESS_OBSERVATION_ONLY.
+Status: ACCEPTED / PROCESS_OBSERVATION_ONLY (#552).
 Refs #10 #133 #144. #551 accepted at d668894e2a626faa64b5c7e8d60d72ca67dce71c; qualified tree 7d2583aad88fec1a484c86db5d34147c33115e37.
 17 applicable workflows PASS; original R0 run 46900064936 59/59 per OS.
 
@@ -27,3 +27,5 @@ both hosts exact-head gate and independent original ZIP audit before ACCEPT.
 No production, recovery, repair, adoption, publication, antirollback,
 native readback-error qualification or authority. Production DEFER.
 Next: expand physical observer negatives and native readback separately.
+
+Accepted at 9a7e9436e74629752e96f0647e3a17ec4fb6ec39; 26 applicable workflows PASS. Independent original audit #552 comment 7348991373. Next R1-C.3c.3b.2 physical observer negative admission.
