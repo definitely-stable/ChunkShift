@@ -136,6 +136,30 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a2-crc-read", var crcSuite, var crcLane, var crcMode, var crcKind, var crcPlan, var crcImage, var crcHash])
+        {
+            try
+            {
+                return await CompressionA2RealRead.ReadAsync(crcSuite, crcLane, crcMode, crcKind, crcPlan, crcImage, crcHash, true, false, true).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
+        if (args is ["--compression-a2-crc-selftest", var crcOutput])
+        {
+            try
+            {
+                return await CrcAccelerationSelfTest.RunAsync(crcOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a2-profile-read", var profileSuite, var profileLane, var profileMode, var profileKind, var profilePlan, var profileImage, var profileHash])
         {
             try

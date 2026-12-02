@@ -25,6 +25,7 @@ internal sealed class IndexedLabPackReader : IDisposable
     private readonly Decompressor _decoder;
     private readonly long _physical;
     private readonly ReaderOperationProfile? _profile;
+    private readonly bool _acceleratedCrc;
     private readonly byte[]? _storedScratch;
     private readonly byte[]? _rawScratch;
     internal int PayloadScratchBytes => (_storedScratch?.Length ?? 0) + (_rawScratch?.Length ?? 0);
@@ -40,11 +41,13 @@ internal sealed class IndexedLabPackReader : IDisposable
     internal int ChunkCount => _entries.Length;
     internal int RawBytes { get; }
 
-    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite, bool reuseSingleChunkBuffers = false, ReaderOperationProfile? profile = null)
+    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite, bool reuseSingleChunkBuffers = false, ReaderOperationProfile? profile = null, bool acceleratedCrc = false)
     {
         Require(source.CanRead && source.CanSeek && source.Length is >= 269 and <= 40L * 1048576, "File extent.");
         Require(profile is null || reuseSingleChunkBuffers, "Profiling requires B1.");
         _profile = profile;
+        Require(!acceleratedCrc || reuseSingleChunkBuffers, "Accelerated CRC requires B1.");
+        _acceleratedCrc = acceleratedCrc;
         _source = source;
         _suite = expectedSuite;
         _physical = source.Length;
@@ -244,7 +247,7 @@ internal sealed class IndexedLabPackReader : IDisposable
         _source.ReadExactly(body);
         _profile?.Record(ReaderOperationProfile.Stage.PayloadRead, started, g.Stored);
         started = _profile is null ? 0 : Stopwatch.GetTimestamp();
-        Require(~RawPackCrc32C.Append(uint.MaxValue, body) == g.Crc, "Stored CRC.");
+        Require(~RawPackCrc32C.Append(uint.MaxValue, body, _acceleratedCrc) == g.Crc, "Stored CRC.");
         _profile?.Record(ReaderOperationProfile.Stage.StoredCrc, started, g.Stored);
         if (g.Encoding == 0) return;
         started = _profile is null ? 0 : Stopwatch.GetTimestamp();
@@ -273,7 +276,7 @@ internal sealed class IndexedLabPackReader : IDisposable
         Require(_source.Length == _physical, "Source extent changed.");
         Group g = _groups[index];
         byte[] body = ReadAt(g.Offset, g.Stored);
-        Require(~RawPackCrc32C.Append(uint.MaxValue, body) == g.Crc, "Stored CRC.");
+        Require(~RawPackCrc32C.Append(uint.MaxValue, body, _acceleratedCrc) == g.Crc, "Stored CRC.");
         if (g.Encoding == 0) return body;
         LabZstdEnvelope.Validate(body, g.Raw);
         byte[] result = new byte[g.Raw];
