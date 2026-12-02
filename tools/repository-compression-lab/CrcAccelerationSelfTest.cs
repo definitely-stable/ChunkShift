@@ -8,6 +8,11 @@ namespace ChunkShift.Repository.CompressionLab;
 
 internal static class CrcAccelerationSelfTest
 {
+    private static readonly int[] BoundaryLengths =
+        [511, 512, 513, 4095, 4096, 4097, 65535, 65536, 65537, 262143, 262144];
+
+    private static readonly bool[] CacheSchedule = [false, true, true];
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidDataException(message);
@@ -78,7 +83,7 @@ internal static class CrcAccelerationSelfTest
         Directory.CreateDirectory(output);
         Require(~RawPackCrc32C.Append(uint.MaxValue, "123456789"u8, true)==0xe3069283u, "Published check vector.");
         byte[] source = Fixture(262144+16);
-        int[] lengths = Enumerable.Range(0,258).Concat(new[]{511,512,513,4095,4096,4097,65535,65536,65537,262143,262144}).ToArray();
+        int[] lengths = Enumerable.Range(0,258).Concat(BoundaryLengths).ToArray();
         uint[] seeds = [0, uint.MaxValue, 0x12345678, 0x80000001];
         using var vectors = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] row = new byte[16];
@@ -156,7 +161,7 @@ internal static class CrcAccelerationSelfTest
             {
                 a.VerifyAll();b.VerifyAll();
                 for(int i=0;i<data.Length;i++)
-                foreach(bool cache in new[]{false,true,true})
+                foreach(bool cache in CacheSchedule)
                 {
                     var x=a.Read(keys[i],data[i].Length,cache);var y=b.Read(keys[i],data[i].Length,cache);
                     Require(x.Fetched==y.Fetched && x.Decoded==y.Decoded && x.Bytes.AsSpan().SequenceEqual(data[i]) &&
