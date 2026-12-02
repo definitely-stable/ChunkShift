@@ -3,6 +3,8 @@ from hashlib import sha256
 
 MODES=("bootstrap-before-install","advance-before-install")
 POST_MODES=("bootstrap-before-parent-flush","advance-before-parent-flush")
+ACK_MODES=("bootstrap-before-ack","advance-before-ack")
+FLUSHED_STEPS=["FLUSH_PARENT","VERIFY_CURRENT","VERIFY_LEDGER","CLOSE_PARENT"]
 STEPS=["OPEN_PARENT","CHECK_CURRENT","CREATE_TEMP","WRITE_TEMP","FLUSH_TEMP",
        "CLOSE_TEMP","VERIFY_TEMP","RECHECK_CURRENT"]
 
@@ -13,13 +15,20 @@ def require(ok,message):
 
 
 def target(mode):
-    require(mode in MODES+POST_MODES,"unknown mode")
-    return (MODES+POST_MODES).index(mode)%2
+    require(mode in MODES+POST_MODES+ACK_MODES,"unknown mode")
+    return (MODES+POST_MODES+ACK_MODES).index(mode)%2
 
 
 def post_install(mode):
     target(mode)
-    return mode in POST_MODES
+    return mode in POST_MODES+ACK_MODES
+
+
+def cut_boundary(mode):
+    target(mode)
+    if mode in ACK_MODES:
+        return "before-ack"
+    return "before-parent-flush" if mode in POST_MODES else "before-install"
 
 
 def valid_inode(value):
@@ -39,11 +48,18 @@ def verify_marker(marker,mode,data):
                  sha256=sha256(data[:count*192]).hexdigest())
     install_step="INSTALL_EXCLUSIVE" if count==0 else "REPLACE_CURRENT"
     post=post_install(mode)
-    require(marker["cut"]==("before-parent-flush" if post else "before-install") and
-            marker["target"]==count and marker["stage"]==("FLUSH_PARENT" if post else install_step) and
-            marker["completed"]==STEPS+([install_step] if post else []) and
+    preack=mode in ACK_MODES
+    expected_stage="RETURN_ACK" if preack else "FLUSH_PARENT" if post else install_step
+    expected_steps=STEPS+([install_step] if post else [])+(FLUSHED_STEPS if preack else [])
+    require(marker["cut"]==cut_boundary(mode) and
+            marker["target"]==count and marker["stage"]==expected_stage and
+            marker["completed"]==expected_steps and
             marker["prior_count"]==count-1 and marker["acknowledged"] is False and
             marker["stopped"] is True and marker["ledger_receipt"]==receipt,"install boundary differs")
+    if preack:
+        require(marker["operation_parent_closed"] is True and
+                marker["prior_history_count"]==count and
+                marker["target_model_ack"] is False,"pre-ACK witness differs")
     if post:
         temp=marker["temp_inode_before_install"]
         prior=marker["prior_inode"]

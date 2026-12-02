@@ -7,7 +7,7 @@ import sys
 
 from integrated_crash_oracle import require
 from private_anchor_io import Identity,LedgerWorker,Session,virgin_lease,inode
-from anchor_install_cut_oracle import target,post_install
+from anchor_install_cut_oracle import target,post_install,cut_boundary
 
 
 def main():
@@ -34,11 +34,15 @@ def main():
                     f"anchor-{n}.tmp",dir_fd=parent,follow_symlinks=False))),
                     prior_inode=list(session.current_inode) if session.current_inode is not None else None)
                 return
-            if stage!=("before-parent-flush" if post else "before-install"):
+            if stage!=cut_boundary(mode):
                 return
             require(session.count==count-1 and len(session.history)==count and
                     len(worker.receipts)==count+1 and session.stopped,"live boundary differs")
             require(bool(witnesses)==post,"missing pre-install witness")
+            if stage=="before-ack":
+                require(parent is None and session.stage=="RETURN_ACK","wrong ACK boundary")
+                witnesses.update(operation_parent_closed=True,
+                                 prior_history_count=len(session.history),target_model_ack=False)
             print(json.dumps(dict(mode=mode,controller_pid=os.getpid(),worker_pid=worker.child.pid,
                 lease_fd=lease,cut=stage,target=n,stage=session.stage,completed=list(session.completed),
                 prior_count=session.count,acknowledged=False,stopped=session.stopped,
