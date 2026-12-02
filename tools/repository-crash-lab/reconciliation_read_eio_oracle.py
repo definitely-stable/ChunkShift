@@ -1,17 +1,37 @@
 """Independent, ordered per-fd observer read witness for one native data EIO."""
+import ast
 import re
-from integrated_crash_oracle import require
+from integrated_crash_oracle import require, sha
 
 ROLES = ("anchor.lab", "intent.lab")
 LIMITS = (160, 4096*192)
 SIZES = (160, 192)
 
 
-def witness(traces, parent, target, fault):
+# strace -x: printable ASCII and C escapes, never an abbreviated buffer.
+C_STRING = re.compile(r'"(?:[\x20-\x21\x23-\x5b\x5d-\x7e]|\\(?:x[0-9a-fA-F]{2}|[0-7]{1,3}|[abfnrtv"\\]))*"')
+
+
+def buffer_bytes(text):
+    require(len(text) <= 4096 and C_STRING.fullmatch(text) is not None,
+            "invalid or truncated strace byte string")
+    try:
+        data = ast.literal_eval("b" + text)
+    except (ValueError, SyntaxError) as exc:
+        raise ValueError("invalid strace byte escape") from exc
+    require(type(data) is bytes, "unexpected trace buffer")
+    return data
+
+
+def witness(traces, parent, target, fault, images):
     require(target in ROLES and type(fault) is bool, "unknown boundary")
+    require(type(images) is dict and set(images)==set(ROLES) and
+            all(type(images[n]) is bytes and len(images[n])==SIZES[i]
+                for i,n in enumerate(ROLES)), "unexpected fixture bytes")
     paths = [str(parent)+"/"+n for n in ROLES]
     def relevant_line(s):
         return (any("<"+p+">" in s for p in paths) or
+                any('"'+p+'"' in s for p in paths) or
                 ("<"+str(parent)+">" in s and
                  any('"'+n+'"' in s for n in ROLES)))
     lines = []
@@ -37,12 +57,12 @@ def witness(traces, parent, target, fault):
                                 r"\)\s+= 0$", traces[owner], re.M))
     require(len(close_line)==1 and lock_line.start()<close_line[0].start(),
             "observer lease close differs")
-    for raw in traces[owner].splitlines():
+    offset=0
+    for raw in traces[owner].splitlines(keepends=True):
         if relevant_line(raw):
-            # exact target operations must occur between lock and checked close.
-            stamp = raw.split()[0]
-            require(lock_line.group().split()[0] <= stamp <= close_line[0].group().split()[0],
+            require(lock_line.end() <= offset < close_line[0].start(),
                     "target operation outside lease")
+        offset += len(raw)
     # Reject any target-tagged syscall except exact opens, reads and closes.
     plan = list(range(2))*2 if not fault else list(range(ROLES.index(target)+1))
     i = 0
@@ -53,14 +73,21 @@ def witness(traces, parent, target, fault):
         m = re.fullmatch(r'openat\('+re.escape(lease_tag)+r', "'+re.escape(name)+
                          r'", O_RDONLY\|O_NONBLOCK\|O_NOFOLLOW\|O_CLOEXEC\)\s+= (\d+)<'+
                          re.escape(path)+r'>', lines[i])
-        require(m is not None, "wrong target open or parent fd")
+        require(m is not None and int(m[1])>2 and m[1]!=lease[0],
+                "wrong target open or parent fd")
         fd = re.escape(m[1]+"<"+path+">")
         i += 1
         failed = fault and name == target
         expected = "-1 EIO (Input/output error)" if failed else str(SIZES[role])
-        require(i<len(lines) and re.fullmatch(r"read\("+fd+r", .*, "+
-                str(LIMITS[role]+1)+r"\)\s+= "+re.escape(expected),lines[i]) is not None,
-                "wrong first read, extent or errno")
+        require(i<len(lines),"missing first read")
+        read = re.fullmatch(r"read\("+fd+r", (.*), "+
+                            str(LIMITS[role]+1)+r"\)\s+= "+re.escape(expected),lines[i])
+        require(read is not None, "wrong first read, extent or errno")
+        if failed:
+            require(re.fullmatch(r"0x[0-9a-fA-F]+",read[1]) is not None,
+                    "failed read unexpectedly returned bytes")
+        else:
+            require(buffer_bytes(read[1])==images[name],"read payload differs")
         i += 1
         if not failed:
             require(i<len(lines) and re.fullmatch(r'read\('+fd+r', "", '+
@@ -70,7 +97,8 @@ def witness(traces, parent, target, fault):
         require(i<len(lines) and re.fullmatch(r"close\("+fd+r"\)\s+= 0",lines[i]) is not None,
                 "missing checked reader close")
         i += 1
-        events.append(dict(name=name,errno=5 if failed else 0,bytes=0 if failed else SIZES[role]))
+        events.append(dict(name=name,errno=5 if failed else 0,bytes=0 if failed else SIZES[role],
+                           sha256=None if failed else sha(images[name])))
     require(i==len(lines),"unexpected target operation or retry")
     return dict(pid=int(owner),lease_fd=int(lease[0]),events=events,
                 errno=5 if fault else 0,lease_closed=True)

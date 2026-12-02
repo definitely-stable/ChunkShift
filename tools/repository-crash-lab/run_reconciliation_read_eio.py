@@ -9,14 +9,15 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import struct
 import sys
 import tempfile
 import uuid
 
 from dm_error_preflight import owned_loop, owned_mapper, run, table
-from ext4_read_eio_oracle import BLOCK, SIZE, error_table
+from ext4_read_eio_oracle import BLOCK, SIZE, FIEMAP, error_table
 from run_ext4_read_eio import mount, unmount, switch
-from run_ledger_readback_eio import target_extent
+from ledger_fsync_eio_oracle import extent_zero
 from integrated_crash_oracle import require, sha
 from private_anchor_io import Identity, inode, open_dir, owned
 from lease_lifetime_cases import assert_no_children, enable_subreaper, contend
@@ -25,6 +26,19 @@ from run import ROOT, LAB, digest
 from intent_framing import encode_history
 from intent_model import Binding, Kind, Record
 from anchor_framing import Record as AnchorRecord, encode as encode_anchor
+
+
+def extents_at(parent,evidence,label):
+    result={}
+    for n in ROLES:
+        buffer=bytearray(88)
+        struct.pack_into("<QQIIII",buffer,0,0,BLOCK,0,0,1,0)
+        with owned(os.open(parent/n,os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW)) as fd:
+            fcntl.ioctl(fd,FIEMAP,buffer,True)
+        result[n]=extent_zero(buffer)
+        (evidence/(label+"-"+n+"-fiemap.bin")).write_bytes(buffer)
+    require(len(set(result.values()))==2,"overlapping file extents")
+    return result
 
 
 def cold(path, size):
@@ -56,7 +70,7 @@ def observe(parent,evidence,label,target,fault,images):
     cache={n:cold(parent/n,len(data)) for n,data in images.items()}
     (evidence/(label+"-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
     prefix=evidence/(label+"-trace")
-    args=["strace","-ff","-ttt","-yy","-s","4096","-qq",
+    args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",
           "-e","trace=openat,read,close,flock,write,fsync,fdatasync,renameat,renameat2,unlinkat",
           "-o",str(prefix),sys.executable,"-B",str(LAB/"reconciliation_observer.py"),
           str(parent),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32]
@@ -74,7 +88,7 @@ def observe(parent,evidence,label,target,fault,images):
     (evidence/(label+".stderr")).write_text(stderr,encoding="utf-8")
     check_result(child.returncode,stdout,stderr,fault)
     traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
-    syscalls=witness(traces,parent,target,fault)
+    syscalls=witness(traces,parent,target,fault,images)
     fdinfo=(evidence/(label+"-fdinfo.txt")).read_text()
     lock=re.search(r"FLOCK\s+ADVISORY\s+WRITE\s+(\d+)\s+([0-9a-f]+):([0-9a-f]+):(\d+)\s+0 EOF",fdinfo)
     flags=re.search(r"^flags:\s+([0-7]+)$",fdinfo,re.M)
@@ -149,8 +163,7 @@ def case(root,evidence,images,target):
             os.fsync(fd)
         with owned(open_dir(point)) as fd:
             os.fsync(fd)
-        extents={n:target_extent(parent/n) for n in ROLES}
-        require(len(set(extents.values()))==2,"overlapping file extents")
+        extents=extents_at(parent,evidence,label+"-prepared")
         unmount_attempted=True
         unmount(point,device,False)
         mount_mode=None
@@ -158,6 +171,7 @@ def case(root,evidence,images,target):
         backing=image.read_bytes()
         baseline=sha(backing)
         require(len(backing)==SIZE,"backing extent")
+        (evidence/(label+"-backing-before.img")).write_bytes(backing)
         for n,data in images.items():
             block=backing[extents[n]:extents[n]+BLOCK]
             require(block[:len(data)]==data,"physical payload differs")
@@ -170,13 +184,17 @@ def case(root,evidence,images,target):
         mount_attempted=True
         mount(point,device,True)
         mount_mode=True
-        require({n:target_extent(parent/n) for n in ROLES}==extents,"control extents differ")
+        require(extents_at(parent,evidence,label+"-control")==extents,"control extents differ")
         control=observe(parent,evidence,label+"-control",target,False,images)
         unmount_attempted=True
         unmount(point,device,True)
         mount_mode=None
         mount_attempted=unmount_attempted=False
-        require(digest(image)==baseline,"control changed backing")
+        controlled=image.read_bytes()
+        control_digest=sha(controlled)
+        require(len(controlled)==SIZE and control_digest==baseline,"control changed backing")
+        (evidence/(label+"-backing-after-control.img")).write_bytes(controlled)
+        del controlled
         fault=error_table(identity,extents[target])
         (evidence/(label+"-planned-table.txt")).write_text(fault+"\n")
         transition=True
@@ -187,14 +205,16 @@ def case(root,evidence,images,target):
         mount_attempted=True
         mount(point,device,True)
         mount_mode=True
-        require({n:target_extent(parent/n) for n in ROLES}==extents,"fault extents differ")
+        require(extents_at(parent,evidence,label+"-fault")==extents,"fault extents differ")
         failure=observe(parent,evidence,label+"-fault",target,True,images)
         unmount_attempted=True
         unmount(point,device,True)
         mount_mode=None
         mount_attempted=unmount_attempted=False
         after=image.read_bytes()
-        require(sha(after)==baseline,"fault changed backing")
+        fault_digest=sha(after)
+        require(len(after)==SIZE and fault_digest==baseline,"fault changed backing")
+        (evidence/(label+"-backing-after-fault.img")).write_bytes(after)
         for n in ROLES:
             block=after[extents[n]:extents[n]+BLOCK]
             require(block==(evidence/(label+"-before-"+n+".bin")).read_bytes(),"physical block changed")
@@ -203,9 +223,12 @@ def case(root,evidence,images,target):
         transition=True
         restored=switch(point,name,token,fault,linear)
         transition=active_fault=False
-        require(digest(image)==baseline,"restore changed backing")
+        restored_digest=digest(image)
+        require(restored_digest==baseline,"restore changed backing")
         # No remount of this failed observation image after restoring mapping.
         row=dict(target=target,extents=extents,block=BLOCK,backing_sha256=baseline,
+                 backing_digests=dict(before=baseline,after_control=control_digest,
+                                      after_fault=fault_digest,after_restore=restored_digest),
                  linear=linear,fault_table=active,restored_table=restored,
                  control=control,failure=failure,authority="NONE",outcome="pass")
     finally:

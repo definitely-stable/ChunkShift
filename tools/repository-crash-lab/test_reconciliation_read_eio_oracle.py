@@ -1,5 +1,7 @@
 import unittest
-from reconciliation_read_eio_oracle import ROLES, LIMITS, SIZES, witness, check_result
+from reconciliation_read_eio_oracle import ROLES, LIMITS, SIZES, witness, check_result, buffer_bytes
+
+IMAGES = {n: bytes(range(size)) for n,size in zip(ROLES,SIZES)}
 
 
 class ReadEioOracleTests(unittest.TestCase):
@@ -12,7 +14,8 @@ class ReadEioOracleTests(unittest.TestCase):
             lines.append(f'openat(3</private>, "{name}", O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC) = {tag}')
             failed=fault and name==target
             result="-1 EIO (Input/output error)" if failed else str(SIZES[i])
-            lines.append(f'read({tag}, "data", {LIMITS[i]+1}) = {result}')
+            payload="0x1234" if failed else '"'+''.join(f"\\x{b:02x}" for b in IMAGES[name])+'"'
+            lines.append(f'read({tag}, {payload}, {LIMITS[i]+1}) = {result}')
             if not failed:
                 lines.append(f'read({tag}, "", {LIMITS[i]+1-SIZES[i]}) = 0')
             lines.append(f"close({tag}) = 0")
@@ -21,7 +24,7 @@ class ReadEioOracleTests(unittest.TestCase):
 
     def check(self,lines,target,fault):
         return witness({"101":"\n".join(f"{i+1:06}.000001 {s}" for i,s in enumerate(lines))},
-                       "/private",target,fault)
+                       "/private",target,fault,IMAGES)
 
     def test_control_and_fault(self):
         for target in ROLES:
@@ -60,6 +63,28 @@ class ReadEioOracleTests(unittest.TestCase):
             for line in (extra,"flock(3</private>, LOCK_UN) = 0"):
                 with self.assertRaises(ValueError):
                     self.check(lines[:1]+[line]+lines[1:],target,True)
+
+    def test_payload_and_lease_identity(self):
+        for fault in (False,True):
+            lines=self.trace("intent.lab",fault)
+            i=next(i for i,s in enumerate(lines) if "read(" in s)
+            for changed in (lines[i].replace(r"\x00",r"\xff",1),
+                            lines[i].replace(r"\x00","",1),
+                            lines[i].replace(r"\x00",r"\xzz",1)):
+                with self.assertRaises(ValueError):
+                    self.check(lines[:i]+[changed]+lines[i+1:],"intent.lab",fault)
+        for fd in ("0","3"):
+            lines=[s.replace("4</private/anchor.lab>",fd+"</private/anchor.lab>")
+                   for s in self.trace("anchor.lab",True)]
+            with self.assertRaises(ValueError):
+                self.check(lines,"anchor.lab",True)
+
+    def test_c_string_decoder(self):
+        self.assertEqual(buffer_bytes(r'"A\000\001\xff\n\r\t\\\""'),
+                         b'A\x00\x01\xff\n\r\t\\"')
+        for s in (r'"\q"',r'"\x0"',r'"data"...','"a" "b"'):
+            with self.assertRaises(ValueError):
+                buffer_bytes(s)
 
     def test_exact_refusal(self):
         err="Traceback (most recent call last):\nOSError: [Errno 5] Input/output error\n"

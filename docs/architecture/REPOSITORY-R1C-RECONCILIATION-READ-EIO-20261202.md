@@ -23,3 +23,15 @@ All prior gates and observer unchanged. Original ZIP audit plus applicable
 exact-head CI required. No second-snapshot error, unstable observation,
 recovery, antirollback, publication, durability or production authority.
 Production DEFER.
+
+## Review hardening before first qualification
+
+Successful target reads (including anchor preceding ledger EIO) must carry
+exact fixture bytes in strace -x; no count-only witness, malformed or
+abbreviated payload, returned bytes on EIO, or aliased lease/stdio fd.
+Preserve raw 88-byte FIEMAP request/response per object at prepared,
+control and fault stages. Preserve three complete bounded synthetic 16 MiB
+backing images per target (before, after control, after fault) and digests
+at all four boundaries, including after mapping restore. Independent ZIP
+audit must recompute complete backing equality and physical block mapping.
+No extra mutation or fault boundary; all previous gates remain unchanged.
