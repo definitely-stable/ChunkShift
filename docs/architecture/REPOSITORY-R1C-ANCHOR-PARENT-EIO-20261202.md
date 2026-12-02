@@ -1,6 +1,6 @@
 # R1-C.3c.2c.3b — native anchor parent directory fsync journal EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PARENT_JOURNAL_EIO_ONLY.
+Status: ACCEPTED / PARENT_JOURNAL_EIO_ONLY (#550).
 Refs #10 #133 #144. #549 ACCEPTED at df501eefb716515bcd807bc8ee8aa5da6bd1b741; exact tree 24af363e6de94a480856bd9226ad58305e95bfc3.
 Original qualification run 46890774450, 24 applicable workflows PASS;
 independent evidence audit #549 comment 7347302979.
@@ -36,3 +36,10 @@ new anchor does not imply a durable commit. Production DEFER. No recovery,
 antirollback, power-loss or publication authority. Fresh Linux x64 and ARM64
 native qualification, all applicable regression gates including #549, and
 independent artifact audit required before acceptance.
+
+## Acceptance (2026-12-02)
+
+Accepted at 6d2ae9d7fc65423d5d06c0452edf426641dde76a, exact qualified head e0a90a9ac26fdaaecb73e76c60517e4aaffe4bd1.
+25 applicable workflows PASS. Independent original evidence audit #550 comment
+7348124104. Production DEFER. Next integrated read-only observation model;
+remaining native fault gates and concrete recovery authority are separate.
