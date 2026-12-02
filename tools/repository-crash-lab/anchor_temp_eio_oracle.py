@@ -1,4 +1,4 @@
-"""Strict controller-PID syscall witness for temporary anchor journal EIO."""
+"""Strict controller-PID syscall witness for anchor journal EIO boundaries."""
 import re
 from integrated_crash_oracle import require,sha
 
@@ -8,9 +8,11 @@ COMPLETE=FAILED+["FLUSH_TEMP","CLOSE_TEMP","VERIFY_TEMP","RECHECK_CURRENT",
                  "REPLACE_CURRENT","FLUSH_PARENT","VERIFY_CURRENT","VERIFY_LEDGER","CLOSE_PARENT","RETURN_ACK"]
 
 
-def marker_check(m,mode,fixture):
-    require(m["mode"]==mode and m["kind"]=="anchor-temp-checkpoint" and
-            m["stage"]=="CREATE_TEMP" and m["completed"]==BEFORE and m["prior_count"]==0 and
+def marker_check(m,mode,fixture,*,parent_barrier=False):
+    require(mode in ("control","fault") and type(parent_barrier) is bool,"unknown boundary")
+    require(m["mode"]==mode and m["kind"]==("anchor-parent-checkpoint" if parent_barrier else "anchor-temp-checkpoint") and
+            m["stage"]==("REPLACE_CURRENT" if parent_barrier else "CREATE_TEMP") and
+            m["completed"]==(COMPLETE[:8] if parent_barrier else BEFORE) and m["prior_count"]==0 and
             m["stopped"] is True and type(m["pid"]) is int and m["pid"]>0 and
             type(m["worker_pid"]) is int and m["worker_pid"]>0 and m["worker_pid"]!=m["pid"] and
             type(m["lease_fd"]) is int and m["lease_fd"]>2 and
@@ -21,22 +23,29 @@ def marker_check(m,mode,fixture):
               sha256=sha(fixture[:192])),"live ledger receipt differs")
 
 
-def result_check(r,mode,fixture):
+def result_check(r,mode,fixture,*,parent_barrier=False):
+    require(mode in ("control","fault") and type(parent_barrier) is bool,"unknown boundary")
     fault=mode=="fault"
-    require(r==dict(kind="anchor-temp-result",mode=mode,stage="FLUSH_TEMP" if fault else "RETURN_ACK",
-                    completed=FAILED if fault else COMPLETE,count=0 if fault else 1,
+    failed_stage="FLUSH_PARENT" if parent_barrier else "FLUSH_TEMP"
+    failed_steps=COMPLETE[:9] if parent_barrier else FAILED
+    require(r==dict(kind="anchor-parent-result" if parent_barrier else "anchor-temp-result",
+                    mode=mode,stage=failed_stage if fault else "RETURN_ACK",
+                    completed=failed_steps if fault else COMPLETE,count=0 if fault else 1,
                     stopped=fault,history_count=1 if fault else 2,ledger_receipts=2,
                     ledger_sha256=sha(fixture[:192]),errno=5 if fault else 0,
                     reuse_rejected=fault,acknowledged=not fault,worker_closed=True,authority="NONE"),
             "unexpected native result")
 
 
-def trace_check(trace,path,parent_fd,lease_fd,fault):
+def trace_check(trace,path,parent_fd,lease_fd,fault,*,parent_barrier=False):
     """Match the complete target operation, after its exclusive temp create.
 
     The earlier genesis is not the fault target. Track opened descriptors,
     ordered reads, successful closes and all relevant target syscalls.
     """
+    require(type(fault) is bool and type(parent_barrier) is bool,"unknown trace boundary")
+    temp_fault=fault and not parent_barrier
+    parent_fault=fault and parent_barrier
     parent=str(path)
     temp=parent+"/anchor-1.tmp"
     current=parent+"/anchor.lab"
@@ -82,13 +91,13 @@ def trace_check(trace,path,parent_fd,lease_fd,fault):
             phase="sync"
         elif phase=="sync":
             require(call=="fsync" and args==writer and
-                    result==("-1 EIO (Input/output error)" if fault else "0"),"wrong fsync result")
+                    result==("-1 EIO (Input/output error)" if temp_fault else "0"),"wrong fsync result")
             events.append("fsync")
             phase="writer-close"
         elif phase=="writer-close":
             require(call=="close" and args==writer and result=="0","writer close failed")
             events.append("close")
-            phase="parent-close" if fault else "temp-open"
+            phase="parent-close" if temp_fault else "temp-open"
         elif phase in ("temp-open","recheck-open","current-open","ledger-open","temp-missing"):
             name={"temp-open":"anchor-1.tmp","recheck-open":"anchor.lab",
                   "current-open":"anchor.lab","ledger-open":"intent.lab","temp-missing":"anchor-1.tmp"}[phase]
@@ -127,9 +136,10 @@ def trace_check(trace,path,parent_fd,lease_fd,fault):
             events.append("install")
             phase="parent-sync"
         elif phase=="parent-sync":
-            require(call=="fsync" and args==parent_tag and result=="0","wrong parent barrier")
+            require(call=="fsync" and args==parent_tag and
+                    result==("-1 EIO (Input/output error)" if parent_fault else "0"),"wrong parent barrier")
             events.append("parent-sync")
-            phase="current-open"
+            phase="parent-close" if parent_fault else "current-open"
         elif phase=="parent-close":
             require(call=="close" and args==parent_tag and result=="0","operation close differs")
             events.append("parent-close")
@@ -141,11 +151,15 @@ def trace_check(trace,path,parent_fd,lease_fd,fault):
         else:
             raise ValueError("unexpected target syscall after lease close")
     expected=["create","write","fsync","close"]
-    if not fault:
-        expected+=["temp-close","recheck-close","install","parent-sync","current-close",
-                   "temp-missing","ledger-close"]
+    if not temp_fault:
+        expected+=["temp-close","recheck-close","install","parent-sync"]
+        if not parent_fault:
+            expected+=["current-close","temp-missing","ledger-close"]
     expected+=["parent-close","lease-close"]
     require(phase=="done" and events==expected,"incomplete ordered native lifecycle")
-    return dict(write=160,fsync_errno=5 if fault else 0,writer_closed=True,
-                operation_parent_closed=True,lease_closed=True,installed=not fault,
-                parent_sync=0 if fault else 1,events=events)
+    receipt=dict(write=160,fsync_errno=5 if temp_fault else 0,writer_closed=True,
+                 operation_parent_closed=True,lease_closed=True,installed=not temp_fault,
+                 parent_sync=0 if fault else 1,events=events)
+    if parent_barrier:
+        receipt["parent_fsync_errno"]=5 if parent_fault else 0
+    return receipt
