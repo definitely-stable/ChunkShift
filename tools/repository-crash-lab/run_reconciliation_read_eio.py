@@ -98,7 +98,9 @@ def observe(parent,evidence,label,target,fault,images,*, activate=None):
     (evidence/(label+".stderr")).write_text(stderr,encoding="utf-8")
     check_result(code,stdout,stderr,fault)
     traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
-    syscalls=witness(traces,parent,target,fault,images,checkpoint_line=checkpoint_line)
+    syscalls=witness(traces,parent,target,fault,images,checkpoint_line=checkpoint_line,
+                     result_line=stdout if barrier is not None else None,
+                     pipes=barrier["pipes"] if barrier is not None else None)
     if barrier is not None:
         require(barrier['marker']['pid']==syscalls['pid'] and barrier['marker']['lease_fd']==syscalls['lease_fd'],
                 'checkpoint trace identity differs')

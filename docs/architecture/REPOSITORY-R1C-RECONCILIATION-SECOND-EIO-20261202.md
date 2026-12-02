@@ -26,3 +26,13 @@ Ambiguous transition/cleanup fails closed. All prior gates retained;
 default first-snapshot matrix unchanged in scope. Separate x64/ARM64
 exact-head qualification and original ZIP audit required. No instability,
 recovery, antirollback, publication or durability authority. Production DEFER.
+
+## Checkpoint evidence hardening
+
+Bind stdin/stdout to distinct supervisor-owned pipe inodes and verify
+tracee /proc descriptor identity at checkpoint and release. Use one
+bounded atomic marker write and one exact 64-byte-limit release read.
+Require the exact complete sequence of observer stdout writes: marker
+only for fault; marker then final result after lease close for control.
+Reject extra output/command reads, wrong pipe or early result. No change
+to default first-snapshot path or previous qualification gates.

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import queue
 import signal
+import stat
 import subprocess
 import threading
 
@@ -46,6 +47,10 @@ def parked(args,parent,evidence,label,images,activate,cold):
     with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE,text=True,encoding="utf-8",
                           start_new_session=True,close_fds=True) as child:
+        pipe_stats={"stdin":os.fstat(child.stdin.fileno()),"stdout":os.fstat(child.stdout.fileno())}
+        require(all(stat.S_ISFIFO(st.st_mode) for st in pipe_stats.values()),"expected supervisor pipes")
+        pipes={n:st.st_ino for n,st in pipe_stats.items()}
+        require(pipes["stdin"]!=pipes["stdout"],"aliased supervisor pipes")
         messages=queue.Queue()
         reader=threading.Thread(target=lambda: messages.put(child.stdout.readline()),daemon=True)
         reader.start()
@@ -61,6 +66,10 @@ def parked(args,parent,evidence,label,images,activate,cold):
             (evidence/(label+"-checkpoint-status.txt")).write_text(status,encoding="utf-8")
             require(os.getpgid(pid)==child.pid and any(s.split()==["TracerPid:",str(child.pid)]
                     for s in status.splitlines()),"checkpoint not owned tracee")
+            def pipe_check():
+                require(all(os.readlink(f"/proc/{pid}/fd/{fd}")==f"pipe:[{pipes[n]}]"
+                            for fd,n in ((0,"stdin"),(1,"stdout"))),"tracee pipe identity differs")
+            pipe_check()
             observed,cloexec=fd_observation(pid,lease,parent,evidence,label+"-checkpoint")
             require(observed==list(inode(parent.stat())) and cloexec,"checkpoint lease differs")
             contend(parent,evidence,label+"-checkpoint","blocked")
@@ -73,13 +82,14 @@ def parked(args,parent,evidence,label,images,activate,cold):
             require(observed2==observed and cloexec2,"lease changed before release")
             contend(parent,evidence,label+"-release","blocked")
             require(child.poll() is None,"observer exited before release")
+            pipe_check()
             check_emitted(evidence,label,True)
             (evidence/(label+"-release.json")).write_text(json.dumps(dict(
-                pid=pid,lease_fd=lease,active_table=active,cache=cache,authority="NONE")),encoding="utf-8")
+                pid=pid,lease_fd=lease,pipes=pipes,active_table=active,cache=cache,authority="NONE")),encoding="utf-8")
             child.stdin.write("continue\n")
             child.stdin.flush()
             stdout,stderr=child.communicate(timeout=90)
-            return child.returncode,stdout,stderr,line,dict(marker=marker,cache=cache,active_table=active)
+            return child.returncode,stdout,stderr,line,dict(marker=marker,cache=cache,active_table=active,pipes=pipes)
         finally:
             if child.poll() is None:
                 os.killpg(child.pid,signal.SIGKILL)

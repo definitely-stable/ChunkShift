@@ -23,8 +23,12 @@ def buffer_bytes(text):
     return data
 
 
-def witness(traces, parent, target, fault, images, *, checkpoint_line=None):
+def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
+            result_line=None, pipes=None):
     require(target in ROLES and type(fault) is bool, "unknown boundary")
+    require((checkpoint_line is None and result_line is None and pipes is None) or
+            (type(checkpoint_line) is str and type(result_line) is str and type(pipes) is dict),
+            "incomplete checkpoint evidence")
     require(type(images) is dict and set(images)==set(ROLES) and
             all(type(images[n]) is bytes and len(images[n])==SIZES[i]
                 for i,n in enumerate(ROLES)), "unexpected fixture bytes")
@@ -67,9 +71,14 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None):
     plan = list(range(2))*2 if not fault else (
         ([0,1] if checkpoint_line is not None else []) + list(range(ROLES.index(target)+1)))
     if checkpoint_line is not None:
-        # Bind the actual pipe handshake to the boundary in the same trace.
-        require(type(checkpoint_line) is str and checkpoint_line.endswith("\n"),
-                "invalid checkpoint line")
+        # Bind every stdio syscall of the observer PID to supervisor-owned
+        # pipe inodes. No extra output before release or extra command read.
+        require(set(pipes)=={"stdin","stdout"} and
+                all(type(p) is int and p>0 for p in pipes.values()) and
+                pipes["stdin"]!=pipes["stdout"], "invalid pipe identity")
+        require(checkpoint_line.endswith("\n") and
+                (result_line=="" if fault else result_line.endswith("\n") and bool(result_line.strip())),
+                "invalid checkpoint/result line")
         raw_lines = traces[owner].splitlines()
         target_indices = [i for i,s in enumerate(raw_lines) if relevant_line(s)]
         require(len(target_indices)>=9, "first snapshot not complete")
@@ -77,17 +86,27 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None):
         writes=[]
         releases=[]
         for i,s in enumerate(raw_lines):
-            m=re.fullmatch(r'\d+\.\d+\s+write\(1<pipe:\[\d+\]>, (.*), (\d+)\)\s+= (\d+)',s)
-            if m and buffer_bytes(m[1])==checkpoint_line.encode("utf-8"):
-                require(int(m[2])==int(m[3])==len(checkpoint_line.encode("utf-8")),
-                        "short checkpoint write")
-                writes.append(i)
-            m=re.fullmatch(r'\d+\.\d+\s+read\(0<pipe:\[\d+\]>, (.*), (\d+)\)\s+= (\d+)',s)
-            if m and buffer_bytes(m[1])==b"continue\n":
-                require(int(m[2])>=9 and int(m[3])==9,"short release read")
+            if re.match(r"^\d+\.\d+\s+write\(1(?:<|,)",s):
+                m=re.fullmatch(r'\d+\.\d+\s+write\(1<pipe:\['+str(pipes["stdout"])+
+                               r'\]>, (.*), (\d+)\)\s+= (\d+)',s)
+                require(m is not None, "wrong stdout pipe or incomplete write")
+                payload=buffer_bytes(m[1])
+                require(int(m[2])==int(m[3])==len(payload),"short stdout write")
+                writes.append((i,payload))
+            if re.match(r"^\d+\.\d+\s+read\(0(?:<|,)",s):
+                m=re.fullmatch(r'\d+\.\d+\s+read\(0<pipe:\['+str(pipes["stdin"])+
+                               r'\]>, (.*), 64\)\s+= 9',s)
+                require(m is not None and buffer_bytes(m[1])==b"continue\n",
+                        "wrong release pipe, payload or extent")
                 releases.append(i)
-        require(len(writes)==len(releases)==1 and lo<writes[0]<releases[0]<hi,
-                "checkpoint/release not between snapshots")
+        want=[checkpoint_line.encode("utf-8")]
+        if not fault:
+            want.append(result_line.encode("utf-8"))
+        require([v for _,v in writes]==want and len(releases)==1 and
+                lo<writes[0][0]<releases[0]<hi, "unexpected stdout or checkpoint ordering")
+        if not fault:
+            close_index=next(i for i,s in enumerate(raw_lines) if s==close_line[0].group())
+            require(close_index<writes[1][0], "result published before lease close")
     i = 0
     events = []
     for index, role in enumerate(plan):
