@@ -19,10 +19,14 @@ from reconciliation_observation import classify
 
 def names_at(fd):
     names = []
-    with os.scandir(fd) as entries:
-        for entry in entries:
-            require(len(names) < 3, "unexpected namespace extent")
-            names.append(entry.name)
+    # Fresh directory description per enumeration, not a dup sharing
+    # the lease fd's directory offset. Keep the original flock held.
+    with owned(open_dir(".", dir_fd=fd)) as listing:
+        require(inode(os.fstat(listing)) == inode(os.fstat(fd)), "listing inode differs")
+        with os.scandir(listing) as entries:
+            for entry in entries:
+                require(len(names) < 3, "unexpected namespace extent")
+                names.append(entry.name)
     names.sort()
     require(all(n in ("anchor.lab", "intent.lab") or
                 re.fullmatch(r"anchor-[01]\.tmp", n) for n in names),
