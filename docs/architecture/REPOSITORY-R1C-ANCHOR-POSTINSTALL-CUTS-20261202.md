@@ -1,6 +1,6 @@
 # R1-C.3c.2c.2b — native anchor post-install, pre-parent-flush cuts
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / POSTINSTALL_PROCESS_ONLY.
+Status: ACCEPTED / POSTINSTALL_PROCESS_ONLY (#547).
 Refs #10 #133 #144. Depends on pre-install #546 exact head
 05155a94a4444702a9a6d84e949f37ce94e4d300, native run 46863885053: original independent audit
 58 hashes, 12 child receipts, 4 cases, 10 actual images.
@@ -39,3 +39,5 @@ Visible rename after process death is NOT durable rename after power loss;
 no target ACK, no recovery/repair/reopen, no antirollback, no publication
 authority. Next after-parent-flush/before-ACK cuts, then native EIO.
 Production DEFER.
+
+Final qualification: exact a85c10f147958eec73161b7c8462a0c1d9d4dc0d; 22 applicable workflows PASS, native run 46880740085, pre-install regression 46880739755, lease regression 46880739948. Original independent audit in #547 comment 7345648486: 56 inner hashes, four cases, eight images, 12 child receipts, installed inode identity exact. Squash f1c1a4d9c5dfd9eafe07f29396e08793c1992fad exact tree deb414498857a3e329de7b83f23e6a3ce0846b06. Production DEFER.

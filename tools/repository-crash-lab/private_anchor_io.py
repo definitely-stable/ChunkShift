@@ -244,6 +244,11 @@ class Session:
             begin(Step.CLOSE_PARENT)
         done(Step.CLOSE_PARENT)
         begin(Step.RETURN_ACK)
+        if self.hook is not None:
+            require(not attempt.acknowledged,"premature model ACK")
+            # The operation parent handle has been closed. Never expose a
+            # stale descriptor at this boundary; the writer lease remains.
+            self.hook("before-ack",None,count)
         done(Step.RETURN_ACK)
         require(attempt.acknowledged,"missing model ACK")
         self.current=plan.proposed
