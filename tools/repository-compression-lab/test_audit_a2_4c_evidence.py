@@ -2,7 +2,7 @@
 import copy
 import json
 import unittest
-from audit_a2_4c_evidence import crc_table,verify_variant,verify_inventory,summary_for,VARIANTS,sha
+from audit_a2_4c_evidence import crc_table,verify_variant,verify_inventory,summary_for,VARIANTS,sha,vector_oracle
 
 class AuditTests(unittest.TestCase):
     def test_published_crc(self):
@@ -11,6 +11,10 @@ class AuditTests(unittest.TestCase):
         for b in b"123456789":
             c=t[(c^b)&255]^(c>>8)
         self.assertEqual(c^0xffffffff,0xe3069283)
+
+    def test_locked_vector_reference(self):
+        self.assertEqual(vector_oracle(),dict(cases=17216,split_cases=51456,
+            vectors_sha256="da78a2c08d220833240fefbc18647683119db8e0888538660a6c9ecbe604a85b"))
 
     def test_variant_mapping_and_scratch(self):
         r=dict(images={"C0":{"representation":"raw"},"C1":{"representation":"compressed"}},

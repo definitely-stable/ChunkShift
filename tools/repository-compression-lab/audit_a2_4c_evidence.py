@@ -2,7 +2,7 @@
 
 Run with trusted locks from the measured commit, not files from the ZIP.
 Does not execute .NET, prove hardware execution independently, or decode
-deleted real images. Retained binary images still need a separate parser audit.
+deleted real images. Optional --verify-binary runs the retained binary audit.
 """
 import argparse
 import hashlib
@@ -239,6 +239,7 @@ def main():
     p.add_argument("--run",required=True)
     p.add_argument("--attempt",required=True)
     p.add_argument("--host",choices=HOSTS,required=True)
+    p.add_argument("--verify-binary",action="store_true",help="also decode retained images (Python 3.14)")
     a=p.parse_args()
     require(re.fullmatch(r"[0-9a-f]{40}",a.head) and a.run.isdecimal() and a.attempt.isdecimal(),"run arguments")
     require(digest_ok(a.sha256) and a.zip.stat().st_size<=128*MIB,"ZIP bound")
@@ -251,6 +252,12 @@ def main():
         require(z.testzip() is None,"ZIP CRC")
         result=audit(z.read,z.namelist(),a.source_lock.read_bytes(),a.pilot_lock.read_bytes(),
                      a.head,a.run,a.attempt,a.host)
+        if a.verify_binary:
+            from audit_a2_4c_binary import audit_retained
+            binary=audit_retained(z.read)
+            require(binary["selftest_encoded_sha256"]==result["selftest_encoded_sha256"],"binary/ledger identity")
+            result["retained_binary_audit"]=binary
+            result["binary_redecode"]=True
     print(json.dumps(result,sort_keys=True,indent=2))
 
 

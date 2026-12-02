@@ -1,0 +1,26 @@
+name: CRC external audit tooling
+on:
+  push:
+    branches: ['research/repo-comp-001-a2-4c-audit']
+    paths:
+      - 'tools/repository-compression-lab/audit_a2_4c_*.py'
+      - 'tools/repository-compression-lab/test_audit_a2_4c_*.py'
+      - '.github/workflows/repository-compression-a2-4c-audit-tooling.yml'
+permissions:
+  contents: read
+jobs:
+  audit-tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: External ledger and binary auditor tests
+        run: python -B -m unittest discover -s tools/repository-compression-lab -p "test_audit_a2_4c_*.py" -v
