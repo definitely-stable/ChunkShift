@@ -1,6 +1,6 @@
 # R1-C.3c.3a — integrated read-only reconciliation observation model
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / OBSERVATION_MODEL_ONLY.
+Status: ACCEPTED / OBSERVATION_MODEL_ONLY (#551).
 Refs #10 #133 #144. #550 accepted at 6d2ae9d7fc65423d5d06c0452edf426641dde76a; qualified tree 10eddecdad18ca5cdf10135aff7b9e2668d27dc3.
 25 applicable workflows PASS; original independent audit #550 comment 7348124104.
 
@@ -33,3 +33,5 @@ exact-head GitHub-hosted CI gates must pass; no changes to workflow selection.
 Next: explicit native stable read-only observation/restart design under
 qualified process-only support tier; additional native readback/other fault
 gates remain independent before any concrete recovery authority.
+
+Accepted at d668894e2a626faa64b5c7e8d60d72ca67dce71c; 17 applicable workflows PASS, original model logs 59/59 per OS, audit #551 comment 7348398919. Next R1-C.3c.3b.1 process observation only.
