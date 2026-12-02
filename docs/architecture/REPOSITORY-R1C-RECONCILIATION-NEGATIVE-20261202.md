@@ -1,6 +1,6 @@
 # R1-C.3c.3b.2 — physical observer negative admission
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / OBSERVER_NEGATIVE_ONLY.
+Status: ACCEPTED / OBSERVER_NEGATIVE_ONLY (#553).
 Refs #10 #133 #144. #552 accepted at 9a7e9436e74629752e96f0647e3a17ec4fb6ec39; qualified tree 4e4312f131fe46b32bc2c7d4cc7110d7294af672.
 26 applicable workflows PASS; independent original audit #552 comment 7348991373.
 
@@ -28,3 +28,5 @@ of absence of transient writes; no hostile concurrent mutation claim.
 Stable snapshot, readback EIO, native fault and restart gates remain separate.
 Original ZIP audit on both architectures and all applicable exact-head
 workflows required before acceptance. Production DEFER; authority NONE.
+
+Accepted at da23bc09c1417f8b00be30b240cd0ab34df83c4f; 27 applicable workflows PASS. Independent original audit #553 comment 7351821477. Next R1-C.3c.3b.3 native observer data-block read EIO.
