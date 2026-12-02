@@ -23,6 +23,9 @@ internal sealed class IndexedLabPackReader : IDisposable
     private readonly int[] _ordinals;
     private readonly Decompressor _decoder;
     private readonly long _physical;
+    private readonly byte[]? _storedScratch;
+    private readonly byte[]? _rawScratch;
+    internal int PayloadScratchBytes => (_storedScratch?.Length ?? 0) + (_rawScratch?.Length ?? 0);
     private int _cached = -1;
     private byte[]? _cache;
     private bool _verified;
@@ -35,7 +38,7 @@ internal sealed class IndexedLabPackReader : IDisposable
     internal int ChunkCount => _entries.Length;
     internal int RawBytes { get; }
 
-    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite)
+    internal IndexedLabPackReader(Stream source, HashSuiteId expectedSuite, bool reuseSingleChunkBuffers = false)
     {
         Require(source.CanRead && source.CanSeek && source.Length is >= 269 and <= 40L * 1048576, "File extent.");
         _source = source;
@@ -127,6 +130,14 @@ internal sealed class IndexedLabPackReader : IDisposable
             _ordinals[i] = ordinal;
             _keys[ordinal] = key;
         }
+        if (reuseSingleChunkBuffers)
+        {
+            Require(gcount == ncount && _groups.All(g => g.Count == 1 && g.Raw <= 262144),
+                "Reusable workspace requires independent chunks.");
+            _storedScratch = new byte[_groups.Where(g => g.Encoding == 1).Select(g => g.Stored).DefaultIfEmpty(0).Max()];
+            _rawScratch = new byte[_groups.Max(g => g.Raw)];
+            Require(PayloadScratchBytes <= 524288, "Payload workspace cap.");
+        }
         _decoder = new Decompressor();
         _decoder.SetParameter(ZSTD_dParameter.ZSTD_d_windowLogMax, 20);
     }
@@ -138,10 +149,19 @@ internal sealed class IndexedLabPackReader : IDisposable
         _cached = -1;
         for (int i = 0; i < _groups.Length; i++)
         {
-            byte[] decoded = Decode(i);
             Group group = _groups[i];
-            for (int j = group.First; j < group.First + group.Count; j++)
-                VerifyChunk(j, decoded);
+            if (_rawScratch is null)
+            {
+                byte[] decoded = Decode(i);
+                for (int j = group.First; j < group.First + group.Count; j++)
+                    VerifyChunk(j, decoded);
+            }
+            else
+            {
+                Span<byte> decoded = _rawScratch.AsSpan(0, group.Raw);
+                DecodeInto(i, decoded);
+                VerifyChunk(group.First, decoded);
+            }
         }
         _verified = true;
     }
@@ -154,6 +174,8 @@ internal sealed class IndexedLabPackReader : IDisposable
         int ordinal = _ordinals[index];
         Entry entry = _entries[ordinal];
         Require(entry.Length == expectedLength, "Expected chunk length.");
+        if (_rawScratch is not null)
+            return ReadReusable(ordinal, useCache);
         bool hit = useCache && _cached == entry.Group && _cache is not null;
         byte[] decoded = hit ? _cache! : Decode(entry.Group);
         VerifyChunk(ordinal, decoded);
@@ -165,6 +187,60 @@ internal sealed class IndexedLabPackReader : IDisposable
         Group group = _groups[entry.Group];
         return new ReadResult(decoded.AsSpan(entry.Offset, entry.Length).ToArray(),
             hit ? 0 : group.Stored, hit ? 0 : group.Raw);
+    }
+
+    // The opt-in C1 lane owns two bounded payload arrays. A no-cache
+    // read decodes directly into its caller-owned result and leaves an
+    // existing cached group intact. Cached bytes never escape the reader.
+    private ReadResult ReadReusable(int ordinal, bool useCache)
+    {
+        Entry entry = _entries[ordinal];
+        Group group = _groups[entry.Group];
+        Require(entry.Offset == 0 && entry.Length == group.Raw && group.Count == 1, "C1 extent.");
+        if (!useCache)
+        {
+            byte[] result = new byte[entry.Length];
+            DecodeInto(entry.Group, result);
+            VerifyChunk(ordinal, result);
+            return new ReadResult(result, group.Stored, group.Raw);
+        }
+
+        bool hit = _cached == entry.Group && _cache is not null;
+        Span<byte> buffer = _rawScratch!.AsSpan(0, group.Raw);
+        if (!hit)
+        {
+            // A failed decode must never leave the old cache ordinal
+            // pointing to a partly overwritten buffer.
+            ClearCache();
+            DecodeInto(entry.Group, buffer);
+            VerifyChunk(ordinal, buffer);
+            _cache = _rawScratch;
+            _cached = entry.Group;
+        }
+        else
+            VerifyChunk(ordinal, buffer);
+        return new ReadResult(buffer.ToArray(), hit ? 0 : group.Stored, hit ? 0 : group.Raw);
+    }
+
+    private void DecodeInto(int index, Span<byte> destination)
+    {
+        Require(_source.Length == _physical, "Source extent changed.");
+        Group g = _groups[index];
+        Require(destination.Length == g.Raw, "Decoded extent.");
+        Span<byte> body = g.Encoding == 0 ? destination : _storedScratch!.AsSpan(0, g.Stored);
+        _source.Position = g.Offset;
+        _source.ReadExactly(body);
+        Require(~RawPackCrc32C.Append(uint.MaxValue, body) == g.Crc, "Stored CRC.");
+        if (g.Encoding == 0) return;
+        LabZstdEnvelope.Validate(body, g.Raw);
+        try
+        {
+            Require(_decoder.Unwrap(body, destination) == g.Raw, "Decoded extent.");
+        }
+        catch (ZstdException ex)
+        {
+            throw new InvalidDataException("Zstd decode.", ex);
+        }
     }
 
     internal void ClearCache()
@@ -193,11 +269,11 @@ internal sealed class IndexedLabPackReader : IDisposable
         return result;
     }
 
-    private void VerifyChunk(int ordinal, byte[] decoded)
+    private void VerifyChunk(int ordinal, ReadOnlySpan<byte> decoded)
     {
         Entry e = _entries[ordinal];
         using var digest = new ChunkDigest(_suite);
-        digest.Append(decoded.AsSpan(e.Offset, e.Length));
+        digest.Append(decoded.Slice(e.Offset, e.Length));
         Require(digest.Finish().Value.ToHexLower() == _keys[ordinal], "Logical key.");
     }
 
