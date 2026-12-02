@@ -1,6 +1,6 @@
 # R1-C.3c.2b — concrete private anchor capability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / LAB_CAPABILITY_ONLY.
+Status: ACCEPTED / LAB_CAPABILITY_ONLY (#532). Exact-head 4d7a816febdfd0073408134c4b15020f9d160ef4; 19 applicable workflows PASS; 46603078240 5/5 per ABI, original evidence audited.
 Refs #10 #133 #144. #531 accepted 9c50ef78dce50e4171655d045b8378ed8551d58a, exact tree 19fbb8b27163757a6edb7d81724029f4392ceb30 equals
 a351ea3984ac7462cce0dfc5c663ca5a0136dd49. Ten applicable workflows PASS.
 Model run 46586329344 original jobs 142433016579/142433017013, exact

@@ -15,9 +15,9 @@ internal static class Program
     {
         try
         {
-            if (args is ["anchor-ledger-worker", var anchorLedgerSource, var anchorLedgerParent])
+            if (args is ["anchor-ledger-worker", var anchorLedgerSource, var anchorLedgerParent, var anchorLedgerLease])
             {
-                AnchorLedgerWorker.Run(anchorLedgerSource, anchorLedgerParent);
+                AnchorLedgerWorker.Run(anchorLedgerSource, anchorLedgerParent, anchorLedgerLease);
                 return 0;
             }
 

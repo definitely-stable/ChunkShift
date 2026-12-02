@@ -1,7 +1,7 @@
 """Tools-only Linux anchor capability, trusted cooperative namespace.
 
 No reopen/resume, production authority, power-loss or antirollback claim.
-Controller holds a directory-inode flock across the live C# ledger worker.
+Controller and worker share the same directory-inode flock description.
 """
 from contextlib import contextmanager
 import ctypes
@@ -99,20 +99,29 @@ def install(parent,temp,*,bootstrap):
 
 
 class LedgerWorker:
-    def __init__(self,parent,source,fixture):
+    def __init__(self,parent,source,fixture,lease,*,park_callback=None):
         self.fixture=fixture
         self.next=0
         self.receipts=[]
-        self.child=subprocess.Popen(["dotnet",str(DLL),"anchor-ledger-worker",str(source),str(parent)],
+        self.lease=lease
+        self.park_callback=park_callback
+        require(inode(os.fstat(lease))==inode(os.stat(parent)),"lease path differs")
+        self.child=subprocess.Popen(["dotnet",str(DLL),"anchor-ledger-worker",str(source),str(parent),str(lease)],
                                     cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                                    text=True,encoding="utf-8",close_fds=True)
+                                    text=True,encoding="utf-8",close_fds=True,pass_fds=(lease,))
 
     def perform(self,count):
         require(count==self.next and self.child.poll() is None,"worker not live")
-        command="create" if count==0 else f"append-{count}"
+        park=count==1 and self.park_callback is not None
+        command="append-1-park" if park else "create" if count==0 else f"append-{count}"
         self.child.stdin.write(command+"\n")
         self.child.stdin.flush()
         row=json.loads(self.child.stdout.readline())
+        if park:
+            require(row==dict(kind="lease-worker-park",pid=self.child.pid,lease_fd=self.lease,
+                              count=1,stage="AppendFrame"),"worker park marker differs")
+            self.park_callback(row)
+            raise ValueError("park callback returned")
         require(row==dict(command=command,pid=self.child.pid,count=count,state="Observed",
                           observed_bytes=count*FRAME_BYTES,owned=True,writer_closed=True,
                           reader_closed=True,parent_closed=True,
@@ -257,5 +266,5 @@ def virgin_lease(root,name,device):
             require(os.fstat(lease).st_dev==device,"wrong namespace device")
             fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
             yield lease
-            # Closing the sole lease descriptor releases the kernel lock.
+            # No LOCK_UN: the lock survives until the final shared reference closes.
     # Outer handle is also closed exactly once, including on failure.

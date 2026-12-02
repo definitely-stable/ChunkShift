@@ -102,3 +102,5 @@ R1-C.3c.1b.2 ACCEPTED (#529; SAME_BLOCK_LEDGER_READBACK_ONLY). Next [R1-C.3c.1b.
 R1-C.3c.1b.3 ACCEPTED (#530; PROCESS_TERMINATION_ONLY). Next [R1-C.3c.2a bounded anchor contract and framing](REPOSITORY-R1C-ANCHOR-STORAGE-CONTRACT-20261201.md), MODEL_ONLY; no physical anchor or recovery authority. Follow with concrete local backend, native fault/process cuts, integrated reconciliation and separate publication CAS.
 
 R1-C.3c.2a ACCEPTED (#531; MODEL_ONLY). Next [R1-C.3c.2b concrete private anchor capability](REPOSITORY-R1C-ANCHOR-CAPABILITY-20261201.md), tools-only trusted local ext4, no recovery or publication authority.
+
+R1-C.3c.2b ACCEPTED (#532; LAB_CAPABILITY_ONLY). Next [R1-C.3c.2c.1 worker lifetime and shared lease](REPOSITORY-R1C-ANCHOR-LEASE-LIFETIME-20261201.md); process-only, no reopen authority. Then anchor native fault/process cuts.
