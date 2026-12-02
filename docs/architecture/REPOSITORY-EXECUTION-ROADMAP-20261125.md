@@ -115,3 +115,5 @@ R1-C.3c.2c.2c ACCEPTED (#548; PREACK_PROCESS_ONLY). Next [R1-C.3c.2c.3a native a
 R1-C.3c.2c.3a ACCEPTED (#549; TEMP_JOURNAL_EIO_ONLY). Next [R1-C.3c.2c.3b native anchor parent directory fsync journal EIO](REPOSITORY-R1C-ANCHOR-PARENT-EIO-20261202.md), no recovery or publication authority.
 
 R1-C.3c.2c.3b ACCEPTED (#550; PARENT_JOURNAL_EIO_ONLY). Next [R1-C.3c.3a read-only reconciliation observation model](REPOSITORY-R1C-RECONCILIATION-OBSERVATION-20261202.md); OBSERVATION_MODEL_ONLY, no recovery or publication authority.
+
+R1-C.3c.3a ACCEPTED (#551; OBSERVATION_MODEL_ONLY). Next [R1-C.3c.3b.1 fresh read-only process observation](REPOSITORY-R1C-RECONCILIATION-PROCESS-20261202.md), PROCESS_OBSERVATION_ONLY, no recovery or publication authority.
