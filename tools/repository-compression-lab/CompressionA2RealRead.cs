@@ -139,7 +139,7 @@ internal static class CompressionA2RealRead
     }
 
     internal static async Task<int> ReadAsync(string suiteName, string lane, string mode, string representation,
-        string planPath, string imagePath, string expectedImageSha)
+        string planPath, string imagePath, string expectedImageSha, bool reuseSingleChunkBuffers = false)
     {
         Require(lane is "C0" or "C1" && mode is "first" or "warmed" &&
             representation is "raw" or "compressed" && (lane != "C0" || representation == "raw"), "Condition.");
@@ -157,7 +157,7 @@ internal static class CompressionA2RealRead
         Require(stream.Length is > 0 and <= 40L * MiB && Sha(stream) == expectedImageSha, "Image identity.");
         long physical = stream.Length;
         var raw = representation == "raw" ? await RawPackReader.VerifyAsync(stream, Limits).ConfigureAwait(false) : null;
-        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite) : null;
+        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite, reuseSingleChunkBuffers) : null;
         if (raw is not null)
         {
             Require(raw.Descriptor.HashSuite == suite && stream.Length == plan.RawPhysicalBytes &&
@@ -170,6 +170,9 @@ internal static class CompressionA2RealRead
             Require(reader.ChunkCount == frames.Length && reader.GroupCount == frames.Length &&
                 reader.RawBytes == frames.Sum(f => f.Length) && physical < plan.RawPhysicalBytes, "C1 selected inventory.");
         }
+        Require(reader is null || (reuseSingleChunkBuffers
+            ? reader.PayloadScratchBytes is > 0 and <= 524288
+            : reader.PayloadScratchBytes == 0), "Workspace selection.");
         phases.Add(Delta("qualify_open", start, Take(process)));
 
         async Task<Reads> ReadSchedule(int[] order, bool cache, bool latency)
@@ -225,7 +228,7 @@ internal static class CompressionA2RealRead
         phases.Add(Delta("sequential_one_group_cache", start, Take(process)));
         Phase envelope = Delta("measured_envelope", begin, Take(process));
         Require(Sha(stream) == expectedImageSha, "Image postflight.");
-        Console.WriteLine(JsonSerializer.Serialize(new
+        var result = new
         {
             phase = "A2_1A_REAL_READ_PILOT_ONLY", suite = suiteName, lane, mode, representation,
             pid = Environment.ProcessId, runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
@@ -233,7 +236,16 @@ internal static class CompressionA2RealRead
             image_sha256 = expectedImageSha, physical_bytes = physical, random_order = random,
             phases, envelope, random = randomReads, sequential = sequentialReads,
             warm_random = warmRandom, warm_sequential = warmSequential
-        }));
+        };
+        if (reuseSingleChunkBuffers)
+        {
+            var report = JsonSerializer.SerializeToNode(result)!.AsObject();
+            report["reuse_requested"] = true;
+            report["payload_scratch_bytes"] = reader?.PayloadScratchBytes ?? 0;
+            Console.WriteLine(report.ToJsonString());
+        }
+        else
+            Console.WriteLine(JsonSerializer.Serialize(result));
         return 0;
     }
 }

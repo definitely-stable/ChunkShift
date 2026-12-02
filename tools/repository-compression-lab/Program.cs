@@ -124,6 +124,30 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a2-reuse-read", var reuseSuite, var reuseLane, var reuseMode, var reuseKind, var reusePlan, var reuseImage, var reuseHash])
+        {
+            try
+            {
+                return await CompressionA2RealRead.ReadAsync(reuseSuite, reuseLane, reuseMode, reuseKind, reusePlan, reuseImage, reuseHash, true).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
+        if (args is ["--compression-a2-reuse-selftest", var reuseOutput])
+        {
+            try
+            {
+                return ReusableReaderSelfTest.Run(reuseOutput);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a2-calibration", var fixture, var measureSuite, var measureLane, var measureOutput])
         {
             try

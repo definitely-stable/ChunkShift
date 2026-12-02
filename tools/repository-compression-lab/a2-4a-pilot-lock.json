@@ -1,0 +1,22 @@
+{
+  "phase": "A2_4A_PILOT_IDENTITY_LOCK_V1",
+  "origin_head": "9f7469039155f4f4aacf7a4186c75261e662547f",
+  "origin_run": 46798198959,
+  "canonical_sha256": "e3f3202775411f5a202c4bdf172ccbadf70089e34f6f3a6f911c75b54a6a780b",
+  "packs": {
+    "win-versioned-sha256-p0": "3e912aaa644d85e9f8e3eb91855140dc9bdbad00ddaee7f1939e8c5cd3683667",
+    "win-versioned-sha256-p1": "97620f6c04d07cbefb14a6421574d4473819be7375e267333aac52030de6715c",
+    "win-versioned-sha256-p2": "c8218a6ea798c9f52ec649e1371aa17fda9c6addfe7a3385b12972cf3ecb0bf0",
+    "win-versioned-blake3-p0": "85a228b2b6220b35f4d72c1815fa7f396bf20cd4e211db8e19f9fe96c8453204",
+    "win-versioned-blake3-p1": "117708e0c17d0d687a316781408d64e161a6dfe46a8120c2a5d96577a2ea4c91",
+    "win-versioned-blake3-p2": "adb651769a4ab4021181a0059e3fcaf62067082a3bd9e983fc25a2f2563ba43a",
+    "linux-versioned-sha256-p0": "8647144d133133fd2f3dc66e21e2c223f2ef5f0d7ae82756b705f2944a3fd084",
+    "linux-versioned-sha256-p1": "86e41c08206845a2b15b68c70c70cf37c126d519106d04c4ca24cc98ecdbfce9",
+    "linux-versioned-sha256-p2": "db35931a0aab3757028b0ea41be35b4dda424ee566f5a054fbe371305ebc5e79",
+    "linux-versioned-blake3-p0": "d5f10dbcf7a910aeae8f28d8f9c94447466a0ff214abaee9cc79ed971c03f056",
+    "linux-versioned-blake3-p1": "56dad3a9ee6c9d5639c4339fa2654d4b467b343dee9042b482b834e37b3270d0",
+    "linux-versioned-blake3-p2": "e936fe65f488f4b83bb20fcdefc75e3a793bd22c43c0b971db4f97959671a296",
+    "incompressible-half-sha256-p0": "0750eaf274ceafd8b730c35fab71fecae1ef84cc0f184bb6b3b3ba8db21ec3dd",
+    "incompressible-half-blake3-p0": "d638ecdda73e7eb5254acf9305bbe694211b0f9d3e64d5ad7c20347ed712feb0"
+  }
+}
