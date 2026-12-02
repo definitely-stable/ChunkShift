@@ -1,0 +1,84 @@
+"""Supervisor for live, read-only second-snapshot native EIO."""
+import json
+import os
+from pathlib import Path
+import queue
+import signal
+import subprocess
+import threading
+
+from dm_error_preflight import owned_mapper, run, table
+from run_ext4_read_eio import check_mount
+from integrated_crash_oracle import require, sha
+from private_anchor_io import inode
+from lease_lifetime_cases import fd_observation, contend
+from run import ROOT
+
+
+def switch_live_readonly(point,device,name,token,previous,replacement):
+    check_mount(point,device,True)
+    require(owned_mapper(name,token)==device,"mapper changed")
+    table(name," ".join(previous.split()))
+    # Standard filesystem-locking suspend. No --noflush or --nolockfs.
+    run("sudo","dmsetup","suspend",name)
+    try:
+        run("sudo","dmsetup","load",name,"--table",replacement)
+    finally:
+        run("sudo","dmsetup","resume",name)
+    require(owned_mapper(name,token)==device,"mapper changed after resume")
+    check_mount(point,device,True)
+    return table(name," ".join(replacement.split()))
+
+
+def check_marker(marker,parent,images,pid,lease_fd):
+    require(type(pid) is int and pid>0 and type(lease_fd) is int and lease_fd>2,
+            "checkpoint process identity")
+    expected=dict(kind="first-snapshot-complete",pid=pid,lease_fd=lease_fd,
+                  names=sorted(images),files={n:dict(bytes=len(data),sha256=sha(data),
+                  inode=list(inode((parent/n).stat()))) for n,data in images.items()},authority="NONE")
+    require(marker==expected,"first snapshot marker differs")
+
+
+def parked(args,parent,evidence,label,images,activate,cold):
+    # First line is a checkpoint, not a result; keep the two channels
+    # separately in the evidence. No observer result before release.
+    with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE,text=True,encoding="utf-8",
+                          start_new_session=True,close_fds=True) as child:
+        messages=queue.Queue()
+        reader=threading.Thread(target=lambda: messages.put(child.stdout.readline()),daemon=True)
+        reader.start()
+        try:
+            line=messages.get(timeout=90)
+            reader.join(timeout=5)
+            require(not reader.is_alive() and child.poll() is None,"observer not parked")
+            (evidence/(label+"-checkpoint.json")).write_text(line,encoding="utf-8")
+            marker=json.loads(line)
+            pid,lease=marker["pid"],marker["lease_fd"]
+            check_marker(marker,parent,images,pid,lease)
+            status=Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+            (evidence/(label+"-checkpoint-status.txt")).write_text(status,encoding="utf-8")
+            require(os.getpgid(pid)==child.pid and any(s.split()==["TracerPid:",str(child.pid)]
+                    for s in status.splitlines()),"checkpoint not owned tracee")
+            observed,cloexec=fd_observation(pid,lease,parent,evidence,label+"-checkpoint")
+            require(observed==list(inode(parent.stat())) and cloexec,"checkpoint lease differs")
+            contend(parent,evidence,label+"-checkpoint","blocked")
+            active=activate()
+            # Evict only after the actual transition; no read of target bytes.
+            cache={n:cold(parent/n,len(data)) for n,data in images.items()}
+            (evidence/(label+"-second-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
+            observed2,cloexec2=fd_observation(pid,lease,parent,evidence,label+"-release")
+            require(observed2==observed and cloexec2,"lease changed before release")
+            contend(parent,evidence,label+"-release","blocked")
+            require(child.poll() is None,"observer exited before release")
+            (evidence/(label+"-release.json")).write_text(json.dumps(dict(
+                pid=pid,lease_fd=lease,active_table=active,cache=cache,authority="NONE")),encoding="utf-8")
+            child.stdin.write("continue\n")
+            child.stdin.flush()
+            stdout,stderr=child.communicate(timeout=90)
+            return child.returncode,stdout,stderr,line,dict(marker=marker,cache=cache,active_table=active)
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid,signal.SIGKILL)
+                child.wait(timeout=30)
+            reader.join(timeout=5)

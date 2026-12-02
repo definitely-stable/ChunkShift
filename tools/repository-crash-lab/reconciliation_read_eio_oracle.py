@@ -23,7 +23,7 @@ def buffer_bytes(text):
     return data
 
 
-def witness(traces, parent, target, fault, images):
+def witness(traces, parent, target, fault, images, *, checkpoint_line=None):
     require(target in ROLES and type(fault) is bool, "unknown boundary")
     require(type(images) is dict and set(images)==set(ROLES) and
             all(type(images[n]) is bytes and len(images[n])==SIZES[i]
@@ -64,10 +64,33 @@ def witness(traces, parent, target, fault, images):
                     "target operation outside lease")
         offset += len(raw)
     # Reject any target-tagged syscall except exact opens, reads and closes.
-    plan = list(range(2))*2 if not fault else list(range(ROLES.index(target)+1))
+    plan = list(range(2))*2 if not fault else (
+        ([0,1] if checkpoint_line is not None else []) + list(range(ROLES.index(target)+1)))
+    if checkpoint_line is not None:
+        # Bind the actual pipe handshake to the boundary in the same trace.
+        require(type(checkpoint_line) is str and checkpoint_line.endswith("\n"),
+                "invalid checkpoint line")
+        raw_lines = traces[owner].splitlines()
+        target_indices = [i for i,s in enumerate(raw_lines) if relevant_line(s)]
+        require(len(target_indices)>=9, "first snapshot not complete")
+        lo,hi=target_indices[7],target_indices[8]
+        writes=[]
+        releases=[]
+        for i,s in enumerate(raw_lines):
+            m=re.fullmatch(r'\d+\.\d+\s+write\(1<pipe:\[\d+\]>, (.*), (\d+)\)\s+= (\d+)',s)
+            if m and buffer_bytes(m[1])==checkpoint_line.encode("utf-8"):
+                require(int(m[2])==int(m[3])==len(checkpoint_line.encode("utf-8")),
+                        "short checkpoint write")
+                writes.append(i)
+            m=re.fullmatch(r'\d+\.\d+\s+read\(0<pipe:\[\d+\]>, (.*), (\d+)\)\s+= (\d+)',s)
+            if m and buffer_bytes(m[1])==b"continue\n":
+                require(int(m[2])>=9 and int(m[3])==9,"short release read")
+                releases.append(i)
+        require(len(writes)==len(releases)==1 and lo<writes[0]<releases[0]<hi,
+                "checkpoint/release not between snapshots")
     i = 0
     events = []
-    for role in plan:
+    for index, role in enumerate(plan):
         name, path = ROLES[role], paths[role]
         require(i<len(lines), "missing target open")
         m = re.fullmatch(r'openat\('+re.escape(lease_tag)+r', "'+re.escape(name)+
@@ -77,7 +100,7 @@ def witness(traces, parent, target, fault, images):
                 "wrong target open or parent fd")
         fd = re.escape(m[1]+"<"+path+">")
         i += 1
-        failed = fault and name == target
+        failed = fault and name == target and (checkpoint_line is None or index>=2)
         expected = "-1 EIO (Input/output error)" if failed else str(SIZES[role])
         require(i<len(lines),"missing first read")
         read = re.fullmatch(r"read\("+fd+r", (.*), "+
@@ -106,7 +129,7 @@ def witness(traces, parent, target, fault, images):
 
 def geometry_name(target_label, phase, role):
     require(target_label in ("anchor", "intent") and
-            phase in ("prepared", "control", "fault") and role in ROLES,
+            phase in ("prepared", "control", "fault", "active") and role in ROLES,
             "unknown geometry evidence identity")
     # Supervisor artifacts never occupy the observer's label-*.bin namespace.
     return f"geometry-{target_label}-{phase}-{role}-fiemap.bin"
