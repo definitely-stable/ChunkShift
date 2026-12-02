@@ -139,7 +139,7 @@ internal static class CompressionA2RealRead
     }
 
     internal static async Task<int> ReadAsync(string suiteName, string lane, string mode, string representation,
-        string planPath, string imagePath, string expectedImageSha, bool reuseSingleChunkBuffers = false)
+        string planPath, string imagePath, string expectedImageSha, bool reuseSingleChunkBuffers = false, bool profileOperations = false)
     {
         Require(lane is "C0" or "C1" && mode is "first" or "warmed" &&
             representation is "raw" or "compressed" && (lane != "C0" || representation == "raw"), "Condition.");
@@ -151,13 +151,33 @@ internal static class CompressionA2RealRead
         int[] sequential = Enumerable.Range(0, frames.Length).ToArray();
         using var process = Process.GetCurrentProcess();
         var phases = new List<Phase>();
+        Require(!profileOperations || reuseSingleChunkBuffers, "Profiling requires B1.");
+        var profile = profileOperations ? new ReaderOperationProfile() : null;
+        var profilePhases = new Dictionary<string, ReaderOperationProfile.Counter[]>();
+        long[]? timerPairs = profileOperations ? ReaderOperationProfile.TimerPairs() : null;
+        void Finish(string name, Snapshot phaseStart)
+        {
+            phases.Add(Delta(name, phaseStart, Take(process)));
+            if (profile is not null)
+                profilePhases.Add(name, profile.Drain());
+        }
         Snapshot begin = Take(process);
         Snapshot start = Take(process);
+        long profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
         using var stream = File.OpenRead(imagePath);
         Require(stream.Length is > 0 and <= 40L * MiB && Sha(stream) == expectedImageSha, "Image identity.");
         long physical = stream.Length;
+        profile?.Record(ReaderOperationProfile.Stage.ImageSha, profileStart, physical);
+        profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
         var raw = representation == "raw" ? await RawPackReader.VerifyAsync(stream, Limits).ConfigureAwait(false) : null;
-        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite, reuseSingleChunkBuffers) : null;
+        if (raw is not null)
+            profile?.Record(ReaderOperationProfile.Stage.RawVerify, profileStart);
+        profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
+        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite, reuseSingleChunkBuffers, profile) : null;
+        if (reader is not null)
+            profile?.Record(ReaderOperationProfile.Stage.CompressedOpen, profileStart);
+        reader?.VerifyAll();
+        profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
         if (raw is not null)
         {
             Require(raw.Descriptor.HashSuite == suite && stream.Length == plan.RawPhysicalBytes &&
@@ -166,14 +186,14 @@ internal static class CompressionA2RealRead
         }
         else
         {
-            reader!.VerifyAll();
-            Require(reader.ChunkCount == frames.Length && reader.GroupCount == frames.Length &&
+            Require(reader!.ChunkCount == frames.Length && reader.GroupCount == frames.Length &&
                 reader.RawBytes == frames.Sum(f => f.Length) && physical < plan.RawPhysicalBytes, "C1 selected inventory.");
         }
         Require(reader is null || (reuseSingleChunkBuffers
             ? reader.PayloadScratchBytes is > 0 and <= 524288
             : reader.PayloadScratchBytes == 0), "Workspace selection.");
-        phases.Add(Delta("qualify_open", start, Take(process)));
+        profile?.Record(ReaderOperationProfile.Stage.Inventory, profileStart);
+        Finish("qualify_open", start);
 
         async Task<Reads> ReadSchedule(int[] order, bool cache, bool latency)
         {
@@ -215,17 +235,17 @@ internal static class CompressionA2RealRead
         {
             start = Take(process);
             warmRandom = await ReadSchedule(random, false, false).ConfigureAwait(false);
-            phases.Add(Delta("warm_random", start, Take(process)));
+            Finish("warm_random", start);
             start = Take(process);
             warmSequential = await ReadSchedule(sequential, true, false).ConfigureAwait(false);
-            phases.Add(Delta("warm_sequential", start, Take(process)));
+            Finish("warm_sequential", start);
         }
         start = Take(process);
         var randomReads = await ReadSchedule(random, false, true).ConfigureAwait(false);
-        phases.Add(Delta("random_cache_disabled", start, Take(process)));
+        Finish("random_cache_disabled", start);
         start = Take(process);
         var sequentialReads = await ReadSchedule(sequential, true, false).ConfigureAwait(false);
-        phases.Add(Delta("sequential_one_group_cache", start, Take(process)));
+        Finish("sequential_one_group_cache", start);
         Phase envelope = Delta("measured_envelope", begin, Take(process));
         Require(Sha(stream) == expectedImageSha, "Image postflight.");
         var result = new
@@ -242,6 +262,11 @@ internal static class CompressionA2RealRead
             var report = JsonSerializer.SerializeToNode(result)!.AsObject();
             report["reuse_requested"] = true;
             report["payload_scratch_bytes"] = reader?.PayloadScratchBytes ?? 0;
+            if (profile is not null)
+            {
+                report["profile_phases"] = JsonSerializer.SerializeToNode(profilePhases);
+                report["timer_pair_ticks"] = JsonSerializer.SerializeToNode(timerPairs);
+            }
             Console.WriteLine(report.ToJsonString());
         }
         else
