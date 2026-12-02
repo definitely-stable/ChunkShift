@@ -4,7 +4,7 @@ Status: IMPLEMENTED / QUALIFICATION PENDING / POSTINSTALL_PROCESS_ONLY.
 Refs #10 #133 #144. Depends on pre-install #546 exact head
 05155a94a4444702a9a6d84e949f37ce94e4d300, native run 46863885053: original independent audit
 58 hashes, 12 child receipts, 4 cases, 10 actual images.
-Do not qualify or integrate until #546 accepted and current main verified.
+#546 ACCEPTED at 325b35f3b294e3473cccb5c778d30a1a48ca98d7; exact qualified tree 9944d8b1c3670a4d67a85bae9a771dc03ed6f153, 21 applicable workflows PASS. Ready for fresh exact-head hosted qualification.
 
 ## Contract
 
