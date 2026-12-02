@@ -47,7 +47,7 @@ jobs:
           python-version: "3.14"
       - name: Import read EIO matrix
         working-directory: tools/repository-crash-lab
-        run: python -B -c 'import run_reconciliation_second_eio'
+        run: python -B -c 'import run_reconciliation_second_eio, reconciliation_second_snapshot, reconciliation_observer_checkpoint'
       - name: Test strict read EIO oracle
         run: python -B -m unittest discover -s tools/repository-crash-lab -p test_reconciliation_second_eio_oracle.py -v
       - name: Witness native read EIO after completed first snapshot

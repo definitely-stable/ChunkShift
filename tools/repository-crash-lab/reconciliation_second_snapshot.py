@@ -13,6 +13,7 @@ from integrated_crash_oracle import require, sha
 from private_anchor_io import inode
 from lease_lifetime_cases import fd_observation, contend
 from run import ROOT
+from reconciliation_read_eio_oracle import check_emitted
 
 
 def switch_live_readonly(point,device,name,token,previous,replacement):
@@ -63,6 +64,7 @@ def parked(args,parent,evidence,label,images,activate,cold):
             observed,cloexec=fd_observation(pid,lease,parent,evidence,label+"-checkpoint")
             require(observed==list(inode(parent.stat())) and cloexec,"checkpoint lease differs")
             contend(parent,evidence,label+"-checkpoint","blocked")
+            check_emitted(evidence,label,True)
             active=activate()
             # Evict only after the actual transition; no read of target bytes.
             cache={n:cold(parent/n,len(data)) for n,data in images.items()}
@@ -71,6 +73,7 @@ def parked(args,parent,evidence,label,images,activate,cold):
             require(observed2==observed and cloexec2,"lease changed before release")
             contend(parent,evidence,label+"-release","blocked")
             require(child.poll() is None,"observer exited before release")
+            check_emitted(evidence,label,True)
             (evidence/(label+"-release.json")).write_text(json.dumps(dict(
                 pid=pid,lease_fd=lease,active_table=active,cache=cache,authority="NONE")),encoding="utf-8")
             child.stdin.write("continue\n")
