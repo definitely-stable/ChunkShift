@@ -1,5 +1,8 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
-from reconciliation_read_eio_oracle import ROLES, LIMITS, SIZES, witness, check_result, buffer_bytes
+from reconciliation_read_eio_oracle import (ROLES, LIMITS, SIZES, witness, check_result,
+                                            buffer_bytes, geometry_name, check_emitted)
 
 IMAGES = {n: bytes(range(size)) for n,size in zip(ROLES,SIZES)}
 
@@ -85,6 +88,43 @@ class ReadEioOracleTests(unittest.TestCase):
         for s in (r'"\q"',r'"\x0"',r'"data"...','"a" "b"'):
             with self.assertRaises(ValueError):
                 buffer_bytes(s)
+
+    def test_disjoint_geometry_and_observer_image_namespaces(self):
+        for target in ("anchor","intent"):
+            with TemporaryDirectory() as root:
+                evidence=Path(root)
+                for phase in ("prepared","control","fault"):
+                    for role in ROLES:
+                        (evidence/geometry_name(target,phase,role)).write_bytes(bytes(88))
+                for phase in ("control","fault"):
+                    label=target+"-"+phase
+                    check_emitted(evidence,label,True)
+                    # The exact old failing layout must still be rejected.
+                    old=evidence/(label+"-anchor.lab-fiemap.bin")
+                    old.write_bytes(bytes(88))
+                    with self.assertRaises(ValueError):
+                        check_emitted(evidence,label,True)
+                    old.unlink()
+                    anchor=evidence/(label+"-anchor.bin")
+                    ledger=evidence/(label+"-ledger.bin")
+                    anchor.write_bytes(IMAGES["anchor.lab"])
+                    with self.assertRaises(ValueError):
+                        check_emitted(evidence,label,False)
+                    ledger.write_bytes(IMAGES["intent.lab"])
+                    check_emitted(evidence,label,False)
+                    with self.assertRaises(ValueError):
+                        check_emitted(evidence,label,True)
+                    # Neither a temp image nor old geometry nor unknown image
+                    # may be ignored under the observer's reserved prefix.
+                    for name in ("temp.bin","anchor.lab-fiemap.bin","unknown.bin"):
+                        extra=evidence/(label+"-"+name)
+                        extra.write_bytes(b"unexpected")
+                        with self.assertRaises(ValueError):
+                            check_emitted(evidence,label,False)
+                        extra.unlink()
+                    anchor.unlink()
+                    ledger.unlink()
+                    check_emitted(evidence,label,True)
 
     def test_exact_refusal(self):
         err="Traceback (most recent call last):\nOSError: [Errno 5] Input/output error\n"

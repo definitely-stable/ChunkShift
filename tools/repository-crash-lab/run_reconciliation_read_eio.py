@@ -21,14 +21,14 @@ from ledger_fsync_eio_oracle import extent_zero
 from integrated_crash_oracle import require, sha
 from private_anchor_io import Identity, inode, open_dir, owned
 from lease_lifetime_cases import assert_no_children, enable_subreaper, contend
-from reconciliation_read_eio_oracle import ROLES, witness, check_result
+from reconciliation_read_eio_oracle import ROLES, witness, check_result, geometry_name, check_emitted
 from run import ROOT, LAB, digest
 from intent_framing import encode_history
 from intent_model import Binding, Kind, Record
 from anchor_framing import Record as AnchorRecord, encode as encode_anchor
 
 
-def extents_at(parent,evidence,label):
+def extents_at(parent,evidence,target_label,phase):
     result={}
     for n in ROLES:
         buffer=bytearray(88)
@@ -36,7 +36,8 @@ def extents_at(parent,evidence,label):
         with owned(os.open(parent/n,os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW)) as fd:
             fcntl.ioctl(fd,FIEMAP,buffer,True)
         result[n]=extent_zero(buffer)
-        (evidence/(label+"-"+n+"-fiemap.bin")).write_bytes(buffer)
+        with (evidence/geometry_name(target_label,phase,n)).open("xb") as out:
+            out.write(buffer)
     require(len(set(result.values()))==2,"overlapping file extents")
     return result
 
@@ -74,6 +75,8 @@ def observe(parent,evidence,label,target,fault,images):
           "-e","trace=openat,read,close,flock,write,fsync,fdatasync,renameat,renameat2,unlinkat",
           "-o",str(prefix),sys.executable,"-B",str(LAB/"reconciliation_observer.py"),
           str(parent),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32]
+    # Reject pre-existing observer outputs before launching the tracee.
+    check_emitted(evidence,label,True)
     assert_no_children(evidence,label+"-before")
     with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                           text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
@@ -100,17 +103,14 @@ def observe(parent,evidence,label,target,fault,images):
     held=json.loads((evidence/(label+"-held-contender.json")).read_text())
     require(held==dict(returncode=23,stdout="blocked\n",stderr=""),"blocked contender differs")
     row=None
-    emitted={p.name for p in evidence.glob(label+"-*.bin")}
-    if fault:
-        require(not emitted,"fault emitted image")
-    else:
+    check_emitted(evidence,label,fault)
+    if not fault:
         row=json.loads(stdout)
         require(row["pid"]==syscalls["pid"] and row["lease_fd"]==syscalls["lease_fd"] and
                 row["directory_inode"]==[dev,ino] and row["verdict"]=="EXACT_OBSERVED_ONLY" and
                 row["authority"]=="NONE" and row["lease_closed"] is True and row["stable_twice"] is True and
                 row["cloexec"] is True and row["contention"]=="blocked" and
-                row["names"]==list(ROLES) and row["temp_name"] is None and
-                emitted=={label+"-anchor.bin",label+"-ledger.bin"},"control receipt differs")
+                row["names"]==list(ROLES) and row["temp_name"] is None,"control receipt differs")
         for role,n in zip(("anchor","ledger"),ROLES):
             data=images[n]
             require((evidence/(label+"-"+role+".bin")).read_bytes()==data and
@@ -163,7 +163,7 @@ def case(root,evidence,images,target):
             os.fsync(fd)
         with owned(open_dir(point)) as fd:
             os.fsync(fd)
-        extents=extents_at(parent,evidence,label+"-prepared")
+        extents=extents_at(parent,evidence,label,"prepared")
         unmount_attempted=True
         unmount(point,device,False)
         mount_mode=None
@@ -184,7 +184,7 @@ def case(root,evidence,images,target):
         mount_attempted=True
         mount(point,device,True)
         mount_mode=True
-        require(extents_at(parent,evidence,label+"-control")==extents,"control extents differ")
+        require(extents_at(parent,evidence,label,"control")==extents,"control extents differ")
         control=observe(parent,evidence,label+"-control",target,False,images)
         unmount_attempted=True
         unmount(point,device,True)
@@ -205,7 +205,7 @@ def case(root,evidence,images,target):
         mount_attempted=True
         mount(point,device,True)
         mount_mode=True
-        require(extents_at(parent,evidence,label+"-fault")==extents,"fault extents differ")
+        require(extents_at(parent,evidence,label,"fault")==extents,"fault extents differ")
         failure=observe(parent,evidence,label+"-fault",target,True,images)
         unmount_attempted=True
         unmount(point,device,True)

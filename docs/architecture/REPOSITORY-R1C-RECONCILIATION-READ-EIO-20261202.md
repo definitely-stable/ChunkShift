@@ -35,3 +35,18 @@ backing images per target (before, after control, after fault) and digests
 at all four boundaries, including after mapping restore. Independent ZIP
 audit must recompute complete backing equality and physical block mapping.
 No extra mutation or fault boundary; all previous gates remain unchanged.
+
+## First exact-head native failure and correction
+
+Head 08a1497751115fa73e471951107e0247a280d652, run 46927652922, both x64/ARM64 jobs passed 7 oracle
+methods, then failed at positive-control receipt validation before native
+fault. Original artifacts 15631299909 (x64) and 15631741027 (ARM64)
+independently verified ZIP SHA256/CRC, all 52 inner hashes, actual control
+receipts, exact read payloads and prepared/control FIEMAP geometry. Both
+control observations were EXACT_OBSERVED_ONLY; cases.jsonl was empty.
+Cause: supervisor FIEMAP binary names collided with the observer's reserved
+label-*.bin output namespace. Separate geometry-* prefix; write FIEMAP
+receipts exclusively, reject any pre-existing observer output, keep exact
+two-image control and zero-image fault requirements. Regression exercises
+old colliding names, missing expected output, surplus temp/unknown output,
+and fault output rejection. No authority or native fault acceptance claimed.

@@ -104,6 +104,22 @@ def witness(traces, parent, target, fault, images):
                 errno=5 if fault else 0,lease_closed=True)
 
 
+def geometry_name(target_label, phase, role):
+    require(target_label in ("anchor", "intent") and
+            phase in ("prepared", "control", "fault") and role in ROLES,
+            "unknown geometry evidence identity")
+    # Supervisor artifacts never occupy the observer's label-*.bin namespace.
+    return f"geometry-{target_label}-{phase}-{role}-fiemap.bin"
+
+
+def check_emitted(evidence, label, fault):
+    require(type(fault) is bool, "unknown observer boundary")
+    emitted = {p.name for p in evidence.glob(label+"-*.bin")}
+    expected = set() if fault else {label+"-anchor.bin", label+"-ledger.bin"}
+    require(emitted == expected,
+            f"observer image namespace differs: expected {sorted(expected)}, got {sorted(emitted)}")
+
+
 def check_result(code, stdout, stderr, fault):
     if fault:
         require(code==1 and stdout=="" and stderr.startswith("Traceback (most recent call last):")
