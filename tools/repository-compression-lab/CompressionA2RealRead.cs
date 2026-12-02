@@ -139,7 +139,7 @@ internal static class CompressionA2RealRead
     }
 
     internal static async Task<int> ReadAsync(string suiteName, string lane, string mode, string representation,
-        string planPath, string imagePath, string expectedImageSha, bool reuseSingleChunkBuffers = false, bool profileOperations = false)
+        string planPath, string imagePath, string expectedImageSha, bool reuseSingleChunkBuffers = false, bool profileOperations = false, bool acceleratedCrc = false)
     {
         Require(lane is "C0" or "C1" && mode is "first" or "warmed" &&
             representation is "raw" or "compressed" && (lane != "C0" || representation == "raw"), "Condition.");
@@ -152,6 +152,7 @@ internal static class CompressionA2RealRead
         using var process = Process.GetCurrentProcess();
         var phases = new List<Phase>();
         Require(!profileOperations || reuseSingleChunkBuffers, "Profiling requires B1.");
+        Require(!acceleratedCrc || reuseSingleChunkBuffers, "Accelerated CRC requires B1 or matched raw.");
         var profile = profileOperations ? new ReaderOperationProfile() : null;
         var profilePhases = new Dictionary<string, ReaderOperationProfile.Counter[]>();
         long[]? timerPairs = profileOperations ? ReaderOperationProfile.TimerPairs() : null;
@@ -169,11 +170,11 @@ internal static class CompressionA2RealRead
         long physical = stream.Length;
         profile?.Record(ReaderOperationProfile.Stage.ImageSha, profileStart, physical);
         profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
-        var raw = representation == "raw" ? await RawPackReader.VerifyAsync(stream, Limits).ConfigureAwait(false) : null;
+        var raw = representation == "raw" ? await RawPackReader.VerifyAsync(stream, Limits, acceleratedCrc: acceleratedCrc).ConfigureAwait(false) : null;
         if (raw is not null)
             profile?.Record(ReaderOperationProfile.Stage.RawVerify, profileStart);
         profileStart = profile is null ? 0 : Stopwatch.GetTimestamp();
-        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite, reuseSingleChunkBuffers, profile) : null;
+        using var reader = representation == "compressed" ? new IndexedLabPackReader(stream, suite, reuseSingleChunkBuffers, profile, acceleratedCrc) : null;
         if (reader is not null)
             profile?.Record(ReaderOperationProfile.Stage.CompressedOpen, profileStart);
         reader?.VerifyAll();
@@ -262,6 +263,8 @@ internal static class CompressionA2RealRead
             var report = JsonSerializer.SerializeToNode(result)!.AsObject();
             report["reuse_requested"] = true;
             report["payload_scratch_bytes"] = reader?.PayloadScratchBytes ?? 0;
+            if (acceleratedCrc)
+                report["crc_backend"] = RawPackCrc32C.AcceleratedBackend;
             if (profile is not null)
             {
                 report["profile_phases"] = JsonSerializer.SerializeToNode(profilePhases);

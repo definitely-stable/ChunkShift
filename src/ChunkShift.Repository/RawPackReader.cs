@@ -16,7 +16,7 @@ internal static class RawPackReader
     private const int Window = 64 * 1024;
 
     internal static async Task<VerifiedRawPack> VerifyAsync(Stream source, RawPackReadLimits limits,
-        RawPackDescriptor? expected = null, CancellationToken cancellationToken = default)
+        RawPackDescriptor? expected = null, CancellationToken cancellationToken = default, bool acceleratedCrc = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(limits);
@@ -32,7 +32,7 @@ internal static class RawPackReader
         // Tail discovery and exact geometry before any count-derived allocation.
         byte[] trailer = new byte[40];
         await ReadAtAsync(source, physical - 40, trailer, cancellationToken).ConfigureAwait(false);
-        ValidateTrailer(trailer, physical);
+        ValidateTrailer(trailer, physical, acceleratedCrc);
         byte[] footer = new byte[64];
         await ReadAtAsync(source, physical - 104, footer, cancellationToken).ConfigureAwait(false);
         Geometry geometry = ParseFooter(footer, physical, limits);
@@ -69,7 +69,7 @@ internal static class RawPackReader
                     int take = (int)Math.Min(Window, remaining);
                     await ReadExactAsync(source, buffer.AsMemory(0, take), cancellationToken).ConfigureAwait(false);
                     logical.Append(buffer.AsSpan(0, take));
-                    crc = RawPackCrc32C.Append(crc, buffer.AsSpan(0, take));
+                    crc = RawPackCrc32C.Append(crc, buffer.AsSpan(0, take), acceleratedCrc);
                     physicalHash.AppendData(buffer.AsSpan(0, take));
                     remaining -= take;
                 }
@@ -93,7 +93,7 @@ internal static class RawPackReader
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return new VerifiedRawPack(observed, locations, sorted);
+            return new VerifiedRawPack(observed, locations, sorted, acceleratedCrc);
         }
         finally
         {
@@ -101,7 +101,7 @@ internal static class RawPackReader
         }
     }
 
-    private static void ValidateTrailer(ReadOnlySpan<byte> bytes, long physical)
+    private static void ValidateTrailer(ReadOnlySpan<byte> bytes, long physical, bool acceleratedCrc)
     {
         Require(bytes[..8].SequenceEqual("CSRAWTR0"u8), "Invalid trailer magic.");
         Require(U64(bytes[8..]) == (ulong)(physical - 104) && U32(bytes[16..]) == 64,
@@ -109,7 +109,7 @@ internal static class RawPackReader
         Require(U16(bytes[20..]) == 1 && U16(bytes[22..]) == 0 && U32(bytes[36..]) == 0,
             "Unsupported trailer version or flags.");
         Require(U64(bytes[24..]) == (ulong)physical, "Trailer physical length mismatch.");
-        Require(U32(bytes[32..]) == ~RawPackCrc32C.Append(uint.MaxValue, bytes[..32]),
+        Require(U32(bytes[32..]) == ~RawPackCrc32C.Append(uint.MaxValue, bytes[..32], acceleratedCrc),
             "Trailer CRC32C mismatch.");
     }
 
@@ -274,12 +274,14 @@ internal sealed class VerifiedRawPack
 {
     private readonly RawPackLocation[] _locations;
     private readonly int[] _sorted;
+    private readonly bool _acceleratedCrc;
 
-    internal VerifiedRawPack(RawPackDescriptor descriptor, RawPackLocation[] locations, int[] sorted)
+    internal VerifiedRawPack(RawPackDescriptor descriptor, RawPackLocation[] locations, int[] sorted, bool acceleratedCrc = false)
     {
         Descriptor = descriptor;
         _locations = locations;
         _sorted = sorted;
+        _acceleratedCrc = acceleratedCrc;
     }
 
     internal RawPackDescriptor Descriptor { get; }
@@ -347,7 +349,7 @@ internal sealed class VerifiedRawPack
         await RawPackReader.ReadAtAsync(source, location.Offset, bytes, cancellationToken).ConfigureAwait(false);
         using var logical = new ChunkDigest(Descriptor.HashSuite);
         logical.Append(bytes);
-        RawPackReader.Require(~RawPackCrc32C.Append(uint.MaxValue, bytes) == location.Crc32C,
+        RawPackReader.Require(~RawPackCrc32C.Append(uint.MaxValue, bytes, _acceleratedCrc) == location.Crc32C,
             "Frame CRC32C mismatch.");
         RawPackReader.Require(logical.Finish().Value.FixedTimeEquals(key.ChunkId.Value),
             "Frame logical digest mismatch.");
