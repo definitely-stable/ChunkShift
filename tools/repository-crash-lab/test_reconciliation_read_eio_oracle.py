@@ -1,0 +1,61 @@
+import unittest
+from reconciliation_read_eio_oracle import ROLES, LIMITS, SIZES, witness, check_result
+
+
+class ReadEioOracleTests(unittest.TestCase):
+    def trace(self,target,fault):
+        lines=["flock(3</private>, LOCK_EX|LOCK_NB) = 0"]
+        plan=list(range(2))*2 if not fault else list(range(ROLES.index(target)+1))
+        for i in plan:
+            name=ROLES[i]
+            tag=f"4</private/{name}>"
+            lines.append(f'openat(3</private>, "{name}", O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC) = {tag}')
+            failed=fault and name==target
+            result="-1 EIO (Input/output error)" if failed else str(SIZES[i])
+            lines.append(f'read({tag}, "data", {LIMITS[i]+1}) = {result}')
+            if not failed:
+                lines.append(f'read({tag}, "", {LIMITS[i]+1-SIZES[i]}) = 0')
+            lines.append(f"close({tag}) = 0")
+        lines.append("close(3</private>) = 0")
+        return lines
+
+    def check(self,lines,target,fault):
+        return witness({"101":"\n".join(f"{i+1:06}.000001 {s}" for i,s in enumerate(lines))},
+                       "/private",target,fault)
+
+    def test_control_and_fault(self):
+        for target in ROLES:
+            for fault in (False,True):
+                row=self.check(self.trace(target,fault),target,fault)
+                self.assertEqual(row["errno"],5 if fault else 0)
+                self.assertEqual(len(row["events"]),ROLES.index(target)+1 if fault else 4)
+
+    def test_every_event_removed_or_swapped(self):
+        for target in ROLES:
+            for fault in (False,True):
+                lines=self.trace(target,fault)
+                for i in range(len(lines)):
+                    with self.subTest(target=target,fault=fault,removed=i),self.assertRaises(ValueError):
+                        self.check(lines[:i]+lines[i+1:],target,fault)
+                for i in range(len(lines)-1):
+                    with self.subTest(target=target,fault=fault,swapped=i),self.assertRaises(ValueError):
+                        self.check(lines[:i]+[lines[i+1],lines[i]]+lines[i+2:],target,fault)
+
+    def test_wrong_errno_fd_retry(self):
+        for target in ROLES:
+            lines=self.trace(target,True)
+            i=next(i for i,s in enumerate(lines) if "EIO" in s)
+            for changed in (lines[i].replace("EIO (Input/output error)","EROFS (Read-only file system)"),
+                            lines[i].replace("read(4<","read(8<"),
+                            lines[i].replace("-1 EIO (Input/output error)","0")):
+                with self.assertRaises(ValueError):
+                    self.check(lines[:i]+[changed]+lines[i+1:],target,True)
+            with self.assertRaises(ValueError):
+                self.check(lines[:i+1]+[lines[i]]+lines[i+1:],target,True)
+
+    def test_exact_refusal(self):
+        err="Traceback (most recent call last):\nOSError: [Errno 5] Input/output error\n"
+        check_result(1,"",err,True)
+        for code,out,e in ((0,"",err),(1,"{}",err),(1,"",err.replace("5","30"))):
+            with self.assertRaises(ValueError):
+                check_result(code,out,e,True)

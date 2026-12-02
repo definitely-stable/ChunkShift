@@ -119,3 +119,5 @@ R1-C.3c.2c.3b ACCEPTED (#550; PARENT_JOURNAL_EIO_ONLY). Next [R1-C.3c.3a read-on
 R1-C.3c.3a ACCEPTED (#551; OBSERVATION_MODEL_ONLY). Next [R1-C.3c.3b.1 fresh read-only process observation](REPOSITORY-R1C-RECONCILIATION-PROCESS-20261202.md), PROCESS_OBSERVATION_ONLY, no recovery or publication authority.
 
 R1-C.3c.3b.1 ACCEPTED (#552; PROCESS_OBSERVATION_ONLY). Next [R1-C.3c.3b.2 physical observer negative admission](REPOSITORY-R1C-RECONCILIATION-NEGATIVE-20261202.md); OBSERVER_NEGATIVE_ONLY, no recovery or publication authority.
+
+R1-C.3c.3b.2 ACCEPTED (#553; OBSERVER_NEGATIVE_ONLY). Next [R1-C.3c.3b.3 native observer data-block read EIO](REPOSITORY-R1C-RECONCILIATION-READ-EIO-20261202.md); OBSERVER_READ_EIO_ONLY, no recovery or publication authority.

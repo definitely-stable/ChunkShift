@@ -1,0 +1,256 @@
+"""Hosted-only observer data-block read EIO on NEW clean disposable ext4 images."""
+import ctypes
+import fcntl
+import json
+import mmap
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import uuid
+
+from dm_error_preflight import owned_loop, owned_mapper, run, table
+from ext4_read_eio_oracle import BLOCK, SIZE, error_table
+from run_ext4_read_eio import mount, unmount, switch
+from run_ledger_readback_eio import target_extent
+from integrated_crash_oracle import require, sha
+from private_anchor_io import Identity, inode, open_dir, owned
+from lease_lifetime_cases import assert_no_children, enable_subreaper, contend
+from reconciliation_read_eio_oracle import ROLES, witness, check_result
+from run import ROOT, LAB, digest
+from intent_framing import encode_history
+from intent_model import Binding, Kind, Record
+from anchor_framing import Record as AnchorRecord, encode as encode_anchor
+
+
+def cold(path, size):
+    with owned(os.open(path, os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW)) as fd:
+        require(os.fstat(fd).st_size == size, "cache extent differs")
+        os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)
+        page=os.sysconf("SC_PAGE_SIZE")
+        require(page>=size,"unexpected page size")
+        vector=(ctypes.c_ubyte*1)()
+        libc=ctypes.CDLL(None,use_errno=True)
+        libc.mincore.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_ubyte)]
+        libc.mincore.restype=ctypes.c_int
+        with mmap.mmap(fd,size,access=mmap.ACCESS_COPY) as mapping:
+            address=ctypes.c_char.from_buffer(mapping)
+            try:
+                require(libc.mincore(ctypes.addressof(address),size,vector)==0,"mincore failed")
+            finally:
+                del address
+        require(not vector[0]&1,"target page still resident; no fallback")
+        return dict(page_bytes=page,vector=list(vector),target_resident=False)
+
+
+def observe(parent,evidence,label,target,fault,images):
+    dev,ino=inode(parent.stat())
+    cache={n:cold(parent/n,len(data)) for n,data in images.items()}
+    (evidence/(label+"-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
+    prefix=evidence/(label+"-trace")
+    args=["strace","-ff","-ttt","-yy","-s","4096","-qq",
+          "-e","trace=openat,read,close,flock,write,fsync,fdatasync,renameat,renameat2,unlinkat",
+          "-o",str(prefix),sys.executable,"-B",str(LAB/"reconciliation_observer.py"),
+          str(parent),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32]
+    assert_no_children(evidence,label+"-before")
+    with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                          text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
+        try:
+            stdout,stderr=child.communicate(timeout=90)
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid,signal.SIGKILL)
+                child.wait(timeout=30)
+    assert_no_children(evidence,label+"-after")
+    (evidence/(label+".stdout")).write_text(stdout,encoding="utf-8")
+    (evidence/(label+".stderr")).write_text(stderr,encoding="utf-8")
+    check_result(child.returncode,stdout,stderr,fault)
+    traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
+    syscalls=witness(traces,parent,target,fault)
+    fdinfo=(evidence/(label+"-fdinfo.txt")).read_text()
+    require("FLOCK" in fdinfo and "WRITE" in fdinfo,"lease witness missing")
+    row=None
+    emitted={p.name for p in evidence.glob(label+"-*.bin")}
+    if fault:
+        require(not emitted,"fault emitted image")
+    else:
+        row=json.loads(stdout)
+        require(row["pid"]==syscalls["pid"] and row["lease_fd"]==syscalls["lease_fd"] and
+                row["directory_inode"]==[dev,ino] and row["verdict"]=="EXACT_OBSERVED_ONLY" and
+                row["authority"]=="NONE" and row["lease_closed"] is True and row["stable_twice"] is True and
+                row["cloexec"] is True and row["contention"]=="blocked" and
+                row["names"]==list(ROLES) and row["temp_name"] is None and
+                emitted=={label+"-anchor.bin",label+"-ledger.bin"},"control receipt differs")
+        for role,n in zip(("anchor","ledger"),ROLES):
+            data=images[n]
+            require((evidence/(label+"-"+role+".bin")).read_bytes()==data and
+                    row["files"][role]==dict(bytes=len(data),sha256=sha(data),
+                                             inode=list(inode((parent/n).stat()))),"control bytes differ")
+        require(row["files"]["temp"] is None,"unexpected temp")
+    final=contend(parent,evidence,label+"-final","acquired")
+    return dict(observer=row,syscalls=syscalls,cache=cache,returncode=child.returncode,
+                final_contention=final,authority="NONE")
+
+
+def case(root,evidence,images,target):
+    label=target.split(".")[0]
+    work=Path(tempfile.mkdtemp(prefix="chunkshift-observer-read-",dir=root))
+    image,point=work/"backing.img",work/"mount"
+    point.mkdir()
+    token="CHUNKSHIFT-OREAD-"+uuid.uuid4().hex
+    name=token.lower()
+    loop=device=None
+    loop_attempted=mapper_attempted=created=mount_attempted=False
+    mount_mode=None
+    unmount_attempted=transition=active_fault=subreaper=False
+    try:
+        with image.open("xb") as stream:
+            stream.truncate(SIZE)
+        loop_attempted=True
+        loop=run("sudo","losetup","--find","--show","--nooverlap",image)
+        identity=owned_loop(loop,image)
+        linear=f"0 {SIZE//512} linear {identity} 0"
+        mapper_attempted=True
+        run("sudo","dmsetup","create",name,"--uuid",token,"--table",linear)
+        created=True
+        device=owned_mapper(name,token)
+        require(int(run("sudo","blockdev","--getsize64",device))==SIZE,"mapper extent")
+        table(name,linear)
+        run("sudo","mkfs.ext4","-F","-q","-b",str(BLOCK),"-m","0","-J","size=4",
+            "-O","^fast_commit","-e","remount-ro","-E","lazy_itable_init=0,lazy_journal_init=0",device)
+        mount_attempted=True
+        mount(point,device,False)
+        mount_mode=False
+        run("sudo","chown",f"{os.getuid()}:{os.getgid()}","--",point)
+        parent=point/"private"
+        parent.mkdir(mode=0o700)
+        for n,data in images.items():
+            with (parent/n).open("xb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        with owned(open_dir(parent)) as fd:
+            os.fsync(fd)
+        with owned(open_dir(point)) as fd:
+            os.fsync(fd)
+        extents={n:target_extent(parent/n) for n in ROLES}
+        require(len(set(extents.values()))==2,"overlapping file extents")
+        unmount_attempted=True
+        unmount(point,device,False)
+        mount_mode=None
+        mount_attempted=unmount_attempted=False
+        backing=image.read_bytes()
+        baseline=sha(backing)
+        require(len(backing)==SIZE,"backing extent")
+        for n,data in images.items():
+            block=backing[extents[n]:extents[n]+BLOCK]
+            require(block[:len(data)]==data,"physical payload differs")
+            (evidence/(label+"-before-"+n+".bin")).write_bytes(block)
+        del backing
+        assert_no_children(evidence,label+"-before-subreaper")
+        enable_subreaper()
+        subreaper=True
+        assert_no_children(evidence,label+"-after-subreaper")
+        mount_attempted=True
+        mount(point,device,True)
+        mount_mode=True
+        require({n:target_extent(parent/n) for n in ROLES}==extents,"control extents differ")
+        control=observe(parent,evidence,label+"-control",target,False,images)
+        unmount_attempted=True
+        unmount(point,device,True)
+        mount_mode=None
+        mount_attempted=unmount_attempted=False
+        require(digest(image)==baseline,"control changed backing")
+        fault=error_table(identity,extents[target])
+        (evidence/(label+"-planned-table.txt")).write_text(fault+"\n")
+        transition=True
+        active=switch(point,name,token,linear,fault)
+        transition=False
+        active_fault=True
+        (evidence/(label+"-active-table.txt")).write_text(active+"\n")
+        mount_attempted=True
+        mount(point,device,True)
+        mount_mode=True
+        require({n:target_extent(parent/n) for n in ROLES}==extents,"fault extents differ")
+        failure=observe(parent,evidence,label+"-fault",target,True,images)
+        unmount_attempted=True
+        unmount(point,device,True)
+        mount_mode=None
+        mount_attempted=unmount_attempted=False
+        after=image.read_bytes()
+        require(sha(after)==baseline,"fault changed backing")
+        for n in ROLES:
+            block=after[extents[n]:extents[n]+BLOCK]
+            require(block==(evidence/(label+"-before-"+n+".bin")).read_bytes(),"physical block changed")
+            (evidence/(label+"-after-"+n+".bin")).write_bytes(block)
+        del after
+        transition=True
+        restored=switch(point,name,token,fault,linear)
+        transition=active_fault=False
+        require(digest(image)==baseline,"restore changed backing")
+        # No remount of this failed observation image after restoring mapping.
+        row=dict(target=target,extents=extents,block=BLOCK,backing_sha256=baseline,
+                 linear=linear,fault_table=active,restored_table=restored,
+                 control=control,failure=failure,authority="NONE",outcome="pass")
+    finally:
+        if subreaper:
+            assert_no_children(evidence,label+"-cleanup-before")
+        require(not transition,"ambiguous table transition; retain fixture")
+        require(not mount_attempted or mount_mode is not None,"ambiguous mount; retain fixture")
+        if mount_mode is not None:
+            require(not unmount_attempted,"ambiguous unmount; retain fixture")
+            require(owned_mapper(name,token)==device,"cleanup mapper changed")
+            unmount(point,device,mount_mode)
+        require(not os.path.ismount(point),"mount active")
+        require(not loop_attempted or loop is not None,"ambiguous loop; retain fixture")
+        require(not mapper_attempted or created,"ambiguous mapper; retain fixture")
+        if active_fault:
+            switch(point,name,token,fault,linear)
+        if created:
+            owned_mapper(name,token)
+            run("sudo","dmsetup","remove",name)
+        if loop is not None:
+            owned_loop(loop,image)
+            run("sudo","losetup","--detach",loop)
+            require(not run("sudo","losetup","--associated",image),"loop still associated")
+        image.unlink(missing_ok=True)
+        point.rmdir()
+        work.rmdir()
+    row["cleanup"]="confirmed"
+    return row
+
+
+def main():
+    require(os.environ.get("GITHUB_ACTIONS")=="true" and
+            os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
+    root=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    require(ROOT!=root and ROOT not in root.parents and
+            not run("git","-C",ROOT,"status","--porcelain"),"unsafe checkout")
+    require(shutil.which("strace") is not None,"strace missing")
+    evidence=root/"repository-reconciliation-read-eio-evidence"
+    evidence.mkdir()
+    identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
+    data,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,Binding("01"*32,"02"*32,"03"*32,65850)),))
+    images={"anchor.lab":encode_anchor(AnchorRecord(identity,anchor)),"intent.lab":data}
+    for n,b in images.items():
+        (evidence/("fixture-"+n+".bin")).write_bytes(b)
+    (evidence/"manifest.json").write_text(json.dumps(dict(commit=run("git","-C",ROOT,"rev-parse","HEAD"),
+        machine=os.uname().machine,kernel=os.uname().release,qualification="reconciliation-native-read-eio-only",
+        fixture_sha256={n:sha(b) for n,b in images.items()})),encoding="utf-8")
+    try:
+        with (evidence/"cases.jsonl").open("x",encoding="utf-8") as out:
+            for n in ROLES:
+                out.write(json.dumps(case(root,evidence,images,n))+"\n")
+                out.flush()
+    finally:
+        with (evidence/"sha256.txt").open("x",encoding="utf-8") as out:
+            for p in sorted(evidence.iterdir()):
+                if p.is_file() and p.name!="sha256.txt":
+                    out.write(f"{digest(p)}  {p.name}\n")
+
+
+if __name__=="__main__":
+    main()
