@@ -230,6 +230,8 @@ class Session:
             install(parent,temp,bootstrap=count==0)
             done(step)
             begin(Step.FLUSH_PARENT)
+            if self.hook is not None:
+                self.hook("before-parent-flush",parent,count)
             os.fsync(parent)
             done(Step.FLUSH_PARENT)
             begin(Step.VERIFY_CURRENT)

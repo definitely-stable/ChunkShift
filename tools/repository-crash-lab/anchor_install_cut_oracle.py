@@ -1,7 +1,8 @@
-"""Locked pre-install crash matrix: observational, no recovery authority."""
+"""Locked anchor install crash matrices: observational, no recovery authority."""
 from hashlib import sha256
 
 MODES=("bootstrap-before-install","advance-before-install")
+POST_MODES=("bootstrap-before-parent-flush","advance-before-parent-flush")
 STEPS=["OPEN_PARENT","CHECK_CURRENT","CREATE_TEMP","WRITE_TEMP","FLUSH_TEMP",
        "CLOSE_TEMP","VERIFY_TEMP","RECHECK_CURRENT"]
 
@@ -12,8 +13,17 @@ def require(ok,message):
 
 
 def target(mode):
-    require(mode in MODES,"unknown mode")
-    return MODES.index(mode)
+    require(mode in MODES+POST_MODES,"unknown mode")
+    return (MODES+POST_MODES).index(mode)%2
+
+
+def post_install(mode):
+    target(mode)
+    return mode in POST_MODES
+
+
+def valid_inode(value):
+    return type(value) is list and len(value)==2 and all(type(v) is int and v>0 for v in value)
 
 
 def verify_marker(marker,mode,data):
@@ -27,11 +37,18 @@ def verify_marker(marker,mode,data):
                  observed_bytes=count*192,owned=True,writer_closed=True,
                  reader_closed=True,parent_closed=True,
                  sha256=sha256(data[:count*192]).hexdigest())
-    require(marker["cut"]=="before-install" and marker["target"]==count and
-            marker["stage"]==("INSTALL_EXCLUSIVE" if count==0 else "REPLACE_CURRENT") and
-            marker["completed"]==STEPS and marker["prior_count"]==count-1 and
-            marker["acknowledged"] is False and marker["stopped"] is True and
-            marker["ledger_receipt"]==receipt,"pre-install boundary differs")
+    install_step="INSTALL_EXCLUSIVE" if count==0 else "REPLACE_CURRENT"
+    post=post_install(mode)
+    require(marker["cut"]==("before-parent-flush" if post else "before-install") and
+            marker["target"]==count and marker["stage"]==("FLUSH_PARENT" if post else install_step) and
+            marker["completed"]==STEPS+([install_step] if post else []) and
+            marker["prior_count"]==count-1 and marker["acknowledged"] is False and
+            marker["stopped"] is True and marker["ledger_receipt"]==receipt,"install boundary differs")
+    if post:
+        temp=marker["temp_inode_before_install"]
+        prior=marker["prior_inode"]
+        require(valid_inode(temp) and ((valid_inode(prior) and prior[0]==temp[0] and prior!=temp)
+                if count else prior is None),"pre-rename inode witness")
 
 
 def verify(row):
@@ -40,9 +57,21 @@ def verify(row):
             row["contention"]==["blocked","acquired"],"process or lock outcome")
     require(row["controller_fd"]==row["worker_fd"]==row["directory_inode"] and
             row["worker_cloexec"] is True,"lease identity")
-    require(row["anchor_count"]==(None if count==0 else 0) and
-            row["temp_count"]==count and row["ledger_bytes"]==192*count and
-            row["names"]==sorted(["intent.lab",f"anchor-{count}.tmp"]+
-                                  (["anchor.lab"] if count else [])),"post-exit geometry")
+    if post_install(row["mode"]):
+        installed=row["installed_inode"]
+        temp=row["temp_inode_before_install"]
+        prior=row["prior_inode"]
+        require(row["anchor_count"]==count and row["temp_count"] is None and
+                row["names"]==["anchor.lab","intent.lab"] and
+                valid_inode(installed) and installed==temp and
+                installed[0]==row["directory_inode"][0] and
+                ((valid_inode(prior) and prior[0]==installed[0] and prior!=installed)
+                 if count else prior is None),"post-install geometry or inode differs")
+    else:
+        require(row["anchor_count"]==(None if count==0 else 0) and
+                row["temp_count"]==count and
+                row["names"]==sorted(["intent.lab",f"anchor-{count}.tmp"]+
+                                      (["anchor.lab"] if count else [])),"pre-install geometry")
+    require(row["ledger_bytes"]==192*count,"ledger extent")
     require(row["acknowledged"] is False and row["reallocation_rejected"] is True and
             row["authority"]=="NONE" and row["outcome"]=="pass","unsafe verdict")

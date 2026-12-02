@@ -1,6 +1,6 @@
 # R1-C.3c.2c.2a — native anchor pre-install process cuts
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / PREINSTALL_PROCESS_ONLY.
+Status: ACCEPTED / PREINSTALL_PROCESS_ONLY (#546).
 Refs #10 #133 #144. #533 accepted 0dd22474350729995ea88bbff013b16311251b03; exact qualified head
 b98e241a51499c6f98b55cc80a495e16ca2bf612, 20 applicable workflows PASS.
 Original run 46857218952 independently audited both ZIPs, 84 inner hashes,
@@ -37,3 +37,5 @@ antirollback. Temp validity is not authorization to install it. Next
 after-install/before-parent-flush and after-parent-flush/before-ACK cuts
 require separate qualification, then targeted real EIO and reconciliation.
 Production DEFER.
+
+Final qualification: exact 05155a94a4444702a9a6d84e949f37ce94e4d300; 21 applicable workflows PASS, original native run 46863885053 and lease regression 46863884836 PASS. Original artifacts independently audited in #546 comment 7342974381; final acceptance comment 7345247822. Squash 325b35f3b294e3473cccb5c778d30a1a48ca98d7 exact tree 9944d8b1c3670a4d67a85bae9a771dc03ed6f153. Production DEFER.

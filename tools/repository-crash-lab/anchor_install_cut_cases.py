@@ -1,4 +1,4 @@
-"""Real process cut before anchor installation, with inherited worker lease."""
+"""Real anchor install process cuts, with inherited worker lease."""
 import json
 import os
 from pathlib import Path
@@ -13,11 +13,12 @@ from integrated_crash_oracle import require
 from run import ROOT,LAB
 from private_anchor_io import inode,virgin_lease,read_at,open_dir,owned,MAX_BYTES,RECORD_BYTES
 from lease_lifetime_cases import assert_no_children,dead,fd_observation,contend,reap
-from anchor_install_cut_oracle import target,verify_marker,verify
+from anchor_install_cut_oracle import target,post_install,verify_marker,verify
 
 
 def case(mode,point,device,source,data,anchors,evidence):
     count=target(mode)
+    post=post_install(mode)
     path=point/mode
     child=controller_fd=worker_fd=worker_pid=reader=None
     with (evidence/(mode+".stderr")).open("x",encoding="utf-8") as stderr:
@@ -54,14 +55,16 @@ def case(mode,point,device,source,data,anchors,evidence):
             contention.append(contend(path,evidence,mode+"-final","acquired"))
             # Observe only after both exits; never resume or repair the namespace.
             with owned(open_dir(path)) as fd:
-                anchor,_=read_at(fd,"anchor.lab",RECORD_BYTES,missing=True)
-                temp,_=read_at(fd,f"anchor-{count}.tmp",RECORD_BYTES)
+                anchor,installed=read_at(fd,"anchor.lab",RECORD_BYTES,missing=True)
+                temp,_=read_at(fd,f"anchor-{count}.tmp",RECORD_BYTES,missing=post)
                 ledger,_=read_at(fd,"intent.lab",MAX_BYTES)
-            require(anchor==(anchors[0] if count else None) and temp==anchors[count] and
-                    ledger==data[:192*count],"actual pre-install images differ")
+            require(anchor==(anchors[count] if post else anchors[0] if count else None) and
+                    temp==(None if post else anchors[count]) and
+                    ledger==data[:192*count],"actual install-boundary images differ")
             if anchor is not None:
                 (evidence/(mode+"-anchor.bin")).write_bytes(anchor)
-            (evidence/(mode+"-temp.bin")).write_bytes(temp)
+            if temp is not None:
+                (evidence/(mode+"-temp.bin")).write_bytes(temp)
             (evidence/(mode+"-ledger.bin")).write_bytes(ledger)
             names=sorted(p.name for p in path.iterdir())
             try:
@@ -72,9 +75,14 @@ def case(mode,point,device,source,data,anchors,evidence):
             row=dict(mode=mode,controller_exit=controller_exit,worker_exit=worker_exit,
                      contention=contention,controller_fd=ci,worker_fd=wi,
                      directory_inode=list(inode(path.stat())),worker_cloexec=cloexec,
-                     anchor_count=0 if anchor is not None else None,temp_count=count,
+                     anchor_count=count if post else 0 if anchor is not None else None,
+                     temp_count=None if post else count,
                      ledger_bytes=len(ledger),names=names,acknowledged=False,
                      reallocation_rejected=True,authority="NONE",outcome="pass")
+            if post:
+                row.update(installed_inode=list(installed),
+                           temp_inode_before_install=marker["temp_inode_before_install"],
+                           prior_inode=marker["prior_inode"])
             verify(row)
             return row
         finally:

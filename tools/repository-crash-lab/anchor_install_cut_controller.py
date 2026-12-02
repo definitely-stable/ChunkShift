@@ -1,4 +1,4 @@
-"""Park actual anchor controller before install; hosted-only lab."""
+"""Park actual anchor controller at an install boundary; hosted-only lab."""
 import json
 import os
 from pathlib import Path
@@ -6,8 +6,8 @@ import signal
 import sys
 
 from integrated_crash_oracle import require
-from private_anchor_io import Identity,LedgerWorker,Session,virgin_lease
-from anchor_install_cut_oracle import target
+from private_anchor_io import Identity,LedgerWorker,Session,virgin_lease,inode
+from anchor_install_cut_oracle import target,post_install
 
 
 def main():
@@ -21,15 +21,28 @@ def main():
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     with virgin_lease(root,mode,int(device)) as lease:
         worker=LedgerWorker(root/mode,source,data,lease)
+        post=post_install(mode)
+        witnesses={}
         def hook(stage,parent,n):
-            if stage!="before-install" or n!=count:
+            if n!=count:
+                return
+            if post and stage=="before-install":
+                # Witness temp identity BEFORE rename; no target filesystem
+                # observation or write between rename and parent-flush cut.
+                require(not witnesses,"duplicate pre-install witness")
+                witnesses.update(temp_inode_before_install=list(inode(os.stat(
+                    f"anchor-{n}.tmp",dir_fd=parent,follow_symlinks=False))),
+                    prior_inode=list(session.current_inode) if session.current_inode is not None else None)
+                return
+            if stage!=("before-parent-flush" if post else "before-install"):
                 return
             require(session.count==count-1 and len(session.history)==count and
                     len(worker.receipts)==count+1 and session.stopped,"live boundary differs")
+            require(bool(witnesses)==post,"missing pre-install witness")
             print(json.dumps(dict(mode=mode,controller_pid=os.getpid(),worker_pid=worker.child.pid,
                 lease_fd=lease,cut=stage,target=n,stage=session.stage,completed=list(session.completed),
                 prior_count=session.count,acknowledged=False,stopped=session.stopped,
-                ledger_receipt=worker.receipts[-1])),flush=True)
+                ledger_receipt=worker.receipts[-1],**witnesses)),flush=True)
             while True:
                 signal.pause()
         session=Session(lease,root/mode,identity,worker,hook)
@@ -37,7 +50,7 @@ def main():
             if count:
                 session.perform(0)
             session.perform(count)
-            raise ValueError("expected pre-install park")
+            raise ValueError("expected install-boundary park")
         finally:
             worker.close()
 
