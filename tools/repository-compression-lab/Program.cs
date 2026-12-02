@@ -100,6 +100,30 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a2-real-prepare", var prepSuite, var prepPlan, var prepSource, var prepOutput])
+        {
+            try
+            {
+                return await CompressionA2RealRead.PrepareAsync(prepSuite, prepPlan, prepSource, prepOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
+        if (args is ["--compression-a2-real-read", var realSuite, var realLane, var realMode, var realKind, var realPlan, var realImage, var realHash])
+        {
+            try
+            {
+                return await CompressionA2RealRead.ReadAsync(realSuite, realLane, realMode, realKind, realPlan, realImage, realHash).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a2-calibration", var fixture, var measureSuite, var measureLane, var measureOutput])
         {
             try
