@@ -14,11 +14,17 @@ SIZES={"anchor.lab":160,"intent.lab":384,"pack.lab":65850}
 
 def geometry_name(label,phase,member,offset):
     require(label in {s+"-"+n for s in ("sha256","blake3") for n in TARGETS} and
-            phase in ("prepared","control","fault") and member in SIZES and
+            phase in ("prepared","control","fault","active","control-active") and member in SIZES and
             type(offset) is int and 0<=offset<SIZES[member] and offset%BLOCK==0,
             "unknown geometry evidence identity")
     # Supervisor artifacts must never enter the observer output namespace.
     return f"geometry-{label}-{phase}-{member}-{offset}-fiemap.bin"
+
+
+def no_second_snapshot(evidence,label):
+    actual=sorted({p.name for p in evidence.glob(label+"-second-*")}|{
+        p.name for p in evidence.glob(label+"-second.*")})
+    require(not actual,"unexpected second snapshot: "+str(actual))
 
 
 def output_inventory(evidence,label,fault):
