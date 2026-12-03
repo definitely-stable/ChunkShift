@@ -41,7 +41,8 @@ def check_marker(marker,parent,images,pid,lease_fd):
     require(marker==expected,"first snapshot marker differs")
 
 
-def parked(args,parent,evidence,label,images,activate,cold):
+def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table"):
+    require(transition_key in ("active_table","mutation"),"unknown transition evidence")
     # First line is a checkpoint, not a result; keep the two channels
     # separately in the evidence. No observer result before release.
     with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -85,11 +86,11 @@ def parked(args,parent,evidence,label,images,activate,cold):
             pipe_check()
             check_emitted(evidence,label,True)
             (evidence/(label+"-release.json")).write_text(json.dumps(dict(
-                pid=pid,lease_fd=lease,pipes=pipes,active_table=active,cache=cache,authority="NONE")),encoding="utf-8")
+                pid=pid,lease_fd=lease,pipes=pipes,cache=cache,authority="NONE",**{transition_key:active})),encoding="utf-8")
             child.stdin.write("continue\n")
             child.stdin.flush()
             stdout,stderr=child.communicate(timeout=90)
-            return child.returncode,stdout,stderr,line,dict(marker=marker,cache=cache,active_table=active,pipes=pipes)
+            return child.returncode,stdout,stderr,line,dict(marker=marker,cache=cache,pipes=pipes,**{transition_key:active})
         finally:
             if child.poll() is None:
                 os.killpg(child.pid,signal.SIGKILL)

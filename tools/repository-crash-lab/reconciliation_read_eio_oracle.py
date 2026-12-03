@@ -24,8 +24,14 @@ def buffer_bytes(text):
 
 
 def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
-            result_line=None, pipes=None):
-    require(target in ROLES and type(fault) is bool, "unknown boundary")
+            result_line=None, pipes=None, second_images=None, unstable=False):
+    require(target in ROLES and type(fault) is bool and type(unstable) is bool, "unknown boundary")
+    require(not unstable or (not fault and checkpoint_line is not None and second_images is not None),
+            "unstable mode requires completed reads and checkpoint")
+    require(second_images is None or (unstable and type(second_images) is dict and
+            set(second_images)==set(ROLES) and all(type(second_images[n]) is bytes and
+            0<len(second_images[n])<=LIMITS[i] for i,n in enumerate(ROLES))),
+            "invalid second snapshot fixture")
     require((checkpoint_line is None and result_line is None and pipes is None) or
             (type(checkpoint_line) is str and type(result_line) is str and type(pipes) is dict),
             "incomplete checkpoint evidence")
@@ -77,7 +83,7 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
                 all(type(p) is int and p>0 for p in pipes.values()) and
                 pipes["stdin"]!=pipes["stdout"], "invalid pipe identity")
         require(checkpoint_line.endswith("\n") and
-                (result_line=="" if fault else result_line.endswith("\n") and bool(result_line.strip())),
+                (result_line=="" if fault or unstable else result_line.endswith("\n") and bool(result_line.strip())),
                 "invalid checkpoint/result line")
         raw_lines = traces[owner].splitlines()
         target_indices = [i for i,s in enumerate(raw_lines) if relevant_line(s)]
@@ -100,11 +106,11 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
                         "wrong release pipe, payload or extent")
                 releases.append(i)
         want=[checkpoint_line.encode("utf-8")]
-        if not fault:
+        if not fault and not unstable:
             want.append(result_line.encode("utf-8"))
         require([v for _,v in writes]==want and len(releases)==1 and
                 lo<writes[0][0]<releases[0]<hi, "unexpected stdout or checkpoint ordering")
-        if not fault:
+        if not fault and not unstable:
             close_index=next(i for i,s in enumerate(raw_lines) if s==close_line[0].group())
             require(close_index<writes[1][0], "result published before lease close")
     i = 0
@@ -120,7 +126,9 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
         fd = re.escape(m[1]+"<"+path+">")
         i += 1
         failed = fault and name == target and (checkpoint_line is None or index>=2)
-        expected = "-1 EIO (Input/output error)" if failed else str(SIZES[role])
+        payload = second_images[name] if unstable and index>=2 else images[name]
+        size = len(payload)
+        expected = "-1 EIO (Input/output error)" if failed else str(size)
         require(i<len(lines),"missing first read")
         read = re.fullmatch(r"read\("+fd+r", (.*), "+
                             str(LIMITS[role]+1)+r"\)\s+= "+re.escape(expected),lines[i])
@@ -129,18 +137,18 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
             require(re.fullmatch(r"0x[0-9a-fA-F]+",read[1]) is not None,
                     "failed read unexpectedly returned bytes")
         else:
-            require(buffer_bytes(read[1])==images[name],"read payload differs")
+            require(buffer_bytes(read[1])==payload,"read payload differs")
         i += 1
         if not failed:
             require(i<len(lines) and re.fullmatch(r'read\('+fd+r', "", '+
-                    str(LIMITS[role]+1-SIZES[role])+r'\)\s+= 0', lines[i]) is not None,
+                    str(LIMITS[role]+1-size)+r'\)\s+= 0', lines[i]) is not None,
                     "missing exact EOF")
             i += 1
         require(i<len(lines) and re.fullmatch(r"close\("+fd+r"\)\s+= 0",lines[i]) is not None,
                 "missing checked reader close")
         i += 1
-        events.append(dict(name=name,errno=5 if failed else 0,bytes=0 if failed else SIZES[role],
-                           sha256=None if failed else sha(images[name])))
+        events.append(dict(name=name,errno=5 if failed else 0,bytes=0 if failed else size,
+                           sha256=None if failed else sha(payload)))
     require(i==len(lines),"unexpected target operation or retry")
     return dict(pid=int(owner),lease_fd=int(lease[0]),events=events,
                 errno=5 if fault else 0,lease_closed=True)
