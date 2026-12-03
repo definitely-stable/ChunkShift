@@ -44,3 +44,26 @@ suppression. Additionally bind actual retained Pack and inherited fdinfo
 to the same directory mount, preserve release and separate first/second
 snapshot images and manifests, verify both independently against fixture.
 No new qualification claim until exact corrected HEAD passes.
+
+## Independent lease-continuity and inventory review gates
+
+Review at 40cdc883029cf0d7f652decf925f6129a8b00456 identified P1 (point
+contention cannot establish continuous lease) and P2 (archived verifier FD
+inventory not independently checked). Keep the existing gates and observe
+all descendants with external strace -ff -ttt -yy, binding observer PID,
+lease FD/path, sole successful exclusive flock and final checked close.
+Reject extra flock, early close, alias, shared-table thread interference,
+close_range, and table replacement. Require both ordered dirfd-relative
+member-open sequences, all observed member I/O and verifier closes within
+the lifetime, and stdout only after release. Preserve original traces and
+independent receipt. On each suite's prepared-present case run a separate
+hosted-only unlock/relock control on unchanged fixture bytes: the previous
+observation oracle must pass, the actual successful unlock/relock must be
+witnessed, and the new trace oracle must reject. No acceptance result is
+derived from that control. Independently parse every saved verifier FD
+inventory; require exact Pack FD/identity/target and reject any directory
+identity or target, including an alias. Synthetic negatives cover missing
+and malformed inventory and lease operations. Scope remains cooperative
+hosted Linux, not arbitrary external process interference, power loss or
+production authority. Requalify all applicable exact-head gates and audit
+original archives on both architectures before merge.

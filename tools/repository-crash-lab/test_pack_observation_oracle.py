@@ -1,7 +1,9 @@
 import unittest
 from copy import deepcopy
 from integrated_crash_oracle import sha
-from pack_observation_oracle import CASES,MODES,verify,verifier_receipt
+from pathlib import Path
+from pack_observation_oracle import CASES,MODES,verify,verifier_receipt,verify_inventory
+from pack_lease_trace_oracle import witness,reject_unlock_control
 
 
 class PackObservationOracleTests(unittest.TestCase):
@@ -64,3 +66,67 @@ class PackObservationOracleTests(unittest.TestCase):
             bad[k]+=1
             with self.assertRaises(ValueError):
                 verifier_receipt(bad,receipt,12,4,[1,7],10,raw,"sha256",fixture)
+
+
+    def test_inventory_independent_refusal(self):
+        path=Path("/fixture")
+        receipt={"fd":4}
+        directory=[1,4]
+        pack=[1,7]
+        inventory={"0":dict(inode=[0,12],target="pipe:[12]"),
+                   "4":dict(inode=pack,target="/fixture/pack.lab")}
+        verify_inventory(inventory,receipt,directory,pack,path)
+        for bad in ({}, {"5":inventory["4"]},
+                    dict(inventory,**{"9":dict(inode=directory,target="/alias")}),
+                    dict(inventory,**{"9":dict(inode=[1,8],target="/fixture")}),
+                    dict(inventory,**{"4":dict(inode=[1,8],target="/fixture/pack.lab")}),
+                    dict(inventory,**{"04":inventory["4"]})):
+            with self.assertRaises(ValueError):
+                verify_inventory(bad,receipt,directory,pack,path)
+
+    def test_continuous_lease_witness(self):
+        row={"pid":11,"lease_fd":3,"verifiers":[]}
+        path=Path("/fixture")
+        script=Path("/lab/observer.py")
+        calls=[
+            '1.000000 execve("/python", ["/python", "-B", "/lab/observer.py"], []) = 0',
+            '2.000000 flock(3</fixture>, LOCK_EX|LOCK_NB) = 0',
+            '3.000000 openat(3</fixture>, "anchor.lab", O_RDONLY) = 4</fixture/anchor.lab>',
+            '4.000000 close(4</fixture/anchor.lab>) = 0',
+            '5.000000 openat(3</fixture>, "intent.lab", O_RDONLY) = 4</fixture/intent.lab>',
+            '6.000000 close(4</fixture/intent.lab>) = 0',
+            '7.000000 openat(3</fixture>, "pack.lab", O_RDONLY) = -1 ENOENT (No such file or directory)',
+            '10.000000 openat(3</fixture>, "anchor.lab", O_RDONLY) = 4</fixture/anchor.lab>',
+            '11.000000 close(4</fixture/anchor.lab>) = 0',
+            '12.000000 openat(3</fixture>, "intent.lab", O_RDONLY) = 4</fixture/intent.lab>',
+            '13.000000 close(4</fixture/intent.lab>) = 0',
+            '14.000000 openat(3</fixture>, "pack.lab", O_RDONLY) = -1 ENOENT (No such file or directory)',
+            '15.000000 close(3</fixture>) = 0',
+            '16.000000 write(1<pipe:[9]>, "result", 6) = 6',
+        ]
+        def trace(lines):
+            return {"11":"\n".join(lines)}
+        self.assertTrue(witness(trace(calls),row,path,script)["continuous"])
+        gap=['8.000000 flock(3</fixture>, LOCK_UN) = 0',
+             '9.000000 flock(3</fixture>, LOCK_EX|LOCK_NB) = 0']
+        changed=trace(calls[:7]+gap+calls[7:])
+        self.assertTrue(reject_unlock_control(changed,row,path,script)["rejected"])
+        for extra in (gap,['8.000000 close(3</fixture>) = 0'],
+                      ['8.000000 close_range(3, 10, 0) = 0'],
+                      ['8.000000 dup(3</fixture>) = 5</fixture>'],
+                      ['8.000000 dup2(4</other>, 3</fixture>) = 3</other>'],
+                      ['8.000000 fcntl(3</fixture>, F_DUPFD, 5) = 5</fixture>']):
+            with self.assertRaises(ValueError):
+                witness(trace(calls[:7]+extra+calls[7:]),row,path,script)
+        with self.assertRaises(ValueError):
+            witness(trace(calls[:7]+calls[8:]),row,path,script)
+        shared=trace(calls[:7]+['8.000000 clone(child_stack=NULL, flags=CLONE_FILES|CLONE_THREAD) = 12']+calls[7:])
+        shared["12"]='9.000000 flock(3</fixture>, LOCK_UN) = 0'
+        with self.assertRaises(ValueError):
+            witness(shared,row,path,script)
+        shared["12"]='9.000000 close(3</fixture>) = 0'
+        with self.assertRaises(ValueError):
+            witness(shared,row,path,script)
+        del shared["12"]
+        with self.assertRaises(ValueError):
+            witness(shared,row,path,script)

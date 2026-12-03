@@ -26,6 +26,22 @@ def verifier_receipt(marker,row,pid,fd,ident,mount,raw,suite,fixture):
                       frames=2,reader_closed=True),"verifier result differs")
 
 
+def verify_inventory(inventory,receipt,directory_identity,pack_identity,path):
+    """Reparse the archived inventory independently of the observer."""
+    require(type(inventory) is dict and bool(inventory),"missing verifier fd inventory")
+    for key,item in inventory.items():
+        require(type(key) is str and key.isascii() and key.isdecimal() and
+                key==str(int(key)) and type(item) is dict and
+                set(item)=={"inode","target"} and type(item["inode"]) is list and
+                len(item["inode"])==2 and all(type(v) is int and v>=0 for v in item["inode"]) and
+                type(item["target"]) is str and bool(item["target"]),
+                "invalid verifier fd inventory entry")
+        require(item["inode"]!=directory_identity and item["target"]!=str(path),
+                "verifier inherited directory lease")
+    require(inventory.get(str(receipt["fd"]))==dict(inode=pack_identity,
+                target=str(path/"pack.lab")),"inherited Pack inventory differs")
+
+
 def verify(mode,row,before,after,fixture,raw):
     suite,case=mode.split("-",1)
     count,present,owned,verdict=CASES[case]

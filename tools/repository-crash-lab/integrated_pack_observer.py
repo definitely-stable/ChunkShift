@@ -165,7 +165,7 @@ def snapshot(lease,path,evidence,label,owner):
     return names,values,pack,receipt
 
 
-def main():
+def main(*, unlock_control=False):
     require(os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     path,evidence,label,dev,ino,repo,lid,tx,pack_id,digest,length,owner_ino=sys.argv[1:]
@@ -181,6 +181,11 @@ def main():
         require(tuple(observed)==expected and cloexec,"observer lease differs")
         contend(path,evidence,label+"-held","blocked")
         first=snapshot(lease,path,evidence,label+"-first",owner)
+        # Negative control only: this deliberately violates the lease contract
+        # while leaving every fixture byte intact. Normal entrypoint never enables it.
+        if unlock_control:
+            fcntl.flock(lease,fcntl.LOCK_UN)
+            fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
         second=snapshot(lease,path,evidence,label+"-second",owner)
         require(first[:3]==second[:3] and inode(os.fstat(lease))==inode(path.stat())==expected,
                 "unstable integrated snapshot")

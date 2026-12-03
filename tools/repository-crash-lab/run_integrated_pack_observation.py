@@ -11,11 +11,32 @@ from lease_lifetime_cases import assert_no_children,contend
 from run_anchor_lease_lifetime import run_matrix
 from run_reconciliation_negative import capture
 from run_reconciliation_unstable import write_exact,sync_dir
-from pack_observation_oracle import MODES,CASES,verify,verifier_receipt
+from pack_observation_oracle import MODES,CASES,verify,verifier_receipt,verify_inventory
+from pack_lease_trace_oracle import SYSCALLS,witness,reject_unlock_control
 from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
 from run import ROOT,LAB,invoke
+
+
+def run_observer(command,evidence,label):
+    prefix=evidence/(label+"-trace")
+    args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",
+          "-e","trace="+SYSCALLS,"-o",str(prefix),*command]
+    with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                          text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
+        try:
+            out,err=child.communicate(timeout=180)
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid,signal.SIGKILL)
+                child.wait(timeout=30)
+    (evidence/(label+".stdout")).write_text(out,encoding="utf-8")
+    (evidence/(label+".stderr")).write_text(err,encoding="utf-8")
+    require(child.returncode==0 and err=="","traced integrated observer failed: "+err[-2000:])
+    traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
+    require(bool(traces),"missing independent syscall trace")
+    return json.loads(out),traces
 
 
 def case(mode,point,device,source,data,anchors,evidence):
@@ -48,19 +69,9 @@ def case(mode,point,device,source,data,anchors,evidence):
     command=[sys.executable,"-B",str(LAB/"integrated_pack_observer.py"),
              str(path),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32,
              binding.transaction,binding.pack,binding.digest,str(binding.length),str(owner_ino)]
-    with subprocess.Popen(command,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                          text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
-        try:
-            out,err=child.communicate(timeout=180)
-        finally:
-            if child.poll() is None:
-                os.killpg(child.pid,signal.SIGKILL)
-                child.wait(timeout=30)
-    (evidence/(label+".stdout")).write_text(out,encoding="utf-8")
-    (evidence/(label+".stderr")).write_text(err,encoding="utf-8")
-    require(child.returncode==0 and err=="","integrated observer failed: "+err[-2000:])
-    row=json.loads(out)
-    require(row["pid"]==child.pid,"wrong observer PID")
+    row,traces=run_observer(command,evidence,label)
+    trace_receipt=witness(traces,row,path,command[2])
+    (evidence/(label+"-lease-trace.json")).write_text(json.dumps(trace_receipt),encoding="utf-8")
     after=capture(path,None,evidence,mode+"-after")
     verdict=verify(mode,row,before,after,fixture,raw)
     require(verdict==want and set(row["files"])==set(before["members"]),"wrong integrated result")
@@ -99,16 +110,33 @@ def case(mode,point,device,source,data,anchors,evidence):
                     all(int(f["flags"],8)&os.O_CLOEXEC and
                         int(f["flags"],8)&os.O_ACCMODE==os.O_RDONLY for f in (held,child_fd)),
                     "independent retained descriptor receipt differs")
+            inventory=json.loads((evidence/(prefix+"-fd-inventory.json")).read_text(encoding="utf-8"))
+            verify_inventory(inventory,receipt,before["directory"]["inode"],
+                             before["members"]["pack.lab"]["inode"],path)
             verifier_receipt(marker,actual,receipt["pid"],receipt["fd"],
                              before["members"]["pack.lab"]["inode"],receipt["mount"],raw,suite,fixture)
             require(json.loads((evidence/(prefix+"-held-contender.json")).read_text())==
                     dict(returncode=23,stdout="blocked\n",stderr=""),"verifier contender differs")
+    # Real counterexample: same fixture, same old oracle, actual transient
+    # unlock/relock. Only the independent syscall witness may reject it.
+    negative=None
+    if name=="prepared-present":
+        negative_label=label+"-unlock-control"
+        negative_command=command.copy()
+        negative_command[2]=str(LAB/"integrated_pack_observer_unlock_control.py")
+        negative_command[5]=negative_label
+        negative_row,negative_traces=run_observer(negative_command,evidence,negative_label)
+        negative_after=capture(path,None,evidence,mode+"-unlock-after")
+        require(verify(mode,negative_row,before,negative_after,fixture,raw)==want,
+                "unlock control does not demonstrate old oracle gap")
+        negative=reject_unlock_control(negative_traces,negative_row,path,negative_command[2])
+        (evidence/(negative_label+"-lease-trace.json")).write_text(json.dumps(negative),encoding="utf-8")
     require(pinned.read_bytes()==raw,"pinned fixture changed")
     assert_no_children(evidence,mode+"-after-observer")
     final=contend(path,evidence,mode+"-final","acquired")
     return dict(mode=mode,suite=suite,count=count,present=present,owned=owned,observer=row,
                 verdict=verdict,binding=binding.__dict__,unchanged=True,final_contention=final,
-                authority="NONE",outcome="pass")
+                authority="NONE",lease_trace=trace_receipt,unlock_control=negative,outcome="pass")
 
 
 if __name__=="__main__":
