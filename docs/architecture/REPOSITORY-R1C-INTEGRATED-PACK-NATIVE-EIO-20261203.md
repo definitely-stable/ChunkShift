@@ -35,3 +35,22 @@ All exact-head gates, synthetic tests and original ZIP review mandatory.
 Out of scope: second snapshot fault, retained reread EIO, separate
 index/footer geometry, unstable namespace, recovery/publication,
 antirollback and power-loss. Production DEFER.
+
+## First hosted run: evidence namespace defect
+
+Run 47110374141, head 6e8b483582d2ecc74090ac0db3e5845278ab9ec6,
+failed on both architectures before the first mapper fault was activated.
+Original ARM64 ZIP 15722835225 SHA-256
+9eb814fad6f6e97a85df423fc37880c13fe7ab17d070b98dd9335b5d156bab96;
+x64 ZIP 15721547312 SHA-256
+053532f4b3781d13016198727757c48c9961658081d68704f87e2c3a54640d1f.
+Both independently downloaded, ZIP CRC and all 280 internal hashes
+checked. Each had all ten expected observer outputs plus nineteen
+supervisor FIEMAP files erroneously sharing the observer glob. Positive
+verdict and cold vectors present, cases.jsonl empty; no native EIO claim.
+Use validated geometry-prefixed exclusive evidence names instead of
+filtering out files. Check empty output namespace before launch and
+exact output inventory afterward (including all unexpected bin/snapshot
+files). Test all six labels, all 57 geometry names per label, positive
+inventory, missing output and unexpected control/fault output. Preserve
+physical fault, reader and lease requirements. Fresh qualification required.

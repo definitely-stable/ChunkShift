@@ -1,5 +1,7 @@
 import unittest
-from pack_native_eio_oracle import TARGETS,PREFIX,REQUEST,native_plan,refusal
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from pack_native_eio_oracle import TARGETS,PREFIX,REQUEST,SIZES,native_plan,refusal,geometry_name,output_inventory
 
 
 class NativeEioTests(unittest.TestCase):
@@ -37,3 +39,40 @@ class NativeEioTests(unittest.TestCase):
                     native.replace("Input/output error","Other error"),native+"AggregateException"):
             with self.assertRaises(ValueError):
                 refusal(1,"",err,"",bad,[])
+
+    def test_supervisor_namespace_and_unexpected_observer_output(self):
+        for suite in ("sha256","blake3"):
+            for mode in TARGETS:
+                with TemporaryDirectory() as tmp:
+                    evidence=Path(tmp)
+                    key=suite+"-"+mode
+                    control=key+"-control"
+                    fault=key+"-fault"
+                    for phase in ("prepared","control","fault"):
+                        for member,size in SIZES.items():
+                            for offset in range(0,size,4096):
+                                (evidence/geometry_name(key,phase,member,offset)).touch()
+                    self.assertEqual(len(list(evidence.iterdir())),57)
+                    self.assertEqual(output_inventory(evidence,control,True),set())
+                    self.assertEqual(output_inventory(evidence,fault,True),set())
+                    expected={control+"-"+n+".bin" for n in SIZES}|{
+                        f"snapshot-{control}-{p}-{n}.bin" for p in ("first","second") for n in SIZES}|{
+                        f"snapshot-{control}.json"}
+                    for name in expected:
+                        (evidence/name).touch()
+                    self.assertEqual(output_inventory(evidence,control,False),expected)
+                    for name in (control+"-extra.bin","snapshot-"+control+"-extra.json",
+                                 fault+"-pack.lab.bin","snapshot-"+fault+".json"):
+                        p=evidence/name
+                        p.touch()
+                        with self.assertRaises(ValueError):
+                            output_inventory(evidence,control if control in name else fault,fault in name)
+                        p.unlink()
+                    (evidence/next(iter(expected))).unlink()
+                    with self.assertRaises(ValueError):
+                        output_inventory(evidence,control,False)
+        for args in (("bad","control","pack.lab",0),("sha256-native-header","bad","pack.lab",0),
+                     ("sha256-native-header","control","pack.lab",1),
+                     ("sha256-native-header","control","pack.lab",69632)):
+            with self.assertRaises(ValueError):
+                geometry_name(*args)

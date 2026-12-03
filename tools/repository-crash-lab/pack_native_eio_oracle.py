@@ -9,6 +9,28 @@ PREFIX={"native-header":((65810,40),(65746,64)),
         "native-payload":((65810,40),(65746,64),(0,64),(65610,136)),
         "native-tail":()}
 REQUEST={"native-header":(0,64),"native-payload":(64,65536),"native-tail":(65810,40)}
+SIZES={"anchor.lab":160,"intent.lab":384,"pack.lab":65850}
+
+
+def geometry_name(label,phase,member,offset):
+    require(label in {s+"-"+n for s in ("sha256","blake3") for n in TARGETS} and
+            phase in ("prepared","control","fault") and member in SIZES and
+            type(offset) is int and 0<=offset<SIZES[member] and offset%BLOCK==0,
+            "unknown geometry evidence identity")
+    # Supervisor artifacts must never enter the observer output namespace.
+    return f"geometry-{label}-{phase}-{member}-{offset}-fiemap.bin"
+
+
+def output_inventory(evidence,label,fault):
+    require(type(fault) is bool,"wrong observation mode")
+    # No exclusion list: even an unexpected observer .bin is a failure.
+    actual={p.name for p in evidence.glob(label+"-*.bin")}|{p.name for p in evidence.glob("snapshot-"+label+"*")}
+    expected=set() if fault else ({label+"-"+n+".bin" for n in SIZES}|
+        {f"snapshot-{label}-{phase}-{n}.bin" for phase in ("first","second") for n in SIZES}|
+        {f"snapshot-{label}.json"})
+    require(actual==expected,"wrong observer output inventory: "+str(sorted(actual^expected)))
+    return actual
+
 
 
 def extent(buffer,offset):

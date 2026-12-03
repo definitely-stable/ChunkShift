@@ -22,7 +22,7 @@ from private_anchor_io import Identity,inode,open_dir,owned,READ_FLAGS
 from lease_lifetime_cases import assert_no_children,enable_subreaper,contend
 from run_integrated_pack_negatives import traced
 from pack_fd_lifecycle import prove,events
-from pack_native_eio_oracle import TARGETS,extent,refusal
+from pack_native_eio_oracle import TARGETS,extent,refusal,geometry_name,output_inventory
 from pack_negative_oracle import check_provenance
 from pack_observation_oracle import verify as positive,verifier_receipt
 from run_reconciliation_negative import metadata
@@ -46,7 +46,8 @@ def geometry(parent,evidence,label,phase):
                 struct.pack_into("<QQIIII",b,0,offset,BLOCK,0,0,1,0)
                 fcntl.ioctl(fd,FIEMAP,b,True)
                 result[n].append(extent(b,offset))
-                (evidence/f"{label}-{phase}-{n}-{offset}-fiemap.bin").write_bytes(b)
+                with (evidence/geometry_name(label,phase,n,offset)).open("xb") as out:
+                    out.write(b)
     flat=[v for blocks in result.values() for v in blocks]
     require(len(flat)==19 and len(set(flat))==19,"overlapping or incomplete physical blocks")
     return result
@@ -107,6 +108,7 @@ def observe(parent,evidence,label,boundary,fault,images):
     command=[sys.executable,"-B",str(LAB/"integrated_pack_observer.py"),
              str(parent),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32,"01"*32,
              fixture["pack_id"],sha(raw),str(len(raw)),str(before["members"]["pack.lab"]["inode"][1])]
+    output_inventory(evidence,label,True)
     assert_no_children(evidence,label+"-before")
     code,out,err,traces=traced(command,evidence,label)
     assert_no_children(evidence,label+"-after")
@@ -115,7 +117,7 @@ def observe(parent,evidence,label,boundary,fault,images):
     (evidence/(label+"-metadata-after.json")).write_text(json.dumps(after))
     require(before==after and set(p.name for p in parent.iterdir())==set(images),"changed fixture metadata")
     def load(n):return json.loads((evidence/n).read_text())
-    emitted=list(evidence.glob(label+"-*.bin"))+list(evidence.glob("snapshot-"+label+"*"))
+    emitted=output_inventory(evidence,label,fault)
     phases=("first",) if fault else ("first","second")
     markers=[]
     for phase in phases:
@@ -148,9 +150,6 @@ def observe(parent,evidence,label,boundary,fault,images):
         require(positive(suite+"-prepared-present",row,before,after,fixture,raw)=="PREPARED_PACK_EXACT_REVIEW",
                 "wrong native control verdict")
         proof=prove(traces,row["pid"],row["lease_fd"],parent,command[2],row["verifiers"])
-        require({p.name for p in emitted}=={label+"-"+n+".bin" for n in images}|
-                {f"snapshot-{label}-{p}-{n}.bin" for p in phases for n in images}|
-                {f"snapshot-{label}.json"},"wrong control snapshot inventory")
         require(load("snapshot-"+label+".json")==row["snapshots"],"wrong control manifest")
         for p,m,v in zip(phases,markers,row["verifiers"]):
             prefix=label+"-"+p
