@@ -15,6 +15,12 @@ internal static class Program
     {
         try
         {
+            if (args is ["pack-observation-fd", var inheritedPack])
+            {
+                await PackObservationProbe.RunAsync(inheritedPack).ConfigureAwait(false);
+                return 0;
+            }
+
             if (args is ["anchor-ledger-worker", var anchorLedgerSource, var anchorLedgerParent, var anchorLedgerLease])
             {
                 AnchorLedgerWorker.Run(anchorLedgerSource, anchorLedgerParent, anchorLedgerLease);

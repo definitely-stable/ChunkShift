@@ -1,0 +1,33 @@
+# R1-C.3c.4b.1 — physical integrated Pack observation
+
+Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_OBSERVATION_ONLY.
+Refs #10 #133 #144. #558 accepted at 192792679a289a37e25d7414699aeaf42ed1adf9; qualified tree 6791f987cbd660d14d7e439e3ef55964697ad993.
+23 applicable workflows PASS; original R0 model logs 66/66 Linux and
+Windows; review #558 comment 7368195471.
+
+Hosted-only fresh private disposable ext4 x64/ARM64. Use existing real
+P0 fixture writer and independent fixture oracle for SHA-256 and BLAKE3,
+bind exact actual PackId / physical SHA-256 / length to experimental
+ledger and anchor (count 0/1/2). Seven cases per suite: absent/present
+for each history, plus prepared present with no positive ownership.
+Fresh observer opens one exclusive directory flock; all three files
+read relative to that fd with checked type/link/device/extent. Two
+complete matching snapshots including Pack bytes, inode and modeled
+descriptor. For each present Pack pass ONLY the already opened read-only
+Pack fd (not lease) to a fresh .NET process. No pathname reopen in
+verifier. Check /proc fd identity, CLOEXEC, mount and read-only flags,
+absence of inherited directory lease, exact ready/release handshake and
+independent blocked contender while verifier is live. Real RawPackReader
+on that inherited fd with before/after statx identity, explicit checked
+native close of child copy before receipt; observer reads exact bytes
+from the same still-held fd, checks metadata and digest, closes it.
+Ownership is externally supplied fixture inode, not inferred from name,
+and does not authorize adoption. Independent expected verdict matrix,
+exact before/after images and metadata, raw receipts, no child leak,
+final acquired contender. Output only after checked lease close.
+No physical invalid-Packs, unstable Pack, native Pack EIO, process-cut
+integration, arbitrary namespace or multi-candidate inventory yet.
+Actual full verifier failure aborts lab invocation; later negative slices
+qualify specific refusals. No syscall-level whole-process mutation proof
+or power-loss/antirollback claim. All previous workflows retained.
+Exact-head CI and original ZIP audit required. Production DEFER.
