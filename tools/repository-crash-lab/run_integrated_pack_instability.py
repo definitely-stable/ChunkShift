@@ -1,0 +1,150 @@
+"""Hosted-only, intentionally noncooperating mutation of a private fixture."""
+import json
+import os
+import sys
+from integrated_crash_oracle import require,sha,fixture_witness
+from private_anchor_io import Identity,inode
+from lease_lifetime_cases import assert_no_children,contend
+from run_anchor_lease_lifetime import run_matrix
+from run_integrated_pack_admission import capture
+from run_reconciliation_unstable import write_exact,sync_dir
+from run_integrated_pack_native_eio import cold
+from pack_retained_checkpoint import observe_parked
+from pack_native_eio_oracle import output_inventory,no_second_snapshot
+from pack_fd_lifecycle import prove
+from pack_negative_oracle import check_provenance
+from pack_observation_oracle import verify as positive,verifier_receipt
+from pack_instability_oracle import MODES,candidate,transition,capture_check,second_diagnostic,refusal
+from intent_framing import encode_history
+from intent_model import Binding,Kind,Record
+from anchor_framing import Record as AnchorRecord,encode
+from run import LAB,invoke
+
+
+def case(mode,point,device,source,data,anchors,evidence):
+    suite,name=mode.split("-",1)
+    pinned=evidence/(suite+"-source.pack")
+    fixture=(json.loads((evidence/(suite+"-fixture.stdout")).read_text()) if pinned.exists()
+             else invoke(["integrated-fixture",suite,pinned],evidence,suite+"-fixture"))
+    raw=pinned.read_bytes()
+    fixture_witness(raw,fixture,suite)
+    altered,new_fixture=candidate(name,raw,fixture,suite)
+    identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
+    binding=Binding("01"*32,fixture["pack_id"],sha(raw),len(raw))
+    ledger,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,binding),Record(Kind.PREPARED,binding)))
+    first={"anchor.lab":encode(AnchorRecord(identity,anchor)),"intent.lab":ledger,"pack.lab":raw}
+    second=dict(first)
+    if altered is None:
+        del second["pack.lab"]
+    else:
+        second["pack.lab"]=altered
+    path=point/mode
+    path.mkdir(mode=0o700)
+    for n,v in first.items():
+        write_exact(path/n,v,True)
+    sync_dir(path);sync_dir(point)
+    dev,ino=inode(path.stat())
+    require(dev==device.stat().st_rdev,"wrong fixture device")
+    label=mode+"-observer"
+    def snapshot(stage,images):
+        prefix="physical-"+mode+"-"+stage
+        state=capture(path,None,evidence,prefix)
+        capture_check(state,images)
+        for n,v in images.items():
+            require((evidence/(prefix+"-"+n+".bin")).read_bytes()==v,"capture bytes differ")
+        return state
+    before=snapshot("before",first)
+    changed=None
+    witness=None
+    def activate():
+        nonlocal changed,witness
+        # Only the test supervisor intentionally bypasses the cooperative lease.
+        if name=="in-place":
+            write_exact(path/"pack.lab",altered)
+        elif name in ("identical-replace","different-replace"):
+            replacement=point/(mode+"-replacement")
+            write_exact(replacement,altered,True)
+            require(inode(replacement.stat())!=tuple(before["members"]["pack.lab"]["inode"]),
+                    "replacement reused live inode")
+            os.replace(replacement,path/"pack.lab")
+            require(not replacement.exists(),"replacement still exists")
+            sync_dir(point)
+        elif name=="remove":
+            (path/"pack.lab").unlink()
+        if name!="control":
+            sync_dir(path)
+        changed=snapshot("changed",second)
+        witness=transition(name,before,changed,first,second)
+        return dict(mode=mode,authority="NONE",before=before,changed=changed,transition=witness)
+    script=LAB/"integrated_pack_observer_instability_checkpoint.py"
+    command=[sys.executable,"-B",str(script),str(path),str(evidence),label,str(dev),str(ino),
+             "cd"*32,"ab"*32,binding.transaction,binding.pack,binding.digest,str(binding.length),
+             str(before["members"]["pack.lab"]["inode"][1])]
+    output_inventory(evidence,label,True)
+    assert_no_children(evidence,mode+"-before-observer")
+    code,out,err,traces,barrier=observe_parked(command,path,evidence,label,first,fixture,before,suite,
+                activate,cold,second_snapshot=True,mutation_images=second)
+    assert_no_children(evidence,mode+"-after-observer")
+    require(changed is not None and witness is not None,"missing physical transition")
+    after=snapshot("after",second)
+    require(changed==after,"observer changed mutated fixture")
+    require(pinned.read_bytes()==raw,"pinned source changed")
+    require(barrier["mutation"]==dict(mode=mode,authority="NONE",before=before,changed=changed,
+                                     transition=witness),"transition receipt differs")
+    def load(n):return json.loads((evidence/n).read_text())
+    receipts=[]
+    for phase,state,images,expected_fixture in (("first",before,first,fixture),
+                                                ("second",changed,second,new_fixture)):
+        p=label+"-"+phase
+        if "pack.lab" not in images:
+            no_second_snapshot(evidence,label)
+            continue
+        ready=load(p+"-ready.json");row=load(p+".stdout")
+        require((evidence/(p+".stderr")).read_bytes()==b"","valid Pack verifier failed")
+        def fields(suffix):
+            return {k:v.strip() for k,v in (line.split(":",1) for line in
+                    (evidence/(p+suffix)).read_text().splitlines() if ":" in line)}
+        check_provenance(load(p+"-fd-inventory.json"),ready,state,path,
+                fields("-retained-pack-fdinfo.txt"),fields("-pack-fdinfo.txt"),fields("-lease-fdinfo.txt"))
+        verifier_receipt(ready,row,row["pid"],row["fd"],state["members"]["pack.lab"]["inode"],
+                         row["mount"],images["pack.lab"],suite,expected_fixture)
+        require((evidence/(p+"-release.txt")).read_bytes()==b"verify\n" and
+                load(p+"-held-contender.json")==dict(returncode=23,stdout="blocked\n",stderr=""),
+                "wrong verifier release or contention")
+        receipts.append(row)
+    marker=barrier["marker"]
+    require(receipts[0]==marker["verifier"] and
+            (len(receipts)==1 or (receipts[0]["pid"]!=receipts[1]["pid"] and
+                                 receipts[0]["mount"]==receipts[1]["mount"])),"wrong verifier history")
+    second_diagnostic(load("checkpoint-"+label+"-second-observed.json"),marker["pid"],marker["lease_fd"],
+                      receipts[1] if len(receipts)==2 else None,second,changed)
+    unstable=name!="control"
+    proof=prove(traces,marker["pid"],marker["lease_fd"],path,script,receipts,checkpoint=barrier,
+                second_snapshot=True,unstable=unstable,second_absent=altered is None)
+    emitted=output_inventory(evidence,label,unstable)
+    if unstable:
+        refusal(code,out,err,emitted)
+        row=None
+    else:
+        require(code==0 and err=="","positive instability control failed")
+        row=json.loads(out)
+        require(positive(suite+"-prepared-present",row,before,after,fixture,raw)=="PREPARED_PACK_EXACT_REVIEW" and
+                row["verifiers"]==receipts and row["pid"]==marker["pid"] and row["lease_fd"]==marker["lease_fd"],
+                "positive control differs")
+        require(load("snapshot-"+label+".json")==row["snapshots"],"control snapshot manifest differs")
+        for n,v in first.items():
+            require((evidence/(label+"-"+n+".bin")).read_bytes()==v and
+                    all((evidence/(f"snapshot-{label}-{p}-{n}.bin")).read_bytes()==v for p in ("first","second")),
+                    "control snapshot bytes differ")
+    (evidence/(label+"-fd-lifecycle.json")).write_text(json.dumps(proof))
+    require(load(label+"-held-contender.json")==dict(returncode=23,stdout="blocked\n",stderr=""),
+            "missing initial contender")
+    final=contend(path,evidence,mode+"-final","acquired")
+    return dict(mode=mode,observer=row,returncode=code,transition=witness,checkpoint=barrier,
+                fd_lifecycle=proof,verifiers=receipts,unchanged_after_mutation=True,
+                final_contention=final,authority="NONE",outcome="pass")
+
+
+if __name__=="__main__":
+    run_matrix(MODES,case,evidence_name="repository-integrated-pack-instability-evidence",
+               qualification="integrated-pack-instability-only")

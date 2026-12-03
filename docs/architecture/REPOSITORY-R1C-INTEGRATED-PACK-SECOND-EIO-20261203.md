@@ -1,6 +1,6 @@
 # R1-C.3c.4b.4c — second Pack snapshot native EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_SECOND_EIO_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_SECOND_EIO_ONLY (#564).
 Refs #10 #133 #144. #563 accepted at 85e6945828a040d60300c541761e24099d298024.
 Use same fresh ext4 paired physical harness, 3 blocks x 2 suites x 2
 architectures, 24 observations. Keep existing early and retained modes.
@@ -28,3 +28,8 @@ All previous gates, exact-head CI and independent original ZIP audit
 mandatory. No production changes, no power loss claim.
 Out of scope: variable geometry, namespace instability, process cuts,
 compound faults, recovery/publication. Production DEFER.
+
+Accepted #564 at daf60e177474d492d312c459fdfa79a67c839acc, qualified tree
+cc4eb5abb8a81f5b10c690286e7815de18f14aba; 37 applicable workflows PASS,
+original independent audit 7383510046, final acceptance 7383699786.
+Next bounded Pack instability. Production DEFER.
