@@ -1,0 +1,269 @@
+"""Common bounded physical P0 trace contract, not a general Linux OFD emulator."""
+import re
+from integrated_crash_oracle import require
+from pack_lease_trace_oracle import events,shared_tables
+
+FULL=((65810,40),(65746,64),(0,64),(65610,136),(64,65536),(65600,7),(65607,3))
+FAILURE_COUNTS={"header":3,"payload":6,"logical-key":6,"directory":4,"footer":2,"trailer":1,"truncated":1}
+OPEN=("open(","openat(","openat2(","open_by_handle_at(")
+READ=("read(","readv(","pread64(","preadv(","preadv2(")
+DUP=("dup(","dup2(","dup3(")
+
+
+def exact(c,prefix):
+    return re.fullmatch(re.escape(prefix)+r"\s+= 0",c) is not None
+
+
+def number(c,name):
+    m=re.match(re.escape(name)+r"\((\d+)(?:<[^>]*>)?(?:,|\))",c)
+    return int(m[1]) if m else None
+
+
+def result_fd(c,path):
+    m=re.search(r"\s+= (\d+)<"+re.escape(str(path))+r">$",c)
+    return int(m[1]) if m else None
+
+
+def tasks(parsed,pid):
+    parents={}
+    for k,seq in parsed.items():
+        for _,c in seq:
+            if not c.startswith(("clone(","clone3(","fork(","vfork(")):
+                continue
+            require("<unfinished ..." not in c,"incomplete process creation")
+            m=re.search(r"\s+= (-?\d+)(?:\s|$)",c)
+            require(m is not None,"unparsed process creation")
+            child=str(int(m[1]))
+            if int(child)>0:
+                require(child not in parents and child in parsed,"missing or duplicate descendant trace")
+                parents[child]=k
+    require(set(parents)==set(parsed)-{pid},"unaccounted descendant trace")
+    for child in parents:
+        seen=set()
+        while child!=pid:
+            require(child not in seen and child in parents,"unrooted descendant")
+            seen.add(child);child=parents[child]
+    return parents
+
+
+def protect(c,fd,tag,*,allowed_fcntl=()):
+    if c.startswith(DUP):
+        m=re.match(r"\w+\((\d+)(?:<[^>]*>)?(?:,\s*(\d+)(?:<[^>]*>)?)?",c)
+        require(m is not None and fd not in [int(x) for x in m.groups() if x is not None],
+                "tracked descriptor alias or replacement")
+    if number(c,"fcntl")==fd:
+        require(any(c.startswith("fcntl("+tag+", "+op+")") or
+                    c.startswith("fcntl("+tag+", "+op+",") for op in allowed_fcntl),
+                "tracked descriptor fcntl")
+    require(not c.startswith(("close_range(","unshare(","io_uring_setup(","io_uring_enter(",
+                              "io_uring_register(","pidfd_getfd(")),"unsupported tracked fd-table operation")
+    require(not (c.startswith(("sendmsg(","recvmsg(","sendmmsg(","recvmmsg(")) and "SCM_RIGHTS" in c),
+            "unsupported descriptor transfer")
+    if c.startswith(OPEN):
+        require(re.search(r"\s+= "+str(fd)+r"(?:<|$)",c) is None,"tracked descriptor replaced by open")
+
+
+def positioned(c,tag):
+    m=re.fullmatch(r"pread64\("+re.escape(tag)+r", .*, (\d+), (\d+)\)\s+= (\d+)",c)
+    require(m is not None and int(m[1])==int(m[3]) and int(m[3])>0,
+            "non-exact verifier read result")
+    return int(m[2]),int(m[3])
+
+
+def sequential(c,tag):
+    m=re.fullmatch(r"read\("+re.escape(tag)+r", .*, (\d+)\)\s+= (\d+)",c)
+    require(m is not None and int(m[1])==65536,"non-exact retained read result")
+    return int(m[2])
+
+
+def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
+    """Fixed fixture protocol: no tracked aliases or alternate Pack opens.
+
+    Two snapshots for success, one for structural refusal. The explicit gap
+    control must complete phase one before unlocking; never continuous.
+    """
+    pid=str(pid);path=str(path)
+    require(type(lease) is int and lease>2,"bad lease fd")
+    parsed={str(k):events(v) if v.strip() else [] for k,v in traces.items()}
+    require(pid in parsed,"missing root trace")
+    root=parsed[pid]
+    require(root and root[0][1].startswith("execve(") and
+            '"'+str(script)+'"' in root[0][1] and root[0][1].endswith("= 0"),"wrong root exec")
+    parents=tasks(parsed,pid);owners=shared_tables(parsed,pid)
+    tag=f"{lease}<{path}>";packpath=path+"/pack.lab"
+    all_events=[(k,t,c) for k,seq in parsed.items() for t,c in seq]
+    lease_opens=[(t,c) for t,c in root if c.startswith("openat(AT_FDCWD") and
+                 f', "{path}", ' in c and result_fd(c,path)==lease]
+    require(len(lease_opens)==1 and all(flag in lease_opens[0][1] for flag in
+            ("O_RDONLY","O_NOFOLLOW","O_CLOEXEC","O_DIRECTORY")),"wrong lease open")
+    opened=lease_opens[0][0]
+    locks=[(k,t,c) for k,t,c in all_events if k in owners and c.startswith("flock(") and
+           (number(c,"flock")==lease or f"<{path}>" in c)]
+    locks.sort(key=lambda e:e[1])
+    ops=("LOCK_EX|LOCK_NB","LOCK_UN","LOCK_EX|LOCK_NB") if gap else ("LOCK_EX|LOCK_NB",)
+    require(len(locks)==len(ops) and all(k==pid and exact(c,f"flock({tag}, {op})")
+                for (k,t,c),op in zip(locks,ops)),"wrong lease lock transitions")
+    start=locks[0][1]
+    # The number can be recycled for unrelated files AFTER checked close
+    # (notably CPython traceback imports on the structural refusal path).
+    closes=[(k,t,c) for k,t,c in all_events if k in owners and t>=opened and exact(c,f"close({tag})")]
+    require(len(closes)==1 and closes[0][0]==pid,"wrong lease close")
+    end=closes[0][1]
+    require(opened<start<end,"wrong lease lifetime")
+    for k,t,c in all_events:
+        if k in owners and opened<=t<=end:
+            if t!=opened:
+                protect(c,lease,tag,allowed_fcntl=("F_GETFD","F_GETFL"))
+            if number(c,"close")==lease:
+                require(k==pid and t==end and exact(c,f"close({tag})"),"lease fd prematurely closed")
+            require(not c.startswith(("execve(","execveat(","exit_group(")),"lease table replaced")
+        if k not in owners and f"<{path}>" in c and not c.startswith(OPEN):
+            independent=[(u,x) for u,x in parsed[k] if u<t and x.startswith("openat(AT_FDCWD")
+                         and f', "{path}", ' in x and result_fd(x,path) is not None]
+            require(len(independent)==1 and start<independent[0][0]<t<end,
+                    "unaccounted descendant directory fd")
+            cfd=result_fd(independent[0][1],path);ctag=f"{cfd}<{path}>"
+            require((c.startswith(f"flock({ctag}, LOCK_EX|LOCK_NB)") and
+                     re.search(r"=\s+-1\s+(?:EAGAIN|EWOULDBLOCK)\b",c)) or
+                    exact(c,f"close({ctag})"),"unexpected descendant directory operation")
+    # All independent child processes (verifiers and contenders) must have
+    # exited before checked lease close, even if they never used an inherited
+    # directory descriptor. Threads sharing a table end with their process.
+    for child in parents:
+        creator=parents[child]
+        created=[c for _,c in parsed[creator] if c.startswith(("clone(","clone3(","fork(","vfork("))
+                 and re.search(r"\s+= "+child+r"$",c)]
+        require(len(created)==1,"wrong child creation receipt")
+        if "CLONE_FILES" not in created[0]:
+            exits=[t for t,c in parsed[child] if re.fullmatch(r"exit_group\((?:0|1|23)\)\s+= \?",c)]
+            require(len(exits)==1 and exits[0]<end,"descendant outlived lease")
+    # No transfer through an unshared child either. All extra acquisition
+    # mechanisms are outside the admitted protocol.
+    for k,t,c in all_events:
+        if opened<=t<=end:
+            require(not c.startswith(("io_uring_setup(","io_uring_enter(","io_uring_register(","pidfd_getfd("))
+                    and not (c.startswith(("sendmsg(","recvmsg(","sendmmsg(","recvmmsg(")) and "SCM_RIGHTS" in c),
+                    "unsupported descendant descriptor transfer")
+    phases=1 if refusal is not None else 2
+    listings=[(t,c) for t,c in root if c.startswith(f'openat({tag}, ".", ')]
+    require(len(listings)==phases and all(result_fd(c,path) not in (None,lease) and
+                all(flag in c for flag in ("O_RDONLY","O_NOFOLLOW","O_CLOEXEC","O_DIRECTORY"))
+                for t,c in listings),"wrong directory listing opens")
+    relative=[]
+    for t,c in root:
+        if c.startswith(f"openat({tag},"):
+            for name in ("anchor.lab","intent.lab","pack.lab"):
+                if f', "{name}", ' in c:
+                    require(start<t<end,"member open outside lease")
+                    relative.append((name,t,c))
+    require([n for n,_,_ in relative]==["anchor.lab","intent.lab","pack.lab"]*phases,
+            "wrong snapshot member sequence")
+    for i,(t,c) in enumerate(listings):
+        require((start if i==0 else relative[i*3-1][1])<t<relative[i*3][1],
+                "directory listing outside snapshot phase")
+    pack_opens=[(t,c) for n,t,c in relative if n=="pack.lab"]
+    present=bool(verifiers)
+    require(len(verifiers)==(phases if present else 0) and (refusal is None or present),
+            "wrong verifier phase count")
+    permitted={(pid,t,c) for t,c in pack_opens}
+    actual={(k,t,c) for k,t,c in all_events if c.startswith(OPEN) and
+            (f"<{packpath}>" in c or f'"{packpath}"' in c or
+             (f"<{path}>" in c and '"pack.lab"' in c))}
+    require(actual==permitted,"unexpected Pack pathname open")
+    used=set();phase_rows=[];accounted=set()
+    pack_events=[(k,t,c) for k,t,c in all_events if f"<{packpath}>" in c and not c.startswith(OPEN)]
+    for i,(opent,openc) in enumerate(pack_opens):
+        require(all(flag in openc for flag in ("O_RDONLY","O_NONBLOCK","O_NOFOLLOW","O_CLOEXEC")),
+                "wrong Pack open flags")
+        if not present:
+            require(re.search(r"=\s+-1 ENOENT\b",openc) is not None,"Pack absence not witnessed")
+            phase_rows.append(dict(present=False));continue
+        fd=result_fd(openc,packpath)
+        require(fd is not None and fd!=lease,"wrong retained Pack open")
+        item=verifiers[i];vp=str(item["pid"]);ptag=f"{fd}<{packpath}>"
+        require(item["fd"]==fd and vp in parsed and parents.get(vp) in owners and vp not in owners,
+                "verifier is not fresh inherited child")
+        vt=shared_tables(parsed,vp)
+        require(not vt&owners and not vt&used,"aliased verifier task group")
+        used.update(vt)
+        limit=relative[(i+1)*3][1] if i+1<phases else end
+        execs=[t for t,c in parsed[vp] if c.startswith("execve(") and
+               '"pack-observation-fd"' in c and c.endswith("= 0")]
+        require(len(execs)==1 and opent<execs[0]<limit,"wrong verifier exec phase")
+        ex=execs[0]
+        child_ops=sorted([(k,t,c) for k,t,c in pack_events if k in vt],key=lambda e:e[1])
+        parent_ops=sorted([(k,t,c) for k,t,c in pack_events if k in owners and opent<t<limit],
+                          key=lambda e:e[1])
+        accounted.update(child_ops);accounted.update(parent_ops)
+        child_close=[t for k,t,c in child_ops if exact(c,f"close({ptag})")]
+        parent_close=[t for k,t,c in parent_ops if exact(c,f"close({ptag})")]
+        require(len(child_close)==len(parent_close)==1,"wrong Pack checked close count")
+        cc,pc=child_close[0],parent_close[0]
+        require(ex<cc<pc<limit,"wrong Pack descriptor lifetime")
+        exitcode=1 if refusal else 0
+        exits=[t for t,c in parsed[vp] if re.fullmatch(r"exit_group\("+str(exitcode)+r"\)\s+= \?",c)]
+        require(len(exits)==1 and cc<exits[0]<pc,"wrong verifier exit lifecycle")
+        child_exit=exits[0]
+        for k,t,c in all_events:
+            if k in owners and opent<t<=pc:
+                protect(c,fd,ptag,allowed_fcntl=("F_GETFD","F_GETFL"))
+                if number(c,"close")==fd:
+                    require(t==pc and exact(c,f"close({ptag})"),"retained fd prematurely closed")
+            if k in vt and opent<t<=cc:
+                # The Popen child may close unrelated descriptors before exec.
+                # Protect explicit FD operations throughout, table operations
+                # after exec when the inherited descriptor is being verified.
+                if t>=ex or c.startswith(DUP+("fcntl(",)):
+                    protect(c,fd,ptag,allowed_fcntl=("F_GETFD","F_GETFL","F_SETFD"))
+                if number(c,"close")==fd:
+                    require(t==cc and exact(c,f"close({ptag})"),"inherited fd prematurely closed")
+                if number(c,"fcntl")==fd and "F_SETFD" in c:
+                    require(re.fullmatch(r"fcntl\("+re.escape(ptag)+r", F_SETFD, (?:0|FD_CLOEXEC)\)\s+= 0",c)
+                            is not None,"unexpected inherited fd flags")
+        actual_reads=[]
+        for k,t,c in child_ops:
+            require(opent<t<=cc,"verifier Pack operation outside fd lifetime")
+            if c.startswith(READ):
+                require(ex<t<cc,"verifier read outside exec lifetime")
+                actual_reads.append(positioned(c,ptag))
+            elif c.startswith("lseek("):
+                require(re.fullmatch(r"lseek\("+re.escape(ptag)+r", 0, SEEK_CUR\)\s+= 0",c)
+                        is not None,"unexpected verifier seek")
+            else:
+                require(exact(c,f"close({ptag})") or number(c,"fcntl")==fd,
+                        "unexpected verifier Pack operation")
+        want=((65809,40),) if refusal=="truncated" else FULL[:FAILURE_COUNTS[refusal]] if refusal else FULL
+        require(tuple(actual_reads)==want,"wrong verifier read boundary")
+        parent_reads=[];seeks=[]
+        for k,t,c in parent_ops:
+            require(k==pid and child_exit<t<=pc,"parent Pack operation before verifier exit")
+            if c.startswith(READ):
+                parent_reads.append(sequential(c,ptag))
+            elif c.startswith("lseek("):
+                require(exact(c,f"lseek({ptag}, 0, SEEK_SET)"),"wrong retained seek")
+                seeks.append(t)
+            else:
+                require(exact(c,f"close({ptag})"),"unexpected retained Pack operation")
+        require(parent_reads==([] if refusal else [65536,314,0]) and
+                len(seeks)==(0 if refusal else 1),"wrong retained reread or EOF")
+        if not refusal:
+            first_read=next(t for _,t,c in parent_ops if c.startswith(READ))
+            require(child_exit<seeks[0]<first_read<pc,"wrong retained reread order")
+        phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=[list(v) for v in actual_reads],
+                               retained_reads=parent_reads,checked_closes=2))
+    require(accounted==set(pack_events) and all(start<t<end for _,t,_ in pack_events),
+            "unaccounted Pack operation")
+    if gap:
+        require(present and phases==2 and len(locks)==3 and
+                pack_opens[0][0]<locks[1][1]<locks[2][1]<listings[1][0] and
+                all(t<locks[1][1] for k,t,c in pack_events
+                    if k in owners and pack_opens[0][0]<t<relative[3][1]),
+                "unlock control not between completed snapshots")
+    writes=[t for t,c in root if number(c,"write")==1]
+    if refusal:
+        require(not writes and any(t>end and re.fullmatch(r"exit_group\(1\)\s+= \?",c)
+                                   for t,c in root),"wrong refused observer exit")
+    else:
+        require(bool(writes) and all(t>end for t in writes),"observer emitted before release")
+    return dict(pid=int(pid),lease_fd=lease,continuous=not gap,phases=phase_rows,
+                descendants=len(parsed)-1,unlock_between_snapshots=gap)
