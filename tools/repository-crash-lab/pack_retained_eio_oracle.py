@@ -34,6 +34,13 @@ def checkpoint_io(root,checkpoint,*,pid,lease,fd,verifier_pid,child_exit,seek,cl
             marker["pid"]==pid and marker["lease_fd"]==lease and marker["pack_fd"]==fd and
             marker["verifier"]["pid"]==verifier_pid and marker["verifier"]["fd"]==fd and
             marker["authority"]=="NONE","checkpoint identity differs")
+    t,u=checkpoint_pipe_io(root,checkpoint,lease_close=lease_close,fault=fault)
+    require(child_exit<t<u<seek<close<lease_close,"checkpoint not between verifier exit and retained seek")
+    return t
+
+
+def checkpoint_pipe_io(root,checkpoint,*,lease_close,fault):
+    marker=checkpoint["marker"];pipes=checkpoint["pipes"];line=checkpoint["line"]
     require(set(pipes)=={"stdin","stdout"} and all(type(v) is int and v>0 for v in pipes.values())
             and pipes["stdin"]!=pipes["stdout"],"wrong checkpoint pipes")
     require(type(line) is str and line.endswith("\n"),"missing checkpoint line")
@@ -49,11 +56,11 @@ def checkpoint_io(root,checkpoint,*,pid,lease,fd,verifier_pid,child_exit,seek,cl
     u,c=reads[0]
     m=re.fullmatch(r'read\(0<pipe:\['+str(pipes["stdin"])+r'\]>, (.*), 64\)\s+= 9',c)
     require(m is not None and buffer_bytes(m[1])==b"continue\n","wrong checkpoint release")
-    require(child_exit<t<u<seek<close<lease_close,"checkpoint not between verifier exit and retained seek")
+    require(t<u<lease_close,"checkpoint pipe order")
     if not fault:
         require(writes[1][0]>lease_close and writes[1][1].startswith(f'write(1<pipe:[{pipes["stdout"]}]>,'),
                 "result emitted before release or to wrong pipe")
-    return t
+    return t,u
 
 
 def check_refusal(code,out,err,emitted):

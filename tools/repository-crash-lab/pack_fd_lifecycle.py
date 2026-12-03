@@ -4,6 +4,7 @@ from integrated_crash_oracle import require
 from pack_lease_trace_oracle import events,shared_tables
 from pack_native_eio_oracle import TARGETS,native_plan
 from pack_retained_eio_oracle import retained_plan,checkpoint_io
+from pack_second_eio_oracle import snapshot_checkpoint_io
 
 FULL=((65810,40),(65746,64),(0,64),(65610,136),(64,65536),(65600,7),(65607,3))
 FAILURE_COUNTS={"header":3,"payload":6,"logical-key":6,"directory":4,"footer":2,"trailer":1,"truncated":1}
@@ -87,7 +88,7 @@ def sequential(c,tag):
 
 
 def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admission=None,
-          checkpoint=None,retained_fault=None):
+          checkpoint=None,retained_fault=None,second_snapshot=False,second_fault=None):
     """Fixed fixture protocol: no tracked aliases or alternate Pack opens.
 
     Two snapshots for success, one for structural refusal. The explicit gap
@@ -96,10 +97,13 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     require(admission is None or (refusal is None and not gap and not verifiers and
             admission in ("symlink","dangling-symlink","hardlink","fifo","directory","empty","oversized")),
             "invalid admission proof request")
-    require((checkpoint is None and retained_fault is None) or
-            (checkpoint is not None and refusal is None and admission is None and not gap and
-             verifiers and (retained_fault is None or retained_fault in TARGETS)),
-            "invalid retained checkpoint proof request")
+    require(type(second_snapshot) is bool and
+            (second_fault is None or (second_snapshot and second_fault in TARGETS)) and
+            (not second_snapshot or (checkpoint is not None and retained_fault is None and len(verifiers)==2)) and
+            ((checkpoint is None and retained_fault is None) or
+             (checkpoint is not None and refusal is None and admission is None and not gap and
+              verifiers and (retained_fault is None or retained_fault in TARGETS))),
+            "invalid checkpoint proof request")
     pid=str(pid);path=str(path)
     require(type(lease) is int and lease>2,"bad lease fd")
     parsed={str(k):events(v) if v.strip() else [] for k,v in traces.items()}
@@ -193,6 +197,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     used=set();phase_rows=[];accounted=set()
     pack_events=[(k,t,c) for k,t,c in all_events if f"<{packpath}>" in c and not c.startswith(OPEN)]
     for i,(opent,openc) in enumerate(pack_opens):
+        phase_refusal=second_fault if second_snapshot and i==1 else refusal
         require(all(flag in openc for flag in ("O_RDONLY","O_NONBLOCK","O_NOFOLLOW","O_CLOEXEC")),
                 "wrong Pack open flags")
         if admission is not None:
@@ -252,7 +257,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
         require(len(child_close)==len(parent_close)==1,"wrong Pack checked close count")
         cc,pc=child_close[0],parent_close[0]
         require(ex<cc<pc<limit,"wrong Pack descriptor lifetime")
-        exitcode=1 if refusal else 0
+        exitcode=1 if phase_refusal else 0
         exits=[t for t,c in parsed[vp] if re.fullmatch(r"exit_group\("+str(exitcode)+r"\)\s+= \?",c)]
         require(len(exits)==1 and cc<exits[0]<pc,"wrong verifier exit lifecycle")
         child_exit=exits[0]
@@ -277,17 +282,17 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             require(opent<t<=cc,"verifier Pack operation outside fd lifetime")
             if c.startswith(READ):
                 require(ex<t<cc,"verifier read outside exec lifetime")
-                actual_reads.append(c if refusal in TARGETS else positioned(c,ptag))
+                actual_reads.append(c if phase_refusal in TARGETS else positioned(c,ptag))
             elif c.startswith("lseek("):
                 require(re.fullmatch(r"lseek\("+re.escape(ptag)+r", 0, SEEK_CUR\)\s+= 0",c)
                         is not None,"unexpected verifier seek")
             else:
                 require(exact(c,f"close({ptag})") or number(c,"fcntl")==fd,
                         "unexpected verifier Pack operation")
-        if refusal in TARGETS:
-            native_reads=native_plan(actual_reads,ptag,refusal)
+        if phase_refusal in TARGETS:
+            native_reads=native_plan(actual_reads,ptag,phase_refusal)
         else:
-            want=((65809,40),) if refusal=="truncated" else FULL[:FAILURE_COUNTS[refusal]] if refusal else FULL
+            want=((65809,40),) if phase_refusal=="truncated" else FULL[:FAILURE_COUNTS[phase_refusal]] if phase_refusal else FULL
             require(tuple(actual_reads)==want,"wrong verifier read boundary")
             native_reads=None
         parent_reads=[];seeks=[]
@@ -304,15 +309,20 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             parent_reads=retained_plan(parent_reads,ptag,retained_fault)
             require(len(seeks)==1,"missing retained seek")
         else:
-            require(parent_reads==([] if refusal else [65536,314,0]) and
-                    len(seeks)==(0 if refusal else 1),"wrong retained reread or EOF")
-        if not refusal:
+            require(parent_reads==([] if phase_refusal else [65536,314,0]) and
+                    len(seeks)==(0 if phase_refusal else 1),"wrong retained reread or EOF")
+        if not phase_refusal:
             first_read=next(t for _,t,c in parent_ops if c.startswith(READ))
             require(child_exit<seeks[0]<first_read<pc,"wrong retained reread order")
         if checkpoint is not None and i==0:
-            checkpoint_time=checkpoint_io(root,checkpoint,pid=int(pid),lease=lease,fd=fd,
-                verifier_pid=int(vp),child_exit=child_exit,seek=seeks[0],close=pc,
-                lease_close=end,fault=retained_fault is not None)
+            if second_snapshot:
+                checkpoint_time=snapshot_checkpoint_io(root,checkpoint,pid=int(pid),lease=lease,fd=fd,
+                    verifier_pid=int(vp),first_close=pc,next_listing=listings[1][0],
+                    lease_close=end,fault=second_fault is not None)
+            else:
+                checkpoint_time=checkpoint_io(root,checkpoint,pid=int(pid),lease=lease,fd=fd,
+                    verifier_pid=int(vp),child_exit=child_exit,seek=seeks[0],close=pc,
+                    lease_close=end,fault=retained_fault is not None)
         phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=native_reads if native_reads is not None else [list(v) for v in actual_reads],
                                retained_reads=parent_reads,checked_closes=2))
     require(accounted==set(pack_events) and all(start<t<end for _,t,_ in pack_events),
@@ -326,7 +336,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     writes=[t for t,c in root if number(c,"write")==1]
     if checkpoint is not None:
         writes=[t for t in writes if t!=checkpoint_time]
-    if refusal or admission is not None or retained_fault is not None:
+    if refusal or admission is not None or retained_fault is not None or second_fault is not None:
         require(not writes and any(t>end and re.fullmatch(r"exit_group\(1\)\s+= \?",c)
                                    for t,c in root),"wrong refused observer exit")
     else:
@@ -336,4 +346,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     if checkpoint is not None:
         result["checkpoint_verified"]=True
         result["retained_fault"]=retained_fault
+        if second_snapshot:
+            result["second_snapshot_checkpoint"]=True
+            result["second_fault"]=second_fault
     return result

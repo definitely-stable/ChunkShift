@@ -1,0 +1,37 @@
+"""Hosted-only checkpoint after the entire first snapshot, before the next."""
+import json
+import os
+import integrated_pack_observer as observer
+from integrated_crash_oracle import require,sha
+
+
+def main():
+    require(os.environ.get("GITHUB_ACTIONS")=="true" and
+            os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
+    original=observer.snapshot
+    seen=False
+
+    def snapshot(lease,path,evidence,label,owner):
+        nonlocal seen
+        result=original(lease,path,evidence,label,owner)
+        if not seen:
+            require(label.endswith("-first"),"wrong checkpoint phase")
+            seen=True
+            names,values,_,receipt=result
+            require(names==["anchor.lab","intent.lab","pack.lab"] and receipt is not None and
+                    all(data is not None for data,_ in values.values()),"incomplete first snapshot")
+            marker=dict(kind="first-pack-snapshot-complete",pid=os.getpid(),lease_fd=lease,
+                        names=names,files={n:dict(bytes=len(data),sha256=sha(data),inode=list(ident))
+                            for n,(data,ident) in values.items()},verifier=receipt,authority="NONE")
+            line=(json.dumps(marker,separators=(",",":"))+"\n").encode()
+            require(len(line)<4096 and os.write(1,line)==len(line),"checkpoint write failed")
+            require(os.read(0,64)==b"continue\n","wrong checkpoint release")
+        return result
+
+    observer.snapshot=snapshot
+    observer.main()
+    require(seen,"checkpoint not reached")
+
+
+if __name__=="__main__":
+    main()
