@@ -1,6 +1,6 @@
 # R1-C.3c.3b.4 — native second-snapshot data read EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / SECOND_SNAPSHOT_EIO_ONLY.
+Status: ACCEPTED / SECOND_SNAPSHOT_EIO_ONLY (#555).
 Refs #10 #133 #144. #554 accepted at 03eb62529fb9d25d804ec567802402bd8d9cd1f6; qualified tree 09af85f286f13c6ad241114c7ed01b26a50a8196.
 28 applicable workflows PASS; independent original audit #554 comment 7354265906.
 
@@ -36,3 +36,5 @@ Require the exact complete sequence of observer stdout writes: marker
 only for fault; marker then final result after lease close for control.
 Reject extra output/command reads, wrong pipe or early result. No change
 to default first-snapshot path or previous qualification gates.
+
+Accepted at 5d91a9f49ba842e49f25ed1adcf1ccaa7d2f3ca4; 29 applicable workflows PASS, original audit #555 comment 7364599635. Next R1-C.3c.3b.5 unstable observation.
