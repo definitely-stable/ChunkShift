@@ -4,7 +4,7 @@ from integrated_crash_oracle import require
 from pack_lease_trace_oracle import events,shared_tables
 from pack_native_eio_oracle import TARGETS,native_plan
 from pack_retained_eio_oracle import retained_plan,checkpoint_io
-from pack_second_eio_oracle import snapshot_checkpoint_io
+from pack_second_eio_oracle import snapshot_checkpoint_io,absent_checkpoint_io
 
 FULL=((65810,40),(65746,64),(0,64),(65610,136),(64,65536),(65600,7),(65607,3))
 FAILURE_COUNTS={"header":3,"payload":6,"logical-key":6,"directory":4,"footer":2,"trailer":1,"truncated":1}
@@ -89,7 +89,7 @@ def sequential(c,tag):
 
 def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admission=None,
           checkpoint=None,retained_fault=None,second_snapshot=False,second_fault=None,
-          unstable=False,second_absent=False):
+          unstable=False,second_absent=False,first_absent=False):
     """Fixed fixture protocol: no tracked aliases or alternate Pack opens.
 
     Two snapshots for success, one for structural refusal. The explicit gap
@@ -98,15 +98,17 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     require(admission is None or (refusal is None and not gap and not verifiers and
             admission in ("symlink","dangling-symlink","hardlink","fifo","directory","empty","oversized")),
             "invalid admission proof request")
-    require(type(unstable) is bool and type(second_absent) is bool and
+    require(type(unstable) is bool and type(second_absent) is bool and type(first_absent) is bool and
             (not unstable or (second_snapshot and second_fault is None)) and
-            (not second_absent or unstable),"invalid instability proof request")
+            (not first_absent or (second_snapshot and second_fault is None and
+                                  unstable==(not second_absent))) and
+            (not second_absent or unstable or first_absent),"invalid instability proof request")
     require(type(second_snapshot) is bool and
             (second_fault is None or (second_snapshot and second_fault in TARGETS)) and
-            (not second_snapshot or (checkpoint is not None and retained_fault is None and len(verifiers)==(1 if second_absent else 2))) and
+            (not second_snapshot or (checkpoint is not None and retained_fault is None and len(verifiers)==2-int(first_absent)-int(second_absent))) and
             ((checkpoint is None and retained_fault is None) or
              (checkpoint is not None and refusal is None and admission is None and not gap and
-              verifiers and (retained_fault is None or retained_fault in TARGETS))),
+              (verifiers or first_absent) and (retained_fault is None or retained_fault in TARGETS))),
             "invalid checkpoint proof request")
     pid=str(pid);path=str(path)
     require(type(lease) is int and lease>2,"bad lease fd")
@@ -191,7 +193,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
                 "directory listing outside snapshot phase")
     pack_opens=[(t,c) for n,t,c in relative if n=="pack.lab"]
     present=bool(verifiers)
-    require(len(verifiers)==(phases-int(second_absent) if present else 0) and (refusal is None or present),
+    require(len(verifiers)==(phases-int(first_absent)-int(second_absent) if present else 0) and (refusal is None or present),
             "wrong verifier phase count")
     permitted={(pid,t,c) for t,c in pack_opens}
     actual={(k,t,c) for k,t,c in all_events if c.startswith(OPEN) and
@@ -236,12 +238,15 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             phase_rows.append(dict(present=True,admission=admission,fd=fd,stat=stats[0][2],
                                    reads=[],checked_closes=1))
             continue
-        if not present or (second_absent and i==1):
+        if not present or (second_absent and i==1) or (first_absent and i==0):
             require(re.search(r"=\s+-1 ENOENT\b",openc) is not None,"Pack absence not witnessed")
+            if first_absent and i==0:
+                checkpoint_time=absent_checkpoint_io(root,checkpoint,pid=int(pid),lease=lease,
+                    first_open=opent,next_listing=listings[1][0],lease_close=end,fault=unstable)
             phase_rows.append(dict(present=False));continue
         fd=result_fd(openc,packpath)
         require(fd is not None and fd!=lease,"wrong retained Pack open")
-        item=verifiers[i];vp=str(item["pid"]);ptag=f"{fd}<{packpath}>"
+        item=verifiers[i-int(first_absent)];vp=str(item["pid"]);ptag=f"{fd}<{packpath}>"
         require(item["fd"]==fd and vp in parsed and parents.get(vp) in owners and vp not in owners,
                 "verifier is not fresh inherited child")
         vt=shared_tables(parsed,vp)
@@ -329,7 +334,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
                     lease_close=end,fault=retained_fault is not None)
         phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=native_reads if native_reads is not None else [list(v) for v in actual_reads],
                                retained_reads=parent_reads,checked_closes=2))
-    if unstable:
+    if unstable or first_absent:
         require({k for k,t,c in all_events if c.startswith("execve(") and
                  '"pack-observation-fd"' in c and c.endswith("= 0")}==
                 {str(v["pid"]) for v in verifiers},"unexpected instability verifier exec")
@@ -357,6 +362,9 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
         if second_snapshot:
             result["second_snapshot_checkpoint"]=True
             result["second_fault"]=second_fault
+        if first_absent:
+            result["first_absent"]=True
+            result["second_absent"]=second_absent
         if unstable:
             result["unstable"]=True
             result["second_absent"]=second_absent

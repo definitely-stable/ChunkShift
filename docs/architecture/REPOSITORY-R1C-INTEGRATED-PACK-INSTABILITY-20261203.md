@@ -1,6 +1,6 @@
 # R1-C.3c.4b.5a — bounded integrated Pack instability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_INSTABILITY_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_INSTABILITY_ONLY (#565).
 Refs #10 #133 #144. #564 accepted at daf60e177474d492d312c459fdfa79a67c839acc.
 Five cases per SHA-256/BLAKE3 and hosted Linux x64/ARM64 (20 total):
 control, in-place valid PackId byte flip, identical bytes replacement,
@@ -30,3 +30,8 @@ wrong transition, wrong diagnostic, wrong missing/present phase and exit
 controls. Previous exact-head gates and independent ZIP audit mandatory.
 Out of scope: absent-to-present, within-verifier instability, transient ABA,
 power loss, recovery/publication. No production changes. Production DEFER.
+
+Accepted #565 at ee5e9ab9d790eba63f634d5e207f18d3f113722e, qualified tree
+538facfe9e22bd00560d4402b3aa39c99eb58a5a; 38 applicable workflows PASS,
+independent audit 7384044418, final acceptance 7388074236.
+Next bounded absent-to-present Pack appearance. Production DEFER.

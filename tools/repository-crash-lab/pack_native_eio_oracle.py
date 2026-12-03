@@ -21,18 +21,25 @@ def geometry_name(label,phase,member,offset):
     return f"geometry-{label}-{phase}-{member}-{offset}-fiemap.bin"
 
 
+def no_phase_verifier(evidence,label,phase):
+    require(phase in ("first","second"),"invalid phase")
+    prefix=label+"-"+phase
+    actual=sorted({p.name for p in evidence.glob(prefix+"-*")}|{
+        p.name for p in evidence.glob(prefix+".*")})
+    require(not actual,"unexpected "+phase+" snapshot: "+str(actual))
+
+
 def no_second_snapshot(evidence,label):
-    actual=sorted({p.name for p in evidence.glob(label+"-second-*")}|{
-        p.name for p in evidence.glob(label+"-second.*")})
-    require(not actual,"unexpected second snapshot: "+str(actual))
+    no_phase_verifier(evidence,label,"second")
 
 
-def output_inventory(evidence,label,fault):
-    require(type(fault) is bool,"wrong observation mode")
+def output_inventory(evidence,label,fault,*,absent=False):
+    require(type(fault) is bool and type(absent) is bool,"wrong observation mode")
+    members=set(SIZES)-({"pack.lab"} if absent else set())
     # No exclusion list: even an unexpected observer .bin is a failure.
     actual={p.name for p in evidence.glob(label+"-*.bin")}|{p.name for p in evidence.glob("snapshot-"+label+"*")}
-    expected=set() if fault else ({label+"-"+n+".bin" for n in SIZES}|
-        {f"snapshot-{label}-{phase}-{n}.bin" for phase in ("first","second") for n in SIZES}|
+    expected=set() if fault else ({label+"-"+n+".bin" for n in members}|
+        {f"snapshot-{label}-{phase}-{n}.bin" for phase in ("first","second") for n in members}|
         {f"snapshot-{label}.json"})
     require(actual==expected,"wrong observer output inventory: "+str(sorted(actual^expected)))
     return actual
