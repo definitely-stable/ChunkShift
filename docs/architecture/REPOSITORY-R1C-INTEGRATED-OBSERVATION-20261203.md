@@ -1,6 +1,6 @@
 # R1-C.3c.4a — integrated Pack / Ledger / Anchor observation model
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_OBSERVATION_MODEL_ONLY.
+Status: ACCEPTED / INTEGRATED_OBSERVATION_MODEL_ONLY (#558).
 Refs #10 #133 #144. #557 accepted at e278891c911ab3c417ae61970f00c9c74aeb5a97; qualified tree 3906ae2eb1ee6c3722b100c35e935a959692e3e3.
 31 applicable workflows PASS; independent original audit #557 comment 7365888958.
 
@@ -39,3 +39,5 @@ Existing R0 hosted Linux/Windows unittest discovery and applicable
 regressions required. Next: physical integrated read-only observer using
 actual RawPackReader both suites and same leased namespace, then native
 fault boundaries; separate recovery and publication authority. Production DEFER.
+
+Accepted at 192792679a289a37e25d7414699aeaf42ed1adf9; 23 applicable workflows PASS, original Linux and Windows model logs 66/66 each, review #558 comment 7368195471. Next R1-C.3c.4b.1 physical integrated Pack observation.
