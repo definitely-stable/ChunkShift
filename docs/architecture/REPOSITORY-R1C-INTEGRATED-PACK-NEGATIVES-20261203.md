@@ -90,3 +90,12 @@ Add positive reuse-after-close and negative early-close tests. Also require
 all independent child processes to exit before release, and locate the
 direct unlock control before the second directory listing open, not only
 before the second member open. Fresh exact-head qualification required.
+
+Second hardening run 47096978216: ARM64 original ZIP 15714710255
+(SHA-256 0d2a7a4b5a35ec4f80b1f35e138045a4a10eceade03ae323473129f45fee132e)
+contains a real alias fd 900, unlock/relock, alias checked close and
+expected header refusal. But legacy refusal_trace correctly rejects a
+second LOCK_EX|LOCK_NB even on an alias. Replay the exact reviewed
+counterexample (LOCK_EX without LOCK_NB on the alias, after the independent
+blocked contender has exited; negative-only subprocess timeout retained).
+The ordinary observer and both legacy/new criteria remain unchanged.

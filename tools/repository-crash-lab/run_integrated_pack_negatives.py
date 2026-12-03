@@ -72,7 +72,8 @@ def checked_lifecycle(traces,trace,path,script,verifiers,*,refusal=None,control=
         alias_tag=f"{m[1]}<{path}>"
         operations=[(t,c) for t,c in root if c.startswith(f"flock({alias_tag},")]
         require(len(operations)==2 and all(c.endswith("= 0") for _,c in operations) and
-                "LOCK_UN" in operations[0][1] and "LOCK_EX|LOCK_NB" in operations[1][1] and
+                operations[0][1]==f"flock({alias_tag}, LOCK_UN) = 0" and
+                operations[1][1]==f"flock({alias_tag}, LOCK_EX) = 0" and
                 alias_calls[0][0]<operations[0][0]<operations[1][0],
                 "actual alias unlock/relock absent")
         reason="wrong lease lock transitions"

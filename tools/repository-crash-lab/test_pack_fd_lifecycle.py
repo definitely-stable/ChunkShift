@@ -75,7 +75,7 @@ class StrictLifecycleTests(unittest.TestCase):
             reopen=replace("11",'10.000000 openat(3</fixture>, "pack.lab",',
                            '9.500000 openat(AT_FDCWD</cwd>, "/fixture/pack.lab", O_RDONLY) = 9</fixture/pack.lab>\n10.000000 openat(3</fixture>, "pack.lab",')
             alias_gap=replace("11","3.000000 flock", "2.500000 fcntl(3</fixture>, F_DUPFD_CLOEXEC, 900) = 900</fixture>\n3.000000 flock")
-            alias_gap["11"]=alias_gap["11"].replace("10.000000 openat", "9.700000 flock(900</fixture>, LOCK_UN) = 0\n9.800000 flock(900</fixture>, LOCK_EX|LOCK_NB) = 0\n9.900000 close(900</fixture>) = 0\n10.000000 openat")
+            alias_gap["11"]=alias_gap["11"].replace("10.000000 openat", "9.700000 flock(900</fixture>, LOCK_UN) = 0\n9.800000 flock(900</fixture>, LOCK_EX) = 0\n9.900000 close(900</fixture>) = 0\n10.000000 openat")
             for bad in (alias,no_reads,eio,wrong,short,missing,reopen,alias_gap):
                 with self.assertRaises(ValueError):
                     run(bad,m,refusal=refusal)

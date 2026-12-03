@@ -39,7 +39,10 @@ def main():
             with owned(alias) as other:
                 alias=None
                 fcntl.flock(other,fcntl.LOCK_UN)
-                fcntl.flock(other,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                # Replay the precise legacy counterexample, after the
+                # independent blocked contender has already exited. This
+                # negative-only subprocess is bounded by the runner timeout.
+                fcntl.flock(other,fcntl.LOCK_EX)
             exercised=True
         row=read_pack(lease,path,evidence,label,owner)
         if not exercised and control=="reopen":
