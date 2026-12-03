@@ -7,7 +7,7 @@ from decimal import Decimal
 import re
 from integrated_crash_oracle import require
 
-SYSCALLS="execve,execveat,open,openat,openat2,read,readv,pread64,preadv,preadv2,lseek,write,close,close_range,dup,dup2,dup3,fcntl,flock,clone,clone3,fork,vfork,unshare,exit,exit_group"
+SYSCALLS="execve,execveat,open,openat,openat2,read,readv,pread64,preadv,preadv2,lseek,write,close,close_range,dup,dup2,dup3,fcntl,flock,clone,clone3,fork,vfork,unshare,exit,exit_group,sendmsg,recvmsg,sendmmsg,recvmmsg,pidfd_getfd,io_uring_setup,io_uring_enter,io_uring_register,open_by_handle_at"
 MEMBERS=("anchor.lab","intent.lab","pack.lab")
 LINE=re.compile(r"^(\d+\.\d+)\s+(.*)$")
 RET=re.compile(r"\s+=\s+(-?\d+)(?:\s|<|$)")

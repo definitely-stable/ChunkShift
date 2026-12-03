@@ -11,6 +11,7 @@ from run_anchor_lease_lifetime import run_matrix
 from run_reconciliation_negative import capture
 from run_reconciliation_unstable import write_exact,sync_dir
 from pack_lease_trace_oracle import SYSCALLS
+from pack_fd_lifecycle import prove
 from pack_negative_oracle import MODES,ERRORS,fixture_check,verdict_check,refusal_trace,check_provenance,valid_trace
 from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
@@ -31,7 +32,10 @@ def mutate(name,raw,fixture):
     digest=sha(raw)
     if name=="wrong-digest":
         digest=bytes([int(digest[:2],16)^1]).hex()+digest[2:]
-    binding=Binding("01"*32,fixture["pack_id"],digest,len(raw)+(name=="wrong-length"))
+    pack_id=fixture["pack_id"]
+    if name=="wrong-expected-id":
+        pack_id=bytes([int(pack_id[:2],16)^1]).hex()+pack_id[2:]
+    binding=Binding("01"*32,pack_id,digest,len(raw)+(name=="wrong-length"))
     return bytes(candidate),binding
 
 
@@ -113,10 +117,13 @@ def case(mode,point,device,source,data,anchors,evidence):
     if name in ERRORS:
         require(not list(evidence.glob(label+"-second-*")),"unexpected second snapshot")
         trace=refusal_trace(traces,path,command[2],load(first+"-ready.json"))
+        lifecycle=prove(traces,trace["pid"],trace["lease_fd"],path,command[2],
+                        [load(first+"-ready.json")],refusal=name)
         row=None
     else:
         row=json.loads(out)
         trace=valid_trace(traces,row,path,command[2])
+        lifecycle=prove(traces,row["pid"],row["lease_fd"],path,command[2],row["verifiers"])
         require(row["directory_inode"]==before["directory"]["inode"] and row["names"]==sorted(before["members"]),
                 "wrong observer identity or membership")
         expected={n:dict(bytes=m["size"],sha256=m["sha256"],inode=m["inode"]) for n,m in before["members"].items()}
@@ -143,11 +150,12 @@ def case(mode,point,device,source,data,anchors,evidence):
                            suite=2 if suite=="sha256" else 1,frames=2,reader_closed=True),
                     "wrong full verified physical descriptor")
     (evidence/(label+"-lease-trace.json")).write_text(json.dumps(trace),encoding="utf-8")
+    (evidence/(label+"-fd-lifecycle.json")).write_text(json.dumps(lifecycle),encoding="utf-8")
     require(pinned.read_bytes()==raw,"pinned fixture changed")
     assert_no_children(evidence,mode+"-after-observer")
     final=contend(path,evidence,mode+"-final","acquired")
     return dict(mode=mode,suite=suite,verdict=verdict,refusal=ERRORS.get(name),returncode=code,
-                observer=row,lease_trace=trace,mutation=mutation,unchanged=True,final_contention=final,
+                observer=row,lease_trace=trace,fd_lifecycle=lifecycle,mutation=mutation,unchanged=True,final_contention=final,
                 authority="NONE",outcome="pass")
 
 

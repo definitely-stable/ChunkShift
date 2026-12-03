@@ -53,3 +53,19 @@ one space. Match variable strace alignment only; keep exact syscall,
 status, order and checked close mandatory. Synthetic positive uses actual
 padded formatting and negative exit 0 remains forbidden. Requalification
 required; no observer or gate change.
+
+## Review hardening F1–F5
+
+Keep prior gates and add a common mandatory bounded FD lifecycle proof to
+both runners. Trace initial CLOEXEC directory open, complete fork/clone
+tree, tracked alias/replacement operations, exactly allowed Pack opens,
+inherited verifier task group, case-specific successful pread64 geometry,
+checked child and retained closes and parent reread/EOF. Explicit unlock
+control must prove the gap after first retained close and before the
+second member open; it never reports continuous=True. Reject EIO and short
+reads in structural cases. Add ID-only wrong-expected-id with unchanged
+Pack bytes/digest/length and coherent ledger/anchor, and a model regression
+test. Existing compound foreign-id case remains. No production changes.
+This is a fixed fixture protocol, not a general Linux syscall/OFD emulator.
+Requalification of both original matrices, strict oracle tests, physical
+controls and independent archive review required before acceptance.

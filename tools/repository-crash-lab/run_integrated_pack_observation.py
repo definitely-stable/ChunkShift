@@ -13,6 +13,7 @@ from run_reconciliation_negative import capture
 from run_reconciliation_unstable import write_exact,sync_dir
 from pack_observation_oracle import MODES,CASES,verify,verifier_receipt,verify_inventory
 from pack_lease_trace_oracle import SYSCALLS,witness,reject_unlock_control
+from pack_fd_lifecycle import prove
 from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
@@ -71,6 +72,8 @@ def case(mode,point,device,source,data,anchors,evidence):
              binding.transaction,binding.pack,binding.digest,str(binding.length),str(owner_ino)]
     row,traces=run_observer(command,evidence,label)
     trace_receipt=witness(traces,row,path,command[2])
+    lifecycle=prove(traces,row["pid"],row["lease_fd"],path,command[2],row["verifiers"])
+    (evidence/(label+"-fd-lifecycle.json")).write_text(json.dumps(lifecycle),encoding="utf-8")
     (evidence/(label+"-lease-trace.json")).write_text(json.dumps(trace_receipt),encoding="utf-8")
     after=capture(path,None,evidence,mode+"-after")
     verdict=verify(mode,row,before,after,fixture,raw)
@@ -120,6 +123,7 @@ def case(mode,point,device,source,data,anchors,evidence):
     # Real counterexample: same fixture, same old oracle, actual transient
     # unlock/relock. Only the independent syscall witness may reject it.
     negative=None
+    unlock_lifecycle=None
     if name=="prepared-present":
         negative_label=label+"-unlock-control"
         negative_command=command.copy()
@@ -129,6 +133,10 @@ def case(mode,point,device,source,data,anchors,evidence):
         negative_after=capture(path,None,evidence,mode+"-unlock-after")
         require(verify(mode,negative_row,before,negative_after,fixture,raw)==want,
                 "unlock control does not demonstrate old oracle gap")
+        unlock_lifecycle=prove(negative_traces,negative_row["pid"],negative_row["lease_fd"],path,
+                               negative_command[2],negative_row["verifiers"],gap=True)
+        require(unlock_lifecycle["continuous"] is False,"gap control accepted")
+        (evidence/(negative_label+"-fd-lifecycle.json")).write_text(json.dumps(unlock_lifecycle),encoding="utf-8")
         negative=reject_unlock_control(negative_traces,negative_row,path,negative_command[2])
         (evidence/(negative_label+"-lease-trace.json")).write_text(json.dumps(negative),encoding="utf-8")
     require(pinned.read_bytes()==raw,"pinned fixture changed")
@@ -136,7 +144,8 @@ def case(mode,point,device,source,data,anchors,evidence):
     final=contend(path,evidence,mode+"-final","acquired")
     return dict(mode=mode,suite=suite,count=count,present=present,owned=owned,observer=row,
                 verdict=verdict,binding=binding.__dict__,unchanged=True,final_contention=final,
-                authority="NONE",lease_trace=trace_receipt,unlock_control=negative,outcome="pass")
+                authority="NONE",lease_trace=trace_receipt,unlock_control=negative,
+                fd_lifecycle=lifecycle,unlock_lifecycle=unlock_lifecycle,outcome="pass")
 
 
 if __name__=="__main__":

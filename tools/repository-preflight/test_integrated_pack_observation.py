@@ -118,6 +118,11 @@ class IntegratedPackObservationTests(unittest.TestCase):
             self.check(history,PackRead(pack.read,Verification.REJECTED,None,True),
                        Verdict.PACK_INVALID,expected=binding)
 
+    def test_expected_pack_id_only_mismatch(self):
+        wrong=replace(self.binding,pack="22"*32)
+        self.check((Record(Kind.INTENT,wrong),Record(Kind.PREPARED,wrong)),
+                   self.exact,Verdict.PACK_MISMATCH,expected=wrong)
+
     def test_bounds_and_invalid_receipts(self):
         self.check(self.histories[2],PackRead(Read(ReadKind.BYTES,bytes(MAX_PACK_BYTES+1)),
                    Verification.NOT_ATTEMPTED,None,True),Verdict.PACK_LIMIT_EXCEEDED)

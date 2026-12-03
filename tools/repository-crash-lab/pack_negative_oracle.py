@@ -15,7 +15,7 @@ ERRORS={
     "trailer":"Trailer CRC32C mismatch.",
     "truncated":"Invalid trailer magic.",
 }
-MISMATCHES=("foreign-id","wrong-digest","wrong-length")
+MISMATCHES=("foreign-id","wrong-expected-id","wrong-digest","wrong-length")
 CASES=("exact",*ERRORS,*MISMATCHES)
 MODES=tuple(s+"-"+m for s in ("sha256","blake3") for m in CASES)
 
@@ -34,7 +34,9 @@ def fixture_check(name,pinned,actual,binding,fixture,suite):
     require(name in CASES,"unknown case")
     fixture_witness(pinned,fixture,suite)
     expected=dict(transaction="01"*32,pack=fixture["pack_id"],digest=sha(pinned),length=len(pinned))
-    if name=="wrong-digest":
+    if name=="wrong-expected-id":
+        expected["pack"]=bytes([int(expected["pack"][:2],16)^1]).hex()+expected["pack"][2:]
+    elif name=="wrong-digest":
         expected["digest"]=(bytes([int(expected["digest"][:2],16)^1]).hex()+expected["digest"][2:])
     elif name=="wrong-length":
         expected["length"]+=1
