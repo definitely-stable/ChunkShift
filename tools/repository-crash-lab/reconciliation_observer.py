@@ -46,7 +46,7 @@ def snapshot(fd):
     return names, temp, current, ledger, pending
 
 
-def main():
+def main(*, between_snapshots=None):
     require(os.environ.get("GITHUB_ACTIONS") == "true" and
             os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and os.getuid() != 0,
             "hosted only")
@@ -61,6 +61,8 @@ def main():
         require(tuple(observed) == expected and cloexec, "observer lease differs")
         contend(path, evidence, label+"-held", "blocked")
         first = snapshot(lease)
+        if between_snapshots is not None:
+            between_snapshots(lease, first)
         second = snapshot(lease)
         require(first == second and inode(os.fstat(lease)) == inode(path.stat()) == expected,
                 "unstable snapshot")

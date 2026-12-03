@@ -1,6 +1,6 @@
 # R1-C.3c.3b.3 — native observer data-block read EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / OBSERVER_READ_EIO_ONLY.
+Status: ACCEPTED / OBSERVER_READ_EIO_ONLY (#554).
 Refs #10 #133 #144. #553 accepted at da23bc09c1417f8b00be30b240cd0ab34df83c4f; qualified tree 85d8626120a1b0e2d02e4d63f7cd0e113bce0134.
 27 applicable workflows PASS; independent original audit #553 comment 7351821477.
 
@@ -50,3 +50,5 @@ receipts exclusively, reject any pre-existing observer output, keep exact
 two-image control and zero-image fault requirements. Regression exercises
 old colliding names, missing expected output, surplus temp/unknown output,
 and fault output rejection. No authority or native fault acceptance claimed.
+
+Accepted at 03eb62529fb9d25d804ec567802402bd8d9cd1f6; 28 applicable workflows PASS; independent audit #554 comment 7354265906. Next R1-C.3c.3b.4 second-snapshot native EIO.

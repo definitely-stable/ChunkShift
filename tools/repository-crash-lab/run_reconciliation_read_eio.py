@@ -62,7 +62,7 @@ def cold(path, size):
         return dict(page_bytes=page,vector=list(vector),target_resident=False)
 
 
-def observe(parent,evidence,label,target,fault,images):
+def observe(parent,evidence,label,target,fault,images,*, activate=None):
     dev,ino=inode(parent.stat())
     mount_info=run("findmnt","--noheadings","--output","FSTYPE,OPTIONS","--target",parent)
     (evidence/(label+"-mount.txt")).write_text(mount_info+"\n",encoding="utf-8")
@@ -73,25 +73,37 @@ def observe(parent,evidence,label,target,fault,images):
     prefix=evidence/(label+"-trace")
     args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",
           "-e","trace=openat,read,close,flock,write,fsync,fdatasync,renameat,renameat2,unlinkat",
-          "-o",str(prefix),sys.executable,"-B",str(LAB/"reconciliation_observer.py"),
+          "-o",str(prefix),sys.executable,"-B",str(LAB/("reconciliation_observer_checkpoint.py" if activate is not None else "reconciliation_observer.py")),
           str(parent),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32]
     # Reject pre-existing observer outputs before launching the tracee.
     check_emitted(evidence,label,True)
     assert_no_children(evidence,label+"-before")
-    with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                          text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
-        try:
-            stdout,stderr=child.communicate(timeout=90)
-        finally:
-            if child.poll() is None:
-                os.killpg(child.pid,signal.SIGKILL)
-                child.wait(timeout=30)
+    checkpoint_line=barrier=None
+    if activate is not None:
+        from reconciliation_second_snapshot import parked
+        code,stdout,stderr,checkpoint_line,barrier=parked(
+            args,parent,evidence,label,images,activate,cold)
+    else:
+        with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                              text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
+            try:
+                stdout,stderr=child.communicate(timeout=90)
+            finally:
+                if child.poll() is None:
+                    os.killpg(child.pid,signal.SIGKILL)
+                    child.wait(timeout=30)
+        code=child.returncode
     assert_no_children(evidence,label+"-after")
     (evidence/(label+".stdout")).write_text(stdout,encoding="utf-8")
     (evidence/(label+".stderr")).write_text(stderr,encoding="utf-8")
-    check_result(child.returncode,stdout,stderr,fault)
+    check_result(code,stdout,stderr,fault)
     traces={p.suffix[1:]:p.read_text(encoding="utf-8") for p in evidence.glob(label+"-trace.*")}
-    syscalls=witness(traces,parent,target,fault,images)
+    syscalls=witness(traces,parent,target,fault,images,checkpoint_line=checkpoint_line,
+                     result_line=stdout if barrier is not None else None,
+                     pipes=barrier["pipes"] if barrier is not None else None)
+    if barrier is not None:
+        require(barrier['marker']['pid']==syscalls['pid'] and barrier['marker']['lease_fd']==syscalls['lease_fd'],
+                'checkpoint trace identity differs')
     fdinfo=(evidence/(label+"-fdinfo.txt")).read_text()
     lock=re.search(r"FLOCK\s+ADVISORY\s+WRITE\s+(\d+)\s+([0-9a-f]+):([0-9a-f]+):(\d+)\s+0 EOF",fdinfo)
     flags=re.search(r"^flags:\s+([0-7]+)$",fdinfo,re.M)
@@ -118,11 +130,14 @@ def observe(parent,evidence,label,target,fault,images):
                                              inode=list(inode((parent/n).stat()))),"control bytes differ")
         require(row["files"]["temp"] is None,"unexpected temp")
     final=contend(parent,evidence,label+"-final","acquired")
-    return dict(observer=row,syscalls=syscalls,cache=cache,returncode=child.returncode,
+    result=dict(observer=row,syscalls=syscalls,cache=cache,returncode=code,
                 final_contention=final,authority="NONE")
+    if barrier is not None:
+        result['barrier']=barrier
+    return result
 
 
-def case(root,evidence,images,target):
+def case(root,evidence,images,target,*,second_snapshot=False):
     label=target.split(".")[0]
     work=Path(tempfile.mkdtemp(prefix="chunkshift-observer-read-",dir=root))
     image,point=work/"backing.img",work/"mount"
@@ -185,7 +200,8 @@ def case(root,evidence,images,target):
         mount(point,device,True)
         mount_mode=True
         require(extents_at(parent,evidence,label,"control")==extents,"control extents differ")
-        control=observe(parent,evidence,label+"-control",target,False,images)
+        control=observe(parent,evidence,label+"-control",target,False,images,
+                        activate=(lambda: table(name,linear)) if second_snapshot else None)
         unmount_attempted=True
         unmount(point,device,True)
         mount_mode=None
@@ -197,16 +213,36 @@ def case(root,evidence,images,target):
         del controlled
         fault=error_table(identity,extents[target])
         (evidence/(label+"-planned-table.txt")).write_text(fault+"\n")
-        transition=True
-        active=switch(point,name,token,linear,fault)
-        transition=False
-        active_fault=True
-        (evidence/(label+"-active-table.txt")).write_text(active+"\n")
-        mount_attempted=True
-        mount(point,device,True)
-        mount_mode=True
-        require(extents_at(parent,evidence,label,"fault")==extents,"fault extents differ")
-        failure=observe(parent,evidence,label+"-fault",target,True,images)
+        if second_snapshot:
+            from reconciliation_second_snapshot import switch_live_readonly
+            mount_attempted=True
+            mount(point,device,True)
+            mount_mode=True
+            require(extents_at(parent,evidence,label,"fault")==extents,"pre-fault extents differ")
+            def activate():
+                nonlocal transition,active_fault,active
+                transition=True
+                active=switch_live_readonly(point,device,name,token,linear,fault)
+                transition=False
+                active_fault=True
+                (evidence/(label+"-active-table.txt")).write_text(active+"\n")
+                # Same FIEMAP identities after the live transition.
+                require(extents_at(parent,evidence,label,"active")==extents,"active extents differ")
+                return active
+            active=None
+            failure=observe(parent,evidence,label+"-fault",target,True,images,activate=activate)
+            require(active_fault and active is not None,"fault not activated")
+        else:
+            transition=True
+            active=switch(point,name,token,linear,fault)
+            transition=False
+            active_fault=True
+            (evidence/(label+"-active-table.txt")).write_text(active+"\n")
+            mount_attempted=True
+            mount(point,device,True)
+            mount_mode=True
+            require(extents_at(parent,evidence,label,"fault")==extents,"fault extents differ")
+            failure=observe(parent,evidence,label+"-fault",target,True,images)
         unmount_attempted=True
         unmount(point,device,True)
         mount_mode=None
@@ -259,14 +295,14 @@ def case(root,evidence,images,target):
     return row
 
 
-def main():
+def main(*,second_snapshot=False):
     require(os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     root=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(ROOT!=root and ROOT not in root.parents and
             not run("git","-C",ROOT,"status","--porcelain"),"unsafe checkout")
     require(shutil.which("strace") is not None,"strace missing")
-    evidence=root/"repository-reconciliation-read-eio-evidence"
+    evidence=root/("repository-reconciliation-second-eio-evidence" if second_snapshot else "repository-reconciliation-read-eio-evidence")
     evidence.mkdir()
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     data,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,Binding("01"*32,"02"*32,"03"*32,65850)),))
@@ -274,12 +310,12 @@ def main():
     for n,b in images.items():
         (evidence/("fixture-"+n+".bin")).write_bytes(b)
     (evidence/"manifest.json").write_text(json.dumps(dict(commit=run("git","-C",ROOT,"rev-parse","HEAD"),
-        machine=os.uname().machine,kernel=os.uname().release,qualification="reconciliation-native-read-eio-only",
+        machine=os.uname().machine,kernel=os.uname().release,qualification=("reconciliation-second-snapshot-eio-only" if second_snapshot else "reconciliation-native-read-eio-only"),
         fixture_sha256={n:sha(b) for n,b in images.items()})),encoding="utf-8")
     try:
         with (evidence/"cases.jsonl").open("x",encoding="utf-8") as out:
             for n in ROLES:
-                out.write(json.dumps(case(root,evidence,images,n))+"\n")
+                out.write(json.dumps(case(root,evidence,images,n,second_snapshot=second_snapshot))+"\n")
                 out.flush()
     finally:
         with (evidence/"sha256.txt").open("x",encoding="utf-8") as out:
