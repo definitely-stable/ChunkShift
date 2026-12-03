@@ -89,7 +89,7 @@ def sequential(c,tag):
 
 def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admission=None,
           checkpoint=None,retained_fault=None,second_snapshot=False,second_fault=None,
-          unstable=False,second_absent=False,first_absent=False):
+          unstable=False,second_absent=False,first_absent=False,retained_changed=False):
     """Fixed fixture protocol: no tracked aliases or alternate Pack opens.
 
     Two snapshots for success, one for structural refusal. The explicit gap
@@ -98,6 +98,11 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     require(admission is None or (refusal is None and not gap and not verifiers and
             admission in ("symlink","dangling-symlink","hardlink","fifo","directory","empty","oversized")),
             "invalid admission proof request")
+    require(type(retained_changed) is bool and (not retained_changed or
+            (checkpoint is not None and not second_snapshot and not unstable and
+             not first_absent and not second_absent and retained_fault is None and
+             second_fault is None and refusal is None and admission is None and not gap and
+             len(verifiers)==1)),"invalid retained mutation proof request")
     require(type(unstable) is bool and type(second_absent) is bool and type(first_absent) is bool and
             (not unstable or (second_snapshot and second_fault is None)) and
             (not first_absent or (second_snapshot and second_fault is None and
@@ -174,7 +179,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             require(not c.startswith(("io_uring_setup(","io_uring_enter(","io_uring_register(","pidfd_getfd("))
                     and not (c.startswith(("sendmsg(","recvmsg(","sendmmsg(","recvmmsg(")) and "SCM_RIGHTS" in c),
                     "unsupported descendant descriptor transfer")
-    phases=1 if refusal is not None or admission is not None or retained_fault is not None else 2
+    phases=1 if refusal is not None or admission is not None or retained_fault is not None or retained_changed else 2
     listings=[(t,c) for t,c in root if c.startswith(f'openat({tag}, ".", ')]
     require(len(listings)==phases and all(result_fd(c,path) not in (None,lease) and
                 all(flag in c for flag in ("O_RDONLY","O_NOFOLLOW","O_CLOEXEC","O_DIRECTORY"))
@@ -331,10 +336,10 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             else:
                 checkpoint_time=checkpoint_io(root,checkpoint,pid=int(pid),lease=lease,fd=fd,
                     verifier_pid=int(vp),child_exit=child_exit,seek=seeks[0],close=pc,
-                    lease_close=end,fault=retained_fault is not None)
+                    lease_close=end,fault=retained_fault is not None or retained_changed)
         phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=native_reads if native_reads is not None else [list(v) for v in actual_reads],
                                retained_reads=parent_reads,checked_closes=2))
-    if unstable or first_absent:
+    if unstable or first_absent or retained_changed:
         require({k for k,t,c in all_events if c.startswith("execve(") and
                  '"pack-observation-fd"' in c and c.endswith("= 0")}==
                 {str(v["pid"]) for v in verifiers},"unexpected instability verifier exec")
@@ -349,7 +354,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     writes=[t for t,c in root if number(c,"write")==1]
     if checkpoint is not None:
         writes=[t for t in writes if t!=checkpoint_time]
-    if refusal or admission is not None or retained_fault is not None or second_fault is not None or unstable:
+    if refusal or admission is not None or retained_fault is not None or second_fault is not None or unstable or retained_changed:
         require(not writes and any(t>end and re.fullmatch(r"exit_group\(1\)\s+= \?",c)
                                    for t,c in root),"wrong refused observer exit")
     else:
@@ -359,6 +364,8 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
     if checkpoint is not None:
         result["checkpoint_verified"]=True
         result["retained_fault"]=retained_fault
+        if retained_changed:
+            result["retained_changed"]=True
         if second_snapshot:
             result["second_snapshot_checkpoint"]=True
             result["second_fault"]=second_fault
