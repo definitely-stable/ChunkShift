@@ -1,0 +1,68 @@
+name: Repository integrated pack native EIO
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-integrated-pack-native-eio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-eio:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Import read EIO matrix
+        working-directory: tools/repository-crash-lab
+        run: python -B -c 'import run_integrated_pack_native_eio'
+      - name: Test strict read EIO oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_pack_native_eio_oracle.py -v
+      - name: Witness native Pack data-block EIO
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends strace e2fsprogs
+          python -B tools/repository-crash-lab/run_integrated_pack_native_eio.py
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and m["qualification"]=="integrated-pack-native-eio-only"; assert [r["mode"] for r in rows]==[s+"-native-"+n for s in ("sha256","blake3") for n in ("header","payload","tail")]; assert all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["authority"]=="NONE" and r["restored_table"]==r["linear"] and len(set(r["backing_digests"].values()))==1 and r["control"]["errno"]==0 and r["control"]["returncode"]==0 and r["control"]["observer"]["verdict"]=="PREPARED_PACK_EXACT_REVIEW" and r["failure"]["errno"]==5 and r["failure"]["observer"] is None and r["failure"]["returncode"]==1 and len(r["failure"]["fd_lifecycle"]["phases"])==1 and r["failure"]["fd_lifecycle"]["phases"][0]["reads"][-1]["errno"]==5 and all(x["fd_lifecycle"]["continuous"] is True and x["final_contention"]=="acquired" and all(not c["target_resident"] and not any(v&1 for v in c["vector"]) for c in x["cache"].values()) for x in (r["control"],r["failure"])) for r in rows)' "$RUNNER_TEMP/repository-integrated-pack-native-eio-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-integrated-pack-native-eio-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-integrated-pack-native-eio-evidence/
+          if-no-files-found: warn
+          retention-days: 90
