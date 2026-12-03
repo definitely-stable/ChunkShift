@@ -104,15 +104,18 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
     require(len(locks)==len(ops) and all(k==pid and exact(c,f"flock({tag}, {op})")
                 for (k,t,c),op in zip(locks,ops)),"wrong lease lock transitions")
     start=locks[0][1]
-    closes=[(k,t,c) for k,t,c in all_events if k in owners and t>=opened and number(c,"close")==lease]
-    require(len(closes)==1 and closes[0][0]==pid and exact(closes[0][2],f"close({tag})"),
-            "wrong lease close")
+    # The number can be recycled for unrelated files AFTER checked close
+    # (notably CPython traceback imports on the structural refusal path).
+    closes=[(k,t,c) for k,t,c in all_events if k in owners and t>=opened and exact(c,f"close({tag})")]
+    require(len(closes)==1 and closes[0][0]==pid,"wrong lease close")
     end=closes[0][1]
     require(opened<start<end,"wrong lease lifetime")
     for k,t,c in all_events:
         if k in owners and opened<=t<=end:
             if t!=opened:
                 protect(c,lease,tag,allowed_fcntl=("F_GETFD","F_GETFL"))
+            if number(c,"close")==lease:
+                require(k==pid and t==end and exact(c,f"close({tag})"),"lease fd prematurely closed")
             require(not c.startswith(("execve(","execveat(","exit_group(")),"lease table replaced")
         if k not in owners and f"<{path}>" in c and not c.startswith(OPEN):
             independent=[(u,x) for u,x in parsed[k] if u<t and x.startswith("openat(AT_FDCWD")
@@ -123,7 +126,29 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
             require((c.startswith(f"flock({ctag}, LOCK_EX|LOCK_NB)") and
                      re.search(r"=\s+-1\s+(?:EAGAIN|EWOULDBLOCK)\b",c)) or
                     exact(c,f"close({ctag})"),"unexpected descendant directory operation")
+    # All independent child processes (verifiers and contenders) must have
+    # exited before checked lease close, even if they never used an inherited
+    # directory descriptor. Threads sharing a table end with their process.
+    for child in parents:
+        creator=parents[child]
+        created=[c for _,c in parsed[creator] if c.startswith(("clone(","clone3(","fork(","vfork("))
+                 and re.search(r"\s+= "+child+r"$",c)]
+        require(len(created)==1,"wrong child creation receipt")
+        if "CLONE_FILES" not in created[0]:
+            exits=[t for t,c in parsed[child] if re.fullmatch(r"exit_group\((?:0|1|23)\)\s+= \?",c)]
+            require(len(exits)==1 and exits[0]<end,"descendant outlived lease")
+    # No transfer through an unshared child either. All extra acquisition
+    # mechanisms are outside the admitted protocol.
+    for k,t,c in all_events:
+        if opened<=t<=end:
+            require(not c.startswith(("io_uring_setup(","io_uring_enter(","io_uring_register(","pidfd_getfd("))
+                    and not (c.startswith(("sendmsg(","recvmsg(","sendmmsg(","recvmmsg(")) and "SCM_RIGHTS" in c),
+                    "unsupported descendant descriptor transfer")
     phases=1 if refusal is not None else 2
+    listings=[(t,c) for t,c in root if c.startswith(f'openat({tag}, ".", ')]
+    require(len(listings)==phases and all(result_fd(c,path) not in (None,lease) and
+                all(flag in c for flag in ("O_RDONLY","O_NOFOLLOW","O_CLOEXEC","O_DIRECTORY"))
+                for t,c in listings),"wrong directory listing opens")
     relative=[]
     for t,c in root:
         if c.startswith(f"openat({tag},"):
@@ -133,6 +158,9 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
                     relative.append((name,t,c))
     require([n for n,_,_ in relative]==["anchor.lab","intent.lab","pack.lab"]*phases,
             "wrong snapshot member sequence")
+    for i,(t,c) in enumerate(listings):
+        require((start if i==0 else relative[i*3-1][1])<t<relative[i*3][1],
+                "directory listing outside snapshot phase")
     pack_opens=[(t,c) for n,t,c in relative if n=="pack.lab"]
     present=bool(verifiers)
     require(len(verifiers)==(phases if present else 0) and (refusal is None or present),
@@ -227,7 +255,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
             "unaccounted Pack operation")
     if gap:
         require(present and phases==2 and len(locks)==3 and
-                pack_opens[0][0]<locks[1][1]<locks[2][1]<relative[3][1] and
+                pack_opens[0][0]<locks[1][1]<locks[2][1]<listings[1][0] and
                 all(t<locks[1][1] for k,t,c in pack_events
                     if k in owners and pack_opens[0][0]<t<relative[3][1]),
                 "unlock control not between completed snapshots")

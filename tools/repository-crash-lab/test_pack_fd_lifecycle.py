@@ -18,6 +18,8 @@ def synthetic(refusal=False,gap=False):
     add(11,'flock(3</fixture>, LOCK_EX|LOCK_NB) = 0')
     markers=[]
     for i in range(1 if refusal else 2):
+        add(11,'openat(3</fixture>, ".", O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_DIRECTORY) = 4</fixture>')
+        add(11,'close(4</fixture>) = 0')
         for name in ("anchor.lab","intent.lab"):
             add(11,f'openat(3</fixture>, "{name}", O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC) = 4</fixture/{name}>')
             add(11,f'close(4</fixture/{name}>) = 0')
@@ -70,10 +72,10 @@ class StrictLifecycleTests(unittest.TestCase):
             wrong=replace("21",", 65810) = 40",", 65809) = 40")
             short=replace("21",", 65810) = 40",", 65810) = 39")
             missing=dict(t);del missing["21"]
-            reopen=replace("11",'8.000000 openat(3</fixture>, "pack.lab",',
-                           '7.500000 openat(AT_FDCWD</cwd>, "/fixture/pack.lab", O_RDONLY) = 9</fixture/pack.lab>\n8.000000 openat(3</fixture>, "pack.lab",')
+            reopen=replace("11",'10.000000 openat(3</fixture>, "pack.lab",',
+                           '9.500000 openat(AT_FDCWD</cwd>, "/fixture/pack.lab", O_RDONLY) = 9</fixture/pack.lab>\n10.000000 openat(3</fixture>, "pack.lab",')
             alias_gap=replace("11","3.000000 flock", "2.500000 fcntl(3</fixture>, F_DUPFD_CLOEXEC, 900) = 900</fixture>\n3.000000 flock")
-            alias_gap["11"]=alias_gap["11"].replace("8.000000 openat", "7.700000 flock(900</fixture>, LOCK_UN) = 0\n7.800000 flock(900</fixture>, LOCK_EX|LOCK_NB) = 0\n7.900000 close(900</fixture>) = 0\n8.000000 openat")
+            alias_gap["11"]=alias_gap["11"].replace("10.000000 openat", "9.700000 flock(900</fixture>, LOCK_UN) = 0\n9.800000 flock(900</fixture>, LOCK_EX|LOCK_NB) = 0\n9.900000 close(900</fixture>) = 0\n10.000000 openat")
             for bad in (alias,no_reads,eio,wrong,short,missing,reopen,alias_gap):
                 with self.assertRaises(ValueError):
                     run(bad,m,refusal=refusal)
@@ -82,6 +84,20 @@ class StrictLifecycleTests(unittest.TestCase):
                                            'read(4</fixture/pack.lab>, "data", 65536) = 1',1)})
         with self.assertRaises(ValueError):
             run(bad,m)
+
+    def test_descriptor_number_recycled_after_release(self):
+        t,m=synthetic(True)
+        root=t["11"].splitlines()
+        last=root[-1]
+        stamp=int(last.split(".")[0])
+        root[-1:]=[f"{stamp}.000000 openat(AT_FDCWD</cwd>, \"/traceback.py\", O_RDONLY) = 3</traceback.py>",
+                   f"{stamp+1}.000000 close(3</traceback.py>) = 0",
+                   f"{stamp+2}.000000 exit_group(1) = ?"]
+        self.assertTrue(run(dict(t,**{"11":"\n".join(root)}),m,refusal="header")["continuous"])
+        # Same number closed under another annotation while lease is live.
+        bad=dict(t,**{"11":t["11"].replace("3.000000 flock","2.500000 close(3</other>) = 0\n3.000000 flock")})
+        with self.assertRaises(ValueError):
+            run(bad,m,refusal="header")
 
     def test_unlock_placement(self):
         t,m=synthetic(gap=True)
@@ -95,5 +111,14 @@ class StrictLifecycleTests(unittest.TestCase):
         root[3:3]=["3.100000 "+gap[0].split(" ",1)[1],"3.200000 "+gap[1].split(" ",1)[1]]
         # Insert before the first member open, keeping timestamp ordering.
         root[2:5]=sorted(root[2:5],key=lambda s:float(s.split()[0]))
+        with self.assertRaises(ValueError):
+            run(dict(t,**{"11":"\n".join(root)}),m,gap=True)
+        # A gap after the second listing begins is not between snapshots.
+        root=[l for l in t["11"].splitlines() if l not in gap]
+        indices=[i for i,l in enumerate(root) if 'openat(3</fixture>, "."' in l]
+        index=indices[1]
+        stamp=int(root[index].split(".")[0])
+        root[index+1:index+1]=[f"{stamp}.100000 "+gap[0].split(" ",1)[1],
+                                f"{stamp}.200000 "+gap[1].split(" ",1)[1]]
         with self.assertRaises(ValueError):
             run(dict(t,**{"11":"\n".join(root)}),m,gap=True)

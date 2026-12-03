@@ -77,3 +77,16 @@ The legacy oracle must pass its usual outcome; the new proof must reject
 for the precise reason, all other fixture/provenance/receipt checks remain
 mandatory. Controls use isolated fixtures, no production entrypoint or
 authority; rows are nested as rejected-control, never normal acceptance.
+
+Initial hardening run 47096479494: original ARM64 ZIP 15714155096
+(c4b6064a31b8fd435fc7899c50967f3aa5e19c515b1c2d62adbb3b402501cf41)
+and x64 ZIP 15713880725
+(c74fe1836f10e8133131c8f3162c58cd14d7fec67171d7fc96ae6bbaa5ca172a)
+show the exact positive and real reopen control passed, then structural
+header refusal hit a false positive: Python traceback reopened fd 3 for
+unrelated imports after successful directory close. Bind the numeric
+close check to the live FD generation, not all subsequent use of its number.
+Add positive reuse-after-close and negative early-close tests. Also require
+all independent child processes to exit before release, and locate the
+direct unlock control before the second directory listing open, not only
+before the second member open. Fresh exact-head qualification required.
