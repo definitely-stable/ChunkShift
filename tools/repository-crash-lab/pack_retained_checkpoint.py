@@ -11,8 +11,16 @@ from reconciliation_second_snapshot import parked
 from pack_second_eio_oracle import check_marker as check_snapshot_marker
 
 
-def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False):
-    require(type(second_snapshot) is bool,"invalid checkpoint boundary")
+def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False,mutation_images=None):
+    require(type(second_snapshot) is bool and (mutation_images is None or second_snapshot),
+            "invalid checkpoint boundary")
+    changed=None
+    def transition():
+        nonlocal changed
+        result=activate()
+        if mutation_images is not None:
+            changed=result["changed"]
+        return result
     prefix=evidence/(label+"-trace")
     args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",
           "-e","trace="+SYSCALLS,"-o",str(prefix),*command]
@@ -41,8 +49,13 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
         fd=m["verifier"]["fd"] if second_snapshot else m["pack_fd"]
         proc=Path(f"/proc/{pid}/fd")
         pack=parent/"pack.lab"
-        require(list(inode(pack.stat()))==before["members"]["pack.lab"]["inode"],
-                "checkpoint Pack inode differs")
+        current=changed if stage=="release" and mutation_images is not None else before
+        require(current is not None,"missing transition capture")
+        member=current["members"].get("pack.lab")
+        if member is None:
+            require(not os.path.lexists(pack),"removed Pack reappeared")
+        else:
+            require(list(inode(pack.stat()))==member["inode"],"checkpoint Pack inode differs")
         if not second_snapshot:
             require(os.readlink(proc/str(fd))==str(pack) and
                     list(inode((proc/str(fd)).stat()))==before["members"]["pack.lab"]["inode"],
@@ -70,12 +83,14 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
                 [k for k,v in inventory.items() if v["inode"]==before["directory"]["inode"]]==[str(lease)],
                 "checkpoint Pack or lease lifetime differs")
         if second_snapshot:
-            require(not any(v["inode"] in [before["members"][n]["inode"] for n in ("anchor.lab","intent.lab")]
-                            for v in inventory.values()),"first snapshot member descriptor still open")
+            identities=[m["inode"] for state in (before,current) for m in state["members"].values()]
+            require(not any(v["inode"] in identities for v in inventory.values()),
+                    "snapshot member descriptor still open")
         (evidence/(label+"-"+stage+"-fd-inventory.json")).write_text(json.dumps(inventory))
-    code,out,err,line,barrier=parked(args,parent,evidence,label,images,activate,cold,
+    code,out,err,line,barrier=parked(args,parent,evidence,label,images,transition,cold,
         marker_check=marker_check,emitted_check=output_inventory,held_check=held_check,
-        retained_cache=True)
+        retained_cache=True,transition_key="active_table" if mutation_images is None else "mutation",
+        after_images=mutation_images,pack_transition=mutation_images is not None)
     (evidence/(label+".stdout")).write_text(out)
     (evidence/(label+".stderr")).write_text(err)
     traces={p.suffix[1:]:p.read_text() for p in evidence.glob(label+"-trace.*")}

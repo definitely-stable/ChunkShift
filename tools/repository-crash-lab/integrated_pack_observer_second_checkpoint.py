@@ -5,7 +5,8 @@ import integrated_pack_observer as observer
 from integrated_crash_oracle import require,sha
 
 
-def main():
+def main(*,witness_second=False):
+    require(type(witness_second) is bool,"invalid diagnostic mode")
     require(os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     original=observer.snapshot
@@ -26,6 +27,16 @@ def main():
             line=(json.dumps(marker,separators=(",",":"))+"\n").encode()
             require(len(line)<4096 and os.write(1,line)==len(line),"checkpoint write failed")
             require(os.read(0,64)==b"continue\n","wrong checkpoint release")
+        elif witness_second:
+            require(label.endswith("-second"),"unexpected diagnostic phase")
+            names,values,_,receipt=result
+            # This diagnostic is not an exported observation or authority.
+            marker=dict(kind="second-pack-snapshot-diagnostic",pid=os.getpid(),lease_fd=lease,
+                        names=names,files={n:dict(bytes=len(data),sha256=sha(data),inode=list(ident))
+                            for n,(data,ident) in values.items() if data is not None},
+                        verifier=receipt,authority="NONE")
+            with (evidence/("checkpoint-"+label+"-observed.json")).open("x") as out:
+                json.dump(marker,out)
         return result
 
     observer.snapshot=snapshot

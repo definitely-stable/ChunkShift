@@ -52,13 +52,23 @@ def cache_evidence_name(label,*,retained=False):
 
 def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None,
            marker_check=check_marker,emitted_check=check_emitted,held_check=None,
-           retained_cache=False):
+           retained_cache=False,pack_transition=False):
+    require(type(pack_transition) is bool and (not pack_transition or
+            (transition_key=="mutation" and retained_cache and after_images is not None)),
+            "invalid Pack transition mode")
     cache_name=cache_evidence_name(label,retained=retained_cache)
     require(transition_key in ("active_table","mutation"),"unknown transition evidence")
-    require(after_images is None or (transition_key=="mutation" and type(after_images) is dict
-            and set(after_images) in ({"anchor.lab"},{"intent.lab"},{"anchor.lab","intent.lab","anchor-1.tmp"})
-            and all(type(v) is bytes and 0<len(v)<=384 for v in after_images.values())),
-            "invalid post-mutation cache targets")
+    if pack_transition:
+        sizes={"anchor.lab":160,"intent.lab":384,"pack.lab":65850}
+        require(type(after_images) is dict and set(after_images) in
+                ({"anchor.lab","intent.lab"},{"anchor.lab","intent.lab","pack.lab"}) and
+                all(type(v) is bytes and len(v)==sizes[n] for n,v in after_images.items()),
+                "invalid Pack post-mutation cache targets")
+    else:
+        require(after_images is None or (transition_key=="mutation" and type(after_images) is dict
+                and set(after_images) in ({"anchor.lab"},{"intent.lab"},{"anchor.lab","intent.lab","anchor-1.tmp"})
+                and all(type(v) is bytes and 0<len(v)<=384 for v in after_images.values())),
+                "invalid post-mutation cache targets")
     # First line is a checkpoint, not a result; keep the two channels
     # separately in the evidence. No observer result before release.
     with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
