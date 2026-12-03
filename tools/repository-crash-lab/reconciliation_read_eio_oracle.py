@@ -24,26 +24,41 @@ def buffer_bytes(text):
 
 
 def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
-            result_line=None, pipes=None, second_images=None, unstable=False):
+            result_line=None, pipes=None, second_images=None, unstable=False,
+            namespace_change=None):
     require(target in ROLES and type(fault) is bool and type(unstable) is bool, "unknown boundary")
     require(not unstable or (not fault and checkpoint_line is not None and second_images is not None),
             "unstable mode requires completed reads and checkpoint")
-    require(second_images is None or (unstable and type(second_images) is dict and
-            set(second_images)==set(ROLES) and all(type(second_images[n]) is bytes and
-            0<len(second_images[n])<=LIMITS[i] for i,n in enumerate(ROLES))),
-            "invalid second snapshot fixture")
+    namespaces={"missing-anchor":{"intent.lab"},
+                "missing-ledger":{"anchor.lab"},
+                "residual-temp":{"anchor.lab","intent.lab","anchor-1.tmp"}}
+    require(namespace_change is None or (namespace_change in namespaces and unstable),
+            "unknown namespace boundary")
+    if namespace_change is None:
+        require(second_images is None or (unstable and type(second_images) is dict and
+                set(second_images)==set(ROLES) and all(type(second_images[n]) is bytes and
+                0<len(second_images[n])<=LIMITS[i] for i,n in enumerate(ROLES))),
+                "invalid second snapshot fixture")
+    else:
+        require(type(second_images) is dict and set(second_images)==namespaces[namespace_change] and
+                all(second_images[n]==images[n] for n in ROLES if n in second_images) and
+                ("anchor-1.tmp" not in second_images or
+                 (type(second_images["anchor-1.tmp"]) is bytes and len(second_images["anchor-1.tmp"])==160)),
+                "invalid namespace fixture")
     require((checkpoint_line is None and result_line is None and pipes is None) or
             (type(checkpoint_line) is str and type(result_line) is str and type(pipes) is dict),
             "incomplete checkpoint evidence")
     require(type(images) is dict and set(images)==set(ROLES) and
             all(type(images[n]) is bytes and len(images[n])==SIZES[i]
                 for i,n in enumerate(ROLES)), "unexpected fixture bytes")
-    paths = [str(parent)+"/"+n for n in ROLES]
+    names = ROLES + ("anchor-0.tmp","anchor-1.tmp")
+    paths = [str(parent)+"/"+n for n in names]
+    limits = LIMITS + (160,160)
     def relevant_line(s):
         return (any("<"+p+">" in s for p in paths) or
                 any('"'+p+'"' in s for p in paths) or
                 ("<"+str(parent)+">" in s and
-                 any('"'+n+'"' in s for n in ROLES)))
+                 any('"'+n+'"' in s for n in names)))
     lines = []
     owners = []
     for pid, trace in traces.items():
@@ -76,6 +91,8 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
     # Reject any target-tagged syscall except exact opens, reads and closes.
     plan = list(range(2))*2 if not fault else (
         ([0,1] if checkpoint_line is not None else []) + list(range(ROLES.index(target)+1)))
+    if namespace_change=="residual-temp":
+        plan.append(3)
     if checkpoint_line is not None:
         # Bind every stdio syscall of the observer PID to supervisor-owned
         # pipe inodes. No extra output before release or extra command read.
@@ -116,11 +133,16 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
     i = 0
     events = []
     for index, role in enumerate(plan):
-        name, path = ROLES[role], paths[role]
+        name, path = names[role], paths[role]
         require(i<len(lines), "missing target open")
-        m = re.fullmatch(r'openat\('+re.escape(lease_tag)+r', "'+re.escape(name)+
-                         r'", O_RDONLY\|O_NONBLOCK\|O_NOFOLLOW\|O_CLOEXEC\)\s+= (\d+)<'+
-                         re.escape(path)+r'>', lines[i])
+        opening = r'openat\('+re.escape(lease_tag)+r', "'+re.escape(name)+r'", O_RDONLY\|O_NONBLOCK\|O_NOFOLLOW\|O_CLOEXEC\)\s+= '
+        if namespace_change is not None and index>=2 and name not in second_images:
+            require(re.fullmatch(opening+r"-1 ENOENT \(No such file or directory\)",lines[i])
+                    is not None,"missing member not witnessed by exact ENOENT")
+            i+=1
+            events.append(dict(name=name,errno=2,bytes=0,sha256=None))
+            continue
+        m = re.fullmatch(opening+r'(\d+)<'+re.escape(path)+r'>', lines[i])
         require(m is not None and int(m[1])>2 and m[1]!=lease[0],
                 "wrong target open or parent fd")
         fd = re.escape(m[1]+"<"+path+">")
@@ -131,7 +153,7 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
         expected = "-1 EIO (Input/output error)" if failed else str(size)
         require(i<len(lines),"missing first read")
         read = re.fullmatch(r"read\("+fd+r", (.*), "+
-                            str(LIMITS[role]+1)+r"\)\s+= "+re.escape(expected),lines[i])
+                            str(limits[role]+1)+r"\)\s+= "+re.escape(expected),lines[i])
         require(read is not None, "wrong first read, extent or errno")
         if failed:
             require(re.fullmatch(r"0x[0-9a-fA-F]+",read[1]) is not None,
@@ -141,7 +163,7 @@ def witness(traces, parent, target, fault, images, *, checkpoint_line=None,
         i += 1
         if not failed:
             require(i<len(lines) and re.fullmatch(r'read\('+fd+r', "", '+
-                    str(LIMITS[role]+1-size)+r'\)\s+= 0', lines[i]) is not None,
+                    str(limits[role]+1-size)+r'\)\s+= 0', lines[i]) is not None,
                     "missing exact EOF")
             i += 1
         require(i<len(lines) and re.fullmatch(r"close\("+fd+r"\)\s+= 0",lines[i]) is not None,

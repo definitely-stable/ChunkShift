@@ -41,8 +41,12 @@ def check_marker(marker,parent,images,pid,lease_fd):
     require(marker==expected,"first snapshot marker differs")
 
 
-def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table"):
+def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None):
     require(transition_key in ("active_table","mutation"),"unknown transition evidence")
+    require(after_images is None or (transition_key=="mutation" and type(after_images) is dict
+            and set(after_images) in ({"anchor.lab"},{"intent.lab"},{"anchor.lab","intent.lab","anchor-1.tmp"})
+            and all(type(v) is bytes and 0<len(v)<=384 for v in after_images.values())),
+            "invalid post-mutation cache targets")
     # First line is a checkpoint, not a result; keep the two channels
     # separately in the evidence. No observer result before release.
     with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -77,7 +81,8 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             check_emitted(evidence,label,True)
             active=activate()
             # Evict only after the actual transition; no read of target bytes.
-            cache={n:cold(parent/n,len(data)) for n,data in images.items()}
+            cache_targets=images if after_images is None else after_images
+            cache={n:cold(parent/n,len(data)) for n,data in cache_targets.items()}
             (evidence/(label+"-second-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
             observed2,cloexec2=fd_observation(pid,lease,parent,evidence,label+"-release")
             require(observed2==observed and cloexec2,"lease changed before release")
