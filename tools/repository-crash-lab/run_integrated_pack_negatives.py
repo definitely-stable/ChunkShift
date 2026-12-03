@@ -11,7 +11,7 @@ from run_anchor_lease_lifetime import run_matrix
 from run_reconciliation_negative import capture
 from run_reconciliation_unstable import write_exact,sync_dir
 from pack_lease_trace_oracle import SYSCALLS
-from pack_fd_lifecycle import prove
+from pack_fd_lifecycle import prove,events
 from pack_negative_oracle import MODES,ERRORS,fixture_check,verdict_check,refusal_trace,check_provenance,valid_trace
 from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
@@ -58,8 +58,40 @@ def traced(command,evidence,label):
     return child.returncode,out,err,traces
 
 
-def case(mode,point,device,source,data,anchors,evidence):
+def checked_lifecycle(traces,trace,path,script,verifiers,*,refusal=None,control=None):
+    if control is None:
+        return prove(traces,trace["pid"],trace["lease_fd"],path,script,verifiers,refusal=refusal)
+    root=events(traces[str(trace["pid"])])
+    tag=f"{trace['lease_fd']}<{path}>"
+    if control=="alias":
+        import re
+        alias_calls=[(t,c) for t,c in root if c.startswith(f"fcntl({tag}, F_DUPFD_CLOEXEC, 900)")]
+        require(len(alias_calls)==1,"missing physical alias")
+        m=re.search(r"= (\d+)<"+re.escape(str(path))+r">$",alias_calls[0][1])
+        require(m is not None,"physical alias failed")
+        alias_tag=f"{m[1]}<{path}>"
+        operations=[(t,c) for t,c in root if c.startswith(f"flock({alias_tag},")]
+        require(len(operations)==2 and all(c.endswith("= 0") for _,c in operations) and
+                "LOCK_UN" in operations[0][1] and "LOCK_EX|LOCK_NB" in operations[1][1] and
+                alias_calls[0][0]<operations[0][0]<operations[1][0],
+                "actual alias unlock/relock absent")
+        reason="wrong lease lock transitions"
+    else:
+        opens=[c for _,c in root if c.startswith("openat(AT_FDCWD") and
+               f', "{path}/pack.lab", ' in c and c.endswith(f"<{path}/pack.lab>")]
+        require(len(opens)==1,"actual absolute Pack reopen absent")
+        reason="unexpected Pack pathname open"
+    try:
+        prove(traces,trace["pid"],trace["lease_fd"],path,script,verifiers,refusal=refusal)
+    except ValueError as exc:
+        require(str(exc)==reason,"wrong regression control refusal: "+str(exc))
+        return dict(continuous=False,rejected=True,reason=reason,control=control)
+    raise ValueError("physical regression control escaped strict lifecycle")
+
+
+def case(mode,point,device,source,data,anchors,evidence,*,control=None):
     suite,name=mode.split("-",1)
+    key=mode if control is None else mode+"-"+control+"-control"
     pinned=evidence/(suite+"-source.pack")
     if not pinned.exists():
         fixture=invoke(["integrated-fixture",suite,pinned],evidence,suite+"-fixture")
@@ -69,10 +101,10 @@ def case(mode,point,device,source,data,anchors,evidence):
     fixture_witness(raw,fixture,suite)
     candidate,binding=mutate(name,raw,fixture)
     mutation=fixture_check(name,raw,candidate,binding.__dict__,fixture,suite)
-    (evidence/(mode+"-mutation.json")).write_text(json.dumps(mutation),encoding="utf-8")
+    (evidence/(key+"-mutation.json")).write_text(json.dumps(mutation),encoding="utf-8")
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     ledger,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,binding),Record(Kind.PREPARED,binding)))
-    path=point/mode
+    path=point/key
     path.mkdir(mode=0o700)
     write_exact(path/"anchor.lab",encode(AnchorRecord(identity,anchor)),True)
     write_exact(path/"intent.lab",ledger,True)
@@ -81,18 +113,21 @@ def case(mode,point,device,source,data,anchors,evidence):
     dev,ino=inode(path.stat())
     require(dev==device.stat().st_rdev,"wrong fixture device")
     owner=(path/"pack.lab").stat().st_ino
-    before=capture(path,None,evidence,mode+"-before")
-    label=mode+"-observer"
+    before=capture(path,None,evidence,key+"-before")
+    label=key+"-observer"
     command=[sys.executable,"-B",str(LAB/"integrated_pack_observer.py"),
              str(path),str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32,
              binding.transaction,binding.pack,binding.digest,str(binding.length),str(owner)]
+    if control is not None:
+        command[2]=str(LAB/"integrated_pack_observer_regression_control.py")
+        command.insert(3,control)
     code,out,err,traces=traced(command,evidence,label)
-    after=capture(path,None,evidence,mode+"-after")
+    after=capture(path,None,evidence,key+"-after")
     require(before==after and set(before["members"])=={"anchor.lab","intent.lab","pack.lab"},
             "fixture metadata changed")
     for n,expected in (("anchor.lab",encode(AnchorRecord(identity,anchor))),("intent.lab",ledger),("pack.lab",candidate)):
-        require((evidence/(mode+"-before-"+n+".bin")).read_bytes()==expected==
-                (evidence/(mode+"-after-"+n+".bin")).read_bytes(),"physical fixture changed")
+        require((evidence/(key+"-before-"+n+".bin")).read_bytes()==expected==
+                (evidence/(key+"-after-"+n+".bin")).read_bytes(),"physical fixture changed")
     emitted=sorted(p.name for p in evidence.glob(label+"-*.bin"))+sorted(
         p.name for p in evidence.glob("snapshot-"+label+"*"))
     first=label+"-first"
@@ -117,13 +152,13 @@ def case(mode,point,device,source,data,anchors,evidence):
     if name in ERRORS:
         require(not list(evidence.glob(label+"-second-*")),"unexpected second snapshot")
         trace=refusal_trace(traces,path,command[2],load(first+"-ready.json"))
-        lifecycle=prove(traces,trace["pid"],trace["lease_fd"],path,command[2],
-                        [load(first+"-ready.json")],refusal=name)
+        lifecycle=checked_lifecycle(traces,trace,path,command[2],
+                                    [load(first+"-ready.json")],refusal=name,control=control)
         row=None
     else:
         row=json.loads(out)
         trace=valid_trace(traces,row,path,command[2])
-        lifecycle=prove(traces,row["pid"],row["lease_fd"],path,command[2],row["verifiers"])
+        lifecycle=checked_lifecycle(traces,trace,path,command[2],row["verifiers"],control=control)
         require(row["directory_inode"]==before["directory"]["inode"] and row["names"]==sorted(before["members"]),
                 "wrong observer identity or membership")
         expected={n:dict(bytes=m["size"],sha256=m["sha256"],inode=m["inode"]) for n,m in before["members"].items()}
@@ -134,7 +169,7 @@ def case(mode,point,device,source,data,anchors,evidence):
                 {"snapshot-"+label+"-"+p+"-"+n+".bin" for p in phases for n in expected}|
                 {"snapshot-"+label+".json"},"wrong snapshot image inventory")
         for n in expected:
-            reference=(evidence/(mode+"-before-"+n+".bin")).read_bytes()
+            reference=(evidence/(key+"-before-"+n+".bin")).read_bytes()
             require((evidence/(label+"-"+n+".bin")).read_bytes()==reference,"wrong exported bytes")
             for phase in phases:
                 require((evidence/("snapshot-"+label+"-"+phase+"-"+n+".bin")).read_bytes()==reference,
@@ -152,11 +187,17 @@ def case(mode,point,device,source,data,anchors,evidence):
     (evidence/(label+"-lease-trace.json")).write_text(json.dumps(trace),encoding="utf-8")
     (evidence/(label+"-fd-lifecycle.json")).write_text(json.dumps(lifecycle),encoding="utf-8")
     require(pinned.read_bytes()==raw,"pinned fixture changed")
-    assert_no_children(evidence,mode+"-after-observer")
-    final=contend(path,evidence,mode+"-final","acquired")
+    assert_no_children(evidence,key+"-after-observer")
+    final=contend(path,evidence,key+"-final","acquired")
+    regression=None
+    if control is None and name in ("header","exact"):
+        regression=case(mode,point,device,source,data,anchors,evidence,
+                        control="alias" if name=="header" else "reopen")
+        require(regression["fd_lifecycle"]["rejected"] is True and
+                regression["verdict"]==verdict,"physical regression control not rejected")
     return dict(mode=mode,suite=suite,verdict=verdict,refusal=ERRORS.get(name),returncode=code,
                 observer=row,lease_trace=trace,fd_lifecycle=lifecycle,mutation=mutation,unchanged=True,final_contention=final,
-                authority="NONE",outcome="pass")
+                authority="NONE",regression_control=regression,outcome="pass" if control is None else "rejected-control")
 
 
 if __name__=="__main__":

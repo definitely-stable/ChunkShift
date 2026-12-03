@@ -69,3 +69,11 @@ test. Existing compound foreign-id case remains. No production changes.
 This is a fixed fixture protocol, not a general Linux syscall/OFD emulator.
 Requalification of both original matrices, strict oracle tests, physical
 controls and independent archive review required before acceptance.
+
+Add separate physical regression controls for each suite: actual pre-flock
+F_DUPFD_CLOEXEC alias and unlock/relock before the structural header
+refusal, and extra absolute Pack reopen after the first valid Pack read.
+The legacy oracle must pass its usual outcome; the new proof must reject
+for the precise reason, all other fixture/provenance/receipt checks remain
+mandatory. Controls use isolated fixtures, no production entrypoint or
+authority; rows are nested as rejected-control, never normal acceptance.
