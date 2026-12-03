@@ -39,10 +39,13 @@ def mutate(name,raw,fixture):
     return bytes(candidate),binding
 
 
-def traced(command,evidence,label):
+def traced(command,evidence,label,*,stat_trace=False):
     prefix=evidence/(label+"-trace")
-    args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",
-          "-e","trace="+SYSCALLS,"-o",str(prefix),*command]
+    # Expand only metadata calls, never execve environment or other args.
+    selected=SYSCALLS+(",fstat,newfstatat,statx" if stat_trace else "")
+    extra=["-e","abbrev=!fstat,newfstatat,statx"] if stat_trace else []
+    args=["strace","-ff","-ttt","-yy","-x","-s","4096","-qq",*extra,
+          "-e","trace="+selected,"-o",str(prefix),*command]
     with subprocess.Popen(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                           text=True,encoding="utf-8",start_new_session=True,close_fds=True) as child:
         try:
@@ -90,7 +93,7 @@ def checked_lifecycle(traces,trace,path,script,verifiers,*,refusal=None,control=
     raise ValueError("physical regression control escaped strict lifecycle")
 
 
-def case(mode,point,device,source,data,anchors,evidence,*,control=None):
+def case(mode,point,device,source,data,anchors,evidence,*,control=None,run_regressions=True):
     suite,name=mode.split("-",1)
     key=mode if control is None else mode+"-"+control+"-control"
     pinned=evidence/(suite+"-source.pack")
@@ -191,7 +194,7 @@ def case(mode,point,device,source,data,anchors,evidence,*,control=None):
     assert_no_children(evidence,key+"-after-observer")
     final=contend(path,evidence,key+"-final","acquired")
     regression=None
-    if control is None and name in ("header","exact"):
+    if run_regressions and control is None and name in ("header","exact"):
         regression=case(mode,point,device,source,data,anchors,evidence,
                         control="alias" if name=="header" else "reopen")
         require(regression["fd_lifecycle"]["rejected"] is True and

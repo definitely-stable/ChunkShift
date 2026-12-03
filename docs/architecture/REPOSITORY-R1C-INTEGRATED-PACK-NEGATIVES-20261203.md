@@ -1,6 +1,6 @@
 # R1-C.3c.4b.2 — integrated physical Pack negatives
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_NEGATIVE_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_NEGATIVE_ONLY (#560).
 Refs #10 #133 #144. #559 accepted at 2bdd07c8d39b35cb97b42e959aa7fdf37342d54b,
 qualified tree 550441375031aa92d39ea35e4caaeb95f99067c6, 32 applicable
 workflows PASS; original audit #559 comment 7375744881.
@@ -99,3 +99,8 @@ second LOCK_EX|LOCK_NB even on an alias. Replay the exact reviewed
 counterexample (LOCK_EX without LOCK_NB on the alias, after the independent
 blocked contender has exited; negative-only subprocess timeout retained).
 The ordinary observer and both legacy/new criteria remain unchanged.
+
+Accepted #560 at main 9a82d04ebcfeaeacb2c1d2f66c8fef40219b6dc8; exact
+qualified tree 515e40a64c9b38635f69e91341ab445714f07709, all 34 applicable
+workflows PASS; final original four-ZIP audit comment 7378126593. Next
+R1-C.3c.4b.3 physical Pack admission. Production DEFER.

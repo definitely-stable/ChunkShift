@@ -63,6 +63,14 @@ def protect(c,fd,tag,*,allowed_fcntl=()):
         require(re.search(r"\s+= "+str(fd)+r"(?:<|$)",c) is None,"tracked descriptor replaced by open")
 
 
+def stat_call(c,tag):
+    # CPython fstat is fstat or newfstatat(AT_EMPTY_PATH), depending on
+    # libc/architecture. Only successful descriptor-relative calls count.
+    return ((c.startswith(f"fstat({tag}, ") or
+             (c.startswith(f'newfstatat({tag}, "", ') and "AT_EMPTY_PATH" in c)) and
+            re.search(r"\s+= 0$",c) is not None)
+
+
 def positioned(c,tag):
     m=re.fullmatch(r"pread64\("+re.escape(tag)+r", .*, (\d+), (\d+)\)\s+= (\d+)",c)
     require(m is not None and int(m[1])==int(m[3]) and int(m[3])>0,
@@ -76,12 +84,15 @@ def sequential(c,tag):
     return int(m[2])
 
 
-def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
+def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admission=None):
     """Fixed fixture protocol: no tracked aliases or alternate Pack opens.
 
     Two snapshots for success, one for structural refusal. The explicit gap
     control must complete phase one before unlocking; never continuous.
     """
+    require(admission is None or (refusal is None and not gap and not verifiers and
+            admission in ("symlink","dangling-symlink","hardlink","fifo","directory","empty","oversized")),
+            "invalid admission proof request")
     pid=str(pid);path=str(path)
     require(type(lease) is int and lease>2,"bad lease fd")
     parsed={str(k):events(v) if v.strip() else [] for k,v in traces.items()}
@@ -125,7 +136,9 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
             cfd=result_fd(independent[0][1],path);ctag=f"{cfd}<{path}>"
             require((c.startswith(f"flock({ctag}, LOCK_EX|LOCK_NB)") and
                      re.search(r"=\s+-1\s+(?:EAGAIN|EWOULDBLOCK)\b",c)) or
-                    exact(c,f"close({ctag})"),"unexpected descendant directory operation")
+                    exact(c,f"close({ctag})") or
+                    (admission is not None and stat_call(c,ctag)),
+                    "unexpected descendant directory operation")
     # All independent child processes (verifiers and contenders) must have
     # exited before checked lease close, even if they never used an inherited
     # directory descriptor. Threads sharing a table end with their process.
@@ -144,7 +157,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
             require(not c.startswith(("io_uring_setup(","io_uring_enter(","io_uring_register(","pidfd_getfd("))
                     and not (c.startswith(("sendmsg(","recvmsg(","sendmmsg(","recvmmsg(")) and "SCM_RIGHTS" in c),
                     "unsupported descendant descriptor transfer")
-    phases=1 if refusal is not None else 2
+    phases=1 if refusal is not None or admission is not None else 2
     listings=[(t,c) for t,c in root if c.startswith(f'openat({tag}, ".", ')]
     require(len(listings)==phases and all(result_fd(c,path) not in (None,lease) and
                 all(flag in c for flag in ("O_RDONLY","O_NOFOLLOW","O_CLOEXEC","O_DIRECTORY"))
@@ -175,6 +188,38 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
     for i,(opent,openc) in enumerate(pack_opens):
         require(all(flag in openc for flag in ("O_RDONLY","O_NONBLOCK","O_NOFOLLOW","O_CLOEXEC")),
                 "wrong Pack open flags")
+        if admission is not None:
+            require(not any(c.startswith(("execve(","execveat(")) and '"pack-observation-fd"' in c
+                            for _,_,c in all_events),"verifier started before admission")
+            require(len([k for k in parents if k not in owners])==1,
+                    "unexpected admission descendants")
+            if admission in ("symlink","dangling-symlink"):
+                require(re.search(r"=\s+-1 ELOOP\b",openc) is not None and not pack_events,
+                        "symlink admission did not refuse ELOOP")
+                phase_rows.append(dict(present=True,admission=admission,open_errno="ELOOP",
+                                       reads=[],checked_closes=0))
+                continue
+            fd=result_fd(openc,packpath)
+            require(fd is not None and fd!=lease,"missing admitted-object descriptor")
+            ptag=f"{fd}<{packpath}>"
+            ops=[(k,t,c) for k,t,c in pack_events]
+            # One fstat of the exact FD and one checked close, no read or
+            # verifier, no retry or descriptor replacement.
+            stats=[(k,t,c) for k,t,c in ops if stat_call(c,ptag)]
+            closes=[(k,t,c) for k,t,c in ops if exact(c,f"close({ptag})")]
+            require(len(ops)==2 and len(stats)==len(closes)==1 and
+                    stats[0][0]==closes[0][0]==pid and opent<stats[0][1]<closes[0][1]<end,
+                    "wrong admission stat/close lifecycle")
+            for k,t,c in all_events:
+                if k in owners and opent<t<=closes[0][1]:
+                    protect(c,fd,ptag,allowed_fcntl=("F_GETFD","F_GETFL"))
+                    if number(c,"close")==fd:
+                        require(k==pid and t==closes[0][1] and exact(c,f"close({ptag})"),
+                                "admission fd prematurely closed")
+            accounted.update(ops)
+            phase_rows.append(dict(present=True,admission=admission,fd=fd,stat=stats[0][2],
+                                   reads=[],checked_closes=1))
+            continue
         if not present:
             require(re.search(r"=\s+-1 ENOENT\b",openc) is not None,"Pack absence not witnessed")
             phase_rows.append(dict(present=False));continue
@@ -260,7 +305,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False):
                     if k in owners and pack_opens[0][0]<t<relative[3][1]),
                 "unlock control not between completed snapshots")
     writes=[t for t,c in root if number(c,"write")==1]
-    if refusal:
+    if refusal or admission is not None:
         require(not writes and any(t>end and re.fullmatch(r"exit_group\(1\)\s+= \?",c)
                                    for t,c in root),"wrong refused observer exit")
     else:
