@@ -67,3 +67,5 @@ and malformed inventory and lease operations. Scope remains cooperative
 hosted Linux, not arbitrary external process interference, power loss or
 production authority. Requalify all applicable exact-head gates and audit
 original archives on both architectures before merge.
+
+Initial traced run 47084961059 failed on both hosted architectures after the synthetic gates passed. Original ARM64 ZIP 15706484884 (SHA-256 a0f065ed62581d6774e2e4a96d5e73a17e3f44aacac18bc4dae4c40d88f76165) shows observer 3087 and its CLONE_FILES threads 3090/3104 all have trace files. The oracle mistakenly compared an integer child ID with string trace-map keys. It also shows checked verifier closes on continuation TIDs 3099 and 3115, not the process leader. Normalize task IDs, require every shared-table trace, and require exactly one verifier close across its own shared-table tasks. Capture positional and vectored reads as well. Add positive shared-thread and continuation-close controls alongside strict negatives. Requalification required; no missing-trace exemption.

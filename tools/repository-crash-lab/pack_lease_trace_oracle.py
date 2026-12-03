@@ -7,7 +7,7 @@ from decimal import Decimal
 import re
 from integrated_crash_oracle import require
 
-SYSCALLS="execve,execveat,open,openat,openat2,read,lseek,write,close,close_range,dup,dup2,dup3,fcntl,flock,clone,clone3,fork,vfork,unshare,exit,exit_group"
+SYSCALLS="execve,execveat,open,openat,openat2,read,readv,pread64,preadv,preadv2,lseek,write,close,close_range,dup,dup2,dup3,fcntl,flock,clone,clone3,fork,vfork,unshare,exit,exit_group"
 MEMBERS=("anchor.lab","intent.lab","pack.lab")
 LINE=re.compile(r"^(\d+\.\d+)\s+(.*)$")
 RET=re.compile(r"\s+=\s+(-?\d+)(?:\s|<|$)")
@@ -38,9 +38,10 @@ def shared_tables(parsed,pid):
                 if "CLONE_FILES" in call:
                     ret=RET.search(call)
                     require(ret is not None,"unparsed shared-table clone")
-                    child=int(ret[1])
-                    if child>0:
-                        require(child in parsed and child not in owners,"missing shared-table trace")
+                    child=str(int(ret[1]))
+                    if int(child)>0:
+                        require(child in parsed and child not in owners,
+                                "missing or repeated shared-table trace: "+child)
                         owners.add(child)
                         todo.append(child)
     return owners
@@ -116,7 +117,7 @@ def witness(traces,row,path,script):
     for k,entries in parsed.items():
         for t,call in entries:
             member=any(f"<{path}/{n}>" in call for n in MEMBERS)
-            if member and call.startswith(("open(","openat(","openat2(","read(","lseek(","close(")):
+            if member and call.startswith(("open(","openat(","openat2(","read(","readv(","pread64(","preadv(","preadv2(","lseek(","close(")):
                 require(start<t<end,"member operation outside lease")
             if k not in owners and call.startswith("flock(") and f"<{path}>" in call:
                 require("LOCK_EX|LOCK_NB" in call and
@@ -127,8 +128,11 @@ def witness(traces,row,path,script):
         require(vp in parsed and any(start<t<end and c.startswith("execve(") and
                 '"pack-observation-fd"' in c and c.endswith("= 0") for t,c in parsed[vp]),
                 "missing verifier exec trace")
-        require(any(start<t<end and exact(c,f"close({item['fd']}<{path}/pack.lab>)")
-                    for t,c in parsed[vp]),"missing verifier checked close trace")
+        verifier_tasks=shared_tables(parsed,vp)
+        require(not (verifier_tasks & owners),"verifier shares observer fd table")
+        verified_closes=[(k,t,c) for k in verifier_tasks for t,c in parsed[k]
+                         if start<t<end and exact(c,f"close({item['fd']}<{path}/pack.lab>)")]
+        require(len(verified_closes)==1,"missing or repeated verifier checked close trace")
     writes=[t for t,c in root if fd_call(c,"write")==1]
     require(bool(writes) and all(t>end for t in writes),"observer result before lease close")
     return dict(pid=row["pid"],lease_fd=lease,shared_table_tasks=sorted(int(k) for k in owners),

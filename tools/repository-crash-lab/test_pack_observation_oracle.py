@@ -121,6 +121,8 @@ class PackObservationOracleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             witness(trace(calls[:7]+calls[8:]),row,path,script)
         shared=trace(calls[:7]+['8.000000 clone(child_stack=NULL, flags=CLONE_FILES|CLONE_THREAD) = 12']+calls[7:])
+        shared["12"]='9.000000 exit(0) = ?'
+        self.assertEqual(witness(shared,row,path,script)["shared_table_tasks"],[11,12])
         shared["12"]='9.000000 flock(3</fixture>, LOCK_UN) = 0'
         with self.assertRaises(ValueError):
             witness(shared,row,path,script)
@@ -130,3 +132,36 @@ class PackObservationOracleTests(unittest.TestCase):
         del shared["12"]
         with self.assertRaises(ValueError):
             witness(shared,row,path,script)
+
+
+    def test_verifier_close_in_continuation_thread(self):
+        path=Path("/fixture")
+        script=Path("/lab/observer.py")
+        row={"pid":11,"lease_fd":3,"verifiers":[{"pid":20,"fd":4},{"pid":30,"fd":4}]}
+        root=[
+            '1.000000 execve("/python", ["/python", "-B", "/lab/observer.py"], []) = 0',
+            '2.000000 flock(3</fixture>, LOCK_EX|LOCK_NB) = 0',
+            '3.000000 openat(3</fixture>, "anchor.lab", O_RDONLY) = 4</fixture/anchor.lab>',
+            '4.000000 openat(3</fixture>, "intent.lab", O_RDONLY) = 4</fixture/intent.lab>',
+            '5.000000 openat(3</fixture>, "pack.lab", O_RDONLY) = 4</fixture/pack.lab>',
+            '9.000000 close(4</fixture/pack.lab>) = 0',
+            '10.000000 openat(3</fixture>, "anchor.lab", O_RDONLY) = 4</fixture/anchor.lab>',
+            '11.000000 openat(3</fixture>, "intent.lab", O_RDONLY) = 4</fixture/intent.lab>',
+            '12.000000 openat(3</fixture>, "pack.lab", O_RDONLY) = 4</fixture/pack.lab>',
+            '16.000000 close(4</fixture/pack.lab>) = 0',
+            '17.000000 close(3</fixture>) = 0',
+            '18.000000 write(1<pipe:[9]>, "result", 6) = 6',
+        ]
+        traces={"11":"\n".join(root)}
+        for pid,t in ((20,6),(30,13)):
+            traces[str(pid)]=f'{t}.000000 execve("/dotnet", ["dotnet", "lab.dll", "pack-observation-fd", "4"], []) = 0\n'+f'{t+1}.000000 clone3({{flags=CLONE_VM|CLONE_FILES|CLONE_THREAD, parent_tid=0x1}} => {{parent_tid=[{pid+1}]}}, 88) = {pid+1}'
+            traces[str(pid+1)]=f'{t+2}.000000 close(4</fixture/pack.lab>) = 0'
+        self.assertTrue(witness(traces,row,path,script)["continuous"])
+        bad=dict(traces)
+        bad["21"]='8.000000 close(5</fixture/pack.lab>) = 0'
+        with self.assertRaises(ValueError):
+            witness(bad,row,path,script)
+        bad=dict(traces)
+        bad["21"]='19.000000 pread64(4</fixture/pack.lab>, "", 0, 0) = 0'
+        with self.assertRaises(ValueError):
+            witness(bad,row,path,script)
