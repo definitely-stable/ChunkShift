@@ -54,7 +54,8 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
                 "retained checkpoint alias")
         (evidence/(label+"-"+stage+"-fd-inventory.json")).write_text(json.dumps(inventory))
     code,out,err,line,barrier=parked(args,parent,evidence,label,images,activate,cold,
-        marker_check=marker_check,emitted_check=output_inventory,held_check=held_check)
+        marker_check=marker_check,emitted_check=output_inventory,held_check=held_check,
+        retained_cache=True)
     (evidence/(label+".stdout")).write_text(out)
     (evidence/(label+".stderr")).write_text(err)
     traces={p.suffix[1:]:p.read_text() for p in evidence.glob(label+"-trace.*")}

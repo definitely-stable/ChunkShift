@@ -1,5 +1,9 @@
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from reconciliation_second_snapshot import cache_evidence_name
+from pack_native_eio_oracle import no_second_snapshot,output_inventory,TARGETS
 from test_pack_fd_lifecycle import synthetic,run
 from pack_retained_eio_oracle import retained_plan,check_refusal
 
@@ -71,3 +75,33 @@ class RetainedTests(unittest.TestCase):
         for code,out,emitted in ((0,"",[]),(1,"{}",[]),(1,"",["snapshot"])):
             with self.assertRaises(ValueError):
                 check_refusal(code,out,err,emitted)
+
+    def test_checkpoint_cache_namespace(self):
+        for suite in ("sha256","blake3"):
+            for mode in TARGETS:
+                label=suite+"-"+mode+"-fault"
+                with TemporaryDirectory() as tmp:
+                    evidence=Path(tmp)
+                    old=evidence/cache_evidence_name(label)
+                    self.assertEqual(old.name,label+"-second-cache.json")
+                    old.touch()
+                    with self.assertRaises(ValueError):
+                        no_second_snapshot(evidence,label)
+                    old.unlink()
+                    new=evidence/cache_evidence_name(label,retained=True)
+                    new.touch()
+                    self.assertEqual(new.name,"checkpoint-"+label+"-post-transition-cache.json")
+                    no_second_snapshot(evidence,label)
+                    self.assertEqual(output_inventory(evidence,label,True),set())
+                    # No filtering out actual second-phase receipts or images.
+                    for name in (label+"-second-ready.json",label+"-second.stdout",
+                                 label+"-second-fd-inventory.json",label+"-second-pack-fdinfo.txt"):
+                        p=evidence/name
+                        p.touch()
+                        with self.assertRaises(ValueError):
+                            no_second_snapshot(evidence,label)
+                        p.unlink()
+                    p=evidence/("snapshot-"+label+"-second-pack.lab.bin")
+                    p.touch()
+                    with self.assertRaises(ValueError):
+                        output_inventory(evidence,label,True)

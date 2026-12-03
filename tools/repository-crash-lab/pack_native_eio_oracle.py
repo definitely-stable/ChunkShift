@@ -21,6 +21,12 @@ def geometry_name(label,phase,member,offset):
     return f"geometry-{label}-{phase}-{member}-{offset}-fiemap.bin"
 
 
+def no_second_snapshot(evidence,label):
+    actual=sorted({p.name for p in evidence.glob(label+"-second-*")}|{
+        p.name for p in evidence.glob(label+"-second.*")})
+    require(not actual,"unexpected second snapshot: "+str(actual))
+
+
 def output_inventory(evidence,label,fault):
     require(type(fault) is bool,"wrong observation mode")
     # No exclusion list: even an unexpected observer .bin is a failure.

@@ -22,7 +22,7 @@ from private_anchor_io import Identity,inode,open_dir,owned,READ_FLAGS
 from lease_lifetime_cases import assert_no_children,enable_subreaper,contend
 from run_integrated_pack_negatives import traced
 from pack_fd_lifecycle import prove,events
-from pack_native_eio_oracle import TARGETS,extent,refusal,geometry_name,output_inventory
+from pack_native_eio_oracle import TARGETS,extent,refusal,geometry_name,output_inventory,no_second_snapshot
 from pack_negative_oracle import check_provenance
 from pack_observation_oracle import verify as positive,verifier_receipt
 from run_reconciliation_negative import metadata
@@ -147,7 +147,7 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
             check_refusal(code,out,err,emitted)
             require(load(p+".stdout")==checkpoint["marker"]["verifier"] and
                     (evidence/(p+".stderr")).read_bytes()==b"","late refusal lost verifier receipt")
-        require(not list(evidence.glob(label+"-second-*")),"unexpected second snapshot")
+        no_second_snapshot(evidence,label)
         root=[(k,events(v)) for k,v in traces.items() if v and
               '"'+command[2]+'"' in v.splitlines()[0] and "execve(" in v.splitlines()[0]]
         require(len(root)==1,"wrong trace root")

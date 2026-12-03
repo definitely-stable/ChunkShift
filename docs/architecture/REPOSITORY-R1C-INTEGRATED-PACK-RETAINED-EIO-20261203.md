@@ -27,3 +27,28 @@ errno, extra read and result required. All applicable exact-head CI and
 independent original ZIP review mandatory. No production changes.
 Out of scope: second snapshot native EIO, distinct index/footer geometry,
 compound faults, power loss, recovery/publication. Production DEFER.
+
+## First hosted run: checkpoint-cache namespace collision
+
+Exact head f0f3d9dc9743aa6c885401329cb424847201cb96, run 47121641586.
+Both jobs passed 3/3 synthetic tests, completed the first positive control,
+and reached the actual first SHA-256 retained header EIO. They failed
+the no-second-snapshot inventory gate: the shared supervisor's own
+`<label>-second-cache.json` occupied the second-observer namespace.
+Original ARM64 ZIP 15730166960 SHA-256
+dd9c80cde46bfe818fda2184a9a3785158664ab90c0ef00ab327f61660f73852,
+x64 ZIP 15731666842 SHA-256
+4ae9a2d0dcff5a2251c527ce764edf9da68758dfe4971cdd5ae7002b84d794f6.
+Downloaded both, checked ZIP CRC and 530 manifest hashes. Independently
+confirmed successful seven verifier pread64 calls, verifier exit 0,
+marker/release pipe order, same retained seek, actual read EIO, checked
+Pack and lease closes, no second Pack open or snapshot exports, cold
+release cache, exact mapped header block and blocked checkpoint/release
+contenders. Before/control backing images identical; fault backing was
+not archived before the inventory failure. cases.jsonl empty; not ACCEPT.
+Move retained supervisor cache to checkpoint-prefixed post-transition
+namespace, preserve old defaults, exclusive creation. Keep all second
+observer artifacts forbidden, including second.stdout/stderr. Test old
+collision, distinct new name, genuine second-phase artifacts and exports
+on every suite/fault label. No changes to observer, reader, physical
+fault geometry, lease or prior acceptance gates. Fresh CI required.

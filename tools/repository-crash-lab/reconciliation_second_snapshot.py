@@ -41,8 +41,19 @@ def check_marker(marker,parent,images,pid,lease_fd):
     require(marker==expected,"first snapshot marker differs")
 
 
+def cache_evidence_name(label,*,retained=False):
+    require(type(retained) is bool and type(label) is str and bool(label) and
+            Path(label).name==label and label not in (".",".."),"invalid cache evidence identity")
+    # Keep historical second-snapshot/instability evidence names unchanged.
+    # Retained checkpoints are not completed second snapshots.
+    return ("checkpoint-"+label+"-post-transition-cache.json" if retained else
+            label+"-second-cache.json")
+
+
 def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None,
-           marker_check=check_marker,emitted_check=check_emitted,held_check=None):
+           marker_check=check_marker,emitted_check=check_emitted,held_check=None,
+           retained_cache=False):
+    cache_name=cache_evidence_name(label,retained=retained_cache)
     require(transition_key in ("active_table","mutation"),"unknown transition evidence")
     require(after_images is None or (transition_key=="mutation" and type(after_images) is dict
             and set(after_images) in ({"anchor.lab"},{"intent.lab"},{"anchor.lab","intent.lab","anchor-1.tmp"})
@@ -86,7 +97,8 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             # Evict only after the actual transition; no read of target bytes.
             cache_targets=images if after_images is None else after_images
             cache={n:cold(parent/n,len(data)) for n,data in cache_targets.items()}
-            (evidence/(label+"-second-cache.json")).write_text(json.dumps(cache),encoding="utf-8")
+            with (evidence/cache_name).open("x",encoding="utf-8") as out:
+                json.dump(cache,out)
             observed2,cloexec2=fd_observation(pid,lease,parent,evidence,label+"-release")
             require(observed2==observed and cloexec2,"lease changed before release")
             contend(parent,evidence,label+"-release","blocked")
