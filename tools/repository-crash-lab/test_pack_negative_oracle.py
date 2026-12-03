@@ -38,13 +38,13 @@ class PackNegativeOracleTests(unittest.TestCase):
             '7.000000 openat(3</fixture>, "pack.lab", O_RDONLY) = 4</fixture/pack.lab>',
             '12.000000 close(4</fixture/pack.lab>) = 0',
             '13.000000 close(3</fixture>) = 0',
-            '14.000000 exit_group(1) = ?',
+            '14.000000 exit_group(1)         = ?',
         ]
         child=[
             '8.000000 execve("/dotnet", ["dotnet", "lab.dll", "pack-observation-fd", "4"], []) = 0',
             '9.000000 pread64(4</fixture/pack.lab>, "data", 4, 0) = 4',
             '10.000000 close(4</fixture/pack.lab>) = 0',
-            '11.000000 exit_group(1) = ?',
+            '11.000000 exit_group(1)         = ?',
         ]
         marker=dict(pid=20,fd=4)
         def traces(r=root,c=child):return {"11":"\n".join(r),"20":"\n".join(c)}
@@ -54,7 +54,8 @@ class PackNegativeOracleTests(unittest.TestCase):
             (root[:7]+['11.500000 read(4</fixture/pack.lab>, "", 0) = 0']+root[7:],child),
             (root[:8]+['12.500000 openat(3</fixture>, "anchor.lab", O_RDONLY) = 4</fixture/anchor.lab>']+root[8:],child),
             (root,child[:2]+child[3:]),
-            (root,child[:3]+['11.000000 exit_group(0) = ?']),
+            (root,child[:3]+['11.000000 exit_group(0)         = ?']),
+            (root[:9]+['14.000000 exit_group(0)         = ?'],child),
             (root,child[:1]+['8.500000 openat(AT_FDCWD, "/fixture/pack.lab", O_RDONLY) = 5</fixture/pack.lab>']+child[1:]),
         ):
             with self.assertRaises(ValueError):

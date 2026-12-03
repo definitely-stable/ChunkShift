@@ -147,18 +147,19 @@ def refusal_trace(traces,path,script,marker):
                     require(c.startswith(tuple(call+packtag+"," for call in read_calls)),
                             "verifier read wrong descriptor")
                     reads.append(t)
-                if c==f"close({packtag}) = 0":
+                if re.fullmatch(r"close\("+re.escape(packtag)+r"\)\s+= 0",c):
                     child_closes.append(t)
             if k in owners:
                 require(not c.startswith(read_calls),"observer fallback Pack read")
-                if c==f"close({packtag}) = 0":
+                if re.fullmatch(r"close\("+re.escape(packtag)+r"\)\s+= 0",c):
                     parent_closes.append(t)
     require(bool(reads) and len(child_closes)==len(parent_closes)==1 and
             start<min(reads)<=max(reads)<child_closes[0]<parent_closes[0]<end,
             "wrong actual failed verifier/retained descriptor lifetime")
-    require(any(child_closes[0]<t<end and c=="exit_group(1) = ?" for t,c in parsed[vp]),
+    exit_one=re.compile(r"exit_group\(1\)\s+= \?")
+    require(any(child_closes[0]<t<end and exit_one.fullmatch(c) for t,c in parsed[vp]),
             "missing verifier exit 1")
-    require(any(t>end and c=="exit_group(1) = ?" for t,c in root) and
+    require(any(t>end and exit_one.fullmatch(c) for t,c in root) and
             not any(c.startswith("write(1<") for _,c in root),"missing observer exit 1 or emitted result")
     return dict(pid=int(pid),lease_fd=fd,shared_table_tasks=sorted(map(int,owners)),
                 member_opens=relative,verifier_pid=int(vp),verifier_reads=len(reads),

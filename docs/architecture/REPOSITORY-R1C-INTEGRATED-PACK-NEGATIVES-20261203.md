@@ -42,3 +42,14 @@ read EIO, unstable Pack, multi-candidate inventory, restart mutation,
 recovery, publication, durable ACK, antirollback and power loss.
 Production DEFER. Next physical admission or native fault boundary
 only after acceptance.
+
+Initial ARM64 run 47090055040 reached exact control and the expected first
+header failure. Original ZIP 15710108243 (local SHA-256
+5f5f0bf9c31a7bbb05e7f230b422d71de29ee19216c3d9fea5bdcfefdf2b6dfd)
+contains actual RawPackReader InvalidDataException: Invalid header magic,
+empty reader stdout, observer failure and verifier PID 3091 syscall
+`exit_group(1)         = ?`. The independent parser incorrectly required
+one space. Match variable strace alignment only; keep exact syscall,
+status, order and checked close mandatory. Synthetic positive uses actual
+padded formatting and negative exit 0 remains forbidden. Requalification
+required; no observer or gate change.
