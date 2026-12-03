@@ -1,6 +1,7 @@
 """Same-inode mutation after successful verifier, before retained reread."""
 import re
 import ast
+from decimal import Decimal
 from integrated_crash_oracle import require
 from pack_instability_oracle import candidate as existing_candidate,transition as existing_transition,capture_check
 
@@ -62,15 +63,31 @@ def trace_bytes(root,all_traces,path,proof,before,after):
         except (ValueError,SyntaxError) as exc:
             raise ValueError("invalid retained trace bytes") from exc
         return v
-    headers=[v for _,v in sorted((float(line.split()[0]),v)
-             for lines in all_traces.values() for line in lines.splitlines()
-             if (v:=parse(line,r'\d+\.\d+\s+pread64\('+tag+r', '+quoted+r', 64, 0\)\s+= 64')) is not None)]
-    reads=[v for line in root.splitlines()
-           if (v:=parse(line,r'\d+\.\d+\s+read\('+tag+r', '+quoted+r'(?:\.\.\.)?, 65536\)\s+= 65536')) is not None]
-    # The first full-header verifier and first full-sized retained read
-    # occur before the next phase; other phases must not substitute for them.
-    require(bool(headers) and bool(reads) and headers[0]==before[:64] and
-            len(reads[0])>=64 and reads[0]==after[:len(reads[0])],
+    header_pattern=r'\d+\.\d+\s+pread64\('+tag+r', '+quoted+r', 64, 0\)\s+= 64'
+    read_pattern=r'\d+\.\d+\s+read\('+tag+r', '+quoted+r'\.\.\., 65536\)\s+= 65536'
+    headers=[]
+    for lines in all_traces.values():
+        for line in lines.splitlines():
+            value=parse(line,header_pattern)
+            if value is not None:
+                headers.append((Decimal(line.split()[0]),value))
+    reads=[]
+    for line in root.splitlines():
+        value=parse(line,read_pattern)
+        if value is not None:
+            reads.append((Decimal(line.split()[0]),value))
+    require(bool(headers) and bool(reads),"missing verifier header or retained buffer prefix")
+    headers.sort(key=lambda entry:entry[0])
+    reads.sort(key=lambda entry:entry[0])
+    read_time,read_data=reads[0]
+    preceding=[(t,v) for t,v in headers if t<read_time]
+    # The strict lifecycle separately proves descriptor ownership, read
+    # counts and phase order. Exactly one header may precede the first
+    # retained read; a later successful phase cannot supply that header.
+    require(len(preceding)==1,"wrong first verifier header order")
+    header=preceding[0][1]
+    require(len(header)==64 and header==before[:64] and
+            len(read_data)==4096 and read_data==after[:4096],
             "first verifier or retained buffer prefix differs")
-    return dict(header_bytes=len(headers[0]),retained_prefix_bytes=len(reads[0]),
-                header_equal=headers[0]==reads[0][:64])
+    return dict(header_bytes=len(header),retained_prefix_bytes=len(read_data),
+                header_equal=header==read_data[:64])

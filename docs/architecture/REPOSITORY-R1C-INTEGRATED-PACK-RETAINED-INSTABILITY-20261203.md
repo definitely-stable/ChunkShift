@@ -26,3 +26,19 @@ No replacement/unlink of open fd in this slice (separate deleted-dentry
 trace identity contract needed). No ABA/power-loss claim, no production
 changes. All earlier CI gates and original archive audit mandatory.
 Production DEFER.
+
+## First exact-head CI correction
+
+Initial head 0511bc902304fbcfabef38696a10c969e0129aa1: all six jobs of
+retained instability (47177452470), appearance (47177451928) and prior
+instability (47177451783) failed at import, not physical execution. The
+nested sorted generator used an assignment expression inside the iterable
+expression of a comprehension, prohibited by Python's compiler. No new
+physical evidence was produced. Replace nested comprehensions with explicit
+loops, exact Decimal timestamp ordering and exactly one header before the
+first retained read. Require the complete 4096-byte strace prefix (confirmed
+in both original #566 archives), not merely 64 bytes. Add tests for reversed
+trace map order, missing/duplicate/late header, truncated and corrupt prefix.
+Compile all crash-lab Python sources without execution in the new workflow.
+Prior strict gates and physical semantics are unchanged. Requalification
+on fresh exact head required; no acceptance of the initial head.

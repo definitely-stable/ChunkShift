@@ -47,14 +47,24 @@ class RetainedInstabilityTests(unittest.TestCase):
                     transition(mode,b,b,f,s)
 
     def test_trace_prefix_and_refusal(self):
-        before=b"a"*64;after=b"b"*64
+        before=b"a"*4096;after=b"b"*4096
         proof={"phases":[{"fd":4}]}
         trace='1.000000 pread64(4</fixture/pack.lab>, "'+"a"*64+'", 64, 0) = 64'
-        root='2.000000 read(4</fixture/pack.lab>, "'+"b"*64+'"... , 65536) = 65536'
-        root=root.replace("... ,","...,")
-        self.assertFalse(trace_bytes(root,{"20":trace},"/fixture",proof,before,after)["header_equal"])
-        with self.assertRaises(ValueError):
-            trace_bytes(root,{"20":trace},"/fixture",proof,before,before)
+        later=trace.replace("1.000000","3.000000").replace("a"*64,"b"*64)
+        root='2.000000 read(4</fixture/pack.lab>, "'+"b"*4096+'"..., 65536) = 65536'
+        # Dictionary iteration order must not override actual time order.
+        p=trace_bytes(root,{"30":later,"20":trace},"/fixture",proof,before,after)
+        self.assertFalse(p["header_equal"])
+        self.assertEqual(p["retained_prefix_bytes"],4096)
+        for traces,reads,want_after in (
+                ({"20":trace},root,before),
+                ({"30":later},root,after),
+                ({"20":trace.replace("a"*64,"b"*64),"30":later.replace("b"*64,"a"*64)},root,after),
+                ({"20":trace,"21":trace.replace("1.000000","1.500000")},root,after),
+                ({"20":trace},root.replace("b"*4096,"b"*64),after),
+                ({"20":trace},root.replace("b"*4096,"b"*4095+"c"),after)):
+            with self.assertRaises(ValueError):
+                trace_bytes(reads,traces,"/fixture",proof,before,want_after)
         err="Traceback (most recent call last):\n in read_pack\nValueError: Pack changed during verification\n"
         refusal(1,"",err,[])
         with self.assertRaises(ValueError):

@@ -45,6 +45,9 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.14"
+      - name: Compile all crash-lab Python sources without execution
+        working-directory: tools/repository-crash-lab
+        run: python -B -c 'from pathlib import Path; files=sorted(Path(".").rglob("*.py")); assert files; [compile(p.read_bytes(),str(p),"exec") for p in files]; print(f"Compiled {len(files)} crash-lab Python sources")'
       - name: Import instability matrix
         working-directory: tools/repository-crash-lab
         run: python -B -c 'import run_integrated_pack_retained_instability'
