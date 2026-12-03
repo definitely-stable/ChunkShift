@@ -2,6 +2,7 @@
 import re
 from integrated_crash_oracle import require
 from pack_lease_trace_oracle import events,shared_tables
+from pack_native_eio_oracle import TARGETS,native_plan
 
 FULL=((65810,40),(65746,64),(0,64),(65610,136),(64,65536),(65600,7),(65607,3))
 FAILURE_COUNTS={"header":3,"payload":6,"logical-key":6,"directory":4,"footer":2,"trailer":1,"truncated":1}
@@ -270,15 +271,19 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
             require(opent<t<=cc,"verifier Pack operation outside fd lifetime")
             if c.startswith(READ):
                 require(ex<t<cc,"verifier read outside exec lifetime")
-                actual_reads.append(positioned(c,ptag))
+                actual_reads.append(c if refusal in TARGETS else positioned(c,ptag))
             elif c.startswith("lseek("):
                 require(re.fullmatch(r"lseek\("+re.escape(ptag)+r", 0, SEEK_CUR\)\s+= 0",c)
                         is not None,"unexpected verifier seek")
             else:
                 require(exact(c,f"close({ptag})") or number(c,"fcntl")==fd,
                         "unexpected verifier Pack operation")
-        want=((65809,40),) if refusal=="truncated" else FULL[:FAILURE_COUNTS[refusal]] if refusal else FULL
-        require(tuple(actual_reads)==want,"wrong verifier read boundary")
+        if refusal in TARGETS:
+            native_reads=native_plan(actual_reads,ptag,refusal)
+        else:
+            want=((65809,40),) if refusal=="truncated" else FULL[:FAILURE_COUNTS[refusal]] if refusal else FULL
+            require(tuple(actual_reads)==want,"wrong verifier read boundary")
+            native_reads=None
         parent_reads=[];seeks=[]
         for k,t,c in parent_ops:
             require(k==pid and child_exit<t<=pc,"parent Pack operation before verifier exit")
@@ -294,7 +299,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
         if not refusal:
             first_read=next(t for _,t,c in parent_ops if c.startswith(READ))
             require(child_exit<seeks[0]<first_read<pc,"wrong retained reread order")
-        phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=[list(v) for v in actual_reads],
+        phase_rows.append(dict(present=True,fd=fd,verifier_pid=int(vp),reads=native_reads if native_reads is not None else [list(v) for v in actual_reads],
                                retained_reads=parent_reads,checked_closes=2))
     require(accounted==set(pack_events) and all(start<t<end for _,t,_ in pack_events),
             "unaccounted Pack operation")

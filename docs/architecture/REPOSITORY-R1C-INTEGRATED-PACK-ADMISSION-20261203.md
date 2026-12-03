@@ -1,6 +1,6 @@
 # R1-C.3c.4b.3 — physical Pack admission
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_ADMISSION_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_ADMISSION_ONLY (#561).
 Refs #10 #133 #144. #560 accepted at 9a82d04ebcfeaeacb2c1d2f66c8fef40219b6dc8,
 qualified tree 515e40a64c9b38635f69e91341ab445714f07709. Preserve its 34
 applicable gates and both physical matrices.
@@ -30,3 +30,8 @@ Exact-head all CI and original ZIP review mandatory.
 Out of scope: cross-mount/same-device bind mounts, permission failures,
 native EIO, unstable snapshots, hostile external namespace, multi-candidate
 inventory, recovery/publication and power loss. Production DEFER.
+
+Accepted at e72ef41ae2af8195bcc4b75318564adc25ec37f1; qualified tree
+48594a909d427699570d98b3a018fb589b44eb75, 34 applicable workflows PASS,
+original independent archive audit comment 7378873615. Next native Pack
+read EIO. Production DEFER.
