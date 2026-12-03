@@ -55,14 +55,23 @@ internal static partial class PackObservationProbe
                 };
             }
         }
-        finally
+        catch (Exception primary)
         {
-            // No retry on ambiguous close. No successful receipt before close.
-            if (Close(fd) != 0)
+            try
             {
-                throw new IOException($"Pack close failed: {Marshal.GetLastPInvokeError()}");
+                CloseChecked(fd);
             }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("Pack verification and close failed.", primary, cleanup);
+            }
+
+            throw;
         }
+
+        // Success path is outside the operation catch: a failed close must
+        // never cause a second close. Publish the receipt only after success.
+        CloseChecked(fd);
         Console.WriteLine(JsonSerializer.Serialize(receipt));
     }
 
@@ -71,6 +80,14 @@ internal static partial class PackObservationProbe
 
     [LibraryImport("libc", EntryPoint = "fcntl", SetLastError = true)]
     private static partial int SetFlags(int fd, int command, int flags);
+
+    private static void CloseChecked(int fd)
+    {
+        if (Close(fd) != 0)
+        {
+            throw new IOException($"Pack close failed: {Marshal.GetLastPInvokeError()}");
+        }
+    }
 
     [LibraryImport("libc", EntryPoint = "close", SetLastError = true)]
     private static partial int Close(int fd);

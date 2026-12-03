@@ -31,3 +31,16 @@ Actual full verifier failure aborts lab invocation; later negative slices
 qualify specific refusals. No syscall-level whole-process mutation proof
 or power-loss/antirollback claim. All previous workflows retained.
 Exact-head CI and original ZIP audit required. Production DEFER.
+
+## Exact-head build correction
+
+Initial head 87a9879de1bfecad35fc2451a25fc59ccbd3dfeb, run 47039214291, both native jobs failed to
+build with CA2219 (throw inside finally); same diagnostic confirmed
+in ordinary Linux/Windows CI and namespace regression. Replace with
+explicit failure-path checked close (aggregate primary and cleanup;
+otherwise rethrow original) and a separate success-path checked close.
+Never retry an ambiguous close or emit success before close. No analyzer
+suppression. Additionally bind actual retained Pack and inherited fdinfo
+to the same directory mount, preserve release and separate first/second
+snapshot images and manifests, verify both independently against fixture.
+No new qualification claim until exact corrected HEAD passes.

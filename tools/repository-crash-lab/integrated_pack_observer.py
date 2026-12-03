@@ -34,9 +34,26 @@ def stamp(st):
     return (inode(st),st.st_mode,st.st_nlink,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
 
 
+def fd_fields(info):
+    return {line.split(":",1)[0]:line.split(":",1)[1].strip()
+            for line in info.splitlines() if ":" in line}
+
+
 def verify_fd(fd,path,lease,evidence,label):
     parent=inode(os.fstat(lease))
     ident=inode(os.fstat(fd))
+    # Compare actual mount IDs, not merely st_dev. Bind the child's fdinfo
+    # to the observer's retained Pack and directory descriptors.
+    parent_info=Path(f"/proc/self/fdinfo/{lease}").read_text(encoding="utf-8")
+    retained_info=Path(f"/proc/self/fdinfo/{fd}").read_text(encoding="utf-8")
+    (evidence/(label+"-retained-pack-fdinfo.txt")).write_text(retained_info,encoding="utf-8")
+    lease_fields,retained_fields=fd_fields(parent_info),fd_fields(retained_info)
+    retained_flags=int(retained_fields["flags"],8)
+    require(retained_flags & os.O_CLOEXEC and retained_flags & os.O_ACCMODE==os.O_RDONLY and
+            int(retained_fields["ino"])==ident[1] and int(lease_fields["ino"])==parent[1] and
+            retained_fields["mnt_id"]==lease_fields["mnt_id"] and
+            int(retained_fields["mnt_id"])>0 and retained_fields["pos"]=="0",
+            "retained Pack and lease provenance differs")
     with subprocess.Popen(["dotnet",str(DLL),"pack-observation-fd",str(fd)],cwd=ROOT,
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                           text=True,encoding="utf-8",close_fds=True,pass_fds=(fd,)) as child:
@@ -52,14 +69,15 @@ def verify_fd(fd,path,lease,evidence,label):
             proc=Path(f"/proc/{child.pid}/fd")
             info=(Path(f"/proc/{child.pid}/fdinfo")/str(fd)).read_text(encoding="utf-8")
             (evidence/(label+"-pack-fdinfo.txt")).write_text(info,encoding="utf-8")
-            fields={line.split(":",1)[0]:line.split(":",1)[1].strip()
-                    for line in info.splitlines() if ":" in line}
+            fields=fd_fields(info)
             flags=int(fields["flags"],8)
             mount=int(fields["mnt_id"])
             require(marker==dict(kind="pack-verifier-ready",pid=child.pid,fd=fd,
                     inode=ident[1],major=os.major(ident[0]),minor=os.minor(ident[0]),mount=mount)
                     and inode((proc/str(fd)).stat())==ident and os.readlink(proc/str(fd))==str(path/"pack.lab")
-                    and flags & os.O_CLOEXEC and flags & os.O_ACCMODE==os.O_RDONLY,
+                    and flags & os.O_CLOEXEC and flags & os.O_ACCMODE==os.O_RDONLY
+                    and fields["mnt_id"]==retained_fields["mnt_id"]
+                    and fields["ino"]==retained_fields["ino"] and fields["pos"]==retained_fields["pos"],
                     "inherited verifier descriptor differs")
             # No directory lease inherited by the verifier (the observer
             # remains the sole lease holder). Capture actual fd inventory.
@@ -77,6 +95,7 @@ def verify_fd(fd,path,lease,evidence,label):
             observed,cloexec=fd_observation(os.getpid(),lease,path,evidence,label+"-lease")
             require(tuple(observed)==parent and cloexec,"lease differs during verifier")
             contend(path,evidence,label+"-held","blocked")
+            (evidence/(label+"-release.txt")).write_bytes(b"verify\n")
             tail,err=child.communicate("verify\n",timeout=60)
             (evidence/(label+".stdout")).write_text(tail,encoding="utf-8")
             (evidence/(label+".stderr")).write_text(err,encoding="utf-8")
@@ -92,6 +111,16 @@ def verify_fd(fd,path,lease,evidence,label):
                 child.kill()
                 child.wait(timeout=30)
             thread.join(timeout=5)
+            # Preserve original output even if the handshake failed, rather
+            # than losing the only verifier diagnostic on a failed case.
+            if not (evidence/(label+".stderr")).exists():
+                (evidence/(label+".stderr")).write_text(child.stderr.read(),encoding="utf-8")
+            if not thread.is_alive() and not (evidence/(label+"-ready.json")).exists():
+                try:
+                    pending=messages.get_nowait()
+                except queue.Empty:
+                    pending=""
+                (evidence/(label+"-ready.json")).write_text(pending,encoding="utf-8")
 
 
 def read_pack(lease,path,evidence,label,owner):
@@ -155,6 +184,18 @@ def main():
         second=snapshot(lease,path,evidence,label+"-second",owner)
         require(first[:3]==second[:3] and inode(os.fstat(lease))==inode(path.stat())==expected,
                 "unstable integrated snapshot")
+        # Archive the actual separately read snapshot bytes, not a copied
+        # first snapshot. These are supervisor evidence, not publication.
+        snapshots=[]
+        for phase,snap in (("first",first),("second",second)):
+            observed_files={}
+            for n,(data,ident) in snap[1].items():
+                if data is not None:
+                    with (evidence/(f"snapshot-{label}-{phase}-{n}.bin")).open("xb") as out:
+                        out.write(data)
+                    observed_files[n]=dict(bytes=len(data),sha256=sha(data),inode=list(ident))
+            snapshots.append(dict(phase=phase,names=snap[0],files=observed_files))
+        (evidence/(f"snapshot-{label}.json")).write_text(json.dumps(snapshots),encoding="utf-8")
         names,values,pack,_=first
         verdict=observe(identity,observation(values["anchor.lab"][0]),observation(values["intent.lab"][0]),
                         observation(None),binding,pack,stable_exclusive=True)
@@ -167,7 +208,7 @@ def main():
         row=dict(pid=os.getpid(),lease_fd=lease,directory_inode=observed,cloexec=cloexec,
                  names=names,files=files,owned=pack.owned,stable_twice=True,contention="blocked",
                  pair=verdict.pair.name,verdict=verdict.verdict.name,authority=verdict.authority,
-                 verifiers=[s[3] for s in (first,second) if s[3] is not None])
+                 snapshots=snapshots,verifiers=[s[3] for s in (first,second) if s[3] is not None])
     row["lease_closed"]=True
     print(json.dumps(row))
 

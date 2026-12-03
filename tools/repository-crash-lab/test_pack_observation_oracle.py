@@ -22,7 +22,9 @@ class PackObservationOracleTests(unittest.TestCase):
                   for p in (12,13)] if present else []
         row=dict(pid=11,lease_fd=3,directory_inode=[1,4],names=sorted(files),files=files,
                  pair="EXACT_OBSERVED_ONLY",verdict=verdict,authority="NONE",stable_twice=True,
-                 lease_closed=True,cloexec=True,contention="blocked",owned=owned,verifiers=receipts)
+                 lease_closed=True,cloexec=True,contention="blocked",owned=owned,verifiers=receipts,
+                 snapshots=[dict(phase=phase,names=sorted(files),files=deepcopy(files))
+                            for phase in ("first","second")])
         return row,before,fixture,raw
 
     def test_exact_matrix_and_mutations(self):
@@ -31,10 +33,14 @@ class PackObservationOracleTests(unittest.TestCase):
             self.assertEqual(verify(mode,row,before,before,fixture,raw),row["verdict"])
             for field,value in (("authority","ADOPT"),("lease_closed",False),("stable_twice",False),
                                 ("verdict","WRONG"),("owned",not row["owned"]),
-                                ("pair","UNANCHORED_EXTENSION"),("files",{})):
+                                ("pair","UNANCHORED_EXTENSION"),("files",{}),("snapshots",[])):
                 bad=dict(row,**{field:value})
                 with self.assertRaises(ValueError):
                     verify(mode,bad,before,before,fixture,raw)
+            changed=deepcopy(row)
+            changed["snapshots"][1]["files"]["anchor.lab"]["inode"]=[1,99]
+            with self.assertRaises(ValueError):
+                verify(mode,changed,before,before,fixture,raw)
             if row["verifiers"]:
                 for field,value in (("pid",12),("fd",3),("inode",99),("digest","ff"*32),
                                     ("pack_id","ff"*32),("suite",0),("reader_closed",False),("frames",1)):

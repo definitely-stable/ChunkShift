@@ -69,12 +69,36 @@ def case(mode,point,device,source,data,anchors,evidence):
     for n in before["members"]:
         require((evidence/(label+"-"+n+".bin")).read_bytes()==
                 (evidence/(mode+"-before-"+n+".bin")).read_bytes(),"actual observed image differs")
+    require(json.loads((evidence/(f"snapshot-{label}.json")).read_text(encoding="utf-8"))==
+            row["snapshots"],"separate snapshot manifest differs")
+    require({p.name for p in evidence.glob(f"snapshot-{label}-*.bin")}==
+            {f"snapshot-{label}-{phase}-{n}.bin" for phase in ("first","second")
+             for n in before["members"]},"separate snapshot image inventory differs")
+    for phase in ("first","second"):
+        for n in before["members"]:
+            require((evidence/(f"snapshot-{label}-{phase}-{n}.bin")).read_bytes()==
+                    (evidence/(mode+"-before-"+n+".bin")).read_bytes(),
+                    "separate actual snapshot bytes differ")
     if present:
         for phase,receipt in zip(("first","second"),row["verifiers"]):
             prefix=label+"-"+phase
             marker=json.loads((evidence/(prefix+"-ready.json")).read_text(encoding="utf-8"))
             actual=json.loads((evidence/(prefix+".stdout")).read_text(encoding="utf-8"))
-            require(actual==receipt,"verifier receipt differs")
+            require(actual==receipt and (evidence/(prefix+"-release.txt")).read_bytes()==b"verify\n",
+                    "verifier receipt or release differs")
+            def fields(suffix):
+                return {line.split(":",1)[0]:line.split(":",1)[1].strip()
+                        for line in (evidence/(prefix+suffix)).read_text(encoding="utf-8").splitlines()
+                        if ":" in line}
+            held,child_fd,lease_fd=(fields(s) for s in ("-retained-pack-fdinfo.txt",
+                        "-pack-fdinfo.txt","-lease-fdinfo.txt"))
+            require(held["mnt_id"]==child_fd["mnt_id"]==lease_fd["mnt_id"]==str(receipt["mount"]) and
+                    held["ino"]==child_fd["ino"]==str(receipt["inode"]) and
+                    lease_fd["ino"]==str(before["directory"]["inode"][1]) and
+                    held["pos"]==child_fd["pos"]=="0" and
+                    all(int(f["flags"],8)&os.O_CLOEXEC and
+                        int(f["flags"],8)&os.O_ACCMODE==os.O_RDONLY for f in (held,child_fd)),
+                    "independent retained descriptor receipt differs")
             verifier_receipt(marker,actual,receipt["pid"],receipt["fd"],
                              before["members"]["pack.lab"]["inode"],receipt["mount"],raw,suite,fixture)
             require(json.loads((evidence/(prefix+"-held-contender.json")).read_text())==

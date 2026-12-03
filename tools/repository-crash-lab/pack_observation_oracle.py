@@ -43,6 +43,8 @@ def verify(mode,row,before,after,fixture,raw):
     expected={n:dict(bytes=m["size"],sha256=m["sha256"],inode=m["inode"])
               for n,m in before["members"].items()}
     require(row["files"]==expected,"observed images differ")
+    require(row["snapshots"]==[dict(phase=phase,names=names,files=expected)
+                                for phase in ("first","second")],"separate snapshot receipt differs")
     receipts=row["verifiers"]
     require(type(receipts) is list and len(receipts)==(2 if present else 0),"verifier count differs")
     if present:
