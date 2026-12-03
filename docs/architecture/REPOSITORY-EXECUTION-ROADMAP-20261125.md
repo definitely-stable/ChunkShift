@@ -127,3 +127,5 @@ R1-C.3c.3b.3 ACCEPTED (#554; OBSERVER_READ_EIO_ONLY). Next [R1-C.3c.3b.4 second-
 R1-C.3c.3b.4 ACCEPTED (#555; SECOND_SNAPSHOT_EIO_ONLY). Next [R1-C.3c.3b.5 unstable physical snapshots](REPOSITORY-R1C-RECONCILIATION-UNSTABLE-20261203.md); UNSTABLE_OBSERVATION_ONLY, no recovery or publication authority.
 
 R1-C.3c.3b.5 ACCEPTED (#556; UNSTABLE_OBSERVATION_ONLY). Next [R1-C.3c.3b.6 namespace membership instability](REPOSITORY-R1C-RECONCILIATION-NAMESPACE-20261203.md); NAMESPACE_INSTABILITY_ONLY, no recovery or publication authority.
+
+R1-C.3c.3b.6 ACCEPTED (#557; NAMESPACE_INSTABILITY_ONLY). Next [R1-C.3c.4a integrated Pack/Ledger/Anchor observation](REPOSITORY-R1C-INTEGRATED-OBSERVATION-20261203.md); INTEGRATED_OBSERVATION_MODEL_ONLY, no recovery or publication authority.
