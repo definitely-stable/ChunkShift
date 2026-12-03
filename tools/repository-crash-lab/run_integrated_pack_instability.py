@@ -10,7 +10,7 @@ from run_integrated_pack_admission import capture
 from run_reconciliation_unstable import write_exact,sync_dir
 from run_integrated_pack_native_eio import cold
 from pack_retained_checkpoint import observe_parked
-from pack_native_eio_oracle import output_inventory,no_second_snapshot
+from pack_native_eio_oracle import output_inventory,no_phase_verifier
 from pack_fd_lifecycle import prove
 from pack_negative_oracle import check_provenance
 from pack_observation_oracle import verify as positive,verifier_receipt
@@ -19,23 +19,27 @@ from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
 from run import LAB,invoke
+import pack_appearance_oracle as appearance_oracle
 
 
-def case(mode,point,device,source,data,anchors,evidence):
+def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
+    require(type(appearance) is bool,"invalid appearance mode")
     suite,name=mode.split("-",1)
     pinned=evidence/(suite+"-source.pack")
     fixture=(json.loads((evidence/(suite+"-fixture.stdout")).read_text()) if pinned.exists()
              else invoke(["integrated-fixture",suite,pinned],evidence,suite+"-fixture"))
     raw=pinned.read_bytes()
     fixture_witness(raw,fixture,suite)
-    altered,new_fixture=candidate(name,raw,fixture,suite)
+    altered,new_fixture=(appearance_oracle.candidate if appearance else candidate)(name,raw,fixture,suite)
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     binding=Binding("01"*32,fixture["pack_id"],sha(raw),len(raw))
     ledger,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,binding),Record(Kind.PREPARED,binding)))
     first={"anchor.lab":encode(AnchorRecord(identity,anchor)),"intent.lab":ledger,"pack.lab":raw}
+    if appearance:
+        del first["pack.lab"]
     second=dict(first)
     if altered is None:
-        del second["pack.lab"]
+        second.pop("pack.lab",None)
     else:
         second["pack.lab"]=altered
     path=point/mode
@@ -54,12 +58,23 @@ def case(mode,point,device,source,data,anchors,evidence):
             require((evidence/(prefix+"-"+n+".bin")).read_bytes()==v,"capture bytes differ")
         return state
     before=snapshot("before",first)
+    owner_ino=0 if appearance else before["members"]["pack.lab"]["inode"][1]
     changed=None
     witness=None
     def activate():
         nonlocal changed,witness
         # Only the test supervisor intentionally bypasses the cooperative lease.
-        if name=="in-place":
+        if appearance and altered is not None:
+            require(not os.path.lexists(path/"pack.lab"),"Pack already appeared")
+            staged=point/(mode+"-appearance")
+            write_exact(staged,altered,True)
+            staged_inode=inode(staged.stat())
+            require(staged_inode[0]==dev and staged_inode[1]>0,"wrong staged identity")
+            os.rename(staged,path/"pack.lab")
+            require(not staged.exists() and inode((path/"pack.lab").stat())==staged_inode,
+                    "appearance identity differs")
+            sync_dir(point)
+        elif name=="in-place":
             write_exact(path/"pack.lab",altered)
         elif name in ("identical-replace","different-replace"):
             replacement=point/(mode+"-replacement")
@@ -71,19 +86,21 @@ def case(mode,point,device,source,data,anchors,evidence):
             sync_dir(point)
         elif name=="remove":
             (path/"pack.lab").unlink()
-        if name!="control":
+        if name not in ("control","absent-control"):
             sync_dir(path)
         changed=snapshot("changed",second)
-        witness=transition(name,before,changed,first,second)
+        witness=(appearance_oracle.transition(name,before,changed,first,second,raw,owner_ino)
+                 if appearance else transition(name,before,changed,first,second))
         return dict(mode=mode,authority="NONE",before=before,changed=changed,transition=witness)
-    script=LAB/"integrated_pack_observer_instability_checkpoint.py"
+    script=LAB/("integrated_pack_observer_appearance_checkpoint.py" if appearance else
+                "integrated_pack_observer_instability_checkpoint.py")
     command=[sys.executable,"-B",str(script),str(path),str(evidence),label,str(dev),str(ino),
              "cd"*32,"ab"*32,binding.transaction,binding.pack,binding.digest,str(binding.length),
-             str(before["members"]["pack.lab"]["inode"][1])]
+             str(owner_ino)]
     output_inventory(evidence,label,True)
     assert_no_children(evidence,mode+"-before-observer")
     code,out,err,traces,barrier=observe_parked(command,path,evidence,label,first,fixture,before,suite,
-                activate,cold,second_snapshot=True,mutation_images=second)
+                activate,cold,second_snapshot=True,mutation_images=second,first_absent=appearance)
     assert_no_children(evidence,mode+"-after-observer")
     require(changed is not None and witness is not None,"missing physical transition")
     after=snapshot("after",second)
@@ -97,7 +114,7 @@ def case(mode,point,device,source,data,anchors,evidence):
                                                 ("second",changed,second,new_fixture)):
         p=label+"-"+phase
         if "pack.lab" not in images:
-            no_second_snapshot(evidence,label)
+            no_phase_verifier(evidence,label,phase)
             continue
         ready=load(p+"-ready.json");row=load(p+".stdout")
         require((evidence/(p+".stderr")).read_bytes()==b"","valid Pack verifier failed")
@@ -113,22 +130,35 @@ def case(mode,point,device,source,data,anchors,evidence):
                 "wrong verifier release or contention")
         receipts.append(row)
     marker=barrier["marker"]
-    require(receipts[0]==marker["verifier"] and
-            (len(receipts)==1 or (receipts[0]["pid"]!=receipts[1]["pid"] and
-                                 receipts[0]["mount"]==receipts[1]["mount"])),"wrong verifier history")
-    second_diagnostic(load("checkpoint-"+label+"-second-observed.json"),marker["pid"],marker["lease_fd"],
-                      receipts[1] if len(receipts)==2 else None,second,changed)
-    unstable=name!="control"
+    if appearance:
+        require(marker["verifier"] is None and len(receipts)==int(altered is not None),"wrong appearance history")
+        mounts=[]
+        for stage in ("checkpoint","release"):
+            info=(evidence/(label+"-"+stage+"-lease-fdinfo.txt")).read_text()
+            fields={k:v.strip() for k,v in (l.split(":",1) for l in info.splitlines() if ":" in l)}
+            mounts.append(int(fields["mnt_id"]))
+        require(mounts[0]==mounts[1] and (not receipts or receipts[0]["mount"]==mounts[0]),
+                "appearance mount changed")
+        appearance_oracle.diagnostic(load("checkpoint-"+label+"-second-observed.json"),
+            marker["pid"],marker["lease_fd"],receipts[0] if receipts else None,second,changed)
+    else:
+        require(receipts[0]==marker["verifier"] and
+                (len(receipts)==1 or (receipts[0]["pid"]!=receipts[1]["pid"] and
+                                     receipts[0]["mount"]==receipts[1]["mount"])),"wrong verifier history")
+        second_diagnostic(load("checkpoint-"+label+"-second-observed.json"),marker["pid"],marker["lease_fd"],
+                          receipts[1] if len(receipts)==2 else None,second,changed)
+    unstable=name not in ("control","absent-control")
     proof=prove(traces,marker["pid"],marker["lease_fd"],path,script,receipts,checkpoint=barrier,
-                second_snapshot=True,unstable=unstable,second_absent=altered is None)
-    emitted=output_inventory(evidence,label,unstable)
+                second_snapshot=True,unstable=unstable,second_absent=altered is None,first_absent=appearance)
+    emitted=output_inventory(evidence,label,unstable,absent=appearance and not unstable)
     if unstable:
         refusal(code,out,err,emitted)
         row=None
     else:
         require(code==0 and err=="","positive instability control failed")
         row=json.loads(out)
-        require(positive(suite+"-prepared-present",row,before,after,fixture,raw)=="PREPARED_PACK_EXACT_REVIEW" and
+        require(positive(suite+("-prepared-absent" if appearance else "-prepared-present"),row,before,after,fixture,raw)==
+                ("PREPARED_PACK_MISSING" if appearance else "PREPARED_PACK_EXACT_REVIEW") and
                 row["verifiers"]==receipts and row["pid"]==marker["pid"] and row["lease_fd"]==marker["lease_fd"],
                 "positive control differs")
         require(load("snapshot-"+label+".json")==row["snapshots"],"control snapshot manifest differs")

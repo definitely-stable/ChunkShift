@@ -6,13 +6,16 @@ from integrated_crash_oracle import require
 from private_anchor_io import inode
 from pack_observation_oracle import verifier_receipt
 from pack_lease_trace_oracle import SYSCALLS
-from pack_native_eio_oracle import output_inventory
+from pack_native_eio_oracle import output_inventory,no_phase_verifier
 from reconciliation_second_snapshot import parked
 from pack_second_eio_oracle import check_marker as check_snapshot_marker
 
 
-def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False,mutation_images=None):
-    require(type(second_snapshot) is bool and (mutation_images is None or second_snapshot),
+def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False,mutation_images=None,first_absent=False):
+    require(type(second_snapshot) is bool and type(first_absent) is bool and
+            (mutation_images is None or second_snapshot) and
+            (not first_absent or (second_snapshot and mutation_images is not None and
+                                  "pack.lab" not in images and "pack.lab" not in before["members"])),
             "invalid checkpoint boundary")
     changed=None
     def transition():
@@ -30,6 +33,10 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
         if not second_snapshot:
             require(type(m["pack_fd"]) is int and m["pack_fd"]>2 and m["pack_fd"]!=lease,
                     "invalid retained checkpoint descriptor")
+        if first_absent:
+            no_phase_verifier(evidence,label,"first")
+            check_snapshot_marker(m,pid,lease,None,files,before)
+            return
         first=label+"-first"
         row=json.loads((evidence/(first+".stdout")).read_text())
         ready=json.loads((evidence/(first+"-ready.json")).read_text())
@@ -46,7 +53,7 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
                     "retained checkpoint marker differs")
     def held_check(m,stage):
         pid,lease=m["pid"],m["lease_fd"]
-        fd=m["verifier"]["fd"] if second_snapshot else m["pack_fd"]
+        fd=None if first_absent else m["verifier"]["fd"] if second_snapshot else m["pack_fd"]
         proc=Path(f"/proc/{pid}/fd")
         pack=parent/"pack.lab"
         current=changed if stage=="release" and mutation_images is not None else before
@@ -65,7 +72,7 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
             (evidence/(label+"-"+stage+("-pack" if n==fd else "-lease")+"-fdinfo.txt")).write_text(info)
             return {k:v.strip() for k,v in (l.split(":",1) for l in info.splitlines() if ":" in l)}
         l=fields(lease)
-        require(l["mnt_id"]==str(m["verifier"]["mount"]) and
+        require((first_absent or l["mnt_id"]==str(m["verifier"]["mount"])) and
                 l["ino"]==str(before["directory"]["inode"][1]),"checkpoint lease fdinfo differs")
         if not second_snapshot:
             p=fields(fd)
@@ -78,10 +85,11 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
         inventory={}
         for entry in proc.iterdir():
             inventory[entry.name]=dict(inode=list(inode(entry.stat())),target=os.readlink(entry))
-        require([k for k,v in inventory.items() if v["inode"]==before["members"]["pack.lab"]["inode"]]
-                ==([] if second_snapshot else [str(fd)]) and
-                [k for k,v in inventory.items() if v["inode"]==before["directory"]["inode"]]==[str(lease)],
-                "checkpoint Pack or lease lifetime differs")
+        if not first_absent:
+            require([k for k,v in inventory.items() if v["inode"]==before["members"]["pack.lab"]["inode"]]
+                    ==([] if second_snapshot else [str(fd)]),"checkpoint Pack lifetime differs")
+        require([k for k,v in inventory.items() if v["inode"]==before["directory"]["inode"]]==[str(lease)],
+                "checkpoint lease lifetime differs")
         if second_snapshot:
             identities=[m["inode"] for state in (before,current) for m in state["members"].values()]
             require(not any(v["inode"] in identities for v in inventory.values()),
