@@ -1,0 +1,44 @@
+# R1-C.3c.4b.2 — integrated physical Pack negatives
+
+Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_NEGATIVE_ONLY.
+Refs #10 #133 #144. #559 accepted at 2bdd07c8d39b35cb97b42e959aa7fdf37342d54b,
+qualified tree 550441375031aa92d39ea35e4caaeb95f99067c6, 32 applicable
+workflows PASS; original audit #559 comment 7375744881.
+
+Separate hosted disposable ext4 Linux x64 and ARM64, both suites. Use
+existing actual P0 fixture writer, verified original bytes, count-2 exact
+anchor/ledger history and explicitly supplied positive inode ownership.
+Do not change the accepted observer, reader, model, prior trace oracle,
+lease semantics or prior workflows.
+
+Per suite: exact control; seven structural refusals (header magic,
+payload CRC, logical hash with intact CRC, frame directory offset,
+footer magic, trailer CRC, one-byte truncation); three internally valid
+binding mismatches (different opaque PackId, incorrect expected physical
+SHA-256, incorrect expected length). For digest and length mismatch only
+the independently supplied binding/history differs from the real Pack.
+Foreign ID changes only the opaque P0 header ID; recheck independent
+fixture layout and actual full verifier receipt. These are isolated
+controlled bytes, not native media EIO.
+
+Require each structural case to reach the actual fresh inherited-FD
+RawPackReader and its exact InvalidDataException; exit 1, no observer
+verdict, no second snapshot, result or exported images. Independently
+check raw lease acquisition/close and first member opens, shared-table
+tasks, verifier exec/read/checked close/failure and observer exit, no
+reopen or fallback, FD inventory, descriptor provenance, blocked
+contenders, before/after exact bytes and metadata, cleanup and final
+acquired contender. For the valid cases use the accepted continuous
+lease witness with two complete snapshots; bind actual descriptor and
+all saved images, require PACK_MISMATCH rather than structural invalid
+or adoption. Keep every result authority NONE. Archive original traces,
+both actual snapshot images where successful, mutation records and
+all fixture/observer/reader receipts. Independent negative oracle unit
+tests; original ZIP audits on both architectures and all applicable
+exact-head CI required.
+
+Out of scope: symlink/hardlink/oversized physical admission, native
+read EIO, unstable Pack, multi-candidate inventory, restart mutation,
+recovery, publication, durable ACK, antirollback and power loss.
+Production DEFER. Next physical admission or native fault boundary
+only after acceptance.
