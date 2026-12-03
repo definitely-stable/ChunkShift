@@ -1,6 +1,6 @@
 # R1-C.3c.3b.6 — namespace membership instability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / NAMESPACE_INSTABILITY_ONLY.
+Status: ACCEPTED / NAMESPACE_INSTABILITY_ONLY (#557).
 Refs #10 #133 #144. #556 accepted at 0e71275d7484143081e22d1838523249862068d6; qualified tree 5d36abb135e9d65790b29f866221d3f8004a6664.
 30 applicable workflows PASS; independent original audit #556 comment 7364915145.
 
@@ -22,3 +22,5 @@ first/second EIO and content/inode instability workflows remain intact.
 Unknown names, multiple temps during the transition, directory rename
 or ABA not in scope; no adversarial concurrency or recovery authority.
 Exact-head CI and independent original ZIP audit required. Production DEFER.
+
+Accepted at e278891c911ab3c417ae61970f00c9c74aeb5a97; 31 applicable workflows PASS; original audit #557 comment 7365888958. Next R1-C.3c.4a integrated Pack observation model.
