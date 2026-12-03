@@ -1,6 +1,6 @@
 # R1-C.3c.4b.4a — integrated native Pack data-block EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_NATIVE_EIO_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_NATIVE_EIO_ONLY (#562).
 Refs #10 #133 #144. #561 accepted at e72ef41ae2af8195bcc4b75318564adc25ec37f1,
 exact tree 48594a909d427699570d98b3a018fb589b44eb75. Existing gates unchanged.
 
@@ -54,3 +54,8 @@ exact output inventory afterward (including all unexpected bin/snapshot
 files). Test all six labels, all 57 geometry names per label, positive
 inventory, missing output and unexpected control/fault output. Preserve
 physical fault, reader and lease requirements. Fresh qualification required.
+
+Accepted #562 at c7a5de94371a8a48fec21c55bf91ac5e617a024c, qualified tree
+c5e474d67a7911fdf2ed6673fcd90fdd4ce0d042. 35/35 applicable workflows PASS;
+original archive audit comment 7380253561, final acceptance 7380601776.
+Next retained-FD native EIO. Production DEFER.

@@ -14,7 +14,7 @@ SIZES={"anchor.lab":160,"intent.lab":384,"pack.lab":65850}
 
 def geometry_name(label,phase,member,offset):
     require(label in {s+"-"+n for s in ("sha256","blake3") for n in TARGETS} and
-            phase in ("prepared","control","fault") and member in SIZES and
+            phase in ("prepared","control","fault","active","control-active") and member in SIZES and
             type(offset) is int and 0<=offset<SIZES[member] and offset%BLOCK==0,
             "unknown geometry evidence identity")
     # Supervisor artifacts must never enter the observer output namespace.

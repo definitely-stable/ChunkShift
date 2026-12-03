@@ -41,7 +41,8 @@ def check_marker(marker,parent,images,pid,lease_fd):
     require(marker==expected,"first snapshot marker differs")
 
 
-def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None):
+def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None,
+           marker_check=check_marker,emitted_check=check_emitted,held_check=None):
     require(transition_key in ("active_table","mutation"),"unknown transition evidence")
     require(after_images is None or (transition_key=="mutation" and type(after_images) is dict
             and set(after_images) in ({"anchor.lab"},{"intent.lab"},{"anchor.lab","intent.lab","anchor-1.tmp"})
@@ -66,7 +67,7 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             (evidence/(label+"-checkpoint.json")).write_text(line,encoding="utf-8")
             marker=json.loads(line)
             pid,lease=marker["pid"],marker["lease_fd"]
-            check_marker(marker,parent,images,pid,lease)
+            marker_check(marker,parent,images,pid,lease)
             status=Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
             (evidence/(label+"-checkpoint-status.txt")).write_text(status,encoding="utf-8")
             require(os.getpgid(pid)==child.pid and any(s.split()==["TracerPid:",str(child.pid)]
@@ -78,7 +79,9 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             observed,cloexec=fd_observation(pid,lease,parent,evidence,label+"-checkpoint")
             require(observed==list(inode(parent.stat())) and cloexec,"checkpoint lease differs")
             contend(parent,evidence,label+"-checkpoint","blocked")
-            check_emitted(evidence,label,True)
+            emitted_check(evidence,label,True)
+            if held_check is not None:
+                held_check(marker,"checkpoint")
             active=activate()
             # Evict only after the actual transition; no read of target bytes.
             cache_targets=images if after_images is None else after_images
@@ -89,7 +92,9 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             contend(parent,evidence,label+"-release","blocked")
             require(child.poll() is None,"observer exited before release")
             pipe_check()
-            check_emitted(evidence,label,True)
+            emitted_check(evidence,label,True)
+            if held_check is not None:
+                held_check(marker,"release")
             (evidence/(label+"-release.json")).write_text(json.dumps(dict(
                 pid=pid,lease_fd=lease,pipes=pipes,cache=cache,authority="NONE",**{transition_key:active})),encoding="utf-8")
             child.stdin.write("continue\n")
