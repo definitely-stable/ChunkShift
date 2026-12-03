@@ -1,6 +1,6 @@
 # R1-C.3c.3b.5 — unstable physical snapshots
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / UNSTABLE_OBSERVATION_ONLY.
+Status: ACCEPTED / UNSTABLE_OBSERVATION_ONLY (#556).
 Refs #10 #133 #144. #555 accepted at 5d91a9f49ba842e49f25ed1adcf1ccaa7d2f3ca4; qualified tree 56d3befc8e956e9fb021bb7ee3a5198625140116.
 29 applicable workflows PASS; independent original audit #555 comment 7364599635.
 
@@ -22,3 +22,5 @@ or repair. Scope excludes namespace-name changes, ABA and arbitrary
 malicious writers; not proof of adversarial concurrency or freshness.
 All existing workflows retained; shared witness default unchanged.
 Exact-head CI and independent original ZIP audit required. Production DEFER.
+
+Accepted at 0e71275d7484143081e22d1838523249862068d6; 30 applicable workflows PASS; original audit #556 comment 7364915145. Next R1-C.3c.3b.6 namespace membership instability.
