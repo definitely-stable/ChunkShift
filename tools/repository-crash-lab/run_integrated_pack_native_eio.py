@@ -87,7 +87,9 @@ def cold(path,size):
         return dict(page_bytes=page,vector=list(vector),target_resident=False)
 
 
-def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
+def observe(parent,evidence,label,boundary,fault,images,*,activate=None,second_snapshot=False):
+    require(type(second_snapshot) is bool and (not second_snapshot or activate is not None),
+            "invalid second snapshot mode")
     suite=label.split("-",1)[0]
     fixture=json.loads((evidence/(suite+"-fixture.stdout")).read_text())
     raw=images["pack.lab"]
@@ -115,8 +117,10 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
         code,out,err,traces=traced(command,evidence,label)
     else:
         from pack_retained_checkpoint import observe_parked
-        command[2]=str(LAB/"integrated_pack_observer_retained_checkpoint.py")
-        code,out,err,traces,checkpoint=observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold)
+        command[2]=str(LAB/("integrated_pack_observer_second_checkpoint.py" if second_snapshot else
+                            "integrated_pack_observer_retained_checkpoint.py"))
+        code,out,err,traces,checkpoint=observe_parked(command,parent,evidence,label,images,fixture,before,suite,
+                                                     activate,cold,second_snapshot=second_snapshot)
     assert_no_children(evidence,label+"-after")
     after=dict(directory=metadata(parent),members={n:dict(metadata(parent/n),sha256=sha(data))
                for n,data in images.items()},peer=None)
@@ -124,7 +128,7 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
     require(before==after and set(p.name for p in parent.iterdir())==set(images),"changed fixture metadata")
     def load(n):return json.loads((evidence/n).read_text())
     emitted=output_inventory(evidence,label,fault)
-    phases=("first",) if fault else ("first","second")
+    phases=("first",) if fault and not second_snapshot else ("first","second")
     markers=[]
     for phase in phases:
         p=label+"-"+phase
@@ -138,8 +142,15 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
                 load(p+"-held-contender.json")==dict(returncode=23,stdout="blocked\n",stderr=""),
                 "wrong verifier release or contention")
     if fault:
-        p=label+"-first"
-        if checkpoint is None:
+        p=label+("-second" if second_snapshot else "-first")
+        if second_snapshot:
+            refusal(code,out,err,(evidence/(p+".stdout")).read_text(),
+                    (evidence/(p+".stderr")).read_text(),emitted)
+            first=label+"-first"
+            require(load(first+".stdout")==checkpoint["marker"]["verifier"] and
+                    (evidence/(first+".stderr")).read_bytes()==b"","lost first verified snapshot receipt")
+            require(markers[0]["pid"]!=markers[1]["pid"],"second verifier not fresh")
+        elif checkpoint is None:
             refusal(code,out,err,(evidence/(p+".stdout")).read_text(),
                     (evidence/(p+".stderr")).read_text(),emitted)
         else:
@@ -147,7 +158,8 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
             check_refusal(code,out,err,emitted)
             require(load(p+".stdout")==checkpoint["marker"]["verifier"] and
                     (evidence/(p+".stderr")).read_bytes()==b"","late refusal lost verifier receipt")
-        no_second_snapshot(evidence,label)
+        if not second_snapshot:
+            no_second_snapshot(evidence,label)
         root=[(k,events(v)) for k,v in traces.items() if v and
               '"'+command[2]+'"' in v.splitlines()[0] and "execve(" in v.splitlines()[0]]
         require(len(root)==1,"wrong trace root")
@@ -156,14 +168,16 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
         require(len(locks)==1,"wrong lease acquire")
         proof=prove(traces,int(pid),int(locks[0][1]),parent,command[2],markers,
                     refusal=boundary if checkpoint is None else None,checkpoint=checkpoint,
-                    retained_fault=boundary if checkpoint is not None else None)
+                    retained_fault=boundary if checkpoint is not None and not second_snapshot else None,
+                    second_snapshot=second_snapshot,second_fault=boundary if second_snapshot else None)
         row=None
     else:
         require(code==0 and err=="","positive native control failed")
         row=json.loads(out)
         require(positive(suite+"-prepared-present",row,before,after,fixture,raw)=="PREPARED_PACK_EXACT_REVIEW",
                 "wrong native control verdict")
-        proof=prove(traces,row["pid"],row["lease_fd"],parent,command[2],row["verifiers"],checkpoint=checkpoint)
+        proof=prove(traces,row["pid"],row["lease_fd"],parent,command[2],row["verifiers"],
+                    checkpoint=checkpoint,second_snapshot=second_snapshot)
         require(load("snapshot-"+label+".json")==row["snapshots"],"wrong control manifest")
         for p,m,v in zip(phases,markers,row["verifiers"]):
             prefix=label+"-"+p
@@ -184,7 +198,10 @@ def observe(parent,evidence,label,boundary,fault,images,*,activate=None):
     return result
 
 
-def case(root,evidence,images,mode,*,retained=False):
+def case(root,evidence,images,mode,*,retained=False,second_snapshot=False):
+    require(type(retained) is bool and type(second_snapshot) is bool and not (retained and second_snapshot),
+            "ambiguous fault activation boundary")
+    late=retained or second_snapshot
     label=mode
     boundary=mode.split("-",1)[1]
     target=TARGETS[boundary]
@@ -250,7 +267,7 @@ def case(root,evidence,images,mode,*,retained=False):
             require(geometry(parent,evidence,label,"control-active")==extents,"control live extents differ")
             return table(name,linear)
         control=observe(parent,evidence,label+"-control",boundary,False,images,
-                        activate=control_activate if retained else None)
+                        activate=control_activate if late else None,second_snapshot=second_snapshot)
         unmount_attempted=True
         unmount(point,device,True)
         mount_mode=None
@@ -262,7 +279,7 @@ def case(root,evidence,images,mode,*,retained=False):
         del controlled
         fault=error_table(identity,extents["pack.lab"][target//BLOCK])
         (evidence/(label+"-planned-table.txt")).write_text(fault+"\n")
-        if not retained:
+        if not late:
             transition=True
             active=switch(point,name,token,linear,fault)
             transition=False
@@ -283,7 +300,7 @@ def case(root,evidence,images,mode,*,retained=False):
             require(geometry(parent,evidence,label,"active")==extents,"live fault extents differ")
             return active
         failure=observe(parent,evidence,label+"-fault",boundary,True,images,
-                        activate=late_activate if retained else None)
+                        activate=late_activate if late else None,second_snapshot=second_snapshot)
         require(active_fault,"fault was not activated")
         unmount_attempted=True
         unmount(point,device,True)
@@ -335,18 +352,20 @@ def case(root,evidence,images,mode,*,retained=False):
 
 
 
-def main(*,retained=False):
+def main(*,retained=False,second_snapshot=False):
+    require(type(retained) is bool and type(second_snapshot) is bool and not (retained and second_snapshot),
+            "ambiguous fault activation boundary")
     require(os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     root=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(ROOT!=root and ROOT not in root.parents and not run("git","-C",ROOT,"status","--porcelain"),
             "unsafe checkout")
     require(shutil.which("strace") is not None,"missing strace")
-    evidence=root/("repository-integrated-pack-retained-eio-evidence" if retained else
-                   "repository-integrated-pack-native-eio-evidence")
+    qualifier=("second-eio" if second_snapshot else "retained-eio" if retained else "native-eio")
+    evidence=root/f"repository-integrated-pack-{qualifier}-evidence"
     evidence.mkdir()
     (evidence/"manifest.json").write_text(json.dumps(dict(commit=run("git","-C",ROOT,"rev-parse","HEAD"),
-        machine=os.uname().machine,kernel=os.uname().release,qualification=("integrated-pack-retained-eio-only" if retained else "integrated-pack-native-eio-only"))))
+        machine=os.uname().machine,kernel=os.uname().release,qualification=f"integrated-pack-{qualifier}-only")))
     try:
         with (evidence/"build.log").open("x") as log:
             subprocess.run(["dotnet","build",str(LAB/"ChunkShift.Repository.CrashLab.csproj"),"-c","Release",
@@ -364,7 +383,7 @@ def main(*,retained=False):
                 for n,data in images.items():
                     (evidence/(suite+"-fixture-"+n+".bin")).write_bytes(data)
                 for boundary in TARGETS:
-                    row=case(root,evidence,images,suite+"-"+boundary,retained=retained)
+                    row=case(root,evidence,images,suite+"-"+boundary,retained=retained,second_snapshot=second_snapshot)
                     require(source.read_bytes()==raw,"pinned source changed")
                     out.write(json.dumps(row)+"\n");out.flush()
     finally:

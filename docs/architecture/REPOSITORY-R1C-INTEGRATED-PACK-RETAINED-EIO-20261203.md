@@ -1,6 +1,6 @@
 # R1-C.3c.4b.4b — retained Pack FD native EIO
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_RETAINED_EIO_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_RETAINED_EIO_ONLY (#563).
 Refs #10 #133 #144. #562 accepted at c7a5de94371a8a48fec21c55bf91ac5e617a024c.
 Reuse existing fresh ext4 geometry, cold cache, backing images and cleanup
 harness with a separate retained mode; retain earlier mode and all gates.
@@ -52,3 +52,8 @@ observer artifacts forbidden, including second.stdout/stderr. Test old
 collision, distinct new name, genuine second-phase artifacts and exports
 on every suite/fault label. No changes to observer, reader, physical
 fault geometry, lease or prior acceptance gates. Fresh CI required.
+
+Accepted #563 at 85e6945828a040d60300c541761e24099d298024, qualified tree
+16e8aa3a20c13a22c85d5a43ece9f7f0dc64feb1; 36 applicable workflows PASS,
+original independent audit and final acceptance 7383261400. Next second
+Pack snapshot native EIO. Production DEFER.
