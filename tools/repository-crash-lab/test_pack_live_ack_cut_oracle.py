@@ -1,10 +1,11 @@
 import copy
+import ast
 import unittest
 import os
 import stat
 from pathlib import Path
 from integrated_crash_oracle import NAME,sha
-from pack_live_ack_cut_oracle import CASES,expected_images,cut_state,COUNTS,check_controller_inventory
+from pack_live_ack_cut_oracle import CASES,expected_images,cut_state,COUNTS,check_controller_inventory,selected_cut
 
 
 class LiveCutTests(unittest.TestCase):
@@ -51,3 +52,31 @@ class LiveCutTests(unittest.TestCase):
                     {"3":lease,"4":row(os.O_DIRECTORY)}):
             with self.assertRaises(ValueError):
                 check_controller_inventory(marker,bad,path,state)
+
+
+    def test_selected_cut_and_controller_binding(self):
+        for suite in ("sha256","blake3"):
+            self.assertIsNone(selected_cut(suite+"-live-ack"))
+            for cut in CASES:
+                self.assertEqual(selected_cut(suite+"-"+cut),cut)
+        for invalid in ("sha256-prepared","foreign-before-append","sha256",None):
+            with self.assertRaises(ValueError):
+                selected_cut(invalid)
+        # Regression guard on the actual controller, not an imitation loop:
+        # only one binding of the selected cut is permitted. Preparation
+        # checkpoint names have an independent binding.
+        source=Path(__file__).with_name("integrated_pack_live_ack_controller.py").read_text()
+        main=next(n for n in ast.parse(source).body
+                  if isinstance(n,ast.FunctionDef) and n.name=="main")
+        stores=[n for n in ast.walk(main) if isinstance(n,ast.Name)
+                and isinstance(n.ctx,ast.Store) and n.id=="requested_cut"]
+        self.assertEqual(len(stores),1)
+        selection=next(n for n in main.body if isinstance(n,ast.Assign)
+                       and any(isinstance(t,ast.Name) and t.id=="requested_cut" for t in n.targets))
+        self.assertEqual(ast.unparse(selection.value),"selected_cut(mode)")
+        self.assertEqual(len([n for n in ast.walk(main) if isinstance(n,ast.Name)
+                         and isinstance(n.ctx,ast.Store) and n.id=="preparation_boundary"]),1)
+        self.assertFalse(any(isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)
+                             and n.id=="cut" for n in ast.walk(main)))
+        self.assertEqual(len([n for n in ast.walk(main) if isinstance(n,ast.Name)
+                         and isinstance(n.ctx,ast.Load) and n.id=="requested_cut"]),3)

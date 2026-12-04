@@ -3,7 +3,7 @@ import os
 import re
 import stat
 from integrated_crash_oracle import NAME,require,sha
-from pack_live_ack_oracle import STAGES,stage_check,stage_images,check_preparation,idle_worker
+from pack_live_ack_oracle import MODES as POSITIVE_MODES,STAGES,stage_check,stage_images,check_preparation,idle_worker
 from pack_process_cut_oracle import fdinfo
 from pack_observation_oracle import verifier_receipt
 
@@ -13,6 +13,10 @@ COUNTS={"before-append":(1,1),"ledger-ahead":(1,2),"before-ack":(2,2),"after-ack
 STEPS=("OPEN_PARENT","CHECK_CURRENT","CREATE_TEMP","WRITE_TEMP","FLUSH_TEMP","CLOSE_TEMP",
        "VERIFY_TEMP","RECHECK_CURRENT","REPLACE_CURRENT","FLUSH_PARENT","VERIFY_CURRENT",
        "VERIFY_LEDGER","CLOSE_PARENT","RETURN_ACK")
+
+def selected_cut(mode):
+    require(type(mode) is str and (mode in POSITIVE_MODES or mode in MODES),"unknown live mode")
+    return mode.split("-",1)[1] if mode in MODES else None
 
 
 def expected_images(cut,ledger,anchors,raw):
@@ -40,7 +44,7 @@ def cut_state(cut,state,states,ledger,anchors,raw,directory,images):
 
 
 def verify_cut_marker(m,ledger,anchors,raw,path):
-    cut=m["cut"];require(cut in CASES and m["mode"].endswith("-"+cut),"wrong cut mode")
+    cut=m["cut"];require(cut in CASES and selected_cut(m["mode"])==cut,"wrong cut mode")
     a,l=COUNTS[cut];returned=cut=="after-ack";pending=cut in ("ledger-ahead","before-ack")
     require(m["authority"]=="NONE" and m["acknowledged"] is returned and
             m["count"]==(2 if returned else 1) and m["stopped"] is pending and
@@ -78,6 +82,7 @@ def check_controller_inventory(m,inventory,path,state):
     lease=m["lease_fd"];parent=m["parent_fd"]
     if parent is None:
         return idle_worker(inventory,lease,path,state)
+    require(type(parent) is int and parent>2 and parent!=lease,"invalid cut operation parent FD")
     key=str(parent);require(key in inventory,"missing cut operation parent FD")
     row=inventory[key];info=fdinfo(row["fdinfo"])
     require(row["target"]==str(path) and row["inode"]==state["directory"]["inode"] and

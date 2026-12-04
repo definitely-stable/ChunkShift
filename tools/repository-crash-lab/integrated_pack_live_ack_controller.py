@@ -18,15 +18,14 @@ from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
 from run import ROOT,DLL
-from pack_live_ack_cut_oracle import MODES as CUT_MODES,cut_state,verify_cut_marker
+from pack_live_ack_cut_oracle import selected_cut,cut_state,verify_cut_marker
 
 
 def main():
     require(os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.getuid()!=0,"hosted only")
     root,mode,source,evidence,dev=sys.argv[1:]
-    require(mode in MODES or mode in CUT_MODES,"unknown live mode")
-    cut=mode.split('-',1)[1] if mode in CUT_MODES else None
+    requested_cut=selected_cut(mode)
     root,source,evidence=map(Path,(root,source,evidence));path=root/mode
     suite=mode.split("-",1)[0];raw=source.read_bytes()
     fixture=json.loads((evidence/(suite+"-fixture.stdout")).read_text())
@@ -82,7 +81,7 @@ def main():
                         finally:q.put(None)
                     reader=threading.Thread(target=read_messages,daemon=True);reader.start()
                     try:
-                        for stage,cut in (("created","after-create"),("prepared-park","prepared")):
+                        for stage,preparation_boundary in (("created","after-create"),("prepared-park","prepared")):
                             line=q.get(timeout=90)
                             require(line is not None and prep.poll() is None,"preparation not parked")
                             m=json.loads(line);markers.append(m)
@@ -91,7 +90,7 @@ def main():
                             state=snap(stage)
                             inv=worker_inventory(prep.pid,path,state)
                             with (evidence/(mode+"-"+stage+"-preparation-inventory.json")).open("x") as out:json.dump(inv,out)
-                            w=check_worker_inventory(cut,inv,lease,path,state);worker_fds.append(w)
+                            w=check_worker_inventory(preparation_boundary,inv,lease,path,state);worker_fds.append(w)
                             require(held(stage,worker)==w["mount"],"ledger/preparation mount differs")
                             contend(path,evidence,mode+"-"+stage,"blocked")
                             require(session.count==1 and len(worker.receipts)==2 and len(session.history)==2,
@@ -116,7 +115,7 @@ def main():
                     "preparation changed after return")
             contend(path,evidence,mode+"-prepared-return","blocked")
             def park(boundary,parent=None):
-                if cut!=boundary:
+                if requested_cut!=boundary:
                     return
                 require(worker.child.poll() is None,"ledger worker exited before cut")
                 state=capture(path,None,evidence,mode+"-controller-cut")
@@ -141,13 +140,13 @@ def main():
                         park("ledger-ahead",parent)
                     elif stage=="before-ack":
                         park("before-ack",parent)
-            if cut is not None:
+            if requested_cut is not None:
                 session.hook=hook
             require(session.perform(2)==anchors[2] and session.count==2 and not session.stopped,
                     "Prepared ACK not returned")
             snap("ack");held("ack",worker);contend(path,evidence,mode+"-ack","blocked")
             park("after-ack")
-            require(cut is None,"requested cut was not reached")
+            require(requested_cut is None,"requested cut was not reached")
             history=list(session.history);receipts=list(worker.receipts);ledger_pid=worker.child.pid
         finally:
             worker.close()

@@ -35,7 +35,8 @@ def kill_controller(mode,path,pinned,device,evidence,ledger,anchors,raw):
             with owned(os.pidfd_open(child.pid)) as controller_fd:
                 q=queue.Queue();reader=threading.Thread(target=lambda:q.put(child.stdout.readline()),daemon=True)
                 reader.start();line=q.get(timeout=150);reader.join(timeout=5)
-                require(not reader.is_alive() and child.poll() is None,"controller not parked")
+                require(not reader.is_alive() and bool(line) and child.poll() is None,
+                        "controller not parked: "+(evidence/(mode+"-controller.stderr")).read_text()[-4000:])
                 marker=json.loads(line)
                 (evidence/(mode+"-cut-marker.json")).write_text(line,encoding="utf-8")
                 require(marker["pid"]==child.pid and marker["mode"]==mode and

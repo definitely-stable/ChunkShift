@@ -30,3 +30,20 @@ Supervisor hardening: retain the original checked worker pidfd through
 cleanup; never reopen a numeric PID after failure. Confirm parent/PGID
 again before accepting the descriptor. Additional negative inventory
 controls reject missing/aliased parent, extra FD and missing CLOEXEC.
+
+## Initial exact-head failure correction
+
+Head 9f22f9d2a19bda0b65428cd79de14633bf1c975b: cut run 47259939451
+and prior positive run 47259939784 failed on both hosted architectures.
+Four original ZIPs independently checked (320 manifest hashes/CRC, 64
+stage file captures). Each first SHA-256 controller unexpectedly reached
+A2/L2 and then failed `requested cut was not reached`; zero completed
+cases. Cause: the preparation loop rebound `cut`, overwriting the selected
+controller boundary even in the positive mode. Use distinct single-binding
+`requested_cut=selected_cut(mode)` and `preparation_boundary`; reject unknown
+suite/mode and invalid parent descriptor. Regression tests exercise all
+mode selections and inspect actual main AST for rebinding, including on the
+positive workflow. Preserve exact hook/ACK requirements, physical state,
+lease and pidfd gates. Include original controller stderr in park failure.
+Namespace instability x64 prior run cancelled separately; rerun all gates
+on new exact head, no timeout increase or gate weakening. Production DEFER.
