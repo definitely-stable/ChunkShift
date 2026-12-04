@@ -1,6 +1,6 @@
 # R1-C.3c.4b.5c — same-inode retained Pack instability
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_RETAINED_INSTABILITY_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_RETAINED_INSTABILITY_ONLY (#567).
 Refs #10 #133 #144. #566 accepted at cedcb2f7c8d93579beff03c652b31053b3cdd7f7.
 Three modes per suite and hosted architecture (12 observations): no change,
 valid PackId byte flip in place, metadata-only mtime change by exactly
@@ -42,3 +42,8 @@ trace map order, missing/duplicate/late header, truncated and corrupt prefix.
 Compile all crash-lab Python sources without execution in the new workflow.
 Prior strict gates and physical semantics are unchanged. Requalification
 on fresh exact head required; no acceptance of the initial head.
+
+Accepted #567 at 5f6c856f62080c495d843df8e8ad60e7dea1b3bc, qualified tree
+924e7708b1e73b4a965acdc07dc8c213b2975a2d; 40 applicable workflows PASS,
+independent archive audit and final acceptance 7398104736. Next retained
+namespace detachment. Production DEFER.
