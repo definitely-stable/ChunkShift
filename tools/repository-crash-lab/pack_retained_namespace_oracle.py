@@ -54,21 +54,29 @@ def normalize(traces,path,checkpoint):
     m=checkpoint["marker"];pid=str(m["pid"]);fd=m["pack_fd"]
     plain=f"{fd}<{path}/pack.lab>"
     tags=(plain+"(deleted)",f"{fd}<{path}/pack.lab (deleted)>")
+    # Recognize the pathname independently of the descriptor number.
+    # An unexpected numeric FD or mixed annotation is not normalized.
+    deleted_path=re.compile(r"\d+<"+re.escape(str(path)+"/pack.lab")+
+                            r"(?:>\(deleted\)| \(deleted\)>)")
     release_pattern=r'^(\d+\.\d+)\s+read\(0<pipe:\['+str(checkpoint["pipes"]["stdin"])+r'\]>, "continue\\n", 64\)\s+= 9$'
     root=traces[pid].splitlines()
     releases=[x for l in root if (x:=re.fullmatch(release_pattern,l))]
     require(len(releases)==1,"missing detached release")
     release=Decimal(releases[0][1])
     operations=[]
+    annotation=None
     projected={}
     for task,text in traces.items():
         lines=[]
         for line in text.splitlines():
-            if any(tag in line for tag in tags):
+            if deleted_path.search(line):
                 hit=re.fullmatch(r'(\d+\.\d+\s+)(lseek|read|close)\(('+
                     "|".join(re.escape(tag) for tag in tags)+r')(?=[,)])(.*)',line)
                 require(task==pid and hit is not None and Decimal(hit[1].strip())>release,
                         "unexpected detached descriptor operation")
+                require(annotation is None or annotation==hit[3],"mixed detached annotation")
+                annotation=hit[3]
+                require(len(deleted_path.findall(line))==1,"multiple deleted descriptor annotations")
                 operations.append((Decimal(hit[1].strip()),hit[2]))
                 line=hit[1]+hit[2]+"("+plain+hit[4]
             elif task==pid and plain in line:

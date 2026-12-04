@@ -32,6 +32,9 @@ class RetainedNamespaceTests(unittest.TestCase):
                 dict(t,**{"11":t["11"].replace("lseek("+tag,"dup("+tag)}),
                 dict(t,**{"11":t["11"].replace("close("+tag+")","close(9"+tag[1:]+")")}),
                 dict(t,**{"21":t["21"]+"\n1000.000000 close("+tag+") = 0"}),
+                dict(t,**{"11":t["11"]+"\n1000.000000 read(9</fixture/pack.lab (deleted)>, \"\", 65536) = 0"}),
+                dict(t,**{"21":t["21"]+"\n1000.000000 close(9</fixture/pack.lab>(deleted)) = 0"}),
+                dict(t,**{"11":t["11"].replace(tag,"4</fixture/pack.lab (deleted)>" if style==0 else "4</fixture/pack.lab>(deleted)",1)}),
                 dict(t,**{"11":t["11"].replace("continue\\n","incorrect\\n")})):
                 with self.assertRaises(ValueError):
                     normalize(bad,"/fixture",b)
