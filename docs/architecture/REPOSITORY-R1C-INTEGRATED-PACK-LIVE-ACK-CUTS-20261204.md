@@ -25,3 +25,8 @@ replay; fresh observer traced. Synthetic transition counterexamples;
 previous positive trace gate preserved. Exact-head CI and independent
 original ZIP audit mandatory. No production changes, power-loss claim or
 general recovery. Production DEFER.
+
+Supervisor hardening: retain the original checked worker pidfd through
+cleanup; never reopen a numeric PID after failure. Confirm parent/PGID
+again before accepting the descriptor. Additional negative inventory
+controls reject missing/aliased parent, extra FD and missing CLOEXEC.

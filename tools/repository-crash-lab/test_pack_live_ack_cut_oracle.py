@@ -1,7 +1,10 @@
 import copy
 import unittest
+import os
+import stat
+from pathlib import Path
 from integrated_crash_oracle import NAME,sha
-from pack_live_ack_cut_oracle import CASES,expected_images,cut_state,COUNTS
+from pack_live_ack_cut_oracle import CASES,expected_images,cut_state,COUNTS,check_controller_inventory
 
 
 class LiveCutTests(unittest.TestCase):
@@ -29,3 +32,22 @@ class LiveCutTests(unittest.TestCase):
                 bad=copy.deepcopy(st);bad["members"]["anchor.lab"]["inode"]=[1,99]
                 with self.assertRaises(ValueError):
                     cut_state(cut,bad,states,ledger,anchors,raw,[1,2],images)
+
+
+    def test_controller_inventory(self):
+        path=Path("/fixture")
+        def row(flags,locked=False):
+            info=f"pos:\t0\nflags:\t{flags:o}\nmnt_id:\t7\nino:\t2\n"
+            if locked:info+="lock:\t1: FLOCK ADVISORY WRITE 11 00:01:2 0 EOF\n"
+            return dict(target=str(path),inode=[1,2],mode=stat.S_IFDIR|0o700,
+                        size=4096,nlink=2,fdinfo=info)
+        lease=row(os.O_DIRECTORY|os.O_CLOEXEC,True)
+        parent=row(os.O_DIRECTORY|os.O_CLOEXEC)
+        state={"directory":{"inode":[1,2]},"members":{}}
+        marker=dict(lease_fd=3,parent_fd=4)
+        self.assertEqual(check_controller_inventory(marker,{"3":lease,"4":parent},path,state),7)
+        self.assertEqual(check_controller_inventory(dict(marker,parent_fd=None),{"3":lease},path,state),7)
+        for bad in ({"3":lease},{"3":lease,"4":lease},{"3":lease,"4":parent,"5":parent},
+                    {"3":lease,"4":row(os.O_DIRECTORY)}):
+            with self.assertRaises(ValueError):
+                check_controller_inventory(marker,bad,path,state)
