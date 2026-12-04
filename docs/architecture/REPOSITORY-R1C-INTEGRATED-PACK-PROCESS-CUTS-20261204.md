@@ -1,6 +1,6 @@
 # R1-C.3c.4b.6a — integrated preparation process cuts
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_PROCESS_CUTS_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_PROCESS_CUTS_ONLY (#569).
 Refs #10 #133 #144. #568 ACCEPT at 1e1a6ec7b54a60a8a6b9e3111ab30b56c788889e; qualified tree 1ab8e67622e682071896cce93dbd74952925fc4b.
 41 applicable workflows PASS; independent original audit #568 comment 7398505391.
 
@@ -52,3 +52,9 @@ observer. Exact output inventory and no unexpected phase verifier receipts.
 Synthetic missing/extra writer, alias, wrong inode and lost lock controls.
 New exact-head CI and original archive audit mandatory. This still does not
 trace every preparation syscall or qualify full OFD graph/ACK/power loss.
+
+Accepted #569 at 954c8a24f8497b46db7b1a76ec68a09bb21812f0, qualified tree
+9c1ced0cde309a0703cc3386ba85c02a2f2049ab; 42 applicable workflows PASS,
+original independent audit 7399195609, final acceptance 7399673958. Retained
+EIO x64 cancellation recovered on unchanged head. Next positive live ACK.
+Production DEFER.

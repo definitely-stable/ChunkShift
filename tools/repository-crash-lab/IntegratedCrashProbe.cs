@@ -38,7 +38,7 @@ internal static partial class IntegratedCrashProbe
             Require(SetFdFlags(lease, 2, 1) == 0, "Cannot set lease CLOEXEC.");
             // The supervisor holds the other reference. No LOCK_UN or
             // reopen; the deliberately killed worker relinquishes its copy.
-            await BuildAsync(leasedInput, leasedParent, leasedBoundary).ConfigureAwait(false);
+            await BuildAsync(leasedInput, leasedParent, leasedBoundary, liveAck: leasedBoundary == "live-ack").ConfigureAwait(false);
         }
         else if (args is ["integrated-inspect", var expected, var candidate])
         {
@@ -95,7 +95,7 @@ internal static partial class IntegratedCrashProbe
         }));
     }
 
-    private static async Task BuildAsync(string sourcePath, string parent, string boundary)
+    private static async Task BuildAsync(string sourcePath, string parent, string boundary, bool liveAck = false)
     {
         // Fixed small fixture: pin a deterministic source read window for
         // the first-write checkpoint, independently of short file reads.
@@ -107,7 +107,7 @@ internal static partial class IntegratedCrashProbe
         int writes = 0;
         void Stop(string point)
         {
-            if (boundary != point)
+            if (liveAck ? point is not ("CreateExclusive:after" or "Prepared") : boundary != point)
             {
                 return;
             }
@@ -115,7 +115,7 @@ internal static partial class IntegratedCrashProbe
             var current = attempt ?? throw new InvalidOperationException("Missing preparation attempt.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                kind = "checkpoint", boundary, pid = Environment.ProcessId,
+                kind = "checkpoint", boundary = point, pid = Environment.ProcessId,
                 path = current.CandidatePath, state = current.State.ToString(),
                 attempted = current.LastAttempted.ToString(), completed = current.LastCompleted.ToString(),
                 owned = current.OwnershipConfirmed, writer_closed = current.WriterCloseConfirmed,
@@ -124,6 +124,11 @@ internal static partial class IntegratedCrashProbe
                 pack_sha256 = verified.Descriptor.PackDigest.Value.ToHexLower(),
             }));
             Console.Out.Flush();
+            if (liveAck)
+            {
+                Require(Console.ReadLine() == "continue", "Wrong live preparation release.");
+                return;
+            }
             using var gate = new ManualResetEventSlim(false);
             gate.Wait();
             throw new InvalidOperationException("Unexpected checkpoint continuation.");
@@ -147,7 +152,7 @@ internal static partial class IntegratedCrashProbe
             attempt.WriterCloseConfirmed && attempt.ReaderCloseConfirmed && attempt.ParentCloseConfirmed,
             "Incomplete integrated preparation.");
         Stop("Prepared");
-        Require(boundary == "none", "Requested checkpoint was not reached.");
+        Require(boundary == "none" || liveAck, "Requested checkpoint was not reached.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             kind = "complete", state = attempt.State.ToString(),
