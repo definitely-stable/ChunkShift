@@ -1,0 +1,48 @@
+name: Repository recovery decision contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-recovery-decision.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  state-space:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Run existing and generative model tests
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_*.py" -v
+      - name: Evaluate advisory decision corpus
+        shell: pwsh
+        run: |
+          python -B tools/repository-preflight/recovery_decision_corpus.py --output "$env:RUNNER_TEMP/recovery-decision"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s = Get-Content "$env:RUNNER_TEMP/recovery-decision/summary.json" -Raw | ConvertFrom-Json
+          if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.cases -ne 21600 -or $s.structural_pairs -ne 182 -or $s.structural_accepted -ne 25 -or $s.structural_rejected -ne 157 -or $s.provenance_witnesses -ne 10 -or $s.graph_projections -ne 154 -or $s.graph_unique_cases -ne 30 -or $s.review_candidates -ne 6 -or $s.qualification -ne "RECOVERY_DECISION_CONTRACT_ONLY" -or $s.authority -ne "NONE" -or $s.ack_status -ne "UNKNOWN" -or $s.physical_replay) { throw "Model qualification differs" }
+      - name: Preserve exact-head deterministic corpus
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-recovery-decision-${{ matrix.os }}
+          path: ${{ runner.temp }}/recovery-decision/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,6 +1,6 @@
 # R1-C.3c.5c — bounded counterexample reduction
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / BOUNDED_COUNTEREXAMPLE_MODEL_ONLY.
+Status: ACCEPTED (#574) / BOUNDED_COUNTEREXAMPLE_MODEL_ONLY.
 Refs #10 #133 #144. #573 accepted at 6a6fb6c7ad8b49973c5baa079170e96d3af435c9.
 No production changes. Production DEFER.
 
@@ -44,3 +44,5 @@ Before ACCEPT: exact-head CI success and independent audit of original
 three ZIPs, recomputed domains, witness values and minimality, cross-platform
 byte equality. No production recovery, publication, append, rename or delete.
 Next separate recovery decision contract, not implementation authority.
+
+Accepted at c2911e4758de3af37335406119ffb7bf4140fdc7; 39 applicable workflows PASS and recorded independent original archive audit [#574 comment 7414431596](https://github.com/definitely-stable/ChunkShift/pull/574#issuecomment-7414431596). Next advisory recovery decision contract. Production DEFER.
