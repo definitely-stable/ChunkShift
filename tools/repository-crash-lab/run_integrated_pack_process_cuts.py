@@ -22,11 +22,36 @@ from pack_negative_oracle import refusal_trace,check_provenance
 from pack_fd_lifecycle import prove,events
 from pack_observation_oracle import verify,verify_inventory
 from pack_lease_trace_oracle import witness
-from pack_process_cut_oracle import MODES,CASES,check_cut,logical_capture,project
+from pack_process_cut_oracle import (MODES,CASES,check_cut,logical_capture,project,
+                                    check_worker_inventory,check_held_after_kill)
+from pack_native_eio_oracle import no_phase_verifier,output_inventory
 from intent_framing import encode_history
 from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
 from run import ROOT,LAB,DLL,invoke
+
+
+def worker_inventory(pid,path,state):
+    proc=Path(f"/proc/{pid}/fd")
+    identities=[state["directory"]["inode"],*(v["inode"] for v in state["members"].values())]
+    result={}
+    for entry in sorted(proc.iterdir(),key=lambda p:int(p.name)):
+        target=None
+        try:
+            target=os.readlink(entry)
+            st=entry.stat()
+            ident=list(inode(st))
+            row=dict(target=target,inode=ident,mode=st.st_mode,size=st.st_size,nlink=st.st_nlink)
+            relevant=ident in identities or target==str(path) or target.startswith(str(path)+"/")
+            if relevant:
+                row["fdinfo"]=(proc.parent/"fdinfo"/entry.name).read_text(encoding="utf-8")
+                require(os.readlink(entry)==target and list(inode(entry.stat()))==ident,
+                        "parked fixture descriptor changed during inventory")
+            result[entry.name]=row
+        except FileNotFoundError:
+            require(target is None or (target!=str(path) and not target.startswith(str(path)+"/")),
+                    "parked fixture descriptor vanished")
+    return result
 
 
 def kill_preparation(path,pinned,boundary,evidence,mode,raw):
@@ -54,15 +79,27 @@ def kill_preparation(path,pinned,boundary,evidence,mode,raw):
                         require(tuple(ci)==tuple(pi)==parent and clo and pclo,"shared lease differs")
                         contend(path,evidence,mode+"-pre-kill","blocked")
                         parked=capture(path,None,evidence,mode+"-parked")
+                        inventory=worker_inventory(child.pid,path,parked)
+                        with (evidence/(mode+"-preparation-fd-inventory.json")).open("x") as stream:
+                            json.dump(inventory,stream)
+                        prepared_fds=check_worker_inventory(mode.split("-",1)[1],inventory,lease,path,parked)
+                        require(inventory[str(lease)]["fdinfo"]==
+                                (evidence/(mode+"-preparation-lease-fdinfo.txt")).read_text(),
+                                "worker lease inventory differs")
                         signal.pidfd_send_signal(pidfd,signal.SIGKILL)
                         exitcode=child.wait(timeout=30)
                         tail=child.stdout.read()
                         (evidence/(mode+"-preparation-tail.txt")).write_text(tail,encoding="utf-8")
+                        hi,hclo=fd_observation(os.getpid(),lease,path,evidence,mode+"-post-kill-supervisor-lease")
+                        require(tuple(hi)==parent and hclo and check_held_after_kill(
+                                (evidence/(mode+"-supervisor-lease-fdinfo.txt")).read_text(),
+                                (evidence/(mode+"-post-kill-supervisor-lease-fdinfo.txt")).read_text(),parent[1]),
+                                "supervisor lost lease after kill")
                         contend(path,evidence,mode+"-post-kill-held","blocked")
                         killed=capture(path,None,evidence,mode+"-killed")
                         require(parked==killed,"kill changed observed fixture")
                         actual=(evidence/(mode+"-killed-"+NAME+".bin")).read_bytes() if NAME in killed["members"] else None
-                        return marker,exitcode,tail,killed,actual
+                        return marker,exitcode,tail,killed,actual,prepared_fds
                     finally:
                         if child.poll() is None:
                             os.killpg(child.pid,signal.SIGKILL)
@@ -91,7 +128,7 @@ def case(mode,point,device,source,data,anchors,evidence):
     dev,ino=inode(path.stat())
     require(dev==device.stat().st_rdev,"wrong fixture device")
     initial=capture(path,None,evidence,mode+"-initial")
-    marker,exitcode,tail,killed,actual=kill_preparation(path,pinned,boundary,evidence,mode,raw)
+    marker,exitcode,tail,killed,actual,prepared_fds=kill_preparation(path,pinned,boundary,evidence,mode,raw)
     require(check_cut(name,marker,actual,raw,exitcode,tail)==want,"wrong cut")
     require(killed["directory"]["inode"]==initial["directory"]["inode"] and
             all(killed["members"][n]==initial["members"][n] for n in ("anchor.lab","intent.lab")),
@@ -100,7 +137,9 @@ def case(mode,point,device,source,data,anchors,evidence):
     assert_no_children(evidence,mode+"-after-kill")
     contend(path,evidence,mode+"-released","acquired")
     before=logical_capture(killed)
-    owner=before["members"]["pack.lab"]["inode"][1] if actual is not None else 0
+    owner=prepared_fds["owner_inode"]
+    require(owner==(before["members"]["pack.lab"]["inode"][1] if actual is not None else 0),
+            "parked ownership identity differs from killed artifact")
     label=mode+"-observer"
     command=[sys.executable,"-B",str(LAB/"integrated_pack_observer_prepare.py"),str(path),
              str(evidence),label,str(dev),str(ino),"cd"*32,"ab"*32,
@@ -122,11 +161,12 @@ def case(mode,point,device,source,data,anchors,evidence):
         require(len(locks)==1,"wrong lease acquisition")
         proof=prove(traces,int(pid),int(locks[0][1]),path,command[2],[],admission="empty")
         check_refusal("empty",code,out,err,emitted,proof,before["members"]["pack.lab"])
-        require(not list(evidence.glob(label+"-first-*")) and not list(evidence.glob(label+"-second-*")),
-                "verifier started for empty Pack")
+        no_phase_verifier(evidence,label,"first")
+        no_phase_verifier(evidence,label,"second")
     elif name=="partial-write":
         require(code==1 and out=="" and err.endswith("ValueError: actual Pack verifier failed\n") and
                 not emitted and not list(evidence.glob(label+"-second-*")),"prefix observer refusal differs")
+        no_phase_verifier(evidence,label,"second")
         first=label+"-first"
         reader_err=(evidence/(first+".stderr")).read_text()
         require((evidence/(first+".stdout")).read_text()=="" and
@@ -150,6 +190,10 @@ def case(mode,point,device,source,data,anchors,evidence):
             for phase in ("first","second"):
                 require((evidence/(f"snapshot-{label}-{phase}-{n}.bin")).read_bytes()==expected,
                         "snapshot image differs")
+    output_inventory(evidence,label,code!=0,absent=actual is None)
+    if actual is None:
+        no_phase_verifier(evidence,label,"first")
+        no_phase_verifier(evidence,label,"second")
     # Independently reparse archived verifier inventories and provenance
     # using the actual canonical name, not a reopened or renamed object.
     if actual:
@@ -174,7 +218,8 @@ def case(mode,point,device,source,data,anchors,evidence):
     final=contend(path,evidence,mode+"-final","acquired")
     return dict(mode=mode,boundary=boundary,marker=marker,killed_exit=exitcode,actual_bytes=None if actual is None else len(actual),
                 actual_sha256=None if actual is None else sha(actual),observer=row,returncode=code,verdict=want,
-                fd_lifecycle=proof,acknowledged=False,unchanged=True,final_contention=final,authority="NONE",outcome="pass")
+                fd_lifecycle=proof,preparation_fds=prepared_fds,supervisor_lease_held_after_kill=True,
+                acknowledged=False,unchanged=True,final_contention=final,authority="NONE",outcome="pass")
 
 
 if __name__=="__main__":

@@ -30,3 +30,25 @@ live Intent/Prepared acknowledgement choreography or full process-death
 lease transfer. Separate later slice. Existing gates unchanged.
 Exact-head hosted CI and independent original archive audit required.
 Production DEFER.
+
+## Independent audit and parked-worker evidence hardening
+
+Initial exact head 9ac79eb06333c0cc7859ca2b5386595bc34c8515: both
+original archives (run 47249148726) independently checked without importing
+repository oracle: 1276 manifest hashes, 208 physical captures, 316
+observer traces, 20 actual verifier inventories, 116 pread64, 48 retained
+reads including EOF, 64 exported snapshots, 76 no-child and 80 supervisor
+contender receipts. All captured read bytes match physical .prepare data.
+The archived preparation lease fdinfo and checkpoint marker did not alone
+independently witness the writer or parent handle lifetime. Before accepting,
+require actual parked worker FD inventory bound to physical candidate,
+read-only separate parent handle and inherited locked lease; require exactly
+one write-only candidate FD after-create/partial-write, none before-create,
+after-close or Prepared. Prepared has no separate parent handle. No member
+aliases or Anchor/Ledger handles. Verify supervisor lease fdinfo after kill
+and before its checked close, match original; owner expectation sourced
+from parked capture and matched to killed artifact, not newly inferred from
+observer. Exact output inventory and no unexpected phase verifier receipts.
+Synthetic missing/extra writer, alias, wrong inode and lost lock controls.
+New exact-head CI and original archive audit mandatory. This still does not
+trace every preparation syscall or qualify full OFD graph/ACK/power loss.

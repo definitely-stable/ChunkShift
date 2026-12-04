@@ -1,7 +1,10 @@
 import unittest
+import os
+import stat
+import copy
 from pathlib import Path
 from integrated_crash_oracle import NAME,PACK_BYTES,STAGES,sha
-from pack_process_cut_oracle import CASES,check_cut,logical_capture,project
+from pack_process_cut_oracle import CASES,check_cut,logical_capture,project,check_worker_inventory,check_held_after_kill
 
 
 class ProcessCutsTests(unittest.TestCase):
@@ -47,3 +50,47 @@ class ProcessCutsTests(unittest.TestCase):
                 project({"1":bad},path)
         with self.assertRaises(ValueError):
             logical_capture(dict(members={"anchor.lab":{},"intent.lab":{},"pack.lab":{}}))
+
+
+    def test_parked_worker_inventory(self):
+        path=Path("/private")
+        def row(target,ident,mode,flags,size=0,lock=False):
+            info=f"pos:\t0\nflags:\t{flags:o}\nmnt_id:\t62\nino:\t{ident[1]}\n"
+            if lock:
+                info+="lock:\t1: FLOCK ADVISORY WRITE 99 fc:00:12 0 EOF\n"
+            return dict(target=target,inode=ident,mode=mode,size=size,nlink=1,fdinfo=info)
+        lease=row(str(path),[1,12],stat.S_IFDIR|0o700,os.O_DIRECTORY|os.O_CLOEXEC,lock=True)
+        parent=row(str(path),[1,12],stat.S_IFDIR|0o700,os.O_DIRECTORY|os.O_CLOEXEC)
+        for name in CASES:
+            candidate=None if name=="before-create" else dict(inode=[1,15],mode=stat.S_IFREG|0o644,
+                        nlink=1,size=0 if name=="after-create" else 65536 if name=="partial-write" else PACK_BYTES)
+            state=dict(directory=dict(inode=[1,12]),members={"anchor.lab":dict(inode=[1,13]),
+                       "intent.lab":dict(inode=[1,14])})
+            if candidate is not None:
+                state["members"][NAME]=candidate
+            inventory={"3":lease}
+            if name!="prepared":inventory["5"]=parent
+            writer=name in ("after-create","partial-write")
+            if writer:inventory["7"]=row(str(path/NAME),[1,15],candidate["mode"],
+                                         os.O_WRONLY|os.O_CLOEXEC,candidate["size"])
+            result=check_worker_inventory(name,inventory,3,path,state)
+            self.assertEqual(result["writer_present"],writer)
+            self.assertEqual(result["owner_inode"],0 if candidate is None else 15)
+            for bad in (dict(inventory,**{"9":lease}),dict(inventory,**{"9":row(str(path/"anchor.lab"),
+                    [1,13],stat.S_IFREG|0o600,os.O_RDONLY|os.O_CLOEXEC)})):
+                with self.assertRaises(ValueError):
+                    check_worker_inventory(name,bad,3,path,state)
+            if writer:
+                bad=copy.deepcopy(inventory);bad["7"]["inode"]=[1,16]
+                with self.assertRaises(ValueError):
+                    check_worker_inventory(name,bad,3,path,state)
+                with self.assertRaises(ValueError):
+                    check_worker_inventory(name,dict((k,v) for k,v in inventory.items() if k!="7"),3,path,state)
+            else:
+                bad=dict(inventory,**{"7":row(str(path/NAME),[1,15],stat.S_IFREG|0o644,
+                                               os.O_WRONLY|os.O_CLOEXEC,0)})
+                with self.assertRaises(ValueError):
+                    check_worker_inventory(name,bad,3,path,state)
+        self.assertTrue(check_held_after_kill(lease["fdinfo"],lease["fdinfo"],12))
+        with self.assertRaises(ValueError):
+            check_held_after_kill(lease["fdinfo"],lease["fdinfo"].split("lock:")[0],12)
