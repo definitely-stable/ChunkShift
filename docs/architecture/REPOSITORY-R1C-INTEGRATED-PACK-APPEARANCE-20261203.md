@@ -1,6 +1,6 @@
 # R1-C.3c.4b.5b — bounded Pack appearance
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_APPEARANCE_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_APPEARANCE_ONLY (#566).
 Refs #10 #133 #144. #565 accepted at ee5e9ab9d790eba63f634d5e207f18d3f113722e.
 Three modes per suite and hosted architecture (12 observations):
 absent control, exact valid Pack appearance, foreign valid PackId appearance.
@@ -27,3 +27,8 @@ default. Synthetic wrong absence, ownership, marker/pipe and inventory
 controls; exact-head CI and independent original ZIP audit mandatory.
 Out of scope within-verification mutations, ABA, arbitrary external writers,
 power loss and recovery/publication. No production changes. Production DEFER.
+
+Accepted #566 at cedcb2f7c8d93579beff03c652b31053b3cdd7f7, qualified tree
+edd54c4cc70ff614d8cd18fe5c6b871fc39fdb80; 39 applicable workflows PASS,
+independent audit and final acceptance 7388570321.
+Next same-inode retained Pack instability. Production DEFER.

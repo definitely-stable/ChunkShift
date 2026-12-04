@@ -11,9 +11,13 @@ from reconciliation_second_snapshot import parked
 from pack_second_eio_oracle import check_marker as check_snapshot_marker
 
 
-def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False,mutation_images=None,first_absent=False):
+def observe_parked(command,parent,evidence,label,images,fixture,before,suite,activate,cold,*,second_snapshot=False,mutation_images=None,first_absent=False,retained_mutation=False):
+    require(type(retained_mutation) is bool and (not retained_mutation or
+            (not second_snapshot and mutation_images is not None and not first_absent and
+             set(mutation_images)==set(images)=={"anchor.lab","intent.lab","pack.lab"})),
+            "invalid retained mutation boundary")
     require(type(second_snapshot) is bool and type(first_absent) is bool and
-            (mutation_images is None or second_snapshot) and
+            (mutation_images is None or second_snapshot or retained_mutation) and
             (not first_absent or (second_snapshot and mutation_images is not None and
                                   "pack.lab" not in images and "pack.lab" not in before["members"])),
             "invalid checkpoint boundary")
@@ -63,6 +67,9 @@ def observe_parked(command,parent,evidence,label,images,fixture,before,suite,act
             require(not os.path.lexists(pack),"removed Pack reappeared")
         else:
             require(list(inode(pack.stat()))==member["inode"],"checkpoint Pack inode differs")
+        if retained_mutation:
+            require(member is not None and member["inode"]==before["members"]["pack.lab"]["inode"],
+                    "retained mutation replaced inode")
         if not second_snapshot:
             require(os.readlink(proc/str(fd))==str(pack) and
                     list(inode((proc/str(fd)).stat()))==before["members"]["pack.lab"]["inode"],

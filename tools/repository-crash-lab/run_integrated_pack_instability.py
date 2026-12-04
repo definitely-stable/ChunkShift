@@ -20,17 +20,19 @@ from intent_model import Binding,Kind,Record
 from anchor_framing import Record as AnchorRecord,encode
 from run import LAB,invoke
 import pack_appearance_oracle as appearance_oracle
+import pack_retained_instability_oracle as retained_oracle
 
 
-def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
-    require(type(appearance) is bool,"invalid appearance mode")
+def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retained=False):
+    require(type(appearance) is bool and type(retained) is bool and not (appearance and retained),
+            "invalid instability mode")
     suite,name=mode.split("-",1)
     pinned=evidence/(suite+"-source.pack")
     fixture=(json.loads((evidence/(suite+"-fixture.stdout")).read_text()) if pinned.exists()
              else invoke(["integrated-fixture",suite,pinned],evidence,suite+"-fixture"))
     raw=pinned.read_bytes()
     fixture_witness(raw,fixture,suite)
-    altered,new_fixture=(appearance_oracle.candidate if appearance else candidate)(name,raw,fixture,suite)
+    altered,new_fixture=(appearance_oracle.candidate if appearance else retained_oracle.candidate if retained else candidate)(name,raw,fixture,suite)
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     binding=Binding("01"*32,fixture["pack_id"],sha(raw),len(raw))
     ledger,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,binding),Record(Kind.PREPARED,binding)))
@@ -74,6 +76,13 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
             require(not staged.exists() and inode((path/"pack.lab").stat())==staged_inode,
                     "appearance identity differs")
             sync_dir(point)
+        elif retained and name=="metadata-only":
+            from private_anchor_io import owned,READ_FLAGS
+            with owned(os.open(path/"pack.lab",READ_FLAGS)) as fd:
+                st=os.fstat(fd)
+                require(list(inode(st))==before["members"]["pack.lab"]["inode"],"metadata target differs")
+                os.utime(fd,ns=(st.st_atime_ns,st.st_mtime_ns-1_000_000_000))
+                os.fsync(fd)
         elif name=="in-place":
             write_exact(path/"pack.lab",altered)
         elif name in ("identical-replace","different-replace"):
@@ -90,9 +99,11 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
             sync_dir(path)
         changed=snapshot("changed",second)
         witness=(appearance_oracle.transition(name,before,changed,first,second,raw,owner_ino)
-                 if appearance else transition(name,before,changed,first,second))
+                 if appearance else retained_oracle.transition(name,before,changed,first,second)
+                 if retained else transition(name,before,changed,first,second))
         return dict(mode=mode,authority="NONE",before=before,changed=changed,transition=witness)
     script=LAB/("integrated_pack_observer_appearance_checkpoint.py" if appearance else
+                "integrated_pack_observer_retained_checkpoint.py" if retained else
                 "integrated_pack_observer_instability_checkpoint.py")
     command=[sys.executable,"-B",str(script),str(path),str(evidence),label,str(dev),str(ino),
              "cd"*32,"ab"*32,binding.transaction,binding.pack,binding.digest,str(binding.length),
@@ -100,7 +111,8 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
     output_inventory(evidence,label,True)
     assert_no_children(evidence,mode+"-before-observer")
     code,out,err,traces,barrier=observe_parked(command,path,evidence,label,first,fixture,before,suite,
-                activate,cold,second_snapshot=True,mutation_images=second,first_absent=appearance)
+                activate,cold,second_snapshot=not retained,mutation_images=second,first_absent=appearance,
+                retained_mutation=retained)
     assert_no_children(evidence,mode+"-after-observer")
     require(changed is not None and witness is not None,"missing physical transition")
     after=snapshot("after",second)
@@ -110,8 +122,12 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
                                      transition=witness),"transition receipt differs")
     def load(n):return json.loads((evidence/n).read_text())
     receipts=[]
-    for phase,state,images,expected_fixture in (("first",before,first,fixture),
-                                                ("second",changed,second,new_fixture)):
+    retained_changed=retained and name!="control"
+    phases=(("first",before,first,fixture),("second",changed,second,new_fixture))
+    if retained_changed:
+        no_phase_verifier(evidence,label,"second")
+        phases=phases[:1]
+    for phase,state,images,expected_fixture in phases:
         p=label+"-"+phase
         if "pack.lab" not in images:
             no_phase_verifier(evidence,label,phase)
@@ -141,6 +157,11 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
                 "appearance mount changed")
         appearance_oracle.diagnostic(load("checkpoint-"+label+"-second-observed.json"),
             marker["pid"],marker["lease_fd"],receipts[0] if receipts else None,second,changed)
+    elif retained:
+        require(receipts[0]==marker["verifier"] and len(receipts)==(1 if retained_changed else 2) and
+                (retained_changed or (receipts[0]["pid"]!=receipts[1]["pid"] and
+                                      receipts[0]["mount"]==receipts[1]["mount"])),
+                "wrong retained verifier history")
     else:
         require(receipts[0]==marker["verifier"] and
                 (len(receipts)==1 or (receipts[0]["pid"]!=receipts[1]["pid"] and
@@ -149,10 +170,13 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False):
                           receipts[1] if len(receipts)==2 else None,second,changed)
     unstable=name not in ("control","absent-control")
     proof=prove(traces,marker["pid"],marker["lease_fd"],path,script,receipts,checkpoint=barrier,
-                second_snapshot=True,unstable=unstable,second_absent=altered is None,first_absent=appearance)
+                second_snapshot=not retained,unstable=unstable and not retained,
+                second_absent=altered is None,first_absent=appearance,retained_changed=retained_changed)
+    if retained:
+        proof["trace_bytes"]=retained_oracle.trace_bytes(traces[str(marker["pid"])],traces,path,proof,raw,altered)
     emitted=output_inventory(evidence,label,unstable,absent=appearance and not unstable)
     if unstable:
-        refusal(code,out,err,emitted)
+        (retained_oracle.refusal if retained else refusal)(code,out,err,emitted)
         row=None
     else:
         require(code==0 and err=="","positive instability control failed")
