@@ -50,23 +50,41 @@ def case(mode,point,device,source,data,anchors,evidence):
             row["states"],raw,*row["preparation_fds"])==row["owner_inode"],"owner receipt differs")
     proof=root_lease(trace[str(row["pid"])],path,row["lease_fd"])
     assert_no_children(evidence,mode+"-after-controller")
-    before=logical_capture(row["states"]["released"]);dev,ino=row["directory_inode"]
+    observed,lifecycle,final=fresh_observer(mode,path,evidence,row,row["states"]["released"],
+                                           mode+"-physical-released",fixture,raw,binding)
+    require(pinned.read_bytes()==raw,"source changed")
+    return dict(mode=mode,controller=row,controller_lease=proof,observer=observed,fd_lifecycle=lifecycle,
+                final_contention=final,unchanged=True,acknowledged=True,authority="NONE",outcome="pass")
+
+
+def fresh_observer(mode,path,evidence,row,physical_state,physical_prefix,fixture,raw,binding,*,cut=None):
+    suite=mode.split("-",1)[0]
+    def load(n):return json.loads((evidence/n).read_text())
+    before=logical_capture(physical_state);dev,ino=row["directory_inode"]
     label=mode+"-observer";script=LAB/"integrated_pack_observer_prepare.py"
     cmd=[sys.executable,"-B",str(script),str(path),str(evidence),label,str(dev),str(ino),
          "cd"*32,"ab"*32,binding.transaction,binding.pack,binding.digest,str(binding.length),str(row["owner_inode"])]
     code,out,err,original=traced(cmd,evidence,label)
     require(code==0 and err=="","fresh live ACK observer failed")
     observed=json.loads(out);after=logical_capture(capture(path,None,evidence,mode+"-after-observer"))
-    require(observed["pid"] not in (row["pid"],row["ledger_pid"],row["preparation_pid"]) and
-            verify(suite+"-prepared-present",observed,before,after,fixture,raw)=="PREPARED_PACK_EXACT_REVIEW",
-            "wrong fresh live ACK observation")
+    require(observed["pid"] not in (row["pid"],row["ledger_pid"],row["preparation_pid"]),
+            "observer is not fresh")
+    if cut=="ledger-ahead":
+        from pack_live_ack_cut_oracle import verify_ahead_observation
+        verify_ahead_observation(observed,before,after,fixture,raw,suite)
+    else:
+        intent=cut=="before-append"
+        require(verify(suite+("-intent-present" if intent else "-prepared-present"),
+                       observed,before,after,fixture,raw)==
+                ("INTENT_PACK_EXACT" if intent else "PREPARED_PACK_EXACT_REVIEW"),
+                "wrong fresh live ACK observation")
     projected=project(original,path);witness(projected,observed,path,script)
     lifecycle=prove(projected,observed["pid"],observed["lease_fd"],path,script,observed["verifiers"])
     require(load("snapshot-"+label+".json")==observed["snapshots"],"live snapshot manifest differs")
     output_inventory(evidence,label,False)
     for n in before["members"]:
         physical=NAME if n=="pack.lab" else n
-        want=(evidence/(mode+"-physical-released-"+physical+".bin")).read_bytes()
+        want=(evidence/(physical_prefix+"-"+physical+".bin")).read_bytes()
         require((evidence/(label+"-"+n+".bin")).read_bytes()==want and all(
             (evidence/(f"snapshot-{label}-{p}-{n}.bin")).read_bytes()==want for p in ("first","second")),
             "fresh snapshot bytes differ")
@@ -82,10 +100,9 @@ def case(mode,point,device,source,data,anchors,evidence):
                          fields("-pack-fdinfo.txt"),fields("-lease-fdinfo.txt"))
         require((evidence/(p+"-release.txt")).read_bytes()==b"verify\n","wrong verifier release")
     assert_no_children(evidence,mode+"-after-reader")
-    require(pinned.read_bytes()==raw and not (path/"pack.lab").exists(),"candidate or source changed")
+    require(not (path/"pack.lab").exists(),"candidate renamed")
     final=contend(path,evidence,mode+"-final","acquired")
-    return dict(mode=mode,controller=row,controller_lease=proof,observer=observed,fd_lifecycle=lifecycle,
-                final_contention=final,unchanged=True,acknowledged=True,authority="NONE",outcome="pass")
+    return observed,lifecycle,final
 
 
 if __name__=="__main__":

@@ -53,6 +53,8 @@ jobs:
         run: python -B -c 'import run_integrated_pack_live_ack'
       - name: Test strict instability oracle
         run: python -B -m unittest discover -s tools/repository-crash-lab -p test_pack_live_ack_oracle.py -v
+      - name: Test live cut selection regression against positive controller
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_pack_live_ack_cut_oracle.py -v
       - name: Witness live Intent/Prepared ACK
         shell: bash
         run: |

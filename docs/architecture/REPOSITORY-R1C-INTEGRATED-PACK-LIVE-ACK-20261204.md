@@ -1,6 +1,6 @@
 # R1-C.3c.4b.6b — live ACK positive choreography
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_LIVE_ACK_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_LIVE_ACK_ONLY (#570).
 Refs #10 #133 #144. #569 accepted at 954c8a24f8497b46db7b1a76ec68a09bb21812f0.
 One normal positive per suite and hosted ext4 architecture (4 cases).
 No preinstalled history: virgin namespace, actual LedgerWorker and Session
@@ -26,4 +26,9 @@ lease counterexamples. All previous exact-head gates and independent
 original ZIP audit mandatory. Separate later live process cuts:
 ledger-ahead / anchor-behind and count-2 before/after ACK; no assertion
 that matching disk state alone proves return ACK or power-loss durability.
+Production DEFER.
+
+Accepted #570 at e36d5c9f4d4d36e19602955fbfb879b7c2e1c0a6, qualified tree
+b172f9e8d373457bd2b3e022a785c7541e1513ce; 43 applicable workflows PASS,
+original independent audit/final acceptance 7400109142. Next bounded live ACK cuts.
 Production DEFER.
