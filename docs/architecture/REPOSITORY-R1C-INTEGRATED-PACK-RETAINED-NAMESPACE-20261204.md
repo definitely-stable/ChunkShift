@@ -1,6 +1,6 @@
 # R1-C.3c.4b.5d — retained Pack namespace detachment
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_RETAINED_NAMESPACE_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_RETAINED_NAMESPACE_ONLY (#568).
 Refs #10 #133 #144. #567 accepted at 5f6c856f62080c495d843df8e8ad60e7dea1b3bc.
 Four cases per suite and hosted architecture (16 observations):
 control, identical bytes replacement, different valid PackId replacement,
@@ -27,3 +27,5 @@ default. Synthetic projection, incorrect tag, pipe, operation, tail/EOF
 controls; compile all Python sources on hosted CI. Independent original
 ZIP audit mandatory. No ABA, arbitrary external writer or power-loss
 proof. Production unchanged. Production DEFER.
+
+Accepted at 1e1a6ec7b54a60a8a6b9e3111ab30b56c788889e; 41 applicable workflows PASS; original audit #568 comment 7398505391.

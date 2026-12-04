@@ -306,7 +306,7 @@ def prove(traces,pid,lease,path,script,verifiers,*,refusal=None,gap=False,admiss
         if phase_refusal in TARGETS:
             native_reads=native_plan(actual_reads,ptag,phase_refusal)
         else:
-            want=((65809,40),) if phase_refusal=="truncated" else FULL[:FAILURE_COUNTS[phase_refusal]] if phase_refusal else FULL
+            want=((65496,40),) if phase_refusal=="process-prefix" else ((65809,40),) if phase_refusal=="truncated" else FULL[:FAILURE_COUNTS[phase_refusal]] if phase_refusal else FULL
             require(tuple(actual_reads)==want,"wrong verifier read boundary")
             native_reads=None
         parent_reads=[];seeks=[]
