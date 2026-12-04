@@ -1,6 +1,6 @@
 # R1-C.3c.5a — bounded generative observation state space
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / GENERATIVE_OBSERVATION_MODEL_ONLY.
+Status: ACCEPTED / GENERATIVE_OBSERVATION_MODEL_ONLY (#572).
 Refs #10 #133 #144. #571 accepted at 2e0e63ed414181553f9089cf822400ffecda2c1f.
 Physical evidence: #571 comment 7404232638, runs 47274978956 and 47274978911.
 Four before/after ACK byte-equivalence pairs and ledger-ahead classifications
@@ -41,3 +41,9 @@ power-loss proof, state reachability, multi-candidate recovery, authority,
 or publication. Next bounded transition graph with explicit operation and
 fault edges, terminal-state replay and counterexample minimization; only
 then a separate recovery decision contract. Production DEFER.
+
+Accepted #572 at 43d4f08e976ca2170eca45e23d1591b80296314a, qualified tree
+93075d02148b1bc38a87d19c3fcecf2bc0cd173f; 37 applicable workflows PASS,
+independent original audit and acceptance 7407260155. All four files
+byte-identical across three platforms; 64800 case rows checked. Next
+bounded operation/fault transition graph. Production DEFER.
