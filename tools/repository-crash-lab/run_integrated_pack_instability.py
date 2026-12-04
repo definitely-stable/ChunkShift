@@ -8,7 +8,7 @@ from lease_lifetime_cases import assert_no_children,contend
 from run_anchor_lease_lifetime import run_matrix
 from run_integrated_pack_admission import capture
 from run_reconciliation_unstable import write_exact,sync_dir
-from run_integrated_pack_native_eio import cold
+from run_integrated_pack_native_eio import cold,cold_fd
 from pack_retained_checkpoint import observe_parked
 from pack_native_eio_oracle import output_inventory,no_phase_verifier
 from pack_fd_lifecycle import prove
@@ -21,9 +21,11 @@ from anchor_framing import Record as AnchorRecord,encode
 from run import LAB,invoke
 import pack_appearance_oracle as appearance_oracle
 import pack_retained_instability_oracle as retained_oracle
+import pack_retained_namespace_oracle as namespace_oracle
 
 
-def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retained=False):
+def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retained=False,namespace=False):
+    require(type(namespace) is bool and (not namespace or retained),"invalid retained namespace mode")
     require(type(appearance) is bool and type(retained) is bool and not (appearance and retained),
             "invalid instability mode")
     suite,name=mode.split("-",1)
@@ -32,7 +34,7 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retai
              else invoke(["integrated-fixture",suite,pinned],evidence,suite+"-fixture"))
     raw=pinned.read_bytes()
     fixture_witness(raw,fixture,suite)
-    altered,new_fixture=(appearance_oracle.candidate if appearance else retained_oracle.candidate if retained else candidate)(name,raw,fixture,suite)
+    altered,new_fixture=(appearance_oracle.candidate if appearance else namespace_oracle.candidate if namespace else retained_oracle.candidate if retained else candidate)(name,raw,fixture,suite)
     identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
     binding=Binding("01"*32,fixture["pack_id"],sha(raw),len(raw))
     ledger,anchor=encode_history(identity.ledger,(Record(Kind.INTENT,binding),Record(Kind.PREPARED,binding)))
@@ -99,7 +101,8 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retai
             sync_dir(path)
         changed=snapshot("changed",second)
         witness=(appearance_oracle.transition(name,before,changed,first,second,raw,owner_ino)
-                 if appearance else retained_oracle.transition(name,before,changed,first,second)
+                 if appearance else namespace_oracle.transition(name,before,changed,first,second)
+                 if namespace else retained_oracle.transition(name,before,changed,first,second)
                  if retained else transition(name,before,changed,first,second))
         return dict(mode=mode,authority="NONE",before=before,changed=changed,transition=witness)
     script=LAB/("integrated_pack_observer_appearance_checkpoint.py" if appearance else
@@ -110,9 +113,10 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retai
              str(owner_ino)]
     output_inventory(evidence,label,True)
     assert_no_children(evidence,mode+"-before-observer")
+    detached=namespace and name!="control"
     code,out,err,traces,barrier=observe_parked(command,path,evidence,label,first,fixture,before,suite,
                 activate,cold,second_snapshot=not retained,mutation_images=second,first_absent=appearance,
-                retained_mutation=retained)
+                retained_mutation=retained,detached=detached,cold_detached=cold_fd if detached else None)
     assert_no_children(evidence,mode+"-after-observer")
     require(changed is not None and witness is not None,"missing physical transition")
     after=snapshot("after",second)
@@ -169,10 +173,18 @@ def case(mode,point,device,source,data,anchors,evidence,*,appearance=False,retai
         second_diagnostic(load("checkpoint-"+label+"-second-observed.json"),marker["pid"],marker["lease_fd"],
                           receipts[1] if len(receipts)==2 else None,second,changed)
     unstable=name not in ("control","absent-control")
-    proof=prove(traces,marker["pid"],marker["lease_fd"],path,script,receipts,checkpoint=barrier,
+    projected=namespace_oracle.normalize(traces,path,barrier) if detached else traces
+    proof=prove(projected,marker["pid"],marker["lease_fd"],path,script,receipts,checkpoint=barrier,
                 second_snapshot=not retained,unstable=unstable and not retained,
-                second_absent=altered is None,first_absent=appearance,retained_changed=retained_changed)
-    if retained:
+                second_absent=altered is None and not retained,first_absent=appearance,retained_changed=retained_changed)
+    if detached:
+        proof["trace_bytes"]=namespace_oracle.retained_bytes(projected[str(marker["pid"])],projected,path,proof,raw)
+        detached_row=load("physical-"+label+"-detached.json")
+        require(detached_row["inode"]==before["members"]["pack.lab"]["inode"] and detached_row["nlink"]==0 and
+                (evidence/("physical-"+label+"-detached.bin")).read_bytes()==raw and
+                detached_row["sha256"]==sha(raw),"detached capture differs")
+        proof["detached_inode"]=detached_row
+    elif retained:
         proof["trace_bytes"]=retained_oracle.trace_bytes(traces[str(marker["pid"])],traces,path,proof,raw,altered)
     emitted=output_inventory(evidence,label,unstable,absent=appearance and not unstable)
     if unstable:

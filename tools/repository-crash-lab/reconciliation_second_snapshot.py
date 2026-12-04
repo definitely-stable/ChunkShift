@@ -52,7 +52,9 @@ def cache_evidence_name(label,*,retained=False):
 
 def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="active_table",after_images=None,
            marker_check=check_marker,emitted_check=check_emitted,held_check=None,
-           retained_cache=False,pack_transition=False):
+           retained_cache=False,pack_transition=False,post_cache=None):
+    require(post_cache is None or (pack_transition and callable(post_cache)),
+            "invalid extra cache witness")
     require(type(pack_transition) is bool and (not pack_transition or
             (transition_key=="mutation" and retained_cache and after_images is not None)),
             "invalid Pack transition mode")
@@ -107,6 +109,9 @@ def parked(args,parent,evidence,label,images,activate,cold,*,transition_key="act
             # Evict only after the actual transition; no read of target bytes.
             cache_targets=images if after_images is None else after_images
             cache={n:cold(parent/n,len(data)) for n,data in cache_targets.items()}
+            if post_cache is not None:
+                require("retained-detached" not in cache,"duplicate detached cache witness")
+                cache["retained-detached"]=post_cache(marker)
             with (evidence/cache_name).open("x",encoding="utf-8") as out:
                 json.dump(cache,out)
             observed2,cloexec2=fd_observation(pid,lease,parent,evidence,label+"-release")

@@ -69,22 +69,26 @@ def check_blocks(backing,extents,images,evidence,label,phase):
 
 def cold(path,size):
     with owned(os.open(path,READ_FLAGS)) as fd:
-        require(os.fstat(fd).st_size==size,"wrong cache extent")
-        os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)
-        page=os.sysconf("SC_PAGE_SIZE")
-        require(page==BLOCK,"unsupported cache page geometry")
-        vector=(ctypes.c_ubyte*((size+page-1)//page))()
-        libc=ctypes.CDLL(None,use_errno=True)
-        libc.mincore.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_ubyte)]
-        libc.mincore.restype=ctypes.c_int
-        with mmap.mmap(fd,size,access=mmap.ACCESS_COPY) as mapping:
-            address=ctypes.c_char.from_buffer(mapping)
-            try:
-                require(libc.mincore(ctypes.addressof(address),size,vector)==0,"mincore failed")
-            finally:
-                del address
-        require(not any(x&1 for x in vector),"fixture page resident; no fallback")
-        return dict(page_bytes=page,vector=list(vector),target_resident=False)
+        return cold_fd(fd,size)
+
+
+def cold_fd(fd,size):
+    require(os.fstat(fd).st_size==size,"wrong cache extent")
+    os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)
+    page=os.sysconf("SC_PAGE_SIZE")
+    require(page==BLOCK,"unsupported cache page geometry")
+    vector=(ctypes.c_ubyte*((size+page-1)//page))()
+    libc=ctypes.CDLL(None,use_errno=True)
+    libc.mincore.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_ubyte)]
+    libc.mincore.restype=ctypes.c_int
+    with mmap.mmap(fd,size,access=mmap.ACCESS_COPY) as mapping:
+        address=ctypes.c_char.from_buffer(mapping)
+        try:
+            require(libc.mincore(ctypes.addressof(address),size,vector)==0,"mincore failed")
+        finally:
+            del address
+    require(not any(x&1 for x in vector),"fixture page resident; no fallback")
+    return dict(page_bytes=page,vector=list(vector),target_resident=False)
 
 
 def observe(parent,evidence,label,boundary,fault,images,*,activate=None,second_snapshot=False):
