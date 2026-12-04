@@ -1,0 +1,48 @@
+name: Repository bounded counterexamples
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-observation-counterexamples.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  state-space:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Run existing and generative model tests
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_*.py" -v
+      - name: Search bounded counterexamples
+        shell: pwsh
+        run: |
+          python -B tools/repository-preflight/observation_counterexamples.py --output "$env:RUNNER_TEMP/observation-counterexamples"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s = Get-Content "$env:RUNNER_TEMP/observation-counterexamples/summary.json" -Raw | ConvertFrom-Json
+          if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.baseline_edges -ne 173 -or $s.baseline_violations -ne 0 -or $s.mutants -ne 8 -or $s.candidates -ne 114 -or $s.minima -ne 8 -or $s.qualification -ne "BOUNDED_COUNTEREXAMPLE_MODEL_ONLY" -or $s.authority -ne "NONE" -or $s.physical_replay) { throw "Model qualification differs" }
+      - name: Preserve exact-head deterministic corpus
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-observation-counterexamples-${{ matrix.os }}
+          path: ${{ runner.temp }}/observation-counterexamples/
+          if-no-files-found: warn
+          retention-days: 90
