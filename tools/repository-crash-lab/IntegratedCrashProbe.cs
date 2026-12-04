@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using ChunkShift.Primitives;
 using ChunkShift.Repository;
 
-internal static class IntegratedCrashProbe
+internal static partial class IntegratedCrashProbe
 {
     private const string Name = "0123456789abcdef0123456789abcdef.prepare";
     private static readonly RawPackReadLimits Limits = new(1024 * 1024, 8, 544, 512 * 1024);
@@ -18,6 +20,25 @@ internal static class IntegratedCrashProbe
         else if (args is ["integrated-build", var input, var parent, var boundary])
         {
             await BuildAsync(input, parent, boundary).ConfigureAwait(false);
+        }
+        else if (args is ["integrated-build-leased", var leasedInput, var leasedParent, var leasedBoundary, var leaseText])
+        {
+            Require(OperatingSystem.IsLinux() &&
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+                Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted",
+                "Hosted Linux only.");
+            int lease = int.Parse(leaseText, NumberStyles.None, CultureInfo.InvariantCulture);
+            Require(lease > 2 && NativeHandleProvenance.ObserveOwnedHandle(lease).Kind == HandleObjectKind.Directory &&
+                string.Equals(new FileInfo($"/proc/self/fd/{lease}").LinkTarget,
+                    NativeDirectoryBarrier.ValidatePath(leasedParent), StringComparison.Ordinal) &&
+                File.ReadLines($"/proc/self/fdinfo/{lease}").Any(line =>
+                    line.StartsWith("lock:", StringComparison.Ordinal) &&
+                    line.Contains("FLOCK", StringComparison.Ordinal) &&
+                    line.Contains("WRITE", StringComparison.Ordinal)), "Inherited lease differs.");
+            Require(SetFdFlags(lease, 2, 1) == 0, "Cannot set lease CLOEXEC.");
+            // The supervisor holds the other reference. No LOCK_UN or
+            // reopen; the deliberately killed worker relinquishes its copy.
+            await BuildAsync(leasedInput, leasedParent, leasedBoundary).ConfigureAwait(false);
         }
         else if (args is ["integrated-inspect", var expected, var candidate])
         {
@@ -168,6 +189,9 @@ internal static class IntegratedCrashProbe
         digest.Append(bytes);
         return new ChunkObjectKey(suite, digest.Finish());
     }
+
+    [LibraryImport("libc", EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int SetFdFlags(int fd, int command, int flags);
 
     private static void Require(bool condition, string message)
     {

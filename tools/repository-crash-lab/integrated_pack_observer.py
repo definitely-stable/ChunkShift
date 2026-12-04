@@ -17,6 +17,10 @@ from integrated_pack_observation import Descriptor,PackRead,Verification,MAX_PAC
 from intent_model import Binding
 from run import ROOT,DLL
 
+# Default entrypoint unchanged; the dedicated process-cut adapter selects
+# exactly the existing canonical preparation basename.
+PACK_NAME="pack.lab"
+
 
 def names_at(lease):
     with owned(open_dir(".",dir_fd=lease)) as listing:
@@ -24,9 +28,9 @@ def names_at(lease):
         names=[]
         with os.scandir(listing) as entries:
             for entry in entries:
-                require(len(names)<3 and entry.name in ("anchor.lab","intent.lab","pack.lab"),
+                require(len(names)<3 and entry.name in ("anchor.lab","intent.lab",PACK_NAME),
                         "unexpected integrated namespace member")
-                names.append(entry.name)
+                names.append("pack.lab" if entry.name==PACK_NAME else entry.name)
     return sorted(names)
 
 
@@ -74,7 +78,7 @@ def verify_fd(fd,path,lease,evidence,label):
             mount=int(fields["mnt_id"])
             require(marker==dict(kind="pack-verifier-ready",pid=child.pid,fd=fd,
                     inode=ident[1],major=os.major(ident[0]),minor=os.minor(ident[0]),mount=mount)
-                    and inode((proc/str(fd)).stat())==ident and os.readlink(proc/str(fd))==str(path/"pack.lab")
+                    and inode((proc/str(fd)).stat())==ident and os.readlink(proc/str(fd))==str(path/PACK_NAME)
                     and flags & os.O_CLOEXEC and flags & os.O_ACCMODE==os.O_RDONLY
                     and fields["mnt_id"]==retained_fields["mnt_id"]
                     and fields["ino"]==retained_fields["ino"] and fields["pos"]==retained_fields["pos"],
@@ -125,7 +129,7 @@ def verify_fd(fd,path,lease,evidence,label):
 
 def read_pack(lease,path,evidence,label,owner):
     try:
-        fd=os.open("pack.lab",READ_FLAGS,dir_fd=lease)
+        fd=os.open(PACK_NAME,READ_FLAGS,dir_fd=lease)
     except FileNotFoundError:
         return (None,None),PackRead(observation(None),Verification.NOT_ATTEMPTED,None,False),None
     with owned(fd):
@@ -145,7 +149,7 @@ def read_pack(lease,path,evidence,label,owner):
                 break
             data.extend(part)
         require(len(data)==st.st_size and stamp(os.fstat(fd))==stamp(st) and
-                stamp(os.stat("pack.lab",dir_fd=lease,follow_symlinks=False))==stamp(st),
+                stamp(os.stat(PACK_NAME,dir_fd=lease,follow_symlinks=False))==stamp(st),
                 "Pack changed during verification")
         descriptor=Descriptor(row["pack_id"],row["digest"],row["length"],row["suite"],row["frames"])
         require(row["digest"]==sha(data) and row["length"]==len(data),"verifier bytes differ")
