@@ -1,0 +1,48 @@
+name: Repository generative observation transition graph
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-observation-transition-graph.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  state-space:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Run existing and generative model tests
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_*.py" -v
+      - name: Explore bounded operation and fault graph
+        shell: pwsh
+        run: |
+          python -B tools/repository-preflight/observation_transition_graph.py --output "$env:RUNNER_TEMP/observation-transition-graph"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s = Get-Content "$env:RUNNER_TEMP/observation-transition-graph/summary.json" -Raw | ConvertFrom-Json
+          if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.operations -ne 56 -or $s.edges -ne 173 -or $s.live -ne 56 -or $s.completed -ne 1 -or $s.qualification -ne "GENERATIVE_TRANSITION_MODEL_ONLY" -or $s.authority -ne "NONE" -or $s.physical_witnesses -ne 4 -or $s.physical_replay) { throw "Model qualification differs" }
+      - name: Preserve exact-head deterministic corpus
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-observation-transition-graph-${{ matrix.os }}
+          path: ${{ runner.temp }}/observation-transition-graph/
+          if-no-files-found: warn
+          retention-days: 90
