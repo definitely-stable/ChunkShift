@@ -1,0 +1,31 @@
+import copy
+import unittest
+from integrated_crash_oracle import NAME,sha
+from pack_live_ack_cut_oracle import CASES,expected_images,cut_state,COUNTS
+
+
+class LiveCutTests(unittest.TestCase):
+    def test_exact_images_and_ack_indistinguishability(self):
+        ledger=bytes(range(192))*2;anchors=[bytes([i])*160 for i in range(3)];raw=bytes(65850)
+        self.assertEqual(expected_images("before-ack",ledger,anchors,raw),
+                         expected_images("after-ack",ledger,anchors,raw))
+        def state(images,ino):
+            return dict(directory=dict(inode=[1,2]),peer=None,peer_name=None,members={
+                n:dict(inode=[1,3 if n=="intent.lab" else 4 if n==NAME else ino],mode=0o100600,
+                       nlink=1,size=len(v),sha256=sha(v)) for n,v in images.items()})
+        base=state(expected_images("before-append",ledger,anchors,raw),5)
+        for cut in CASES:
+            images=expected_images(cut,ledger,anchors,raw)
+            st=state(images,5 if COUNTS[cut][0]==1 else 6)
+            states={"prepared-return":base,"ack":st}
+            cut_state(cut,st,states,ledger,anchors,raw,[1,2],images)
+            bad=copy.deepcopy(st);bad["members"][NAME]["inode"]=[1,999]
+            with self.assertRaises(ValueError):
+                cut_state(cut,bad,states,ledger,anchors,raw,[1,2],images)
+            bad=copy.deepcopy(images);bad["intent.lab"]+=b"x"
+            with self.assertRaises(ValueError):
+                cut_state(cut,st,states,ledger,anchors,raw,[1,2],bad)
+            if cut=="ledger-ahead":
+                bad=copy.deepcopy(st);bad["members"]["anchor.lab"]["inode"]=[1,99]
+                with self.assertRaises(ValueError):
+                    cut_state(cut,bad,states,ledger,anchors,raw,[1,2],images)
