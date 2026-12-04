@@ -1,6 +1,6 @@
 # R1-C.3c.4b.6c — bounded live Prepared ACK process cuts
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / INTEGRATED_PACK_LIVE_ACK_CUTS_ONLY.
+Status: ACCEPTED / INTEGRATED_PACK_LIVE_ACK_CUTS_ONLY (#571).
 Refs #10 #133 #144. #570 accepted at e36d5c9f4d4d36e19602955fbfb879b7c2e1c0a6.
 Four cases per suite and hosted ext4 architecture (16 observations):
 before Prepared append (A1/L1), after acknowledged Ledger append before
@@ -47,3 +47,9 @@ positive workflow. Preserve exact hook/ACK requirements, physical state,
 lease and pidfd gates. Include original controller stderr in park failure.
 Namespace instability x64 prior run cancelled separately; rerun all gates
 on new exact head, no timeout increase or gate weakening. Production DEFER.
+
+Accepted #571 at 2e0e63ed414181553f9089cf822400ffecda2c1f, qualified tree
+09350d56b7433bf3aada540c78844d57ee2f144d; 44 applicable workflows PASS,
+independent original audit and acceptance 7404232638. 16 cuts + 4 positive
+reruns, four byte-identical before/after ACK pairs. Next finite adversarial
+observation state space, model only. Production DEFER.
