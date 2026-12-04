@@ -1,4 +1,6 @@
+import copy
 from dataclasses import replace
+import pickle
 import unittest
 
 from intent_model import InvalidIntent
@@ -90,3 +92,52 @@ class RecoveryProposalTests(unittest.TestCase):
                 s.consume(p, fresh(sample), scope)
             with self.assertRaises(InvalidIntent):
                 s.issue(sample, scope)
+
+    def test_session_and_proposal_cannot_be_duplicated(self):
+        # Regression: copy.copy(pending_session) previously retained the exact
+        # same Proposal while copying mutable session state, permitting two
+        # successful consume calls through the two objects.
+        for c in seeds():
+            cp, sample = setup(c)
+            scope = requested(c)
+            s = session(cp)
+
+            def reject_duplication(obj):
+                for operation in (copy.copy, copy.deepcopy, pickle.dumps):
+                    with self.subTest(case=c.key, phase=s.state,
+                                      operation=operation.__name__), self.assertRaises(InvalidIntent):
+                        operation(obj)
+
+            reject_duplication(s)
+            self.assertEqual(s.state, "new")
+            token = s.issue(sample, scope)
+            reject_duplication(s)
+            reject_duplication(token)
+            self.assertEqual(s.state, "pending")
+            with self.assertRaises(InvalidIntent):
+                s.__init__(cp, lease_id=LEASE, revision=REVISION, ordinal_floor=FLOOR)
+            self.assertEqual(s.state, "pending")
+            self.assertEqual(s.consume(token, fresh(sample), scope).authority, "NONE")
+            self.assertEqual(s.state, "closed")
+            reject_duplication(s)
+            with self.assertRaises(InvalidIntent):
+                s.__init__(cp, lease_id=LEASE, revision=REVISION, ordinal_floor=FLOOR)
+            with self.assertRaises(InvalidIntent):
+                s.consume(token, fresh(sample), scope)
+            with self.assertRaises(InvalidIntent):
+                s.issue(sample, scope)
+
+    def test_equal_field_replacement_is_not_issued_proposal(self):
+        for c in seeds():
+            cp, sample = setup(c)
+            scope = requested(c)
+            s = session(cp)
+            token = s.issue(sample, scope)
+            replacement = replace(token)
+            self.assertIsNot(replacement, token)
+            self.assertIs(replacement.scope, token.scope)
+            with self.assertRaises(InvalidIntent):
+                s.consume(replacement, fresh(sample), scope)
+            self.assertEqual(s.state, "closed")
+            with self.assertRaises(InvalidIntent):
+                s.consume(token, fresh(sample), scope)

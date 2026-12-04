@@ -13,7 +13,7 @@ from anchor_storage_model import Read, ReadKind
 from integrated_pack_observation import PackRead, canonical, observe
 from intent_framing import Anchor, ScanState, scan
 from intent_model import Binding, InvalidIntent, Kind, replay
-from recovery_decision import Disposition, decide
+from recovery_decision import decide
 
 
 def require(condition, message):
@@ -84,6 +84,15 @@ class Proposal:
     """Opaque by object identity within its issuing session, not a credential."""
     scope: Scope
 
+    def __copy__(self):
+        raise InvalidIntent("proposal cannot be copied")
+
+    def __deepcopy__(self, memo):
+        raise InvalidIntent("proposal cannot be copied")
+
+    def __reduce_ex__(self, protocol):
+        raise InvalidIntent("proposal cannot be serialized")
+
     @property
     def authority(self):
         return "NONE"
@@ -112,6 +121,8 @@ class Session:
     A failed issue or consume burns this session. No retry, renewal or I/O.
     """
     def __init__(self, checkpoint, *, lease_id, revision, ordinal_floor):
+        # A session cannot be reset by re-invoking its initializer.
+        require(not hasattr(self, "_state"), "session cannot be reinitialized")
         require((checkpoint is None or type(checkpoint) is TrustedCheckpoint) and
                 canonical(lease_id) and counter(revision) and counter(ordinal_floor),
                 "invalid modeled lease source")
@@ -122,6 +133,18 @@ class Session:
         self._state = "new"
         self._proposal = None
         self._sample = None
+
+    # Shallow copying a pending session would duplicate mutable lifecycle
+    # state while retaining the same issued Proposal object. Reject ordinary
+    # Python copying/serialization instead of relying on caller discipline.
+    def __copy__(self):
+        raise InvalidIntent("session cannot be copied")
+
+    def __deepcopy__(self, memo):
+        raise InvalidIntent("session cannot be copied")
+
+    def __reduce_ex__(self, protocol):
+        raise InvalidIntent("session cannot be serialized")
 
     @property
     def state(self):

@@ -34,8 +34,13 @@ floor, actual observation/decision and exact trusted replay. Scope is one
 of REVIEW_ABORT, REVIEW_RECONCILE, REVIEW_PREPARED, not an operation.
 Require absent Pack for abort review, correct modeled suite for verified
 Pack review. A failed issue burns the session. Proposal uses object identity
-within the session; copies, equal-field constructions and foreign session
-tokens do not qualify. Consume burns before validation, requires the same
+within the session; equal-field constructions and foreign session tokens
+do not qualify. Standard shallow/deep copying and pickle serialization
+of both Session and Proposal are explicitly refused; re-initializing an
+existing Session cannot reset its lifecycle. Rejecting duplication leaves
+the original lifecycle unchanged. This is misuse resistance, not a
+security boundary against arbitrary in-process mutation of Python internals.
+Consume burns before validation, requires the same
 issued object and scope, a new ordinal, same revision, revalidates the
 entire contract and compares all captured immutable inputs except ordinal.
 Even successful consume returns only ReviewReceipt, authority NONE and ACK
@@ -62,7 +67,11 @@ lease/stability/temp/anchor change, explicit revoke, forged token, foreign
 session token, scope substitution, second issue, and same-byte ABA.
 All 22542 case/matrix/scenario rows must deny reuse and retain authority
 NONE and ACK UNKNOWN. Malformed input, counters, all scopes, missing trust
-and no retry have separate unit tests. Counts are synthetic, not rates.
+and no retry have separate unit tests. Regression tests additionally cover
+copy.copy, copy.deepcopy, pickle.dumps, attempted reinitialization and
+equal-field replacement, across all six positive seeds and session lifecycle
+phases. These are unit gates, not extra rows in the preregistered archive.
+Counts are synthetic, not rates.
 Reference shares accepted observation contract; no physical replay.
 
 Exact-head cases.jsonl, matrix.jsonl, scenarios.jsonl, summary.json with
