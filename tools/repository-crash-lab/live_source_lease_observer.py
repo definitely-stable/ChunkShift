@@ -12,7 +12,6 @@ from private_anchor_io import Identity, inode, open_dir, owned, observation
 from lease_lifetime_cases import contend, fd_observation
 from integrated_pack_observer import snapshot
 from integrated_pack_observation import observe
-from intent_framing import Anchor
 from intent_model import Binding, InvalidIntent
 from recovery_proposal import Scope, Sample
 from checkpoint_provider import Reader, ProviderSession

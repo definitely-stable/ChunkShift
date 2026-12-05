@@ -1,7 +1,9 @@
 """Negative controls for the new independent outcome oracle."""
 import copy
 import unittest
-from live_source_lease_oracle import CASES, MODES, scope_for, verify_outcome
+from pathlib import Path
+from types import SimpleNamespace
+from live_source_lease_oracle import CASES, MODES, canonical, scope_for, verify_outcome, verify_provider
 
 
 class LiveSourceLeaseOracleTests(unittest.TestCase):
@@ -47,3 +49,64 @@ class LiveSourceLeaseOracleTests(unittest.TestCase):
         row["consumed"]["lease_id"]=row["issued"]["lease_id"]
         with self.assertRaises(ValueError):
             verify_outcome("sha256-lease-gap",row,"digest")
+
+    def test_provider_transcript_negative_controls(self):
+        # A fixed structural fixture for the transcript checker; real frame
+        # construction and native I/O belong to the hosted physical matrix.
+        mode="sha256-abort-review"
+        identity=SimpleNamespace(repository=bytes.fromhex("cd"*32),
+                                 ledger=bytes.fromhex("ab"*32))
+        binding=SimpleNamespace(transaction="01"*32,pack="02"*32,
+                                digest="03"*32,length=65850)
+        history=bytes(192)
+        newer=history+bytes(192)
+        epoch="a1"*32
+        row=self.row(mode)
+        row.update(pid=100,lease_fd=3)
+        source=[dict(kind="start",ready=dict(ready=True,pid=200,epoch=epoch,generation=1),
+                     parent=100,repository=identity.repository.hex(),
+                     ledger=identity.ledger.hex(),binding=binding.__dict__,
+                     suite=2,history=history.hex(),fd_inventory={"4":"socket:[1]"})]
+        calls=[]
+        for n in range(1,4):
+            challenge=f"{n:064x}"
+            request=canonical(dict(op="read",challenge=challenge))
+            response=canonical(dict(epoch=epoch,generation=1,challenge=challenge,
+                checkpoint=dict(repository=identity.repository.hex(),
+                    ledger=identity.ledger.hex(),binding=binding.__dict__,suite=2,
+                    count=1,tip=history[-32:].hex())))
+            calls.append(dict(request=request,response=response,error=None,fd=4,
+                              epoch=epoch,injected=False))
+            source.append(dict(kind="read",request=request,response=response))
+        source.extend([dict(kind="control",request=canonical({"op":"stop"}),
+                            response=canonical({"stopped":True})),
+                       dict(kind="exit",exitcode=0)])
+        row["provider"]=dict(calls=calls,sources=[source])
+        def check(value):
+            return verify_provider(mode,value,history,newer,binding,identity,2,Path("/fixture"))
+        self.assertEqual(check(row),[200])
+        for mutation in ("reply", "challenge", "fd", "injected", "epoch", "source",
+                         "exit", "inherited", "history"):
+            bad=copy.deepcopy(row)
+            call=bad["provider"]["calls"][1]
+            events=bad["provider"]["sources"][0]
+            if mutation=="reply":
+                call["response"]="{}"
+            elif mutation=="challenge":
+                call["request"]=bad["provider"]["calls"][0]["request"]
+            elif mutation=="fd":
+                call["fd"]=3
+            elif mutation=="injected":
+                call["injected"]=True
+            elif mutation=="epoch":
+                call["epoch"]="ef"*32
+            elif mutation=="source":
+                events.pop(1)
+            elif mutation=="exit":
+                events[-1]["exitcode"]=1
+            elif mutation=="inherited":
+                events[0]["fd_inventory"]["8"]="/fixture/pack.lab"
+            elif mutation=="history":
+                events[0]["history"]=newer.hex()
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                check(bad)

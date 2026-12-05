@@ -187,7 +187,7 @@ def verify_provider_stages(traces, row, path, evidence, label, host_script, pids
             sizes = {"read":0, "write":0}
             for t,c in root:
                 if begin < t < end:
-                    m = re.match(r"(read|write)\("+str(call["fd"])+r"(?:<[^>]*>)?, .*\)\s+= (\d+)$",c)
+                    m = re.match(r"(read|write)\("+str(call["fd"])+r"(?:<.*>)?, .*\)\s+= (\d+)$",c)
                     if m:
                         sizes[m[1]] += int(m[2])
             require(sizes == dict(write=4+len(call["request"]), read=4+len(call["response"])),
