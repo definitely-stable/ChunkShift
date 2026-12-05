@@ -177,3 +177,5 @@ R1-C.3c.6c.3 ACCEPTED (#580; LIVE_SOURCE_LEASE_ONLY). Next [R1-C.3c.6c.4 durable
 R1-C.3c.6c.4 ACCEPTED (#581; DURABLE_TRUST_CONTRACT_ONLY). Next [R1-C.3c.6c.5 bounded durable-trust process cuts](REPOSITORY-R1C-DURABLE-TRUST-PROCESS-20261205.md); DURABLE_TRUST_PROCESS_CUTS_ONLY, no qualified independent backend or recovery authority.
 
 R1-C.3c.6c.5 ACCEPTED (#582; DURABLE_TRUST_PROCESS_CUTS_ONLY). Next [R1-C.3c.6c.6 concrete etcd witness protocol pilot](REPOSITORY-R1C-ETCD-WITNESS-20261205.md); ETCD_WITNESS_PROTOCOL_PILOT_ONLY. Independent production backend DEFER.
+
+R1-C.3c.6c.6 ACCEPTED (#583; ETCD_WITNESS_PROTOCOL_PILOT_ONLY). Next [R1-C.3c.6c.7a three-voter leader failover](REPOSITORY-R1C-ETCD-FAILOVER-20261206.md); ETCD_LEADER_FAILOVER_ONLY. Independent production backend DEFER.
