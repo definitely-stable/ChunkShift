@@ -1,6 +1,8 @@
 from dataclasses import replace
+import json
+import signal
 import unittest
-from etcd_witness import (Client,Snapshot,decode,decode_seal,header,seal,b64)
+from etcd_witness import (Client,Snapshot,decode,decode_seal,header,seal,b64,verify_shutdown)
 from durable_trust import Witness
 from intent_model import InvalidIntent
 
@@ -51,3 +53,30 @@ class EtcdWitnessTests(unittest.TestCase):
             with self.assertRaises(InvalidIntent):
                 header(dict(H,cluster_id=value))
         self.assertEqual(decode_seal(seal(W)),W)
+
+
+    def test_exact_unix_shutdown_contract(self):
+        directory="/private/lab/data"
+        rows=[dict(level="info",msg="received signal; shutting down",signal="terminated"),
+              dict(level="info",msg="closing etcd server",name="witness",**{"data-dir":directory}),
+              dict(level="error",msg="setting up serving from embedded etcd failed.",
+                   error="http: Server closed"),
+              dict(level="info",msg="closed etcd server",name="witness",**{"data-dir":directory})]
+        def raw(items):
+            return b"".join(json.dumps(row).encode("ascii")+b"\n" for row in items)
+        good=raw(rows)
+        self.assertEqual(verify_shutdown(good,-signal.SIGTERM,directory),
+                         dict(signal="SIGTERM",close_started=True,close_completed=True))
+        for code in (0,1,-signal.SIGKILL,128+signal.SIGTERM,True):
+            with self.subTest(code=code),self.assertRaises(InvalidIntent):
+                verify_shutdown(good,code,directory)
+        for bad in (rows[1:],rows[:-1],rows+[rows[-1]],
+                    [rows[0],rows[-1],rows[1]],
+                    [dict(rows[0],signal="interrupt"),*rows[1:]],
+                    [*rows[:-1],dict(rows[-1],**{"data-dir":"/foreign"})],
+                    [*rows[:-1],dict(level="fatal",msg="bad"),rows[-1]]):
+            with self.subTest(bad=bad),self.assertRaises(InvalidIntent):
+                verify_shutdown(raw(bad),-signal.SIGTERM,directory)
+        for bad in (b"",b"not json",b"[]" ):
+            with self.assertRaises(InvalidIntent):
+                verify_shutdown(bad,-signal.SIGTERM,directory)

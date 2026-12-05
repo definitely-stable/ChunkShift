@@ -94,3 +94,26 @@ when ClientCertFile is absent. Explicit separate gateway client credentials
 fix the provisioning defect without weakening mTLS or hostname verification.
 Preserve readiness and partial gateway transcripts on failure. Requalify all
 gates at the corrected exact head; no acceptance of the initial run.
+
+## Second real-server qualification correction
+
+Exact head c19cf60261d48cf615b11c77740413b844c899f7 reached all
+six seed transactions and all 12 restart reads on both hosted architectures
+(run 47552796461), then failed only at final orderly shutdown. Original
+archives 15946318018 (x64) and 15945768792 (ARM64) contain 107 application
+wire events each, 24 successful and 30 refused transactions, 49 successful
+ranges and four transport refusals. Independent diagnostic replay of both
+archives reconstructed exact KV state and revision 25, all 12 reopened
+keys; each final log ends in completed server close. These are failed-head
+diagnostics, not acceptance artifacts. Actual final exitcode was not
+archived on this head because the assertion preceded the lifecycle record.
+Upstream [v3.6.17 Unix interrupt handler](https://github.com/etcd-io/etcd/blob/v3.6.17/pkg/osutil/interrupt_unix.go)
+explicitly calls registered close handlers then restores the default
+signal handler and sends the same signal to itself (unless PID 1).
+Expect exactly subprocess returncode -SIGTERM for orderly non-PID-1
+shutdown plus ordered signal/closing/closed markers for the owned data
+directory; keep strict -SIGKILL for the deliberate cut. Reject missing,
+reordered, duplicate, foreign or fatal shutdown evidence and arbitrary
+exit codes. Record actual exit status before validation, retain partial
+case/fixture inventories on failure. No TLS or transaction gates relaxed.
+Requalify the corrected exact head from original complete archives.

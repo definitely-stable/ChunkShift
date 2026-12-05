@@ -17,7 +17,7 @@ import threading
 import time
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"repository-preflight"))
-from etcd_witness import Channel,Client,Snapshot,bootstrap,header,b64
+from etcd_witness import Channel,Client,Snapshot,bootstrap,header,b64,verify_shutdown
 from checkpoint_provider import wire
 from durable_trust import admit
 from durable_trust_corpus import fixture,provision,witnesses,reference_seal,outcome
@@ -137,9 +137,15 @@ class Server:
         else:
             self.process.terminate()
         code=self.process.wait(timeout=30)
-        require(code==(-signal.SIGKILL if killed else 0),"unexpected etcd exit")
+        # Persist the actual returncode before validating it, even on failure.
         self.starts[-1].update(killed=killed,exitcode=code)
         self.process=None
+        if killed:
+            require(code==-signal.SIGKILL,"unexpected etcd cut exit: "+str(code))
+        else:
+            index=len(self.starts)-1
+            self.starts[-1]["shutdown"]=verify_shutdown(
+                (self.evidence/f"server-{index}.log").read_bytes(),code,str(self.root/"data"))
 
     def cleanup(self):
         if self.process is not None:
@@ -269,8 +275,8 @@ def run(binary,root,evidence):
         server.cleanup()
         write(evidence/"server-lifecycle.json",wire(server.starts)+b"\n")
         write(evidence/"gateway.json",wire(events)+b"\n")
-    write(evidence/"cases.jsonl",b"".join(wire(r)+b"\n" for r in rows))
-    write(evidence/"fixtures.json",wire(inputs)+b"\n")
+        write(evidence/"cases.jsonl",b"".join(wire(r)+b"\n" for r in rows))
+        write(evidence/"fixtures.json",wire(inputs)+b"\n")
     require(len(rows)==6 and all(r["restart_verified"] for r in rows),"incomplete cases")
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),
         machine=os.uname().machine,qualification=QUALIFICATION,release=RELEASE,

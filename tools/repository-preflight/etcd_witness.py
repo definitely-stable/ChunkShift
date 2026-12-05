@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 import http.client
 import json
 import re
+import signal
 import ssl
 
 from checkpoint_provider import parse, shape, wire
@@ -184,3 +185,32 @@ def bootstrap(channel,cluster,key,witness):
     return transaction(channel,cluster,dict(compare=[dict(key=key,target="VERSION",
                     result="EQUAL",version="0")],success=[dict(request_put=dict(
                     key=key,value=seal(witness)))],failure=[]))
+
+
+def verify_shutdown(raw, code, data_dir):
+    """Pinned etcd Unix SIGTERM contract, not arbitrary nonzero exit acceptance.
+
+    v3.6.17 pkg/osutil/interrupt_unix.go invokes registered close handlers,
+    restores the default handler and sends the received signal to itself.
+    Verify the exact signal AND completed ordered server-close log markers.
+    The CI controller is the owner of the subprocess and its log.
+    """
+    require(type(code) is int and code == -signal.SIGTERM,
+            "unexpected orderly etcd exit: "+str(code))
+    require(type(raw) is bytes and 0<len(raw)<=4*1024*1024,
+            "invalid shutdown log extent")
+    try:
+        rows=[json.loads(line,object_pairs_hook=unique) for line in raw.splitlines()]
+    except (ValueError,UnicodeError,RecursionError) as exc:
+        raise InvalidIntent("invalid shutdown log") from exc
+    require(all(type(row) is dict and type(row.get("msg")) is str and
+                row.get("level") not in ("panic","fatal","dpanic") for row in rows),
+            "invalid or fatal etcd log")
+    wanted=("received signal; shutting down","closing etcd server","closed etcd server")
+    markers=[row for row in rows if row["msg"] in wanted]
+    require(tuple(row["msg"] for row in markers)==wanted and
+            markers[0].get("signal")=="terminated" and
+            all(row.get("name")=="witness" and row.get("data-dir")==data_dir
+                for row in markers[1:]) and rows[-1]==markers[-1],
+            "etcd shutdown markers missing, reordered or foreign")
+    return dict(signal="SIGTERM",close_started=True,close_completed=True)
