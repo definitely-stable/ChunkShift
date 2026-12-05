@@ -1,6 +1,6 @@
 # R1-C.3c.6c.1 — physical recovery-source bridge
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / RECOVERY_SOURCE_BRIDGE_ONLY.
+Status: ACCEPTED (#578) / RECOVERY_SOURCE_BRIDGE_ONLY.
 Refs #10 #133 #139 #144. #576 accepted at 677ee92124dabcf5efacd9ee95c47db155ae17c9.
 Production DEFER. RFC-0001 §12 remains authoritative.
 
@@ -61,3 +61,5 @@ Next: qualify a real independently sourced trusted current checkpoint
 and change/fencing source (or explicitly defer unsupported backend), then
 operation-specific recovery state machine and crash/idempotence gates.
 No publication, deletion, append, adoption, retry, bootstrap or ACK authority.
+
+Accepted at fc64fd6975b745d06fd96a533fc3b47ac05daf61; 45 applicable workflows PASS and [independent corrected-head original archive audit](https://github.com/definitely-stable/ChunkShift/pull/578#issuecomment-7435465440). Next independent live host checkpoint provider. Production DEFER.
