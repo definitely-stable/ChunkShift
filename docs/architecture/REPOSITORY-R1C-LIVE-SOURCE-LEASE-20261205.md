@@ -1,6 +1,6 @@
 # R1-C.3c.6c.3 — live checkpoint provider within continuous native lease
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / LIVE_SOURCE_LEASE_ONLY.
+Status: ACCEPTED (#580) / LIVE_SOURCE_LEASE_ONLY.
 Refs #10 #133 #139 #144. #579 accepted at 715f13be69a048627ddb3b8e50da040e46e2ff90. Production DEFER.
 
 ## Boundary
@@ -86,3 +86,5 @@ regression test exercises a real provider, injected send failure, successful
 read, acknowledged stop, and post-stop refusal without a channel call.
 The existing provider protocol, frozen matrix, expected refusal strings
 and independent transcript oracle are unchanged.
+
+Accepted at 889d598276692914d67f8dd334280f41390285c3; 46 applicable workflows and [independent original physical archive audit](https://github.com/definitely-stable/ChunkShift/pull/580#issuecomment-7439443042) PASS. Production DEFER.
