@@ -169,3 +169,5 @@ R1-C.3c.6a ACCEPTED (#575; RECOVERY_DECISION_CONTRACT_ONLY). Next [R1-C.3c.6b tr
 R1-C.3c.6b ACCEPTED (#576; TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY). Next [R1-C.3c.6c.1 physical recovery-source bridge](REPOSITORY-R1C-RECOVERY-SOURCE-20261205.md); RECOVERY_SOURCE_BRIDGE_ONLY, no recovery or publication authority.
 
 R1-C.3c.6c.1 ACCEPTED (#578; RECOVERY_SOURCE_BRIDGE_ONLY). Next [R1-C.3c.6c.2 independent live host checkpoint provider](REPOSITORY-R1C-CHECKPOINT-PROVIDER-20261205.md); LIVE_HOST_CHECKPOINT_PROVIDER_ONLY, no durable trust or recovery authority.
+
+R1-C.3c.6c.2 ACCEPTED (#579; LIVE_HOST_CHECKPOINT_PROVIDER_ONLY). Next [R1-C.3c.6c.3 live source within native lease](REPOSITORY-R1C-LIVE-SOURCE-LEASE-20261205.md); LIVE_SOURCE_LEASE_ONLY, no recovery or publication authority.

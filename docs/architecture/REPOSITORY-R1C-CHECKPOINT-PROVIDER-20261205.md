@@ -1,6 +1,6 @@
 # R1-C.3c.6c.2 — independent live host checkpoint provider
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / LIVE_HOST_CHECKPOINT_PROVIDER_ONLY.
+Status: ACCEPTED (#579) / LIVE_HOST_CHECKPOINT_PROVIDER_ONLY.
 Refs #10 #133 #139 #144. #578 accepted at fc64fd6975b745d06fd96a533fc3b47ac05daf61.
 RFC-0001 §12.1, §12.6, §12.9. Production DEFER.
 
@@ -76,3 +76,5 @@ cuts. A durable independent source (including restart, authentication,
 rollback domain and monotonic floor) is still unqualified. If no such
 source is supplied, production automatic recovery remains unavailable.
 No production executor, append, adoption, deletion, publication or ACK.
+
+Accepted at 715f13be69a048627ddb3b8e50da040e46e2ff90; 43 applicable workflows and [independent original transcript audit](https://github.com/definitely-stable/ChunkShift/pull/579#issuecomment-7437596329) PASS. Production DEFER.
