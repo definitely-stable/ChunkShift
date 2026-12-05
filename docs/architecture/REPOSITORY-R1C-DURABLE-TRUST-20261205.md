@@ -1,6 +1,6 @@
 # R1-C.3c.6c.4 — durable trust and rollback-domain contract
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / DURABLE_TRUST_CONTRACT_ONLY.
+Status: ACCEPTED (#581) / DURABLE_TRUST_CONTRACT_ONLY.
 Refs #10 #133 #139 #144; #580 accepted at 889d598276692914d67f8dd334280f41390285c3.
 RFC-0001 §12.1, §12.6, §12.9 and §13.1–13.2. Production DEFER.
 
@@ -90,3 +90,5 @@ source cannot be qualified, automatic recovery must remain unavailable.
 Next: concrete bounded restart/source persistence and witness CAS pilot
 with independent domains clearly modeled or qualified; then fault cuts,
 fencing and operation-specific recovery. Production DEFER.
+
+Accepted at d73976c632160f99d5cba9bec8c20fda68f5e961; 45 applicable workflows PASS and [independent exact-head archive audit](https://github.com/definitely-stable/ChunkShift/pull/581#issuecomment-7441188551). Production DEFER.
