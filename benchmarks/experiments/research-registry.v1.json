@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-01",
+  "updated": "2026-12-05",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -468,6 +468,37 @@
       "area": "repository-research",
       "status": "PLANNED",
       "question": "one-hop locality-bounded delta storage"
+    },
+    {
+      "id": "REPO-COMP-003",
+      "issues": [
+        138,
+        146
+      ],
+      "area": "repository-compression",
+      "status": "PLANNED",
+      "question": "similarity-aware bounded dictionary/group selection"
+    },
+    {
+      "id": "REPO-INDEX-005",
+      "issues": [
+        145,
+        148
+      ],
+      "area": "repository-index",
+      "status": "PLANNED",
+      "question": "cache-aware batch lookup and bounded I/O scheduling"
+    },
+    {
+      "id": "REPO-VERIFY-001",
+      "issues": [
+        11,
+        139,
+        147
+      ],
+      "area": "repository-correctness",
+      "status": "PLANNED",
+      "question": "bounded concurrent publication/retention model checking"
     },
     {
       "id": "REPO-INDEX-001",
