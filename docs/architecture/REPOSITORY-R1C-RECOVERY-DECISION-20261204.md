@@ -1,6 +1,6 @@
 # R1-C.3c.6a — recovery decision contract (advisory only)
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / RECOVERY_DECISION_CONTRACT_ONLY.
+Status: ACCEPTED (#575) / RECOVERY_DECISION_CONTRACT_ONLY.
 Refs #10 #133 #144. #574 accepted at c2911e4758de3af37335406119ffb7bf4140fdc7.
 RFC-0001 §12.1, §12.6, §12.9: immutable repository truth, durable publication
 before ref CAS, and never lose the last reachable valid representation.
@@ -82,3 +82,5 @@ a ledger record kind, and review reconciliation does not authorize
 Prepared append. Establish recovery idempotence and backend fault
 qualification before any durable promotion. Do not equate exact observed
 bytes with a trusted prefix or prior ACK.
+
+Accepted at f276d7f728b5de51af94cfad2517a2f5acb1e800; 40 applicable workflows PASS and recorded independent original archive audit [#575 comment 7415803389](https://github.com/definitely-stable/ChunkShift/pull/575#issuecomment-7415803389). Next trusted evidence and bounded recovery proposal. Production DEFER.
