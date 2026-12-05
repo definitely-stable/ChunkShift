@@ -167,3 +167,5 @@ R1-C.3c.5c ACCEPTED (#574; BOUNDED_COUNTEREXAMPLE_MODEL_ONLY). Next [R1-C.3c.6a 
 R1-C.3c.6a ACCEPTED (#575; RECOVERY_DECISION_CONTRACT_ONLY). Next [R1-C.3c.6b trusted evidence and bounded recovery proposal](REPOSITORY-R1C-RECOVERY-PROPOSAL-20261204.md); TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY, no recovery or publication authority.
 
 R1-C.3c.6b ACCEPTED (#576; TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY). Next [R1-C.3c.6c.1 physical recovery-source bridge](REPOSITORY-R1C-RECOVERY-SOURCE-20261205.md); RECOVERY_SOURCE_BRIDGE_ONLY, no recovery or publication authority.
+
+R1-C.3c.6c.1 ACCEPTED (#578; RECOVERY_SOURCE_BRIDGE_ONLY). Next [R1-C.3c.6c.2 independent live host checkpoint provider](REPOSITORY-R1C-CHECKPOINT-PROVIDER-20261205.md); LIVE_HOST_CHECKPOINT_PROVIDER_ONLY, no durable trust or recovery authority.
