@@ -1,6 +1,6 @@
 # R1-C.3c.6b — trusted evidence and bounded recovery proposal
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY.
+Status: ACCEPTED (#576) / TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY.
 Refs #10 #133 #144. #575 accepted at f276d7f728b5de51af94cfad2517a2f5acb1e800.
 RFC-0001 §12.1, §12.6, §12.9. Production DEFER.
 
@@ -82,3 +82,5 @@ scenario outcomes, canonical bytes/hashes and cross-host equality.
 No production promotion. Next specify actual independent trust/lease
 source and recovery operation-specific state machine, including crash
 idempotence and explicit authority decision before any executor.
+
+Accepted at 677ee92124dabcf5efacd9ee95c47db155ae17c9; 41 applicable workflows PASS and [independent corrected-head original archive audit](https://github.com/definitely-stable/ChunkShift/pull/576#issuecomment-7434206245). Next physical source bridge. Production DEFER.
