@@ -1,6 +1,6 @@
 # R1-C.3c.6c.5 — bounded durable-trust process-cut pilot
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / DURABLE_TRUST_PROCESS_CUTS_ONLY.
+Status: ACCEPTED (#582) / DURABLE_TRUST_PROCESS_CUTS_ONLY.
 Refs #10 #133 #139 #144; #581 accepted at d73976c632160f99d5cba9bec8c20fda68f5e961.
 RFC-0001 §12 and §13. Production DEFER.
 
@@ -76,3 +76,5 @@ Next qualify a genuinely independent authenticated current witness or
 explicitly defer unsupported production backends; extend failure cuts
 inside source/witness persistence only if justified, then compose
 admission with the native lease/fencing and operation-specific recovery.
+
+Accepted at 08815df83b21ffb5bfaf7a3296187b5a1b3ece98; 47 applicable workflows PASS and [final exact-head acceptance](https://github.com/definitely-stable/ChunkShift/pull/582#issuecomment-7442039720). Production DEFER.

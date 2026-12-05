@@ -1,0 +1,81 @@
+# R1-C.3c.6c.6 — concrete etcd witness protocol pilot
+
+Status: IMPLEMENTED / QUALIFICATION PENDING / ETCD_WITNESS_PROTOCOL_PILOT_ONLY.
+Refs #10 #133 #139 #144; #582 accepted at 08815df83b21ffb5bfaf7a3296187b5a1b3ece98. Production DEFER.
+
+## Backend selection and limits
+
+A local file, SQLite WAL, local TPM counter without exact independent
+commitment, or same-host witness cannot establish current independent
+history. etcd is a concrete candidate because the v3 KV API offers
+linearizable range reads and atomic compare/transaction operations.
+A snapshot restore can regress application history: even revision bump
+does not recover lost values. The actual deployment's backup, restore,
+administrator and failure domains must be qualified independently.
+See official [KV guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/),
+[API](https://etcd.io/docs/v3.6/learning/api/),
+[transport security](https://etcd.io/docs/v3.6/op-guide/security/),
+[gateway](https://etcd.io/docs/v3.6/dev-guide/api_grpc_gateway/) and
+[disaster recovery](https://etcd.io/docs/v3.6/op-guide/recovery/).
+
+Use exact upstream [v3.6.17](https://github.com/etcd-io/etcd/releases/tag/v3.6.17)
+released 2026-11-18; pin both Linux archive SHA-256 from release asset
+metadata in dedicated CI. No package reference, vendoring, service
+deployment, production dependency or public API. Only disposable
+single-member loopback etcd, generated ephemeral mTLS CA/server/client
+certificates, hostname checking, no private keys in artifact. mTLS proves
+transport certificate validation, not application principal authorization:
+gateway does not support TLS CN authentication; RBAC and credential
+lifecycle remain unqualified. All requests use one trusted lab client.
+Peer traffic loopback only; no multi-node consensus/quorum qualification.
+
+## Concrete protocol
+
+Use one independently provisioned key per candidate, exact canonical
+Witness(domain,generation,commitment) as value. Genesis is a separate
+supervisor-only absent-key transaction, never automatic on read.
+Current read uses exact key, default linearizable range (no historical
+revision, no serializable read); validate pinned cluster identity, key,
+value, modification and creation revisions, version and absence of lease.
+CAS compares BOTH modification revision and exact old seal bytes, writes
+only generation + 1 via one atomic Txn; failure branch has no operation.
+Transport bounded, verified TLS, no redirect, proxy, retry or cached fallback.
+No automatic retry after uncertain result. The lost reply in this pilot
+is explicit discard of an actual successful result at the application
+boundary, not network loss before server ACK. Readback proves current
+value only, not whether the original caller saw ACK.
+Two concurrent actual independent connections contest one old version
+with different legitimate history commitments; exactly one succeeds.
+Actual SIGKILL and restart on same data dir; compare exact stored key
+value and revisions. No reset, repair or auto-promote. The cluster pin
+is provisioned by trusted supervisor before use, not a proof of current
+history after arbitrary storage rollback.
+
+## Frozen evidence and adoption gate
+
+Six accepted review seeds, two keys each. Per hosted x64/ARM64:
+12 successful genesis transactions, six duplicate genesis refusals,
+six successful primary CAS, six stale old CAS, six same-value stale
+revision and six current-revision wrong-value refusals, 12 concurrent
+CAS attempts with six winners, 12 exact key reopens after actual SIGKILL.
+Actual missing client cert and wrong CA controls, wrong cluster pin,
+unavailable server. Conditional #581 projection six matches and 30
+mismatches against actual current seal; all six production admissions
+explicitly refused with unqualified topology. Race winner may vary.
+Archive original gateway requests/responses, independent fixture histories,
+public certs, server logs, process lifecycle, cases/summary, hash inventory.
+Unit mutations for protocol parsing and both CAS predicates. Require
+all exact-head applicable CI plus independent original two-ZIP audit
+reconstructing commitments, actual request comparisons, responses/revisions,
+CAS outcomes, race and restart, process exit logs and certificate controls.
+No independent deployment or physical durability claimed.
+
+Production witness selection remains DEFER. To promote, require actual
+externally operated service with independent rollback policy, authenticated
+read-only and authorized writer principals, credential rotation and
+revocation, multi-node quorum loss/partition, lost-ACK network fault,
+snapshot restore and re-provision policy, independent current seal across
+restore, and native lease/fencing composition. If unavailable, keep
+automatic recovery disabled; proceed with advisory operation-specific
+planning only under explicit trust assumptions. No physical recovery
+authority, append, delete, publish or ACK inference.
