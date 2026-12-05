@@ -117,3 +117,8 @@ reordered, duplicate, foreign or fatal shutdown evidence and arbitrary
 exit codes. Record actual exit status before validation, retain partial
 case/fixture inventories on failure. No TLS or transaction gates relaxed.
 Requalify the corrected exact head from original complete archives.
+
+The shutdown log parser tests run on all hosted model platforms. The
+negative SIGKILL exit fixture uses the Linux subprocess return code -9,
+not a host-specific signal constant. Actual Linux process termination
+continues to require exact signal return codes and ordered close markers.

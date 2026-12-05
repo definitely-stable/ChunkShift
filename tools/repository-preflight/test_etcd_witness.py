@@ -67,7 +67,10 @@ class EtcdWitnessTests(unittest.TestCase):
         good=raw(rows)
         self.assertEqual(verify_shutdown(good,-signal.SIGTERM,directory),
                          dict(signal="SIGTERM",close_started=True,close_completed=True))
-        for code in (0,1,-signal.SIGKILL,128+signal.SIGTERM,True):
+        # These are archived Linux subprocess return codes, not signals
+        # sent on the host running this portable parser test. Windows has
+        # no signal.SIGKILL; preserve the exact Linux negative control.
+        for code in (0,1,-9,128+signal.SIGTERM,True):
             with self.subTest(code=code),self.assertRaises(InvalidIntent):
                 verify_shutdown(good,code,directory)
         for bad in (rows[1:],rows[:-1],rows+[rows[-1]],
