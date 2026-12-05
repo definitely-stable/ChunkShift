@@ -23,7 +23,10 @@ released 2026-11-18; pin both Linux archive SHA-256 from release asset
 metadata in dedicated CI. No package reference, vendoring, service
 deployment, production dependency or public API. Only disposable
 single-member loopback etcd, generated ephemeral mTLS CA/server/client
-certificates, hostname checking, no private keys in artifact. mTLS proves
+certificates, hostname checking, no private keys in artifact. The internal
+gRPC gateway uses a separate clientAuth-only leaf via --client-cert-file
+and --client-key-file; the server remains serverAuth-only. Verify both
+purposes and reject the server-only leaf as a client certificate. mTLS proves
 transport certificate validation, not application principal authorization:
 gateway does not support TLS CN authentication; RBAC and credential
 lifecycle remain unqualified. All requests use one trusted lab client.
@@ -58,7 +61,7 @@ Six accepted review seeds, two keys each. Per hosted x64/ARM64:
 six successful primary CAS, six stale old CAS, six same-value stale
 revision and six current-revision wrong-value refusals, 12 concurrent
 CAS attempts with six winners, 12 exact key reopens after actual SIGKILL.
-Actual missing client cert and wrong CA controls, wrong cluster pin,
+Actual missing client cert, wrong CA and wrong client EKU controls, wrong cluster pin,
 unavailable server. Conditional #581 projection six matches and 30
 mismatches against actual current seal; all six production admissions
 explicitly refused with unqualified topology. Race winner may vary.
@@ -79,3 +82,15 @@ restore, and native lease/fencing composition. If unavailable, keep
 automatic recovery disabled; proceed with advisory operation-specific
 planning only under explicit trust assumptions. No physical recovery
 authority, append, delete, publish or ACK inference.
+
+## First real-server qualification correction
+
+Initial exact head f709dac202db712a0c1ef8ca7cd5935ea6e4ccc5 failed both
+architectures in workflow 47547563345. The original x64 artifact 15944186792
+shows server leadership/readiness followed by internal gRPC TLS rejection
+`certificate specifies an incompatible key usage`. Upstream v3.6.17
+transport TLSInfo uses the server cert for outgoing client authentication
+when ClientCertFile is absent. Explicit separate gateway client credentials
+fix the provisioning defect without weakening mTLS or hostname verification.
+Preserve readiness and partial gateway transcripts on failure. Requalify all
+gates at the corrected exact head; no acceptance of the initial run.

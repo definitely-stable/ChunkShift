@@ -48,22 +48,36 @@ def certs(root,evidence):
                 "-addext","basicConstraints=critical,CA:TRUE","-addext",
                 "keyUsage=critical,keyCertSign,cRLSign",cwd=root)
     for name,ext in (("server","subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n"),
-                     ("client","extendedKeyUsage=clientAuth\n")):
+                     ("client","extendedKeyUsage=clientAuth\n"),
+                     ("gateway","subjectAltName=IP:127.0.0.1\nextendedKeyUsage=clientAuth\n")):
         command("openssl","req","-newkey","rsa:2048","-nodes","-subj","/CN="+name,
                 "-keyout",name+".key","-out",name+".csr",cwd=root)
         (root/(name+".ext")).write_text(ext,encoding="ascii")
         command("openssl","x509","-req","-in",name+".csr","-CA","ca.crt","-CAkey","ca.key",
                 "-CAcreateserial","-out",name+".crt","-days","2","-sha256",
                 "-extfile",name+".ext",cwd=root)
-    for name in ("ca","wrong-ca","server","client"):
+    # etcd's internal gateway is itself a TLS client. Provision a separate
+    # clientAuth leaf rather than broadening the serverAuth certificate.
+    # Check purpose separation before starting etcd, including the original
+    # failing profile as a negative control.
+    for name,purpose in (("server","sslserver"),("client","sslclient"),
+                         ("gateway","sslclient")):
+        command("openssl","verify","-CAfile","ca.crt","-purpose",purpose,
+                name+".crt",cwd=root)
+    wrong=subprocess.run(["openssl","verify","-CAfile","ca.crt","-purpose",
+                          "sslclient","server.crt"],cwd=root,stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE,timeout=30)
+    require(wrong.returncode!=0 and b"unsuitable certificate purpose" in wrong.stderr,
+            "server-only leaf unexpectedly admitted for clientAuth")
+    for name in ("ca","wrong-ca","server","client","gateway"):
         write(evidence/(name+".crt"),(root/(name+".crt")).read_bytes())
 
 
-def tls(root,ca="ca",client=True):
+def tls(root,ca="ca",client=True,leaf="client"):
     context=ssl.create_default_context(cafile=str(root/(ca+".crt")))
     context.minimum_version=ssl.TLSVersion.TLSv1_2
     if client:
-        context.load_cert_chain(str(root/"client.crt"),str(root/"client.key"))
+        context.load_cert_chain(str(root/(leaf+".crt")),str(root/(leaf+".key")))
     return context
 
 
@@ -87,7 +101,9 @@ class Server:
             "--initial-cluster",f"witness=http://127.0.0.1:{self.peer}",
             "--initial-cluster-token",self.token,
             "--cert-file",str(root/"server.crt"),"--key-file",str(root/"server.key"),
-            "--trusted-ca-file",str(root/"ca.crt"),"--client-cert-auth=true"]
+            "--trusted-ca-file",str(root/"ca.crt"),"--client-cert-auth=true",
+            "--client-cert-file",str(root/"gateway.crt"),
+            "--client-key-file",str(root/"gateway.key")]
 
     def start(self):
         require(self.process is None,"server already running")
@@ -99,6 +115,7 @@ class Server:
         # Bounded readiness reads only before admission, no retry of CAS.
         deadline=time.monotonic()+30
         attempts=[]
+        self.starts[-1]["readiness"]=attempts
         while time.monotonic()<deadline:
             require(self.process.poll() is None,"etcd startup failed")
             try:
@@ -107,7 +124,9 @@ class Server:
                 cluster,_=header(reply["header"])
                 self.starts[-1]["readiness"]=attempts
                 return cluster
-            except InvalidIntent:
+            except InvalidIntent as exc:
+                if attempts:
+                    attempts[-1]["validation_error"]=str(exc)
                 time.sleep(.2)
         raise InvalidIntent("etcd readiness timeout")
 
@@ -163,6 +182,9 @@ def run(binary,root,evidence):
         require(denied(lambda: Client(Channel(server.port,tls(root,ca="wrong-ca"),events),
                     cluster).read(first_key)) and events[-1]["status"] is None,
                 "client admitted untrusted server certificate")
+        require(denied(lambda: Client(Channel(server.port,tls(root,leaf="server"),events),
+                    cluster).read(first_key)) and events[-1]["status"] is None,
+                "server admitted serverAuth-only client certificate")
         require(denied(lambda: Client(channel,cluster^1).read(first_key)),
                 "wrong cluster pin admitted")
         for i,c in enumerate(seeds()):
@@ -246,9 +268,9 @@ def run(binary,root,evidence):
     finally:
         server.cleanup()
         write(evidence/"server-lifecycle.json",wire(server.starts)+b"\n")
+        write(evidence/"gateway.json",wire(events)+b"\n")
     write(evidence/"cases.jsonl",b"".join(wire(r)+b"\n" for r in rows))
     write(evidence/"fixtures.json",wire(inputs)+b"\n")
-    write(evidence/"gateway.json",wire(events)+b"\n")
     require(len(rows)==6 and all(r["restart_verified"] for r in rows),"incomplete cases")
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),
         machine=os.uname().machine,qualification=QUALIFICATION,release=RELEASE,
@@ -256,7 +278,8 @@ def run(binary,root,evidence):
         stale_cas_denied=6,stale_revision_denied=6,wrong_value_denied=6,
         race_attempts=12,race_winners=6,restart_keys=12,
         conditional_admissions=6,conditional_refusals=30,
-        tls_missing_client_denied=True,tls_wrong_ca_denied=True,wrong_cluster_denied=True,
+        tls_missing_client_denied=True,tls_wrong_ca_denied=True,tls_wrong_eku_denied=True,
+        wrong_cluster_denied=True,
         unavailable_denied=True,authority="NONE",ack_status="UNKNOWN",
         independent_domain=False,qualified_backend=False,physical_durability=False,
         production_admitted=False)
