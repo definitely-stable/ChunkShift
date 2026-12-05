@@ -1,0 +1,68 @@
+name: Repository live source lease
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
+      - '.github/workflows/repository-live-source-lease.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  negative:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Import live source lease composition
+        working-directory: tools/repository-crash-lab
+        run: python -B -c 'import run_live_source_lease, live_source_lease_observer'
+      - name: Test strict live source lease oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_live_source_lease_oracle.py -v
+      - name: Witness recovery proposal inside native lease on disposable ext4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends strace e2fsprogs
+          python -B tools/repository-crash-lab/run_live_source_lease.py
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and m["qualification"]=="live-source-lease-only"; modes=["abort-review","reconcile-review","prepared-review","older","lease-gap","advance-before","advance-final","stop-before","stop-final","replay","restart","stop-issue"]; assert [r["mode"] for r in rows]==[s+"-"+n for s in ("sha256","blake3") for n in modes]; assert sum(r["observer"]["issued"]["issued"] for r in rows)==20 and sum(r["observer"]["consumed"]["validated"] for r in rows)==6 and sum(len(r["observer"]["verifiers"]) for r in rows)==44 and sum(len(r["observer"]["provider"]["calls"]) for r in rows)==52 and sum(len(r["observer"]["provider"]["sources"]) for r in rows)==26; assert all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and r["unchanged"] is True and r["final_contention"]=="acquired" and r["observer"]["consumed"]["replay_denied"] is True and r["observer"]["consumed"]["reissue_denied"] is True and r["observer"]["lease_closed"] is True and r["lifecycle"]["continuous"] is (not r["mode"].endswith("-lease-gap")) and r["stages"]["revoke_before_gap"] is r["mode"].endswith("-lease-gap") and r["stages"]["host_exit_before_close"] is True and r["stages"]["source_bracket"] is True for r in rows)' "$RUNNER_TEMP/repository-live-source-lease-evidence" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-live-source-lease-${{ matrix.os }}
+          path: ${{ runner.temp }}/repository-live-source-lease-evidence/
+          if-no-files-found: warn
+          retention-days: 90
