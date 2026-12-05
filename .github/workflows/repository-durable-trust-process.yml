@@ -1,0 +1,52 @@
+name: Repository durable trust process cuts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-crash-lab/**'
+      - 'tools/repository-preflight/**'
+      - '.github/workflows/repository-durable-trust-process.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  process-cuts:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test process cut oracle
+        run: python -B -m unittest discover -s tools/repository-crash-lab -p test_durable_trust_process.py -v
+      - name: Witness actual bounded process cuts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends strace
+          python -B tools/repository-crash-lab/run_durable_trust_process.py --output "$RUNNER_TEMP/durable-trust-process"
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="DURABLE_TRUST_PROCESS_CUTS_ONLY" and len(rows)==len({(r["case"],r["scenario"]) for r in rows})==72; assert sum(r["admitted"] for r in rows)==sum(r["validated"] for r in rows)==30 and sum(r["writer_ack_observed"] for r in rows)==54 and sum(r["witness_cas"] for r in rows)==60 and sum(r["witness_reopened"] for r in rows)==66; assert all(r["source_reopened"] and r["replay_denied"] and not r["mismatch_validated"] and r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" for r in rows); assert not any(s[k] for k in ("physical_durability","qualified_backend","joint_rollback_protected"))' "$RUNNER_TEMP/durable-trust-process" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head process evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-durable-trust-process-${{ matrix.os }}
+          path: ${{ runner.temp }}/durable-trust-process/
+          if-no-files-found: warn
+          retention-days: 90

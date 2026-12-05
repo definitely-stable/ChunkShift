@@ -173,3 +173,5 @@ R1-C.3c.6c.1 ACCEPTED (#578; RECOVERY_SOURCE_BRIDGE_ONLY). Next [R1-C.3c.6c.2 in
 R1-C.3c.6c.2 ACCEPTED (#579; LIVE_HOST_CHECKPOINT_PROVIDER_ONLY). Next [R1-C.3c.6c.3 live source within native lease](REPOSITORY-R1C-LIVE-SOURCE-LEASE-20261205.md); LIVE_SOURCE_LEASE_ONLY, no recovery or publication authority.
 
 R1-C.3c.6c.3 ACCEPTED (#580; LIVE_SOURCE_LEASE_ONLY). Next [R1-C.3c.6c.4 durable trust and rollback-domain contract](REPOSITORY-R1C-DURABLE-TRUST-20261205.md); DURABLE_TRUST_CONTRACT_ONLY, no qualified durable backend or recovery authority.
+
+R1-C.3c.6c.4 ACCEPTED (#581; DURABLE_TRUST_CONTRACT_ONLY). Next [R1-C.3c.6c.5 bounded durable-trust process cuts](REPOSITORY-R1C-DURABLE-TRUST-PROCESS-20261205.md); DURABLE_TRUST_PROCESS_CUTS_ONLY, no qualified independent backend or recovery authority.
