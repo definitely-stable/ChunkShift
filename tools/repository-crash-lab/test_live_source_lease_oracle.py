@@ -1,9 +1,16 @@
 """Negative controls for the new independent outcome oracle."""
 import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from live_source_lease_oracle import CASES, MODES, canonical, scope_for, verify_outcome, verify_provider
+from live_source_lease_oracle import (CASES, MODES, canonical, scope_for,
+    verify_outcome, verify_provider, verify_child_receipts)
+from lease_lifetime_cases import assert_no_children, assert_only_owned_child
 
 
 class LiveSourceLeaseOracleTests(unittest.TestCase):
@@ -110,3 +117,73 @@ class LiveSourceLeaseOracleTests(unittest.TestCase):
                 events[0]["history"]=newer.hex()
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 check(bad)
+
+    def test_exact_owned_child_and_unknown_live_or_exited_child(self):
+        # Real child lifetimes on the same hosted Linux OS, no timing-based
+        # sleep assumptions. An exited child remains waitable via WNOWAIT.
+        with tempfile.TemporaryDirectory() as d:
+            evidence=Path(d)
+            with subprocess.Popen([sys.executable,"-c","import sys; sys.stdin.read()"],
+                                  stdin=subprocess.PIPE,close_fds=True) as host:
+                try:
+                    assert_only_owned_child(evidence,"exact",host)
+                    with subprocess.Popen([sys.executable,"-c","import sys; sys.stdin.read()"],
+                                          stdin=subprocess.PIPE,close_fds=True) as extra:
+                        try:
+                            with self.assertRaises(ValueError):
+                                assert_only_owned_child(evidence,"extra-live",host)
+                        finally:
+                            extra.stdin.close()
+                            extra.wait(timeout=10)
+                    with subprocess.Popen([sys.executable,"-c","pass"],close_fds=True) as zombie:
+                        os.waitid(os.P_PID,zombie.pid,os.WEXITED|os.WNOWAIT)
+                        with self.assertRaises(ValueError):
+                            assert_only_owned_child(evidence,"extra-exited",host)
+                        # The check must not reap the unexpected exit.
+                        self.assertEqual(os.waitid(os.P_PID,zombie.pid,
+                            os.WEXITED|os.WNOWAIT).si_pid,zombie.pid)
+                        zombie.wait(timeout=10)
+                    assert_only_owned_child(evidence,"exact-again",host)
+                    # Original guard has NOT been relaxed.
+                    with self.assertRaises(ValueError):
+                        assert_no_children(evidence,"original-rejects")
+                finally:
+                    host.stdin.close()
+                    host.wait(timeout=10)
+                with self.assertRaises(ValueError):
+                    assert_only_owned_child(evidence,"dead-provider",host)
+            assert_no_children(evidence,"final-empty")
+
+    def test_child_receipt_mutations(self):
+        with tempfile.TemporaryDirectory() as d:
+            evidence=Path(d)
+            row={"pid":100}
+            label="case"
+            good=dict(no_children=False,expected_provider=200,before=[200],after=[200],
+                      exited=None,provider={"Name":"python","State":"S (sleeping)",
+                                           "PPid":"100","Tgid":"200"},parent=100)
+            empty=dict(no_children=True,children=[])
+            def write(phase,v):
+                (evidence/(label+"-"+phase+"-children.json")).write_text(json.dumps(v))
+            for phase in ("first","second"):
+                write(phase+"-after-verifier",good)
+            write("after-provider",empty)
+            verify_child_receipts("sha256-reconcile-review",row,evidence,label,[200])
+            for field,value in (("before",[200,201]),("after",[]),("exited",201),
+                                ("expected_provider",201),("parent",101)):
+                bad=copy.deepcopy(good)
+                bad[field]=value
+                write("second-after-verifier",bad)
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    verify_child_receipts("sha256-reconcile-review",row,evidence,label,[200])
+            write("second-after-verifier",good)
+            write("after-provider",good)
+            with self.assertRaises(ValueError):
+                verify_child_receipts("sha256-reconcile-review",row,evidence,label,[200])
+            for phase in ("first","second"):
+                write(phase+"-after-verifier",empty)
+            write("after-provider",empty)
+            verify_child_receipts("sha256-stop-issue",row,evidence,label,[200])
+            write("first-after-verifier",good)
+            with self.assertRaises(ValueError):
+                verify_child_receipts("sha256-stop-issue",row,evidence,label,[200])

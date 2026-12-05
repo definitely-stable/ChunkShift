@@ -9,7 +9,7 @@ import sys
 
 from integrated_crash_oracle import require, sha
 from private_anchor_io import Identity, inode, open_dir, owned, observation
-from lease_lifetime_cases import contend, fd_observation
+from lease_lifetime_cases import contend, fd_observation, assert_no_children, assert_only_owned_child
 from integrated_pack_observer import snapshot
 from integrated_pack_observation import observe
 from intent_model import Binding, InvalidIntent
@@ -36,6 +36,19 @@ def sample(identity, binding, suite, lease_id, ordinal, snap):
     return Sample(identity, binding, suite, lease_id, 0, ordinal, True,
                   observation(values["anchor.lab"][0]), observation(values["intent.lab"][0]),
                   observation(None), snap[2])
+
+
+def capture_with_provider(lease,path,evidence,label,owner,host):
+    child=host.active_child
+    snap=snapshot(lease,path,evidence,label,owner,owned_provider=child)
+    # The Pack-absent branch does not start a verifier. Check the same
+    # process inventory at both completed snapshot boundaries regardless.
+    if snap[3] is None:
+        if child is None:
+            assert_no_children(evidence,label+"-after-verifier")
+        else:
+            assert_only_owned_child(evidence,label+"-after-verifier",child)
+    return snap
 
 
 def attempt(call):
@@ -119,7 +132,7 @@ def main():
                             epoch=host.epoch, floor=1)
             session = ProviderSession(reader, lease_id=lease_id, revision=0, ordinal_floor=0)
             stack.callback(session.revoke)
-            first = snapshot(lease, path, evidence, label+"-first", owner)
+            first = capture_with_provider(lease, path, evidence, label+"-first", owner, host)
             first_sample = sample(identity, binding, suite, lease_id, 1, first)
             token, error = attempt(lambda: session.issue(first_sample, scope))
             issued = dict(issued=token is not None, error=error, state=session.state,
@@ -134,7 +147,7 @@ def main():
                 fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 new_lease_id = secrets.token_hex(32)
                 require(new_lease_id != lease_id, "lease identity reused")
-            second = snapshot(lease, path, evidence, label+"-second", owner)
+            second = capture_with_provider(lease, path, evidence, label+"-second", owner, host)
             require(first[:3] == second[:3] and
                     inode(os.fstat(lease)) == inode(path.stat()) == expected,
                     "unstable physical snapshots")
@@ -174,6 +187,7 @@ def main():
                        history_sha256=history_digest, issued=issued, consumed=consumed,
                        gap=gap, revision=0, scenario=scenario)
         # ExitStack closes/reaps every provider process before checked lease close.
+        assert_no_children(evidence,label+"-after-provider")
         transcript = dict(calls=calls, sources=[h.events for h in sources])
         marker(evidence, label, "provider-transcript", transcript)
         row["provider"] = transcript

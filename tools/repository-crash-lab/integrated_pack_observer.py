@@ -12,7 +12,7 @@ import threading
 from integrated_crash_oracle import require,sha
 from private_anchor_io import (Identity, MAX_BYTES, RECORD_BYTES, READ_FLAGS, inode,
                                open_dir, owned, read_at, observation)
-from lease_lifetime_cases import contend,fd_observation,assert_no_children
+from lease_lifetime_cases import contend,fd_observation,assert_no_children,assert_only_owned_child
 from integrated_pack_observation import Descriptor,PackRead,Verification,MAX_PACK_BYTES,observe
 from intent_model import Binding
 from run import ROOT,DLL
@@ -127,7 +127,7 @@ def verify_fd(fd,path,lease,evidence,label):
                 (evidence/(label+"-ready.json")).write_text(pending,encoding="utf-8")
 
 
-def read_pack(lease,path,evidence,label,owner):
+def read_pack(lease,path,evidence,label,owner,*,owned_provider=None):
     try:
         fd=os.open(PACK_NAME,READ_FLAGS,dir_fd=lease)
     except FileNotFoundError:
@@ -155,15 +155,25 @@ def read_pack(lease,path,evidence,label,owner):
         require(row["digest"]==sha(data) and row["length"]==len(data),"verifier bytes differ")
         raw=bytes(data)
         pack=PackRead(observation(raw),Verification.VERIFIED,descriptor,ident==owner)
-    assert_no_children(evidence,label+"-after-verifier")
+    if owned_provider is None:
+        assert_no_children(evidence,label+"-after-verifier")
+    else:
+        assert_only_owned_child(evidence,label+"-after-verifier",owned_provider)
     return (raw,ident),pack,row
 
 
-def snapshot(lease,path,evidence,label,owner):
+def snapshot(lease,path,evidence,label,owner,*,owned_provider=None):
     names=names_at(lease)
     anchor=read_at(lease,"anchor.lab",RECORD_BYTES,missing=True)
     ledger=read_at(lease,"intent.lab",MAX_BYTES,missing=True)
-    physical,pack,receipt=read_pack(lease,path,evidence,label,owner)
+    # Preserve the original invocation and zero-child invariant for every
+    # existing caller. Only the dedicated live-source composition supplies
+    # the exact owned Popen object.
+    if owned_provider is None:
+        physical,pack,receipt=read_pack(lease,path,evidence,label,owner)
+    else:
+        physical,pack,receipt=read_pack(lease,path,evidence,label,owner,
+                                       owned_provider=owned_provider)
     values={"anchor.lab":anchor,"intent.lab":ledger,"pack.lab":physical}
     require(names==sorted(n for n,v in values.items() if v[0] is not None),"namespace membership changed")
     return names,values,pack,receipt

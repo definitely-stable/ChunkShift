@@ -24,7 +24,16 @@ control remains separate from Reader transport. First native snapshot,
 first live read and proposal issue; second native snapshot, second live
 read, inner consume, third live read before review validation. Revoke
 before intentional unlock/relock; never renew the same session. Every
-source process is stopped and reaped before checked lease close. Actual
+source process is stopped and reaped before checked lease close. At each
+completed snapshot boundary, the original zero-child guard applies when
+the source was stopped; otherwise an exact owned Popen child check admits
+only the live source. Check the full thread child inventory twice, direct
+parent and process identity/state, and non-consuming waitid for any exited
+child. Reject unknown live/exited children; no name-based allowlist. Bind
+both receipts to the independently checked host PID, then require the
+original zero-child guard after closing the provider stack, before lease
+close. All previous callers of the Pack observer retain the original
+zero-child check. Actual
 stop cuts are orderly process exit, not SIGKILL or power-loss evidence.
 Successful receipt is still authority NONE / ACK UNKNOWN. No guarantee
 after final provider read, no atomicity with future mutation.
@@ -51,6 +60,10 @@ in actual lease/physical snapshot order, provider root socket byte extents
 within markers, host exec/exit before lease close, and exact transcript
 marker content. Explicit replay injection has no live socket exchange.
 Outcome negative controls mutate authority, ACK, replay and attempts.
+Additional real child tests reject an unrelated live child and an exited
+unreaped child without consuming its status, a dead provider, and any
+unexpected child in the receipt. The original zero-child guard continues
+to reject even the known live provider outside the new composition path.
 Acceptance requires all applicable exact-head CI and independent audit
 of both original ZIPs, including frame chains, protocol reconstruction,
 native descriptor lifetime and actual syscall stage/socket receipts.

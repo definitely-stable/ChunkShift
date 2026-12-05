@@ -59,6 +59,50 @@ def assert_no_children(evidence,label):
     raise ValueError(f"unexpected adopted child at {label}: {report}")
 
 
+def assert_only_owned_child(evidence,label,child):
+    """One explicitly owned live provider; no other live or exited child.
+
+    This is a separate, bounded composition contract, not an exception by
+    process name. No arbitrary PID allowlist, no waitpid(-1) consumption of
+    unexpected exit status. The direct Popen child has not been reaped;
+    its PID cannot be reused while it remains waitable by this process.
+    The observer is sequential here, after the verifier has been joined.
+    """
+    require(type(child) is subprocess.Popen and type(child.pid) is int and
+            child.pid > 0 and child.returncode is None, "invalid owned provider process")
+    expected = child.pid
+    def children():
+        observed=set()
+        for task in Path("/proc/self/task").iterdir():
+            try:
+                observed.update(int(v) for v in (task/"children").read_text(
+                    encoding="utf-8").split())
+            except FileNotFoundError:
+                continue
+        return sorted(observed)
+    before=children()
+    # Observe any exited child without consuming its status, including
+    # zombies not visible in an otherwise racing /proc children snapshot.
+    exited=os.waitid(os.P_ALL,0,os.WEXITED|os.WNOHANG|os.WNOWAIT)
+    try:
+        fields={line.split(":",1)[0]:line.split(":",1)[1].strip()
+                for line in Path(f"/proc/{expected}/status").read_text(
+                    encoding="utf-8").splitlines()
+                if line.startswith(("Name:","State:","PPid:","Tgid:"))}
+    except FileNotFoundError:
+        fields={}
+    after=children()
+    report=dict(no_children=False,expected_provider=expected,before=before,after=after,
+                exited=None if exited is None else exited.si_pid,
+                provider=fields,parent=os.getpid())
+    with (evidence/(label+"-children.json")).open("x",encoding="utf-8") as out:
+        json.dump(report,out,sort_keys=True)
+    require(before==after==[expected] and exited is None and
+            fields.get("PPid")==str(os.getpid()) and fields.get("Tgid")==str(expected) and
+            fields.get("State","").split(" ",1)[0] in ("R","S","D","I"),
+            "unexpected child or dead owned provider at "+label)
+
+
 def dead(fd,timeout=30):
     p=select.poll()
     p.register(fd,select.POLLIN)

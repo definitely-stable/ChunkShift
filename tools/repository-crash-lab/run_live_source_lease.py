@@ -14,7 +14,7 @@ from pack_observation_oracle import verify, verify_inventory, verifier_receipt
 from pack_lease_trace_oracle import witness, reject_unlock_control
 from pack_fd_lifecycle import prove
 from live_source_lease_oracle import (CASES, MODES, scope_for, verify_outcome,
-                                      verify_provider, verify_provider_stages)
+                                      verify_provider, verify_provider_stages, verify_child_receipts)
 from intent_framing import encode_history
 from intent_model import Binding, Kind, Record
 from anchor_framing import Record as AnchorRecord, encode
@@ -70,6 +70,7 @@ def case(mode, point, device, source, data, anchors, evidence):
     row, traces = run_observer(command, evidence, label)
     verify_outcome(mode, row, history_digest)
     pids=verify_provider(mode, row, host_history, newer, binding, identity, suite_id, path)
+    verify_child_receipts(mode,row,evidence,label,pids)
     lifecycle = prove(traces, row["pid"], row["lease_fd"], path, command[2],
                       row["verifiers"], gap=gap)
     require(lifecycle["continuous"] is not gap, "lease trace differs")

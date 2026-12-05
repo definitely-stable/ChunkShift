@@ -149,6 +149,32 @@ def verify_provider(mode, row, history, newer, binding, identity, suite_id, path
     return pids
 
 
+def verify_child_receipts(mode,row,evidence,label,pids):
+    """Bind the exact-child inventory to the independently checked host PID.
+
+    No expected child after the stop-issue cut or after the provider stack
+    closes. Any unrelated or exited child fails the original/new contracts.
+    """
+    _,name=mode.split("-",1)
+    def read(phase):
+        return json.loads((evidence/(label+"-"+phase+"-children.json")).read_text())
+    for phase in ("first","second"):
+        receipt=read(phase+"-after-verifier")
+        if name=="stop-issue":
+            require(receipt==dict(no_children=True,children=[]),"unexpected stopped-provider child")
+            continue
+        pid=pids[0]
+        fields=receipt.get("provider",{})
+        require(receipt==dict(no_children=False,expected_provider=pid,before=[pid],after=[pid],
+                              exited=None,provider=fields,parent=row["pid"]) and
+                type(fields) is dict and fields.get("PPid")==str(row["pid"]) and
+                fields.get("Tgid")==str(pid) and
+                fields.get("State","").split(" ",1)[0] in ("R","S","D","I"),
+                "provider child receipt differs")
+    require(read("after-provider")==dict(no_children=True,children=[]),
+            "provider cleanup left a child")
+
+
 def verify_provider_stages(traces, row, path, evidence, label, host_script, pids):
     result = verify_stages(traces, row, path, evidence, label)
     root = events(traces[str(row["pid"])])

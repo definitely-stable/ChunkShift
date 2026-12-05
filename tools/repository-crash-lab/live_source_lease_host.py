@@ -57,6 +57,11 @@ class LeaseHost(Host):
             raise
 
     @property
+    def active_child(self):
+        # Never pass a stopped/reaped child as a live snapshot exception.
+        return None if self._stopped else self._process
+
+    @property
     def read_fd(self):
         return None if self._stopped else self._read.fileno()
 
