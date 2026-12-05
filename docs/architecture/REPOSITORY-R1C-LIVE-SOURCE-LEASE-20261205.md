@@ -75,3 +75,14 @@ Qualify an independently durable current-history source with explicit
 rollback domain and monotonic floor, or specify unsupported production
 automatic recovery. Operation-specific recovery and fault-idempotence
 gates remain separate; no publication, append, adoption or deletion.
+
+### Terminal source diagnostic
+A known stopped and reaped source is distinct from a failed live transport.
+`InvalidIntent` derives from `ValueError`; the generic inherited transport
+handler must not recategorize the explicit stopped-source refusal. The
+lease adapter records that refusal before invoking any channel operation.
+A real live-channel failure retains the transport-failure category. A
+regression test exercises a real provider, injected send failure, successful
+read, acknowledged stop, and post-stop refusal without a channel call.
+The existing provider protocol, frozen matrix, expected refusal strings
+and independent transcript oracle are unchanged.

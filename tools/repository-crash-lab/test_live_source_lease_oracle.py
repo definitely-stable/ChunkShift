@@ -8,9 +8,15 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 from live_source_lease_oracle import (CASES, MODES, canonical, scope_for,
     verify_outcome, verify_provider, verify_child_receipts)
 from lease_lifetime_cases import assert_no_children, assert_only_owned_child
+from live_source_lease_host import LeaseHost
+from private_anchor_io import Identity
+from intent_model import Binding, Kind, Record, InvalidIntent
+from intent_framing import encode_history
+from checkpoint_provider import parse, wire
 
 
 class LiveSourceLeaseOracleTests(unittest.TestCase):
@@ -187,3 +193,42 @@ class LiveSourceLeaseOracleTests(unittest.TestCase):
             write("first-after-verifier",good)
             with self.assertRaises(ValueError):
                 verify_child_receipts("sha256-stop-issue",row,evidence,label,[200])
+
+
+    def test_stopped_source_distinct_from_transport_failure(self):
+        # Real independently provisioned process. The transport-failure
+        # negative control fails before sending, so no outstanding response
+        # contaminates the subsequent real exchange/stop.
+        identity=Identity(bytes.fromhex("cd"*32),bytes.fromhex("ab"*32))
+        binding=Binding("01"*32,"02"*32,"03"*32,65850)
+        history,_=encode_history(identity.ledger,(Record(Kind.INTENT,binding),))
+        request=wire(dict(op="read",challenge="a1"*32))
+        with tempfile.TemporaryDirectory() as d:
+            evidence=Path(d)
+            namespace=evidence/"namespace"
+            namespace.mkdir()
+            with LeaseHost(identity,binding,2,history,namespace) as host:
+                channel=Mock()
+                channel.send_bytes.side_effect=OSError("injected send failure")
+                with self.assertRaisesRegex(InvalidIntent,"^host transport failure$"):
+                    host._exchange(channel,request,"read")
+                self.assertEqual(host.events[-1],dict(kind="read",
+                    request=request.decode("ascii"),response=None,error="transport failure"))
+                self.assertEqual(parse(host.read(request))["generation"],1)
+                host.stop()
+                self.assertIsNone(host.read_fd)
+                self.assertIsNone(host.active_child)
+                # The closed-source path must not invoke send or receive.
+                channel.reset_mock()
+                with self.assertRaisesRegex(InvalidIntent,"^host unavailable$"):
+                    host._exchange(channel,request,"read")
+                channel.send_bytes.assert_not_called()
+                channel.poll.assert_not_called()
+                channel.recv_bytes.assert_not_called()
+                self.assertEqual(host.events[-1],dict(kind="read",
+                    request=request.decode("ascii"),response=None,error="host unavailable"))
+                with self.assertRaisesRegex(InvalidIntent,"^host unavailable$"):
+                    host.read(request)
+                self.assertEqual(host.events[-1],dict(kind="read",
+                    request=request.decode("ascii"),response=None,error="host unavailable"))
+            assert_no_children(evidence,"provider-stopped")

@@ -15,7 +15,7 @@ import sys
 from private_anchor_io import Identity
 from checkpoint_provider import parse, wire
 from checkpoint_provider_process import Host, TIMEOUT, _worker
-from intent_model import Binding
+from intent_model import Binding, InvalidIntent
 from recovery_proposal import require
 
 
@@ -64,6 +64,16 @@ class LeaseHost(Host):
     @property
     def read_fd(self):
         return None if self._stopped else self._read.fileno()
+
+    def _exchange(self, channel, raw, kind):
+        # InvalidIntent is a ValueError; the inherited generic transport
+        # handler would otherwise misclassify this known terminal state.
+        # Record the refused attempt without touching the closed descriptor.
+        if self._stopped:
+            self.events.append(dict(kind=kind, request=raw.decode("ascii"),
+                                    response=None, error="host unavailable"))
+            raise InvalidIntent("host unavailable")
+        return super()._exchange(channel, raw, kind)
 
     def stop(self):
         require(not self._stopped, "host already stopped")
