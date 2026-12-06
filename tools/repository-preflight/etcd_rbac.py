@@ -52,7 +52,7 @@ class AuthChannel:
     Tokens are bound to an identity by the trusted lab supervisor, NOT by
     the TLS protocol. The gateway does not support certificate CN auth.
     """
-    def __init__(self, port, context, peer, principal, token, token_id, events, secrets):
+    def __init__(self, port, context, peer, principal, token, token_id, events, secrets, *, accept=True):
         require(type(port) is int and 0 < port < 65536 and
                 isinstance(context, ssl.SSLContext) and context.verify_mode == ssl.CERT_REQUIRED and
                 context.check_hostname and context.minimum_version >= ssl.TLSVersion.TLSv1_2 and
@@ -60,14 +60,16 @@ class AuthChannel:
         require(principal in ROLES and (token is None) == (token_id is None), "invalid role/token binding")
         self.port, self.context, self.peer = port, context, peer
         self.principal, self.token, self.token_id = principal, token, token_id
-        self.events, self.secrets = events, secrets
+        require(type(accept) is bool and (accept or token is None), "Accept omission is negative-only")
+        self.events, self.secrets, self.accept = events, secrets, accept
 
     def request(self, path, body):
         require(path in PATHS and type(body) is dict, "unexpected RBAC route")
         raw = wire(body)
         require(len(raw) <= 8192, "oversized RBAC request")
         row = dict(path=path, request=redacted_request(body), status=None, response=None,
-                   principal=self.principal, token_id=self.token_id)
+                   principal=self.principal, token_id=self.token_id,
+                   accept_header="application/json" if self.accept else None)
         clean(wire(row), self.secrets)
         conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=self.context, timeout=10)
         try:
@@ -79,6 +81,8 @@ class AuthChannel:
             row.update(peer_sha256=actual_peer, tls_version=sock.version())
             conn.auto_open = 0
             headers = {"Content-Type": "application/json"}
+            if self.accept:
+                headers["Accept"] = "application/json"
             if self.token is not None:
                 headers["Authorization"] = self.token
             conn.request("POST", path, body=raw, headers=headers)
