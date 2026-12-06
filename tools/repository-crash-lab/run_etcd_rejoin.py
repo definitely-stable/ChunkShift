@@ -154,6 +154,20 @@ def run(binary, ctl, root, evidence):
         read_all("before-cut-read", (0, 1, 2), rev, "old_main", "old_race")
         before, leader = cluster.status("before-cut", (0, 1, 2), rev, prior=initial)
         require(leader == old_leader, "unexpected election before cut")
+        # A committed compare-false transaction advances Raft without any
+        # KV write. The original sampled applied index remains the restart
+        # floor; the later sample includes the extra nonmutating entry.
+        # This avoids conflating the last live index with saved HardState.
+        first = pending[0]
+        old = first["old_main"]
+        wrong_mod = replace(old, revision=old.revision + 1)
+        require(cluster.request(old_leader, "pre-cut-raft-barrier", "txn", rev,
+            lambda cl, ch: cl.cas(wrong_mod, first["fork"])) is False,
+            "nonmutating barrier unexpectedly wrote")
+        cut_sample, leader = cluster.status("cut-barrier", (0, 1, 2), rev, prior=before)
+        require(leader == old_leader and all(
+            m.applied > b.applied and m.committed > b.committed
+            for b, m in zip(before, cut_sample)), "Raft barrier did not advance")
         cluster.kill(old_leader, "leader-cut")
         retained = inventory(root / NAMES[old_leader])
         cluster.event("retained-data", node=old_leader, stage="after-cut", entries=retained)
@@ -162,7 +176,7 @@ def run(binary, ctl, root, evidence):
         # Strictly distinguish real connection refusal from arbitrary transport failure.
         require(cluster.timeline[-1]["events"][0]["error"] == "ConnectionRefusedError", "not actual dead endpoint")
         survivors = tuple(i for i in range(3) if i != old_leader)
-        after, new_leader = cluster.status("after-cut", survivors, rev, prior=before,
+        after, new_leader = cluster.status("after-cut", survivors, rev, prior=cut_sample,
                                           removed=cluster.endpoints[old_leader])
         read_all("after-cut-read", survivors, rev, "old_main", "old_race")
         for item in pending:
@@ -176,7 +190,7 @@ def run(binary, ctl, root, evidence):
         live, leader = cluster.status("before-restart", survivors, rev, prior=after)
         require(leader == new_leader, "leader changed before restart")
         cluster.restart(old_leader, retained)
-        joined, barrier = cluster.rejoin_status(old_leader, before, live, rev)
+        joined, barrier = cluster.rejoin_status(old_leader, cut_sample, live, rev)
         read_all("rejoined-read", (0, 1, 2), rev, "main", "old_race")
         for item in pending:
             # Both operations below go to the restarted member, never a fallback.
@@ -216,7 +230,7 @@ def run(binary, ctl, root, evidence):
     txns = [r for r in gateway if r["operation"] == "txn"]
     ranges = [r for r in gateway if r["operation"] == "range"]
     exits = [r for r in timeline if r["kind"] == "exit"]
-    require(len(rows) == 6 and len(gateway) == 217 and len(txns) == 36 and
+    require(len(rows) == 6 and len(gateway) == 218 and len(txns) == 37 and
             sum(json.loads(r["events"][0]["response"]).get("succeeded", False) is True for r in txns) == 24 and
             len(ranges) == 181 and sum(r["events"][0]["status"] == 200 for r in ranges) == 180 and
             len(exits) == 4 and len({r["pid"] for r in exits}) == 4 and
@@ -230,6 +244,8 @@ def run(binary, ctl, root, evidence):
         offline_revision=19, final_revision=rev, genesis_success=12, offline_cas=6, rejoined_cas=6,
         stale_refusals=12, gateway_events=len(gateway), range_success=180, dead_leader_refusal=1,
         rejoin_barrier=barrier, restart_log=restart_log, retained_data_unchanged=True,
+        pre_cut_barrier_refusal=1, restart_floor=before[old_leader].applied,
+        cut_applied=cut_sample[old_leader].applied,
         production_admitted=False, proposal_issued=False, authority="NONE", ack_status="UNKNOWN",
         independent_domain=False, qualified_backend=False, physical_durability=False,
         lost_reply_tested=False, quorum_loss_tested=False, rejoin_tested=True)
