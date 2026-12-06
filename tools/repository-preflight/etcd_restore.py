@@ -127,3 +127,22 @@ def restore_log(raw, snapshot_path, data_dir, revision, bump):
                 first["new-latest-revision"] == revision + BUMP and second["revision"] == revision + BUMP,
                 "revision bump markers differ")
     return selected
+
+
+
+def corrupt_checksum_refusal(raw, payload_sha256):
+    """Match actual etcdutl checksum failure to exactly the injected bit flip."""
+    require(type(raw) is bytes and 0 < len(raw) <= 65536 and
+            type(payload_sha256) is str and re.fullmatch(r"[0-9a-f]{64}", payload_sha256) is not None,
+            "invalid checksum refusal evidence")
+    matches = [re.fullmatch(rb"Error: expected sha256 \[([0-9 ]+)\], got \[([0-9 ]+)\]", line)
+               for line in raw.splitlines()]
+    require(len(matches) > 0 and matches[-1] is not None and
+            sum(m is not None for m in matches) == 1, "not exact checksum restore refusal")
+    try:
+        trailer, payload = (bytes(int(v) for v in group.split()) for group in matches[-1].groups())
+    except ValueError:
+        require(False, "invalid checksum byte array")
+    require(len(trailer) == len(payload) == 32 and payload.hex() == payload_sha256 and
+            trailer[:-1] == payload[:-1] and trailer[-1] == (payload[-1] ^ 1),
+            "checksum refusal does not match injected corruption")
