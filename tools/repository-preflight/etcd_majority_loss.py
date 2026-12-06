@@ -18,12 +18,20 @@ def unavailable(events, path, request):
     e=events[0]
     require(type(e) is dict and set(e)=={"path","request","response","status"} and
             e["path"]==path and e["request"]==request and type(e["status"]) is int and
-            e["status"]==503 and type(e["response"]) is str,"not explicit gateway unavailability")
+            e["status"] in (503,504) and type(e["response"]) is str,
+            "not explicit gateway unavailability")
     reply=decode(e["response"].encode("utf-8"))
     require({"code","message"}<=set(reply)<={"code","message","details"} and
-            type(reply["code"]) is int and reply["code"]==14 and
-            type(reply["message"]) is str and reply["message"] in UNAVAILABLE and
+            type(reply["code"]) is int and type(reply["message"]) is str and
             reply.get("details",[])==[],"not an admitted consensus error")
+    # Real v3.6.17 gateway may return an explicit deadline response
+    # (observed on ARM64 Txn). Never confuse it with local socket timeout
+    # or a successful compare-false reply. The live/no-quorum prerequisites
+    # are established separately by the supervisor and status evidence.
+    require((e["status"]==503 and reply["code"]==14 and reply["message"] in UNAVAILABLE)
+            or (e["status"]==504 and reply["code"]==4 and
+                reply["message"]=="context deadline exceeded"),
+            "not an admitted consensus error")
     return "UNKNOWN" if path=="/v3/kv/txn" else "UNAVAILABLE"
 
 
