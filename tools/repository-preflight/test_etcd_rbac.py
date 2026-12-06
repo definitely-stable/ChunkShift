@@ -1,7 +1,7 @@
 import unittest
 
 from checkpoint_provider import wire
-from etcd_rbac import (PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD,
+from etcd_rbac import (PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD, CN_REJECT,
                        refusal, clean, redacted_request, validate_permissions)
 from intent_model import InvalidIntent
 
@@ -18,6 +18,14 @@ class RbacTests(unittest.TestCase):
                             (status, b'{"code":7,"code":7,"message":"etcdserver: permission denied"}')):
                 with self.subTest(expected=expected, body=body), self.assertRaises(InvalidIntent):
                     refusal(s, body, expected)
+
+    def test_gateway_cn_guard_not_rbac(self):
+        raw = CN_REJECT[2].encode("ascii")
+        refusal(400, raw, CN_REJECT)
+        for status, body, expected in ((200, raw, CN_REJECT), (400, raw[:-1], CN_REJECT),
+                                       (400, raw, NO_USER), (403, raw, PERMISSION)):
+            with self.assertRaises(InvalidIntent):
+                refusal(status, body, expected)
 
     def test_secret_redaction(self):
         secret = "high-entropy-disposable-password"
