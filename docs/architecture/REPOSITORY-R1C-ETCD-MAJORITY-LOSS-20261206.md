@@ -27,8 +27,11 @@ For each seed issue exactly two current linearizable reads (one per key),
 one current exact CAS on the secondary key, one stale exact CAS on the
 superseded main snapshot. Exactly 24 requests, each on one fresh TLS
 connection to the still-live original leader. Require explicit HTTP 503,
-gRPC code 14 and admitted etcd consensus-unavailable message. Reject
-normal responses (including compare false), generic transport exceptions,
+gRPC code 14 and admitted etcd consensus-unavailable message, or exact
+HTTP 504 / gRPC code 4 / "context deadline exceeded" (observed on the
+original ARM64 Txn). Both require owned live survivor and prior leaderless
+status; no local timeout is accepted. Reject normal responses (including
+compare false), generic transport exceptions,
 wrong identities or request shape, arbitrary error text, duplicate fields,
 extra requests. Check actual wire request equals exact expected key,
 MOD AND VALUE compares and no failure write. No retry; no automatic
