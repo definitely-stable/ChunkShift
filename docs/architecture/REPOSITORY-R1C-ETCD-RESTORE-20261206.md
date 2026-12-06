@@ -41,7 +41,14 @@ etcdutl exit 1 with expected/got SHA256 error, no start of that copy.
 For plain and bumped profiles, restore each of three fresh data dirs
 from the same saved bytes using etcdutl without --skip-hash-check,
 unique topology and token. Check snapshot digest before every restore
-and afterward, exact successful restore log markers. Plain has no
+and afterward, exact successful restore log markers (pinned etcdutl
+3.6.17 emits tab-delimited zap console lines, optional bbolt logger,
+structured JSON fields; reject malformed framing, duplicate JSON
+keys, incorrect paths, missing/repeated/reordered markers and
+fatal/error levels). First hosted run on both architectures completed
+source RBAC, snapshot checksum negative and one physical plain restore,
+but the original JSON-lines-only decoder rejected its console log.
+Correct the oracle without relaxing restore proof. Plain has no
 bump; bumped uses --bump-revision 1000 --mark-compacted, require
 exact 13 -> 1013 and compaction markers on all three. Start original
 mTLS supervisor on initialized restored dirs, require native status
