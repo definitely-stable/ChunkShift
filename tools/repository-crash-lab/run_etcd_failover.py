@@ -198,10 +198,18 @@ class Cluster:
 
 def run(binary,ctl,root,evidence):
     credentials(root,evidence)
-    for name,exe in (("etcd",binary),("etcdctl",ctl)):
-        version=command(exe,"--version")
-        require(RELEASE.encode("ascii") in version,"wrong pinned binary version")
+    # etcd uses a flag; etcdctl v3 uses a subcommand.
+    for name,exe,arg,label in (("etcd",binary,"--version",b"etcd Version: "),
+                              ("etcdctl",ctl,"version",b"etcdctl version: ")):
+        try:
+            version=command(exe,arg)
+        except subprocess.CalledProcessError as exc:
+            write(evidence/(name+"-version.txt"),exc.stdout or b"")
+            write(evidence/(name+"-version.stderr.txt"),exc.stderr or b"")
+            raise
         write(evidence/(name+"-version.txt"),version)
+        require([line for line in version.splitlines() if line.startswith(label)]==
+                [label+RELEASE.encode("ascii")],"wrong pinned binary version: "+name)
     timeline=[];rows=[];inputs=[];pending=[]
     cluster=Cluster(binary,ctl,root,evidence,timeline)
     rev=1
