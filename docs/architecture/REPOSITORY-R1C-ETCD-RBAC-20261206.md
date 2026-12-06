@@ -11,14 +11,20 @@ separate peer CA, mTLS and strict MOD AND VALUE Client unchanged.
 No public API or prior gate changes. See [gateway authentication](https://etcd.io/docs/v3.6/dev-guide/api_grpc_gateway/)
 and [auth design](https://etcd.io/docs/v3.6/learning/design-auth-v3/).
 JSON gateway does not support TLS Common Name authentication. Provision
-four distinct clientAuth leaves and random disposable passwords, use
+four distinct CN-free (OU-only) clientAuth leaves and random disposable passwords, use
 per-endpoint tokens from Authenticate with Authorization header, no
 implicit retry or reconnect. Pin actual TLS server DER fingerprint,
 hostname and trust chain. No keys/passwords/tokens in evidence; redacted
 auth requests/responses and opaque role/endpoint token IDs, raw logs
 kept private until checked for secret leakage. Tokens are bearer
 credentials, not cryptographically bound to the TLS client leaf.
-The native root CN is used only for owned maintenance status.
+A fifth, separate native root CN leaf is used only for owned maintenance status.
+The pinned etcd v3.6.17 accessController rejects nonempty client CN on
+/v3/ after auth enable (HTTP 400 plaintext). Original x64 run failed at
+first Authenticate after all 31 setup calls; response was not preserved
+by the original JSON decoder. Require one explicit CN guard refusal per
+endpoint using the pre-existing CN leaf and exact pinned plaintext.
+This is not a permission denial, and arbitrary non-JSON errors fail.
 No root credentials in the normal writer/reader channels.
 
 Root exclusively owns setup, genesis and policy inspection in this
@@ -40,7 +46,9 @@ Six #581 seed fixtures, each main and secondary key. Supervisor only:
 Authenticate each of four roles separately at each endpoint (12).
 Per endpoint wrong password, absent token, invalid token rejected
 with exact HTTP/gRPC/message; certificate-free TLS1.2 handshake
-negative independently requires explicit TLS alert. No generic
+negative independently requires explicit TLS alert. In addition require
+the exact gateway CN guard refusal using the old CN-bearing certificate
+per endpoint. No generic
 transport failure, HTTP 200 or compare-false counts as RBAC denial.
 
 Per endpoint and each non-root role, deny root role self-grant and
@@ -60,9 +68,9 @@ same members/leader/term and current revision. Three owned teardown
 SIGKILLs. Superseded seal and same-host trust denied, no proposal,
 authority NONE / ACK UNKNOWN / Production DEFER.
 
-Per host: 322 gateway events (205 HTTP 200 incl 18 successful writes
-and six stale compare-false, 108 permission denials, 6 bad-password/
-missing-token 400, 3 invalid-token 401); three explicit TLS negatives
+Per host: 325 gateway events (205 HTTP 200 incl 18 successful writes
+and six stale compare-false, 108 permission denials, 9 HTTP 400 (6 bad-password/
+missing-token + 3 CN guard), 3 invalid-token 401); three explicit TLS negatives
 outside gateway. Preserve actual sanitized request/reply, role, token
 ID, TLS version and leaf fingerprint, status, fixtures, raw public logs
 and certificates, SHA256 manifest and exact-head summary. Full hosted
