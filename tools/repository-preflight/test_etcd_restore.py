@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ from dataclasses import replace
 from durable_trust import Witness
 from etcd_witness import Snapshot
 from etcd_restore import (Observation, compare, check, snapshot_digest,
-                          status_revision, historical_refusal, FUTURE, COMPACTED)
+                          status_revision, historical_refusal, FUTURE, COMPACTED, restore_log)
 from intent_model import InvalidIntent
 
 
@@ -66,6 +67,34 @@ class RestoreTests(unittest.TestCase):
             for s,r in ((200,reply),(status,dict(reply,code=7)),(status,dict(reply,kvs=[]))):
                 with self.assertRaises(InvalidIntent):
                     historical_refusal(s,r,expected)
+
+
+    def test_pinned_console_restore_markers(self):
+        path = Path("/lab/saved-snapshot.db")
+        target = Path("/lab/plain/witness-0")
+        fields = dict(path=str(path), **{"data-dir":str(target),
+            "wal-dir":str(target/"member"/"wal"), "snap-dir":str(target/"member"/"snap")})
+        def line(msg, details, caller="snapshot/v3_snapshot.go:305"):
+            return ("2026-12-06T16:48:40Z\tinfo\t"+caller+"\t"+msg+"\t"+
+                    json.dumps(details)+"\n").encode()
+        begin = line("restoring snapshot", fields)
+        end = line("restored snapshot", fields, "snapshot/v3_snapshot.go:333")
+        bbolt = b"2026-12-06T16:48:40Z\tinfo\tbbolt\tbackend/backend.go:203\tOpening db with options: {NoSync: false}\n"
+        trim = b"2026-12-06T16:48:40Z\tinfo\tschema/membership.go:138\tTrimming membership information from the backend...\n"
+        bump = line("bumping latest revision", {"latest-revision":13,"bump-amount":1000,"new-latest-revision":1013})
+        compact = line("marking revision compacted", {"revision":1013})
+        self.assertEqual(len(restore_log(begin+bbolt+trim+end,path,target,13,False)),2)
+        self.assertEqual(len(restore_log(begin+bbolt+bump+compact+end,path,target,13,True)),4)
+        for raw, bumped in ((begin,False),(begin+end+end,False),(end+begin,False),
+                             (begin+bump+compact+end,False),(begin+compact+bump+end,True),
+                             (begin+bump+end,True),(begin+bump+line("marking revision compacted",{"revision":1012})+end,True),
+                             (begin+line("restored snapshot",dict(fields,path="/foreign")),False),
+                             (begin+line("restored snapshot",fields,"foreign.go:1"),False),
+                             (begin+b'not a console record\n'+end,False),
+                             (begin+b'2026-12-06T16:48:40Z\tfatal\tother.go:1\tfailure\n'+end,False),
+                             (begin+end.replace(b'"path":',b'"path":"/duplicate","path":'),False)):
+            with self.subTest(raw=raw, bump=bumped), self.assertRaises(InvalidIntent):
+                restore_log(raw,path,target,13,bumped)
 
 
 if __name__ == "__main__":
