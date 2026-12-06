@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 
+from durable_trust import Witness
 from etcd_witness import KEY, Snapshot
 from recovery_proposal import require
 
@@ -26,7 +27,7 @@ class Observation:
     def __post_init__(self):
         s = self.snapshot
         require(valid_number(self.cluster, (1 << 64)-1) and valid_number(self.revision) and
-                type(s) is Snapshot and type(s.key) is str and KEY.fullmatch(s.key) is not None and
+                type(s) is Snapshot and type(s.witness) is Witness and type(s.key) is str and KEY.fullmatch(s.key) is not None and
                 valid_number(s.created) and valid_number(s.revision) and valid_number(s.version) and
                 s.created <= s.revision <= self.revision,
                 "invalid restore observation")
