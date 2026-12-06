@@ -1,6 +1,6 @@
 # R1-C.3c.6c.6 — concrete etcd witness protocol pilot
 
-Status: IMPLEMENTED / QUALIFICATION PENDING / ETCD_WITNESS_PROTOCOL_PILOT_ONLY.
+Status: ACCEPTED (#583) / ETCD_WITNESS_PROTOCOL_PILOT_ONLY.
 Refs #10 #133 #139 #144; #582 accepted at 08815df83b21ffb5bfaf7a3296187b5a1b3ece98. Production DEFER.
 
 ## Backend selection and limits
@@ -122,3 +122,5 @@ The shutdown log parser tests run on all hosted model platforms. The
 negative SIGKILL exit fixture uses the Linux subprocess return code -9,
 not a host-specific signal constant. Actual Linux process termination
 continues to require exact signal return codes and ordered close markers.
+
+Accepted at 39d8088052c6a546ea6133d8c3d955b6ea50b695; 56 applicable workflows and [independent original two-ZIP audit](https://github.com/definitely-stable/ChunkShift/pull/583#issuecomment-7444309546) PASS. Production DEFER.
