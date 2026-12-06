@@ -25,6 +25,17 @@ first Authenticate after all 31 setup calls; response was not preserved
 by the original JSON decoder. Require one explicit CN guard refusal per
 endpoint using the pre-existing CN leaf and exact pinned plaintext.
 This is not a permission denial, and arbitrary non-JSON errors fail.
+The second hosted x64 run succeeded in obtaining four tokens, but an
+absent-token Range without HTTP Accept returned 403/code 7, with the
+pinned server log identifying internal witness-0-gateway as an unknown
+RBAC user. The upstream AuthInfoFromTLS suppresses internal CN auth
+when grpcgateway-accept is present. Send explicit Accept: application/json
+on all normal requests and retain the exact 400/code 3 empty-user oracle.
+Separately test absent Accept AND absent token, exact 403/code 7, once
+per endpoint; do not count these as authenticated RBAC denials. Verify
+full user list (only root/writer/reader/foreign) on all endpoints before
+and after so no internal gateway CN has a user. This does not claim
+server-side enforcement of Accept for arbitrary clients.
 No root credentials in the normal writer/reader channels.
 
 Root exclusively owns setup, genesis and policy inspection in this
@@ -32,7 +43,7 @@ experiment. Writer has exact READWRITE for six main keys, reader
 exact READ for those keys, foreign exact READWRITE for six disjoint
 secondary keys. No prefix, range or implicit permission. Setup 4 roles,
 4 users, 4 role assignments, 18 exact-key grants; enable auth before
-any genesis. Verify enabled, same auth revision, exact user role sets
+any genesis. Verify enabled, same auth revision, full user list, exact user role sets
 and 18 grant entries across all 3 endpoints both before and after the
 matrix. Auth policy remains unchanged. This is native RBAC, not a
 CAS-only enforcement mechanism for a malicious authorized writer:
@@ -68,11 +79,11 @@ same members/leader/term and current revision. Three owned teardown
 SIGKILLs. Superseded seal and same-host trust denied, no proposal,
 authority NONE / ACK UNKNOWN / Production DEFER.
 
-Per host: 325 gateway events (205 HTTP 200 incl 18 successful writes
-and six stale compare-false, 108 permission denials, 9 HTTP 400 (6 bad-password/
+Per host: 334 gateway events (211 HTTP 200 incl 18 successful writes
+and six stale compare-false, 111 HTTP 403 (108 authenticated permission denials + 3 no-Accept/no-token), 9 HTTP 400 (6 bad-password/
 missing-token + 3 CN guard), 3 invalid-token 401); three explicit TLS negatives
 outside gateway. Preserve actual sanitized request/reply, role, token
-ID, TLS version and leaf fingerprint, status, fixtures, raw public logs
+ID, explicit Accept header or deliberate negative omission, TLS version and leaf fingerprint, status, fixtures, raw public logs
 and certificates, SHA256 manifest and exact-head summary. Full hosted
 x64/ARM64 and every prior applicable gate, independent audit of both
 original ZIPs must reconstruct policy, exact CAS and full operation
