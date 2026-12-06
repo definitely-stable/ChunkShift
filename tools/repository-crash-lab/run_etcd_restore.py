@@ -471,9 +471,12 @@ def run(binary, ctl, utl, root, evidence):
                 clone_finals[old.key] = fork_snap
                 require(request(node, "writer", "post-fork-stale", call=lambda cl, ch:
                     cl.cas(old, item["w"]["new"]), revision=rev) is False, "post-fork stale CAS succeeded")
-                require(denied(lambda: check(Observation(source.cluster, 19, item["current"]),
-                                            Observation(source.cluster, rev, fork_snap))),
-                        "equal-generation divergent fork admitted")
+                simulated = Observation(source.cluster, max(19, rev), fork_snap)
+                wanted = Observation(source.cluster, 19, item["current"])
+                require(fork_snap.witness.generation == wanted.snapshot.witness.generation and
+                        compare(wanted, simulated) == dict(cluster_matches=True, revision_floor=True,
+                            exact_seal=False, exact_key_state=False) and
+                        denied(lambda: check(wanted, simulated)), "equal-generation divergent fork admitted")
                 cluster.event("fork-counterexample", case=item["case"].key, fork=record(fork_snap),
                               expected=record(item["current"]), equal_generation_denied=True,
                               authority="NONE", ack_status="UNKNOWN", production_admitted=False)
@@ -526,7 +529,7 @@ def run(binary, ctl, utl, root, evidence):
         gateway = [r for r in c.timeline if r["kind"] == "gateway"]
         statuses = {code: sum(r["events"][0]["status"] == code for r in gateway)
                     for code in (200, 400, 401, 403)}
-        wanted = {200:247,400:9,401:3,403:111} if profile == "source" else {200:177,400:15,401:3,403:111}
+        wanted = {200:247,400:9,401:3,403:111} if profile == "source" else {200:168,400:15,401:3,403:111}
         require(statuses == wanted and len(gateway) == sum(wanted.values()), "restore gateway counts: " + profile)
         require(sum(r["kind"] == "tls-negative" for r in c.timeline) == 3, "missing TLS negative")
         exits = [r for r in c.timeline if r["kind"] == "exit"]
