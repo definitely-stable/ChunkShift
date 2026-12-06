@@ -30,7 +30,7 @@ from recovery_proposal_corpus import seeds, requested
 
 from run_etcd_rbac import fingerprint, role_credentials, final_status, no_client_certificate, cas_request
 from etcd_restore import (Observation, compare, check, snapshot_digest, status_revision,
-                          historical_refusal, FUTURE, COMPACTED, BUMP, MAX_SNAPSHOT)
+                          historical_refusal, FUTURE, COMPACTED, BUMP, MAX_SNAPSHOT, restore_log)
 
 QUALIFICATION = "ETCD_SNAPSHOT_RESTORE_ONLY"
 MAX_LOG = 4 * 1024 * 1024
@@ -338,20 +338,7 @@ def run(binary, ctl, utl, root, evidence):
                 require(snapshot_digest(snapshot_path) == digest, "snapshot changed before restore")
                 _, stderr = execute(cluster.timeline, "restore", restore_args(utl, snapshot_path,
                                     cluster, node, bump), confidential)
-                logs_json = [json.loads(line) for line in stderr.splitlines()]
-                require(any(row.get("msg") == "restored snapshot" and
-                            row.get("data-dir") == str(root / NAMES[node]) for row in logs_json),
-                        "missing actual restore completion")
-                markers = [row for row in logs_json if row.get("msg") in
-                           ("bumping latest revision", "marking revision compacted")]
-                if bump:
-                    require(len(markers) == 2 and markers[0].get("msg") == "bumping latest revision" and
-                            markers[0].get("latest-revision") == 13 and markers[0].get("bump-amount") == BUMP and
-                            markers[0].get("new-latest-revision") == 13 + BUMP and
-                            markers[1].get("msg") == "marking revision compacted" and
-                            markers[1].get("revision") == 13 + BUMP, "revision bump markers differ")
-                else:
-                    require(not markers, "unexpected plain restore bump")
+                restore_log(stderr, snapshot_path, root / NAMES[node], 13, bump)
             require(snapshot_digest(snapshot_path) == digest, "snapshot changed after restore")
             cluster.event("snapshot-digest", **digest, metadata=metadata)
             cluster.start()
