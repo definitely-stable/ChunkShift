@@ -1,10 +1,11 @@
 """Tools-only snapshot restore observations. Never authorize recovery or re-pin."""
 from dataclasses import dataclass
 import hashlib
+import re
 from pathlib import Path
 
 from durable_trust import Witness
-from etcd_witness import KEY, Snapshot
+from etcd_witness import KEY, Snapshot, decode
 from recovery_proposal import require
 
 BUMP = 1000
@@ -75,3 +76,54 @@ def historical_refusal(status, reply, expected):
             type(reply.get("code")) is int and reply["code"] == expected[1] and
             reply.get("message") == expected[2] and reply.get("details", []) == [],
             "not exact historical revision refusal")
+
+
+
+def restore_log(raw, snapshot_path, data_dir, revision, bump):
+    """Pinned etcdutl 3.6.17 zap console grammar, not arbitrary JSON or substring.
+    
+    Check every line's framing and decode structured fields with duplicate-key
+    rejection. bbolt may add a logger name and unstructured diagnostic text.
+    """
+    require(type(raw) is bytes and 0 < len(raw) <= 65536 and
+            type(bump) is bool and valid_number(revision), "invalid restore log extent")
+    try:
+        lines = raw.decode("utf-8").splitlines()
+    except UnicodeError:
+        require(False, "invalid restore log encoding")
+    rows = []
+    for line in lines:
+        fields = line.split("\t")
+        require(4 <= len(fields) <= 6 and
+                re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z", fields[0]) is not None
+                and fields[1] in ("debug", "info", "warn"), "invalid etcdutl console framing")
+        tail = fields[2:]
+        if len(tail) >= 3 and tail[0] == "bbolt":
+            tail = tail[1:]
+        require(len(tail) in (2, 3) and
+                re.fullmatch(r"[\w./@-]+\.go:\d+", tail[0]) is not None and
+                bool(tail[1]), "invalid etcdutl console caller or message")
+        details = decode(tail[2].encode("utf-8")) if len(tail) == 3 else {}
+        require("msg" not in details and "caller" not in details,
+                "conflicting etcdutl console fields")
+        rows.append(dict(caller=tail[0], msg=tail[1], **details))
+    selected = [r for r in rows if r["msg"] in ("restoring snapshot", "restored snapshot",
+                         "bumping latest revision", "marking revision compacted")]
+    expected = ["restoring snapshot"] + (["bumping latest revision", "marking revision compacted"]
+                                          if bump else []) + ["restored snapshot"]
+    require([r["msg"] for r in selected] == expected and
+            all(r["caller"].startswith("snapshot/v3_snapshot.go:") for r in selected),
+            "missing, duplicate, reordered or foreign restore marker")
+    for row in (selected[0], selected[-1]):
+        require(row.get("path") == str(snapshot_path) and row.get("data-dir") == str(data_dir) and
+                row.get("wal-dir") == str(data_dir / "member" / "wal") and
+                row.get("snap-dir") == str(data_dir / "member" / "snap"),
+                "restore marker path differs")
+    if bump:
+        first, second = selected[1:3]
+        require(all(type(v) is int for v in (first.get("latest-revision"),
+                    first.get("bump-amount"), first.get("new-latest-revision"), second.get("revision"))) and
+                first["latest-revision"] == revision and first["bump-amount"] == BUMP and
+                first["new-latest-revision"] == revision + BUMP and second["revision"] == revision + BUMP,
+                "revision bump markers differ")
+    return selected
