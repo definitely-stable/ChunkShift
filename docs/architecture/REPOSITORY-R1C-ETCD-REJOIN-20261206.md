@@ -29,7 +29,17 @@ and metadata only, not database/WAL contents.
 
 Six #581 seed histories, main and secondary key per seed. Explicit
 absence reads, 12 genesis and readbacks on original leader, 36 current
-reads via all three endpoints, revision 13. Capture full agreed status.
+reads via all three endpoints, revision 13. Capture full agreed status
+as the restart applied-index floor. Original hosted x64/ARM64 both
+observed applied 20 but restart HardState commit 19. Keep the floor
+check unchanged; explicitly issue one separate exact MOD+VALUE CAS with
+wrong MOD on first main key, correct old seal and fork candidate,
+requiring compare-false and no KV write. Require subsequent unanimous
+cut-barrier status at revision 13, same identities/term/leader and
+strictly higher committed AND applied indices on each voter. No retry.
+The restart log must cover the original floor (all genesis writes);
+the later cut sample includes only the nonmutating barrier entry and
+is used for nonregression and catch-up. A failed floor check still fails.
 SIGKILL actual old leader and require dead-endpoint ConnectionRefusedError.
 Capture two unchanged survivors, different leader/higher term, revision 13;
 24 direct reads. While original PID remains dead, six exact main CAS on
@@ -51,12 +61,13 @@ new leader/term. Deny superseded seal against new source and same-host
 production admission, no advisory proposal, authority NONE / ACK UNKNOWN.
 Four distinct owned PID SIGKILL exits (one cut, three teardown). On actual
 restart log require existing-member startup markers, original IDs, no
-force-new-cluster and retained commit index >= original applied index.
+force-new-cluster and retained commit index >= original sampled applied
+index (restart floor before the nonmutating barrier).
 
-Per host: 217 gateway events (36 transactions, 180 successful ranges,
+Per host: 218 gateway events (37 transactions, 180 successful ranges,
 one real connection refusal), 24 successful transactions (12 genesis,
-six offline CAS, six through rejoined voter), 12 stale refusals. Six
-accepted status stages (initial/before-cut/after-cut/before-restart/
+six offline CAS, six through rejoined voter), 12 stale refusals and one separate pre-cut
+barrier refusal. Seven accepted status stages (initial/before-cut/cut-barrier/after-cut/before-restart/
 rejoined/final); archive all attempts, exact head summary, fixture seals,
 case rows, process argv/PIDs/exits, original and restart logs, public
 certs and full SHA-256 manifest. No private keys. Pure negatives for
