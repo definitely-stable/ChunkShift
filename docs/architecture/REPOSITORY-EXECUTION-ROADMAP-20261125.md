@@ -187,3 +187,5 @@ R1-C.3c.6c.7b ACCEPTED (#585; ETCD_MAJORITY_LOSS_ONLY). Next [R1-C.3c.6c.7c actu
 R1-C.3c.6c.7c ACCEPTED (#586; ETCD_REAL_LOST_RESPONSE_ONLY). Next [R1-C.3c.6c.7d retained member rejoin](REPOSITORY-R1C-ETCD-REJOIN-20261206.md); ETCD_MEMBER_REJOIN_ONLY. Independent production backend DEFER.
 
 R1-C.3c.6c.7d ACCEPTED (#587; ETCD_MEMBER_REJOIN_ONLY). Next [R1-C.3c.6c.8a exact-key witness RBAC](REPOSITORY-R1C-ETCD-RBAC-20261206.md); ETCD_RBAC_ONLY. Independent production backend DEFER.
+
+R1-C.3c.6c.8a ACCEPTED (#588; ETCD_RBAC_ONLY). Next [R1-C.3c.6c.8b snapshot restore and rollback detection](REPOSITORY-R1C-ETCD-RESTORE-20261206.md); ETCD_SNAPSHOT_RESTORE_ONLY. Independent production backend DEFER.
