@@ -8,7 +8,7 @@ from dataclasses import replace
 from durable_trust import Witness
 from etcd_witness import Snapshot
 from etcd_restore import (Observation, compare, check, snapshot_digest,
-                          status_revision, historical_refusal, FUTURE, COMPACTED, restore_log)
+                          status_revision, historical_refusal, FUTURE, COMPACTED, restore_log, corrupt_checksum_refusal)
 from intent_model import InvalidIntent
 
 
@@ -95,6 +95,20 @@ class RestoreTests(unittest.TestCase):
                              (begin+end.replace(b'"path":',b'"path":"/duplicate","path":'),False)):
             with self.subTest(raw=raw, bump=bumped), self.assertRaises(InvalidIntent):
                 restore_log(raw,path,target,13,bumped)
+
+
+    def test_exact_corrupt_checksum_refusal(self):
+        payload = bytes(range(32))
+        trailer = payload[:-1] + bytes([payload[-1]^1])
+        def output(a,b):
+            return ("Error: expected sha256 ["+" ".join(map(str,a))+"], got ["+
+                    " ".join(map(str,b))+"]\n").encode()
+        raw = output(trailer,payload)
+        corrupt_checksum_refusal(raw,payload.hex())
+        for bad in (raw+raw, raw+b"unrelated failure\n", output(payload,payload),
+                    output(trailer,payload[::-1]),output(trailer[:-1],payload),b"Error: checksum mismatch\n"):
+            with self.assertRaises(InvalidIntent):
+                corrupt_checksum_refusal(bad,payload.hex())
 
 
 if __name__ == "__main__":
