@@ -30,7 +30,7 @@ from recovery_proposal_corpus import seeds, requested
 
 from run_etcd_rbac import fingerprint, role_credentials, final_status, no_client_certificate, cas_request
 from etcd_restore import (Observation, compare, check, snapshot_digest, status_revision,
-                          historical_refusal, FUTURE, COMPACTED, BUMP, MAX_SNAPSHOT, restore_log)
+                          historical_refusal, FUTURE, COMPACTED, BUMP, MAX_SNAPSHOT, restore_log, corrupt_checksum_refusal)
 
 QUALIFICATION = "ETCD_SNAPSHOT_RESTORE_ONLY"
 MAX_LOG = 4 * 1024 * 1024
@@ -317,7 +317,7 @@ def run(binary, ctl, utl, root, evidence):
         require(denied(lambda: snapshot_digest(corrupt)), "corrupt checksum accepted")
         _, stderr = execute(source_timeline, "corrupt-restore",
                             restore_args(utl, corrupt, bad_cluster, 0, False), confidential, expected=1)
-        require(b"expected sha256 " in stderr and b", got " in stderr, "not checksum restore refusal")
+        corrupt_checksum_refusal(stderr, digest["payload_sha256"])
         corrupt.unlink()
 
         for profile, bump in (("plain", False), ("bumped", True)):
