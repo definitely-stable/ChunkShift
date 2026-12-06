@@ -1,8 +1,11 @@
+import hashlib
+import ssl
 import unittest
+from unittest.mock import patch
 
 from checkpoint_provider import wire
 from etcd_rbac import (PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD, CN_REJECT,
-                       refusal, clean, redacted_request, validate_permissions)
+                       refusal, clean, redacted_request, validate_permissions, AuthChannel)
 from intent_model import InvalidIntent
 
 
@@ -35,6 +38,31 @@ class RbacTests(unittest.TestCase):
         for raw in (secret.encode(), b"-----BEGIN PRIVATE KEY-----"):
             with self.assertRaises(InvalidIntent):
                 clean(raw, {secret})
+
+    def test_accept_header_and_negative_only_omission(self):
+        context = ssl.create_default_context()
+        context.keylog_filename = None
+        peer = hashlib.sha256(b"test-server").hexdigest()
+        token = "disposable-mock-token"
+        with self.assertRaises(InvalidIntent):
+            AuthChannel(1234, context, peer, "writer", token, "0:writer", [], {token}, accept=False)
+        for accept, credential in ((True, token), (True, None), (False, None)):
+            events = []
+            token_id = "0:writer" if credential else None
+            channel = AuthChannel(1234, context, peer, "writer", credential, token_id,
+                                  events, {token}, accept=accept)
+            with patch("etcd_rbac.http.client.HTTPSConnection") as factory:
+                conn = factory.return_value
+                conn.sock.getpeercert.return_value = b"test-server"
+                conn.sock.version.return_value = "TLSv1.3"
+                conn.getresponse.return_value.status = 200
+                conn.getresponse.return_value.read.return_value = b"{}"
+                self.assertEqual(channel.request("/v3/kv/range", {}), {})
+                headers = conn.request.call_args.kwargs["headers"]
+                self.assertEqual(headers.get("Accept"), "application/json" if accept else None)
+                self.assertEqual(headers.get("Authorization"), credential)
+                self.assertEqual(events[0]["accept_header"], headers.get("Accept"))
+                self.assertNotIn(token, wire(events).decode("ascii"))
 
     def test_exact_permissions(self):
         expected = [("a2V5", "READ"), ("b3RoZXI=", "READWRITE")]
