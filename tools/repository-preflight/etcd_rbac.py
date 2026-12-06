@@ -14,6 +14,7 @@ PERMISSION = (403, 7, "etcdserver: permission denied")
 NO_USER = (400, 3, "etcdserver: user name is empty")
 BAD_TOKEN = (401, 16, "etcdserver: invalid auth token")
 BAD_PASSWORD = (400, 3, "etcdserver: authentication failed, invalid user ID or password")
+CN_REJECT = (400, None, "CommonName of client sending a request against gateway will be ignored and not used as expected\n")
 PATHS = frozenset("/v3/" + p for p in (
     "kv/range", "kv/txn", "kv/put", "kv/deleterange",
     "auth/user/add", "auth/user/get", "auth/user/grant", "auth/user/list",
@@ -22,6 +23,10 @@ PATHS = frozenset("/v3/" + p for p in (
 
 
 def refusal(status, raw, expected):
+    if expected == CN_REJECT:
+        require(type(status) is int and status == 400 and raw == CN_REJECT[2].encode("ascii"),
+                "not the exact gateway CN refusal")
+        return
     reply = decode(raw)
     require(expected in (PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD) and
             type(status) is int and status == expected[0] and
@@ -81,8 +86,9 @@ class AuthChannel:
             response = conn.getresponse()
             row["status"] = response.status
             data = response.read(LIMIT + 1)
-            reply = decode(data)
+            require(len(data) <= LIMIT, "oversized RBAC reply")
             if path == "/v3/auth/authenticate" and response.status == 200:
+                reply = decode(data)
                 token = reply.get("token")
                 require(type(token) is str and 16 <= len(token) <= 1024 and
                         token.isascii() and all(33 <= ord(c) <= 126 for c in token) and
@@ -95,7 +101,7 @@ class AuthChannel:
                 clean(data, self.secrets)
                 row["response"] = data.decode("utf-8")
             require(response.status == 200, "RBAC gateway rejected request")
-            return reply
+            return decode(data)
         except (OSError, http.client.HTTPException, UnicodeError) as exc:
             row["error"] = type(exc).__name__
             raise InvalidIntent("RBAC transport unavailable") from exc
