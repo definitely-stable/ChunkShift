@@ -21,7 +21,7 @@ from durable_trust import admit
 from durable_trust_corpus import fixture, provision, witnesses, reference_seal
 from etcd_witness import Client, Snapshot, bootstrap, b64, seal
 from etcd_failover import parse_status, agreement
-from etcd_rbac import (AuthChannel, ROLES, PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD,
+from etcd_rbac import (AuthChannel, ROLES, PERMISSION, NO_USER, BAD_TOKEN, BAD_PASSWORD, CN_REJECT,
                        refusal, clean, validate_header, validate_permissions)
 from intent_model import InvalidIntent
 from recovery_proposal import require
@@ -36,8 +36,11 @@ def fingerprint(path):
 
 
 def role_credentials(root, evidence):
-    for role in ROLES:
-        command("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=" + role,
+    # etcd rejects nonempty client CN on the authenticated JSON gateway.
+    # Distinct OU-only leaves retain mTLS identity; native root is separate.
+    for role in (*ROLES, "root-native"):
+        subject = "/CN=root" if role == "root-native" else "/OU=rbac-" + role
+        command("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", subject,
                 "-keyout", role + ".key", "-out", role + ".csr", cwd=root)
         write(root / (role + ".ext"), b"extendedKeyUsage=clientAuth\n")
         command("openssl", "x509", "-req", "-in", role + ".csr", "-CA", "ca.crt",
@@ -45,15 +48,15 @@ def role_credentials(root, evidence):
                 "-days", "2", "-sha256", "-extfile", role + ".ext", cwd=root)
         command("openssl", "verify", "-CAfile", "ca.crt", "-purpose", "sslclient", role + ".crt", cwd=root)
         write(evidence / (role + ".crt"), (root / (role + ".crt")).read_bytes())
-    require(len({fingerprint(root / (r + ".crt")) for r in ROLES}) == len(ROLES), "role leaf collision")
+    require(len({fingerprint(root / (r + ".crt")) for r in (*ROLES, "root-native")}) == len(ROLES) + 1, "role leaf collision")
 
 
 def final_status(cluster, prior, revision):
     # Native maintenance diagnostics use the separately owned root CN leaf.
     # No credentials on argv other than paths, no bearer token or password.
     args = [str(cluster.ctl), "--endpoints=" + ",".join(cluster.endpoints),
-            "--cacert=" + str(cluster.root / "ca.crt"), "--cert=" + str(cluster.root / "root.crt"),
-            "--key=" + str(cluster.root / "root.key"), "--dial-timeout=2s",
+            "--cacert=" + str(cluster.root / "ca.crt"), "--cert=" + str(cluster.root / "root-native.crt"),
+            "--key=" + str(cluster.root / "root-native.key"), "--dial-timeout=2s",
             "--command-timeout=2s", "--write-out=json", "endpoint", "status"]
     deadline = time.monotonic() + 60
     for attempt in range(60):
@@ -124,18 +127,21 @@ def run(binary, ctl, root, evidence):
     bad_token = "invalid-disposable-rbac-token"
     confidential = set(passwords.values()) | {wrong_password}
     tokens = {}
-    cert_hash = {r: fingerprint(root / (r + ".crt")) for r in ROLES}
+    cert_hash = {r: fingerprint(root / (r + ".crt")) for r in (*ROLES, "client")}
     peers = {i: fingerprint(root / (n + "-server.crt")) for i, n in enumerate(NAMES)}
     prefix = "/chunkshift-lab/" + cluster.token
     rev = 1
 
     def request(node, role, stage, path=None, body=None, *, call=None, expect=None,
-                authenticated=True, invalid_token=False, revision=None):
+                authenticated=True, invalid_token=False, revision=None, leaf=None):
         require(cluster.processes[node].poll() is None, "RBAC member exited")
         events = []
         tok = bad_token if invalid_token else tokens[(node, role)] if authenticated else None
         ident = "invalid" if invalid_token else f"{node}:{role}" if authenticated else None
-        ch = AuthChannel(cluster.ports[node], tls(root, leaf=role), peers[node],
+        leaf = role if leaf is None else leaf
+        require(leaf == role or (leaf == "client" and expect == CN_REJECT and not authenticated),
+                "unexpected TLS leaf selection")
+        ch = AuthChannel(cluster.ports[node], tls(root, leaf=leaf), peers[node],
                          role, tok, ident, events, confidential)
         try:
             if call is None:
@@ -154,7 +160,7 @@ def run(binary, ctl, root, evidence):
             validate_header(raw, cluster.cluster, cluster.members[node], cluster.term, revision)
             return value
         finally:
-            cluster.event("gateway", node=node, stage=stage, role=role, client_sha256=cert_hash[role],
+            cluster.event("gateway", node=node, stage=stage, role=role, client_leaf=leaf, client_sha256=cert_hash[leaf],
                           events=events)
 
     def read(node, role, stage, key, want, revision):
@@ -224,6 +230,8 @@ def run(binary, ctl, root, evidence):
             request(node, "writer", "no-token", "/v3/kv/range", body, authenticated=False, expect=NO_USER)
             request(node, "writer", "invalid-token", "/v3/kv/range", body,
                     authenticated=False, invalid_token=True, expect=BAD_TOKEN)
+            request(node, "writer", "gateway-cn-refused", "/v3/kv/range", body,
+                    authenticated=False, expect=CN_REJECT, leaf="client")
             no_client_certificate(cluster, node)
         before_policy = [policy(node, "before-policy") for node in range(3)]
         require(len(set(before_policy)) == 1, "auth revision disagreement")
@@ -321,8 +329,8 @@ def run(binary, ctl, root, evidence):
     successes = [r for r in gateway if r["events"][0]["status"] == 200]
     permission = [r for r in gateway if r["events"][0]["status"] == 403]
     exits = [r for r in timeline if r["kind"] == "exit"]
-    require(len(rows) == 6 and len(gateway) == 322 and len(successes) == 205 and
-            len(permission) == 108 and sum(r["events"][0]["status"] == 400 for r in gateway) == 6 and
+    require(len(rows) == 6 and len(gateway) == 325 and len(successes) == 205 and
+            len(permission) == 108 and sum(r["events"][0]["status"] == 400 for r in gateway) == 9 and
             sum(r["events"][0]["status"] == 401 for r in gateway) == 3 and
             sum(r["kind"] == "tls-negative" for r in timeline) == 3 and
             len(exits) == 3 and all(r["exitcode"] == -signal.SIGKILL and r["reason"] == "teardown" for r in exits),
@@ -332,7 +340,7 @@ def run(binary, ctl, root, evidence):
         leader=leader, term=initial[0].term, voters=3, auth_revision=before_policy[0],
         genesis_success=12, writer_cas=6, stale_refusals=6, permission_denied=108,
         wrong_password_denied=3, no_token_denied=3, invalid_token_denied=3,
-        no_client_certificate_denied=3, gateway_events=len(gateway), http_success=len(successes),
+        no_client_certificate_denied=3, gateway_cn_denied=3, gateway_events=len(gateway), http_success=len(successes),
         final_revision=rev, policy_unchanged=True, production_admitted=False, proposal_issued=False,
         authority="NONE", ack_status="UNKNOWN", independent_domain=False, qualified_backend=False,
         physical_durability=False, rbac_tested=True, restore_tested=False, token_binding_tested=False)
