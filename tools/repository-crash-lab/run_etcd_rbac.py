@@ -133,7 +133,7 @@ def run(binary, ctl, root, evidence):
     rev = 1
 
     def request(node, role, stage, path=None, body=None, *, call=None, expect=None,
-                authenticated=True, invalid_token=False, revision=None, leaf=None):
+                authenticated=True, invalid_token=False, revision=None, leaf=None, accept=True):
         require(cluster.processes[node].poll() is None, "RBAC member exited")
         events = []
         tok = bad_token if invalid_token else tokens[(node, role)] if authenticated else None
@@ -141,8 +141,10 @@ def run(binary, ctl, root, evidence):
         leaf = role if leaf is None else leaf
         require(leaf == role or (leaf == "client" and expect == CN_REJECT and not authenticated),
                 "unexpected TLS leaf selection")
+        require(accept or (stage == "no-accept-no-token" and not authenticated and
+                           not invalid_token and expect == PERMISSION), "unexpected Accept omission")
         ch = AuthChannel(cluster.ports[node], tls(root, leaf=leaf), peers[node],
-                         role, tok, ident, events, confidential)
+                         role, tok, ident, events, confidential, accept=accept)
         try:
             if call is None:
                 call = lambda cl, channel: channel.request(path, body)
@@ -175,6 +177,10 @@ def run(binary, ctl, root, evidence):
         require(status.get("enabled") is True and type(status.get("authRevision")) is str and
                 status["authRevision"].isdigit() and int(status["authRevision"]) > 0,
                 "auth not enabled")
+        users = request(node, "root", stage + "-users", "/v3/auth/user/list", {})
+        require(set(users) == {"header", "users"} and type(users["users"]) is list and
+                len(users["users"]) == len(ROLES) and set(users["users"]) == set(ROLES),
+                "unexpected RBAC user, including internal gateway CN")
         for role in ROLES:
             user = request(node, "root", stage + "-user", "/v3/auth/user/get", dict(name=role))
             require(set(user) == {"header", "roles"} and user["roles"] == [role], "unexpected user roles")
@@ -228,6 +234,8 @@ def run(binary, ctl, root, evidence):
             key = cases[0]["main"]
             body = dict(key=b64(key.encode()), serializable=False)
             request(node, "writer", "no-token", "/v3/kv/range", body, authenticated=False, expect=NO_USER)
+            request(node, "writer", "no-accept-no-token", "/v3/kv/range", body,
+                    authenticated=False, expect=PERMISSION, accept=False)
             request(node, "writer", "invalid-token", "/v3/kv/range", body,
                     authenticated=False, invalid_token=True, expect=BAD_TOKEN)
             request(node, "writer", "gateway-cn-refused", "/v3/kv/range", body,
@@ -329,8 +337,9 @@ def run(binary, ctl, root, evidence):
     successes = [r for r in gateway if r["events"][0]["status"] == 200]
     permission = [r for r in gateway if r["events"][0]["status"] == 403]
     exits = [r for r in timeline if r["kind"] == "exit"]
-    require(len(rows) == 6 and len(gateway) == 325 and len(successes) == 205 and
-            len(permission) == 108 and sum(r["events"][0]["status"] == 400 for r in gateway) == 9 and
+    require(len(rows) == 6 and len(gateway) == 334 and len(successes) == 211 and
+            len(permission) == 111 and
+            sum(r["stage"] == "no-accept-no-token" for r in permission) == 3 and sum(r["events"][0]["status"] == 400 for r in gateway) == 9 and
             sum(r["events"][0]["status"] == 401 for r in gateway) == 3 and
             sum(r["kind"] == "tls-negative" for r in timeline) == 3 and
             len(exits) == 3 and all(r["exitcode"] == -signal.SIGKILL and r["reason"] == "teardown" for r in exits),
@@ -340,7 +349,8 @@ def run(binary, ctl, root, evidence):
         leader=leader, term=initial[0].term, voters=3, auth_revision=before_policy[0],
         genesis_success=12, writer_cas=6, stale_refusals=6, permission_denied=108,
         wrong_password_denied=3, no_token_denied=3, invalid_token_denied=3,
-        no_client_certificate_denied=3, gateway_cn_denied=3, gateway_events=len(gateway), http_success=len(successes),
+        no_client_certificate_denied=3, gateway_cn_denied=3, no_accept_no_token_denied=3,
+        exact_user_list_verified=True, gateway_events=len(gateway), http_success=len(successes),
         final_revision=rev, policy_unchanged=True, production_admitted=False, proposal_issued=False,
         authority="NONE", ack_status="UNKNOWN", independent_domain=False, qualified_backend=False,
         physical_durability=False, rbac_tested=True, restore_tested=False, token_binding_tested=False)
