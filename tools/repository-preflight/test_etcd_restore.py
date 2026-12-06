@@ -37,7 +37,7 @@ class RestoreTests(unittest.TestCase):
 
     def test_shape(self):
         for cluster, rev, snap in ((True,19,self.new), (0,19,self.new), (7,13,self.new),
-                                   (7,19,replace(self.new,created=15)), (7,19,replace(self.new,version=0))):
+                                   (7,19,replace(self.new,created=15)), (7,19,replace(self.new,version=0)), (7,19,replace(self.new,witness=None))):
             with self.assertRaises(InvalidIntent):
                 Observation(cluster,rev,snap)
 
