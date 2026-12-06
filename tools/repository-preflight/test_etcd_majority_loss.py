@@ -46,7 +46,13 @@ class MajorityLossTests(unittest.TestCase):
                 dict(code=14,message="etcdserver: no leader")))
             self.assertEqual(unavailable([event],path,req),
                 "UNKNOWN" if path.endswith("txn") else "UNAVAILABLE")
-            for mutation in (dict(status=200,response='{"succeeded":false}'),
+            deadline=dict(event,status=504,response='{"code":4,"message":"context deadline exceeded"}')
+            self.assertEqual(unavailable([deadline],path,req),
+                "UNKNOWN" if path.endswith("txn") else "UNAVAILABLE")
+            for mutation in (dict(status=503,response=deadline["response"]),
+                dict(status=504,response=event["response"]),
+                dict(status=504,response='{"code":4,"message":"foreign"}'),
+                dict(status=200,response='{"succeeded":false}'),
                 dict(status=None,response=None,error="TimeoutError"),
                 dict(status=403),dict(response='{"code":14,"message":"foreign"}'),
                 dict(response='{"code":true,"message":"etcdserver: no leader"}'),
