@@ -39,10 +39,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Import instability matrix
@@ -60,7 +60,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and m["qualification"]=="integrated-pack-instability-only"; assert [r["mode"] for r in rows]==[s+"-"+n for s in ("sha256","blake3") for n in ("control","in-place","identical-replace","different-replace","remove")]; assert all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["authority"]=="NONE" and r["unchanged_after_mutation"] is True and r["final_contention"]=="acquired" and r["fd_lifecycle"]["continuous"] is True and r["fd_lifecycle"]["second_snapshot_checkpoint"] is True and len(r["fd_lifecycle"]["phases"])==2 and len(r["verifiers"])==(1 if r["mode"].endswith("-remove") else 2) and r["fd_lifecycle"]["phases"][0]["retained_reads"]==[65536,314,0] and (r["fd_lifecycle"]["phases"][1]["present"] is False if r["mode"].endswith("-remove") else r["fd_lifecycle"]["phases"][1]["retained_reads"]==[65536,314,0]) and all(not c["target_resident"] and not any(v&1 for v in c["vector"]) for c in r["checkpoint"]["cache"].values()) and (r["returncode"]==0 and r["observer"]["verdict"]=="PREPARED_PACK_EXACT_REVIEW" if r["mode"].endswith("-control") else r["returncode"]==1 and r["observer"] is None and r["fd_lifecycle"]["unstable"] is True) for r in rows)' "$RUNNER_TEMP/repository-integrated-pack-instability-evidence" "$(git rev-parse HEAD)"
       - name: Preserve exact-head evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-integrated-pack-instability-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-integrated-pack-instability-evidence/
