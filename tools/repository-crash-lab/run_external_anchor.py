@@ -122,119 +122,126 @@ def run(root, evidence):
         proof = invoke(case,anchor,dict(op="read",challenge=challenge))
         return proof, verify(public,proof,challenge)
 
-    for c in seeds():
-        cp,h,images,sources=fixture(c)
-        p=provision(cp,"independent")
-        w=witnesses(p,h)
-        w["fork"]=reference_seal(p,2,h["fork"][0])
-        cluster=secrets.token_hex(32)
-        old=Record(cp.identity.repository.hex(),cp.identity.ledger.hex(),p.witness_domain,
-                   cluster,1,1,w["old"].commitment,ZERO)
-        new=replace(old,generation=2,fence=2,commitment=w["new"].commitment,previous=record_digest(old))
-        case_root=root/c.key
-        case_root.mkdir()
-        anchor=case_root/"anchor"
-        anchor.mkdir(mode=0o700)
-        local=case_root/"local"
-        local.mkdir()
-        private=anchor/"private.pem"
-        public=anchor/"public.pem"
-        command("openssl","genpkey","-algorithm","ED25519","-out",str(private))
-        private.chmod(0o600)
-        command("openssl","pkey","-in",str(private),"-pubout","-out",str(public))
-        public_bytes = public.read_bytes()
-        require(public_bytes not in public_keys,"anchor key collision")
-        public_keys.add(public_bytes)
-        write(evidence/(c.key+"-public.pem"),public_bytes)
-        log=anchor/"anchor.log"
-        invoke(c.key,anchor,dict(op="read",challenge=nonce()),expect="anchor unavailable")
-        require(invoke(c.key,anchor,dict(op="genesis",record=asdict(old)))==dict(record=asdict(old)),"genesis differs")
-        old_log=log.read_bytes()
-        old_proof, old_read=fresh(c.key,anchor,public)
-        require(old_read==old,"old anchor differs")
-        require(invoke(c.key,anchor,dict(op="advance",expected=record_digest(old),record=asdict(new)))==
-                dict(record=asdict(new)),"advance differs")
-        new_log=log.read_bytes()
-        require(parse_log(new_log)==[old,new],"anchor history differs")
-        invoke(c.key,anchor,dict(op="advance",expected=record_digest(old),record=asdict(new)),expect="anchor CAS conflict")
-        invoke(c.key,anchor,dict(op="genesis",record=asdict(old)),expect="anchor already initialized")
-        require(log.read_bytes()==new_log,"negative request mutated anchor")
-        write(evidence/(c.key+"-current.log"),new_log)
-        write(evidence/(c.key+"-old.log"),old_log)
-        fixtures.append(dict(case=c.key,repository=old.repository,ledger=old.ledger,binding=asdict(cp.binding),
-            suite=cp.suite,domains=[p.repository_domain,p.source_domain,p.witness_domain],
-            histories={n:v[0].hex() for n,v in h.items()},seals={n:asdict(w[n]) for n in ("old","new","fork")},
-            cluster=cluster,old=asdict(old),new=asdict(new)))
+    write(evidence/"openssl-version.txt",command("openssl","version"))
+    try:
+        for c in seeds():
+            cp,h,images,sources=fixture(c)
+            p=provision(cp,"independent")
+            w=witnesses(p,h)
+            w["fork"]=reference_seal(p,2,h["fork"][0])
+            cluster=secrets.token_hex(32)
+            old=Record(cp.identity.repository.hex(),cp.identity.ledger.hex(),p.witness_domain,
+                       cluster,1,1,w["old"].commitment,ZERO)
+            new=replace(old,generation=2,fence=2,commitment=w["new"].commitment,previous=record_digest(old))
+            case_root=root/c.key
+            case_root.mkdir()
+            anchor=case_root/"anchor"
+            anchor.mkdir(mode=0o700)
+            local=case_root/"local"
+            local.mkdir()
+            private=anchor/"private.pem"
+            public=anchor/"public.pem"
+            command("openssl","genpkey","-algorithm","ED25519","-out",str(private))
+            private.chmod(0o600)
+            command("openssl","pkey","-in",str(private),"-pubout","-out",str(public))
+            public_bytes = public.read_bytes()
+            require(public_bytes not in public_keys,"anchor key collision")
+            public_keys.add(public_bytes)
+            write(evidence/(c.key+"-public.pem"),public_bytes)
+            log=anchor/"anchor.log"
+            invoke(c.key,anchor,dict(op="read",challenge=nonce()),expect="anchor unavailable")
+            require(invoke(c.key,anchor,dict(op="genesis",record=asdict(old)))==dict(record=asdict(old)),"genesis differs")
+            old_log=log.read_bytes()
+            old_proof, old_read=fresh(c.key,anchor,public)
+            require(old_read==old,"old anchor differs")
+            require(invoke(c.key,anchor,dict(op="advance",expected=record_digest(old),record=asdict(new)))==
+                    dict(record=asdict(new)),"advance differs")
+            new_log=log.read_bytes()
+            require(parse_log(new_log)==[old,new],"anchor history differs")
+            invoke(c.key,anchor,dict(op="advance",expected=record_digest(old),record=asdict(new)),expect="anchor CAS conflict")
+            invoke(c.key,anchor,dict(op="genesis",record=asdict(old)),expect="anchor already initialized")
+            require(log.read_bytes()==new_log,"negative request mutated anchor")
+            write(evidence/(c.key+"-current.log"),new_log)
+            write(evidence/(c.key+"-old.log"),old_log)
+            fixtures.append(dict(case=c.key,repository=old.repository,ledger=old.ledger,binding=asdict(cp.binding),
+                suite=cp.suite,domains=[p.repository_domain,p.source_domain,p.witness_domain],
+                histories={n:v[0].hex() for n,v in h.items()},seals={n:asdict(w[n]) for n in ("old","new","fork")},
+                cluster=cluster,old=asdict(old),new=asdict(new)))
 
-        def install(repo,source,witness):
-            for name,state in (("repository",repo),("source",source)):
-                replace_file(local/name,wire(dict(generation=sources[state].generation,
-                                                  history=sources[state].history.hex())))
-            replace_file(local/"witness",wire(asdict(w[witness])))
-            def stored(name):
-                value=parse((local/name).read_bytes())
-                shape(value,("generation","history"))
-                return Stored(value["generation"],bytes.fromhex(value["history"]))
-            actual=decode_witness(parse((local/"witness").read_bytes()))
-            return stored("repository"),stored("source"),actual
+            def install(repo,source,witness):
+                for name,state in (("repository",repo),("source",source)):
+                    replace_file(local/name,wire(dict(generation=sources[state].generation,
+                                                      history=sources[state].history.hex())))
+                replace_file(local/"witness",wire(asdict(w[witness])))
+                def stored(name):
+                    value=parse((local/name).read_bytes())
+                    shape(value,("generation","history"))
+                    return Stored(value["generation"],bytes.fromhex(value["history"]))
+                actual=decode_witness(parse((local/"witness").read_bytes()))
+                return stored("repository"),stored("source"),actual
 
-        def observe(label, repo, source, witness, candidate_cluster, fence, *, anchor_rolled=False):
-            local_values=install(repo,source,witness)
-            proof, current=fresh(c.key,anchor,public)
-            require(current==(old if anchor_rolled else new),"unexpected fresh anchor")
-            actual=gates(p,*local_values,candidate_cluster,fence,current)
-            match=all(actual.values())
-            require(denied(lambda:check(p,*local_values,candidate_cluster,fence,current)) is not match,
-                    "gate verdict differs")
-            expected=dict(context=True,cluster=candidate_cluster==cluster,fence=fence==current.fence,
-                          repository=repo==("old" if anchor_rolled else "new"),
-                          source=source==("old" if anchor_rolled else "new"),
-                          witness=witness==("old" if anchor_rolled else "new"))
-            require(actual==expected,"independent expected gate vector differs")
-            require(log.read_bytes()==(old_log if anchor_rolled else new_log),"anchor unexpectedly changed")
-            row=dict(case=c.key,label=label,repository=repo,source=source,witness=witness,
-                candidate_cluster=candidate_cluster,fence=fence,anchor_rolled=anchor_rolled,
-                local_bytes={n:(local/n).read_bytes().hex() for n in ("repository","source","witness")},
-                proof=proof,gates=actual,conditional_match=match,production_admitted=False,
-                authority="NONE",ack_status="UNKNOWN")
-            rows.append(row)
-            event("observation",case=c.key,label=label)
+            def observe(label, repo, source, witness, candidate_cluster, fence, *, anchor_rolled=False):
+                local_values=install(repo,source,witness)
+                proof, current=fresh(c.key,anchor,public)
+                require(current==(old if anchor_rolled else new),"unexpected fresh anchor")
+                actual=gates(p,*local_values,candidate_cluster,fence,current)
+                match=all(actual.values())
+                require(denied(lambda:check(p,*local_values,candidate_cluster,fence,current)) is not match,
+                        "gate verdict differs")
+                expected=dict(context=True,cluster=candidate_cluster==cluster,fence=fence==current.fence,
+                              repository=repo==("old" if anchor_rolled else "new"),
+                              source=source==("old" if anchor_rolled else "new"),
+                              witness=witness==("old" if anchor_rolled else "new"))
+                require(actual==expected,"independent expected gate vector differs")
+                require(log.read_bytes()==(old_log if anchor_rolled else new_log),"anchor unexpectedly changed")
+                row=dict(case=c.key,label=label,repository=repo,source=source,witness=witness,
+                    candidate_cluster=candidate_cluster,fence=fence,anchor_rolled=anchor_rolled,
+                    local_bytes={n:(local/n).read_bytes().hex() for n in ("repository","source","witness")},
+                    proof=proof,gates=actual,conditional_match=match,production_admitted=False,
+                    authority="NONE",ack_status="UNKNOWN")
+                rows.append(row)
+                event("observation",case=c.key,label=label)
 
-        for repo,source,witness in product(("old","new"),repeat=3):
-            observe("selective",repo,source,witness,cluster,2)
-        observe("fork","fork","fork","fork",cluster,2)
-        other=secrets.token_hex(32)
-        require(other!=cluster,"cluster collision")
-        observe("foreign-cluster","new","new","new",other,2)
-        observe("stale-fence","new","new","new",cluster,1)
-        challenge=nonce()
-        require(denied(lambda:verify(public,old_proof,challenge)),"old proof replayed")
-        tampered=dict(old_proof,challenge=challenge)
-        require(denied(lambda:verify(public,tampered,challenge)),"relabelled proof accepted")
-        event("proof-negatives",case=c.key,old_proof=old_proof,fresh_challenge=challenge,
-              replay_denied=True,relabeled_denied=True)
-        # Negative control: rollback the anchor too, retaining its signing key.
-        # Fresh challenge then cannot distinguish old truth from joint rollback.
-        replace_file(log,old_log)
-        observe("joint-anchor-rollback","old","old","old",cluster,1,anchor_rolled=True)
-        replace_file(log,new_log)
-        require(fresh(c.key,anchor,public)[1]==new,"anchor repair control differs")
-    for n in range(1,9):
-        for q in range(1,n+1):
-            for f in range(n):
-                quorum.append(dict(n=n,q=q,f=f,**quorum_bounds(n,q,f)))
-    require(len(fixtures)==6 and len(rows)==72 and len(quorum)==204 and
-            len(challenges)==96 and len(public_keys)==6,"matrix inventory")
-    require(sum(r["conditional_match"] for r in rows)==12 and
-            sum(r["anchor_rolled"] and r["conditional_match"] for r in rows)==6 and
-            sum(not r["anchor_rolled"] and not r["conditional_match"] for r in rows)==60,"matrix verdicts")
-    workers=[e for e in timeline if e["kind"]=="worker"]
-    require(len(workers)==114 and sum(e["exitcode"]==2 for e in workers)==18 and
-            sum(e["exitcode"]==0 for e in workers)==96,"worker inventory")
-    for name,value in (("fixtures.json",fixtures),("quorum.json",quorum)):
-        write(evidence/name,wire(value)+b"\n")
-    for name,value in (("timeline.jsonl",timeline),("cases.jsonl",rows)):
-        write(evidence/name,b"".join(wire(r)+b"\n" for r in value))
+            for repo,source,witness in product(("old","new"),repeat=3):
+                observe("selective",repo,source,witness,cluster,2)
+            observe("fork","fork","fork","fork",cluster,2)
+            other=secrets.token_hex(32)
+            require(other!=cluster,"cluster collision")
+            observe("foreign-cluster","new","new","new",other,2)
+            observe("stale-fence","new","new","new",cluster,1)
+            challenge=nonce()
+            require(denied(lambda:verify(public,old_proof,challenge)),"old proof replayed")
+            tampered=dict(old_proof,challenge=challenge)
+            require(denied(lambda:verify(public,tampered,challenge)),"relabelled proof accepted")
+            event("proof-negatives",case=c.key,old_proof=old_proof,fresh_challenge=challenge,
+                  replay_denied=True,relabeled_denied=True)
+            # Negative control: rollback the anchor too, retaining its signing key.
+            # Fresh challenge then cannot distinguish old truth from joint rollback.
+            replace_file(log,old_log)
+            event("anchor-replacement",case=c.key,stage="rollback",before=hashlib.sha256(new_log).hexdigest(),
+                  after=hashlib.sha256(log.read_bytes()).hexdigest())
+            observe("joint-anchor-rollback","old","old","old",cluster,1,anchor_rolled=True)
+            replace_file(log,new_log)
+            event("anchor-replacement",case=c.key,stage="restore-control",before=hashlib.sha256(old_log).hexdigest(),
+                  after=hashlib.sha256(log.read_bytes()).hexdigest())
+            require(fresh(c.key,anchor,public)[1]==new,"anchor repair control differs")
+        for n in range(1,9):
+            for q in range(1,n+1):
+                for f in range(n):
+                    quorum.append(dict(n=n,q=q,f=f,**quorum_bounds(n,q,f)))
+        require(len(fixtures)==6 and len(rows)==72 and len(quorum)==204 and
+                len(challenges)==96 and len(public_keys)==6,"matrix inventory")
+        require(sum(r["conditional_match"] for r in rows)==12 and
+                sum(r["anchor_rolled"] and r["conditional_match"] for r in rows)==6 and
+                sum(not r["anchor_rolled"] and not r["conditional_match"] for r in rows)==60,"matrix verdicts")
+        workers=[e for e in timeline if e["kind"]=="worker"]
+        require(len(workers)==114 and sum(e["exitcode"]==2 for e in workers)==18 and
+                sum(e["exitcode"]==0 for e in workers)==96,"worker inventory")
+    finally:
+        for name,value in (("fixtures.json",fixtures),("quorum.json",quorum)):
+            write(evidence/name,wire(value)+b"\n")
+        for name,value in (("timeline.jsonl",timeline),("cases.jsonl",rows)):
+            write(evidence/name,b"".join(wire(r)+b"\n" for r in value))
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),machine=os.uname().machine,
         qualification=QUALIFICATION,seeds=6,observations=72,selective=48,conditional_matches=12,
         retained_anchor_denials=60,joint_rollback_matches=6,worker_calls=114,worker_refusals=18,
