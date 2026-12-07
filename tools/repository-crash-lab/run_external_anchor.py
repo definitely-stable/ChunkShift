@@ -124,7 +124,8 @@ def run(root, evidence):
 
     write(evidence/"openssl-version.txt",command("openssl","version"))
     try:
-        for c in seeds():
+        for i,c in enumerate(seeds()):
+            prefix = f"case-{i}"
             cp,h,images,sources=fixture(c)
             p=provision(cp,"independent")
             w=witnesses(p,h)
@@ -133,7 +134,7 @@ def run(root, evidence):
             old=Record(cp.identity.repository.hex(),cp.identity.ledger.hex(),p.witness_domain,
                        cluster,1,1,w["old"].commitment,ZERO)
             new=replace(old,generation=2,fence=2,commitment=w["new"].commitment,previous=record_digest(old))
-            case_root=root/c.key
+            case_root=root/prefix
             case_root.mkdir()
             anchor=case_root/"anchor"
             anchor.mkdir(mode=0o700)
@@ -147,7 +148,7 @@ def run(root, evidence):
             public_bytes = public.read_bytes()
             require(public_bytes not in public_keys,"anchor key collision")
             public_keys.add(public_bytes)
-            write(evidence/(c.key+"-public.pem"),public_bytes)
+            write(evidence/(prefix+"-public.pem"),public_bytes)
             log=anchor/"anchor.log"
             invoke(c.key,anchor,dict(op="read",challenge=nonce()),expect="anchor unavailable")
             require(invoke(c.key,anchor,dict(op="genesis",record=asdict(old)))==dict(record=asdict(old)),"genesis differs")
@@ -161,9 +162,9 @@ def run(root, evidence):
             invoke(c.key,anchor,dict(op="advance",expected=record_digest(old),record=asdict(new)),expect="anchor CAS conflict")
             invoke(c.key,anchor,dict(op="genesis",record=asdict(old)),expect="anchor already initialized")
             require(log.read_bytes()==new_log,"negative request mutated anchor")
-            write(evidence/(c.key+"-current.log"),new_log)
-            write(evidence/(c.key+"-old.log"),old_log)
-            fixtures.append(dict(case=c.key,repository=old.repository,ledger=old.ledger,binding=asdict(cp.binding),
+            write(evidence/(prefix+"-current.log"),new_log)
+            write(evidence/(prefix+"-old.log"),old_log)
+            fixtures.append(dict(case=c.key,artifact_prefix=prefix,repository=old.repository,ledger=old.ledger,binding=asdict(cp.binding),
                 suite=cp.suite,domains=[p.repository_domain,p.source_domain,p.witness_domain],
                 histories={n:v[0].hex() for n,v in h.items()},seals={n:asdict(w[n]) for n in ("old","new","fork")},
                 cluster=cluster,old=asdict(old),new=asdict(new)))
