@@ -159,7 +159,17 @@ def run(base,evidence):
                 ready["server_sha256"]==fingerprint(client/"server.crt"),"service identity differs")
         actual=Path(f"/proc/{ready['pid']}/status").read_text()
         uidline=next(x for x in actual.splitlines() if x.startswith("Uid:"))
-        require(all(int(v)==service.pw_uid for v in uidline.split()[1:]),"actual service UID differs")
+        capline=next(x for x in actual.splitlines() if x.startswith("CapEff:"))
+        require(all(int(v)==service.pw_uid for v in uidline.split()[1:]) and
+                int(capline.split()[1],16)==0,"actual service UID/capability differs")
+        retained=ready["retained"]
+        require(set(retained)=={"server","signing.pem","public.pem","anchor.db","server.key"} and
+                all(v["uid"]==service.pw_uid and v["device"]>0 and v["inode"]>0 and
+                    v["mode"]==(0o700 if k=="server" else 0o600) for k,v in retained.items()),
+                "protected file inventory differs")
+        entry["retained"]=retained
+        if index:
+            require(retained==processes[0]["retained"],"retained file identity differs")
         pem=ready["public"].encode("ascii")
         if index==0:
             write(signing_public,pem)
@@ -167,7 +177,7 @@ def run(base,evidence):
         else:
             require(signing_public.read_bytes()==pem,"signing identity changed on restart")
         port=ready["port"]
-        event("start",index=index,argv=args,ready=ready,proc_uid=uidline)
+        event("start",index=index,argv=args,ready=ready,proc_uid=uidline,proc_cap_eff=capline)
         return entry
 
     def stop(entry,index):
