@@ -424,8 +424,10 @@ def run(base,evidence):
                            ("calls.jsonl",calls),("cases.jsonl",rows)):
             raw=wire(value)+b"\n" if name.endswith(".json") else b"".join(wire(x)+b"\n" for x in value)
             write(evidence/name,raw)
-        # Reclaim only this disposable, supervisor-owned directory.
-        sudo("chown","-R",f"{os.getuid()}:{os.getgid()}",str(base))
+        # Destroy only owned disposable service files under the trusted
+        # supervisor. Do not transfer service private keys to the client UID.
+        sudo("rm","-rf","--",str(server),str(code))
+        sudo("chown",f"{os.getuid()}:{os.getgid()}",str(base))
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),machine=os.uname().machine,
         qualification=QUALIFICATION,slots=12,races=6,lost_responses=6,rpc=186,signed_responses=180,
         statuses=statuses,commits=24,rollback_observations=36,rollback_denials=24,conditional_matches=12,
