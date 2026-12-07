@@ -218,9 +218,10 @@ def run(base,evidence):
                     result=None
                 else:
                     status,result=verify_reply(signing_public,request,peer,response)
-                    require(status==expect,"unexpected signed status: "+status)
+                    require(status in (expect if type(expect) is tuple else (expect,)),
+                            "unexpected signed status: "+status)
         row=dict(role=role,peer=peer,server_sha256=actual,port=port,client_port=local_port,
-                 tls=tls,request=request,response=response,client_status="UNKNOWN" if lost else expect,
+                 tls=tls,request=request,response=response,client_status="UNKNOWN" if lost else status,
                  eof=lost)
         with call_lock:
             calls.append(row)
@@ -240,6 +241,17 @@ def run(base,evidence):
             for flag in (os.O_RDONLY,os.O_WRONLY):
                 result=probe(server/name,flag)
                 event("dac-negative",actor="client",path=name,flags=flag,errno=result)
+        require(base.stat().st_uid==0 and base.stat().st_mode & 0o777==0o755,
+                "service parent is client-writable")
+        target=base/"rename-probe"
+        try:
+            os.rename(server,target)
+        except PermissionError as exc:
+            require(exc.errno==errno.EACCES,"unexpected rename denial")
+            event("dac-negative",actor="client",path="server-directory",operation="rename",errno=exc.errno)
+        else:
+            os.rename(target,server)
+            require(False,"unprivileged service directory rename succeeded")
         # Service UID cannot read client key, even though it has its own TLS
         # and signing keys. No sudo inside the unprivileged probe.
         script=("import os,sys,errno,json; from pathlib import Path; "
@@ -307,27 +319,10 @@ def run(base,evidence):
                 if mode=="race":
                     a=req(slot,"advance",new,record_digest(old),race[slot][0])
                     b=req(slot,"advance",fork,record_digest(old),race[slot][1])
-                    # Each reply is authenticated before its outcome is used.
+                    # Same transport and signature validation as sequential calls.
                     def contender(role,request):
-                        peer=fingerprint(client/(role+".crt"))
-                        ctx=context(role)
-                        with socket.create_connection(("127.0.0.1",port),timeout=15) as raw:
-                            local_port=raw.getsockname()[1]
-                            with ctx.wrap_socket(raw,server_hostname="127.0.0.1") as sock:
-                                actual=hashlib.sha256(sock.getpeercert(binary_form=True)).hexdigest()
-                                require(actual==fingerprint(client/"server.crt") and not sock.session_reused and
-                                        sock.version() in ("TLSv1.2","TLSv1.3"),"wrong race TLS identity")
-                                tls=sock.version()
-                                send(sock,request)
-                                response=receive(sock)
-                                status,record=verify_reply(signing_public,request,peer,response)
-                        require(status in ("ok","conflict"),"race status differs")
-                        with call_lock:
-                            calls.append(dict(role=role,peer=peer,server_sha256=actual,port=port,
-                                client_port=local_port,tls=tls,request=request,response=response,
-                                client_status=status,eof=False))
-                        event("rpc",challenge=request["challenge"],client_status=status)
-                        return status,record
+                        record,proof=rpc(role,request,("ok","conflict"))
+                        return proof["body"]["status"],record
                     with ThreadPoolExecutor(max_workers=2) as pool:
                         fa=pool.submit(contender,"writer-a",a)
                         fb=pool.submit(contender,"writer-b",b)
@@ -381,7 +376,23 @@ def run(base,evidence):
             require(sum(e["kind"]=="request" and e["request"]["challenge"] in pair and
                         e["sequence"]<first_result for e in logs[0])==2,"race did not overlap at server")
         require(sum(e["kind"]=="tls-reject" for e in events)==4 and
+                sum(e["kind"]=="dac-negative" for e in timeline)==8 and
                 sum(r["conditional_match"] for r in rows)==12,"negative inventory")
+        expected_tls={"PEER_DID_NOT_RETURN_A_CERTIFICATE","CERTIFICATE_VERIFY_FAILED"}
+        for group in logs:
+            negatives=[e for e in group if e["kind"]=="tls-reject"]
+            require(len(negatives)==2 and {e["reason"] for e in negatives}==expected_tls,
+                    "server TLS refusal differs")
+            require([e["sequence"] for e in group]==list(range(len(group))),"server sequence differs")
+        for slot,challenge in drop.items():
+            relevant=[e for e in logs[0] if e.get("challenge")==challenge or
+                      (e["kind"]=="request" and e["request"]["challenge"]==challenge)]
+            require([e["kind"] for e in relevant]==["request","result","drop"] and
+                    relevant[1]["status"]=="ok" and relevant[1]["history"] is not None and
+                    relevant[2]["bytes_sent"]==0,"lost response not after commit")
+        for group in logs:
+            require(all(e["kind"] in ("ready","request","result","sent","drop","tls-reject","shutdown")
+                        for e in group),"unexpected server event")
         # Match every raw client reply to its exact authenticated server event.
         by_challenge={e["request"]["challenge"]:e for e in server_requests}
         by_sent={e["challenge"]:e["response"] for e in sent}
@@ -408,7 +419,7 @@ def run(base,evidence):
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),machine=os.uname().machine,
         qualification=QUALIFICATION,slots=12,races=6,lost_responses=6,rpc=186,signed_responses=180,
         statuses=statuses,commits=24,rollback_observations=36,rollback_denials=24,conditional_matches=12,
-        restart_reads=12,tls_negatives=4,dac_negatives=7,proof_denials=24,
+        restart_reads=12,tls_negatives=4,dac_negatives=8,proof_denials=24,
         client_uid=client_id["uid"],server_uid=service.pw_uid,physical_independence=False,
         separate_admin=False,interhost=False,qualified_backend=False,production_admitted=False,
         authority="NONE",ack_status="UNKNOWN")
