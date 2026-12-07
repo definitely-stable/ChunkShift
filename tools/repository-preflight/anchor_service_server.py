@@ -119,12 +119,19 @@ def serve(root, config, init):
         def terminate(signum,frame):
             raise SystemExit(0)
         signal.signal(signal.SIGTERM,terminate)
+        retained={}
+        for path in (root,private,public,db,root/"server.key"):
+            info=path.stat()
+            retained[path.name]=dict(device=info.st_dev,inode=info.st_ino,uid=info.st_uid,mode=info.st_mode & 0o777)
         event("ready",pid=os.getpid(),identity=ids,port=server.server_address[1],initialize=init,
+              retained=retained,
               public=public.read_text(encoding="ascii"),server_sha256=fingerprint(root/"server.crt"),
               sqlite=__import__("sqlite3").sqlite_version)
         try:
             server.serve_forever(poll_interval=.1)
         finally:
+            # Join non-daemon handlers before the terminal lifecycle marker.
+            server.server_close()
             event("shutdown",pid=os.getpid())
 
 
