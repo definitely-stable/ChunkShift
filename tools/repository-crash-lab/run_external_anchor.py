@@ -87,6 +87,14 @@ def worker(root, raw):
 
 def run(root, evidence):
     timeline, fixtures, rows, quorum = [], [], [], []
+    challenges = set()
+    public_keys = set()
+
+    def nonce():
+        value = secrets.token_hex(32)
+        require(value not in challenges and value != ZERO,"challenge collision")
+        challenges.add(value)
+        return value
     def event(kind, **fields):
         timeline.append(dict(sequence=len(timeline),kind=kind,**fields))
 
@@ -110,9 +118,9 @@ def run(root, evidence):
         return parse(stdout)
 
     def fresh(case, anchor, public):
-        nonce = secrets.token_hex(32)
-        proof = invoke(case,anchor,dict(op="read",challenge=nonce))
-        return proof, verify(public,proof,nonce)
+        challenge = nonce()
+        proof = invoke(case,anchor,dict(op="read",challenge=challenge))
+        return proof, verify(public,proof,challenge)
 
     for c in seeds():
         cp,h,images,sources=fixture(c)
@@ -134,9 +142,12 @@ def run(root, evidence):
         command("openssl","genpkey","-algorithm","ED25519","-out",str(private))
         private.chmod(0o600)
         command("openssl","pkey","-in",str(private),"-pubout","-out",str(public))
-        write(evidence/(c.key+"-public.pem"),public.read_bytes())
+        public_bytes = public.read_bytes()
+        require(public_bytes not in public_keys,"anchor key collision")
+        public_keys.add(public_bytes)
+        write(evidence/(c.key+"-public.pem"),public_bytes)
         log=anchor/"anchor.log"
-        invoke(c.key,anchor,dict(op="read",challenge=secrets.token_hex(32)),expect="anchor unavailable")
+        invoke(c.key,anchor,dict(op="read",challenge=nonce()),expect="anchor unavailable")
         require(invoke(c.key,anchor,dict(op="genesis",record=asdict(old)))==dict(record=asdict(old)),"genesis differs")
         old_log=log.read_bytes()
         old_proof, old_read=fresh(c.key,anchor,public)
@@ -196,11 +207,11 @@ def run(root, evidence):
         require(other!=cluster,"cluster collision")
         observe("foreign-cluster","new","new","new",other,2)
         observe("stale-fence","new","new","new",cluster,1)
-        nonce=secrets.token_hex(32)
-        require(nonce!=old_proof["challenge"] and denied(lambda:verify(public,old_proof,nonce)),"old proof replayed")
-        tampered=dict(old_proof,challenge=nonce)
-        require(denied(lambda:verify(public,tampered,nonce)),"relabelled proof accepted")
-        event("proof-negatives",case=c.key,old_proof=old_proof,fresh_challenge=nonce,
+        challenge=nonce()
+        require(denied(lambda:verify(public,old_proof,challenge)),"old proof replayed")
+        tampered=dict(old_proof,challenge=challenge)
+        require(denied(lambda:verify(public,tampered,challenge)),"relabelled proof accepted")
+        event("proof-negatives",case=c.key,old_proof=old_proof,fresh_challenge=challenge,
               replay_denied=True,relabeled_denied=True)
         # Negative control: rollback the anchor too, retaining its signing key.
         # Fresh challenge then cannot distinguish old truth from joint rollback.
@@ -212,7 +223,8 @@ def run(root, evidence):
         for q in range(1,n+1):
             for f in range(n):
                 quorum.append(dict(n=n,q=q,f=f,**quorum_bounds(n,q,f)))
-    require(len(fixtures)==6 and len(rows)==72 and len(quorum)==204,"matrix inventory")
+    require(len(fixtures)==6 and len(rows)==72 and len(quorum)==204 and
+            len(challenges)==96 and len(public_keys)==6,"matrix inventory")
     require(sum(r["conditional_match"] for r in rows)==12 and
             sum(r["anchor_rolled"] and r["conditional_match"] for r in rows)==6 and
             sum(not r["anchor_rolled"] and not r["conditional_match"] for r in rows)==60,"matrix verdicts")
@@ -226,7 +238,7 @@ def run(root, evidence):
     summary=dict(commit=command("git","rev-parse","HEAD").decode().strip(),machine=os.uname().machine,
         qualification=QUALIFICATION,seeds=6,observations=72,selective=48,conditional_matches=12,
         retained_anchor_denials=60,joint_rollback_matches=6,worker_calls=114,worker_refusals=18,
-        replay_denials=12,quorum_rows=204,physical_independence=False,qualified_backend=False,
+        replay_denials=12,unique_challenges=96,quorum_rows=204,physical_independence=False,qualified_backend=False,
         recovery_authority=False,production_admitted=False,authority="NONE",ack_status="UNKNOWN")
     write(evidence/"summary.json",wire(summary)+b"\n")
     write(evidence/"sha256.txt","".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n"
