@@ -1,0 +1,47 @@
+name: Repository external anchor service UID CAS
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-crash-lab/**"
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-anchor-service.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  anchor-service:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test anchor service transaction and wire contract
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_anchor_service.py" -v
+      - name: Run mTLS anchor service under separate UID
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl version
+          python -B tools/repository-crash-lab/run_anchor_service.py --output "$RUNNER_TEMP/anchor-service"
+          python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="ANCHOR_SERVICE_UID_CAS_ONLY"; assert tuple(s[k] for k in ("slots","races","lost_responses","rpc","signed_responses","commits","rollback_observations","rollback_denials","conditional_matches","restart_reads","tls_negatives","dac_negatives","proof_denials"))==(12,6,6,186,180,24,36,24,12,12,4,8,24); assert s["statuses"]=={"ok":84,"conflict":30,"denied":48,"missing":12,"invalid":12}; assert len(rows)==36 and len({(r["slot"],r["label"]) for r in rows})==36 and sum(r["conditional_match"] for r in rows)==12; assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] for r in rows); assert s["client_uid"]!=s["server_uid"] and min(s["client_uid"],s["server_uid"])>0; assert s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and not any(s[k] for k in ("physical_independence","separate_admin","interhost","qualified_backend","production_admitted"))' "$RUNNER_TEMP/anchor-service" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head public protocol evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-anchor-service-${{ matrix.os }}
+          path: ${{ runner.temp }}/anchor-service/
+          if-no-files-found: error
+          retention-days: 90
