@@ -41,6 +41,12 @@ canonical message and signature shape. Verify every presented vote,
 including extra votes, reject duplicate members, substituted keys,
 foreign policy, wrong record/challenge and invalid signature.
 No dynamic membership, re-pin, threshold negotiation or fallback.
+Canonical vote bytes must match the expected typed record: numeric aliases
+(e.g. JSON true or 1.0 for integer 1) are denied even with a real pinned
+signature. Pin and verify one bounded canonical DER snapshot; do not reopen
+the caller-controlled public key path for signature verification. Regression
+tests cover signed numeric aliases and deterministic key replacement at the
+verification boundary. The trusted supervisor remains outside the threat model.
 
 Each signer is a separate subprocess per operation, with its own
 directory, signing key and persisted bounded anchor log. Reuse accepted

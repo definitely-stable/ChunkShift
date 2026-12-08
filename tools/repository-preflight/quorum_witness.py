@@ -1,9 +1,11 @@
 """Tools-only fixed 3-of-4 witness certificate verifier; not consensus."""
 from dataclasses import asdict, dataclass
+import base64
 import hashlib
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 from checkpoint_provider import wire, shape
 from durable_trust import domain_id
@@ -15,17 +17,27 @@ VOTE_DOMAIN = b"ChunkShift.QuorumVoteLab.v1\0"
 N, Q = 4, 3
 
 
-def fingerprint(public):
+def public_key_snapshot(public):
+    """Read once; both pinning and verification consume the same canonical DER.
+
+    This is not a filesystem isolation guarantee against the trusted supervisor.
+    """
     require(type(public) is type(Path()) and public.is_file() and not public.is_symlink(),
             "invalid public key path")
-    require(public.stat().st_size <= 1024, "public key extent")
-    result = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(public),
-                             "-outform", "DER"], capture_output=True, timeout=10)
+    with public.open("rb") as source:
+        pem = source.read(1025)
+    require(0 < len(pem) <= 1024, "public key extent")
+    result = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "DER"],
+                            input=pem, capture_output=True, timeout=10)
     # Exact Ed25519 SubjectPublicKeyInfo (RFC8410): absent parameters, 32-byte key.
     require(result.returncode == 0 and len(result.stdout) == 44 and
             result.stdout[:12] == bytes.fromhex("302a300506032b6570032100"),
             "not Ed25519 public key")
-    return hashlib.sha256(result.stdout).hexdigest()
+    return result.stdout
+
+
+def fingerprint(public):
+    return hashlib.sha256(public_key_snapshot(public)).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -67,12 +79,25 @@ def verify_vote(policy, publics, record, challenge, vote):
     body=vote["body"]
     shape(body,("policy","member","record","challenge"))
     member=body["member"]
-    require(body==vote_body(policy,member,record,challenge),"vote binding differs")
+    expected=vote_body(policy,member,record,challenge)
+    # Python equality alone accepts True == 1 and 1.0 == 1. Bind exact
+    # canonical bytes, and reject mismatched nested types before serialization.
+    shape(body["record"],tuple(expected["record"]))
+    require(all(type(body["record"][k]) is type(value)
+                for k,value in expected["record"].items()),"vote record type differs")
+    require(body==expected and wire(body)==wire(expected),"vote binding differs")
     text=vote["signature"]
     require(type(text) is str and re.fullmatch(r"[0-9a-f]{128}",text) is not None,
             "invalid vote signature")
-    require(fingerprint(publics[member])==policy.members[member],"unpinned witness key")
-    signature(publics[member],VOTE_DOMAIN+wire(body),bytes.fromhex(text))
+    der=public_key_snapshot(publics[member])
+    require(hashlib.sha256(der).hexdigest()==policy.members[member],"unpinned witness key")
+    # OpenSSL verification uses a private temporary copy made from the exact
+    # pinned DER, never a second read of the caller-controlled path.
+    with tempfile.TemporaryDirectory() as tmp:
+        pinned=Path(tmp)/"public.pem"
+        pinned.write_bytes(b"-----BEGIN PUBLIC KEY-----\n"+
+                           base64.b64encode(der)+b"\n-----END PUBLIC KEY-----\n")
+        signature(pinned,VOTE_DOMAIN+wire(expected),bytes.fromhex(text))
     return member
 
 

@@ -3,10 +3,14 @@ from pathlib import Path
 import tempfile
 import subprocess
 import unittest
+from unittest.mock import patch
+from copy import deepcopy
 
-from external_anchor import Record, ZERO
+from checkpoint_provider import wire
+from external_anchor import Record, ZERO, signature
 from intent_model import InvalidIntent
-from quorum_witness import (Policy, provision, vote_body, sign_vote, verify_vote, certificate)
+from quorum_witness import (Policy, provision, vote_body, sign_vote, verify_vote, certificate,
+                            VOTE_DOMAIN)
 
 
 class QuorumTests(unittest.TestCase):
@@ -58,6 +62,43 @@ class QuorumTests(unittest.TestCase):
         with self.assertRaises(InvalidIntent):
             verify_vote(self.policy,self.public,self.record,self.challenge,
                         dict(self.votes[0],extra=True))
+
+    def test_signed_nested_type_confusion(self):
+        # The malicious variants have genuine signatures from a pinned signer.
+        # Old Python dict equality accepts each variant.
+        for field in ("generation","fence"):
+            for value in (True,1.0):
+                with self.subTest(field=field,value=value,value_type=type(value)):
+                    body=deepcopy(self.votes[0]["body"])
+                    body["record"][field]=value
+                    self.assertEqual(body,self.votes[0]["body"])
+                    self.assertNotEqual(wire(body),wire(self.votes[0]["body"]))
+                    sig=signature(self.private[0],VOTE_DOMAIN+wire(body))
+                    signature(self.public[0],VOTE_DOMAIN+wire(body),sig)
+                    forged=dict(body=body,signature=sig.hex())
+                    with self.assertRaises(InvalidIntent):
+                        certificate(self.policy,self.public,self.record,self.challenge,
+                                    [forged,*self.votes[1:3]])
+
+    def test_pinned_key_snapshot_survives_path_replacement(self):
+        # Replace the caller path precisely when signature verification starts.
+        # A vote signed by the substitute key must not gain the pinned identity.
+        substitute=sign_vote(self.private[1],self.policy,0,self.record,self.challenge)
+        original=self.public[0].read_bytes()
+        replacement=self.public[1].read_bytes()
+        def replace_then_verify(key,message,sig):
+            self.public[0].write_bytes(replacement)
+            return signature(key,message,sig)
+        with patch("quorum_witness.signature",side_effect=replace_then_verify):
+            with self.assertRaises(InvalidIntent):
+                verify_vote(self.policy,self.public,self.record,self.challenge,substitute)
+        self.public[0].write_bytes(original)
+        with patch("quorum_witness.signature",side_effect=replace_then_verify):
+            self.assertEqual(verify_vote(self.policy,self.public,self.record,
+                                         self.challenge,self.votes[0]),0)
+        # Later verification sees the replacement and rejects the unpinned key.
+        with self.assertRaises(InvalidIntent):
+            verify_vote(self.policy,self.public,self.record,self.challenge,self.votes[0])
 
 
 if __name__=="__main__":
