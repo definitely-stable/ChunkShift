@@ -193,3 +193,5 @@ R1-C.3c.6c.8a ACCEPTED (#588; ETCD_RBAC_ONLY). Next [R1-C.3c.6c.8b snapshot rest
 R1-C.3c.6c.8b ACCEPTED (#589; ETCD_SNAPSHOT_RESTORE_ONLY). Next [R1-C.3c.6c.8c signed external anchor selective rollback](REPOSITORY-R1C-INDEPENDENT-ANCHOR-20261207.md); EXTERNAL_ANCHOR_SELECTIVE_ROLLBACK_ONLY. Physical independence and production backend DEFER.
 
 R1-C.3c.6c.8c ACCEPTED (#591; EXTERNAL_ANCHOR_SELECTIVE_ROLLBACK_ONLY). Next [R1-C.3c.6c.8d UID-isolated anchor service precursor](REPOSITORY-R1C-ANCHOR-SERVICE-20261207.md); ANCHOR_SERVICE_UID_CAS_ONLY. Interhost and independent administrative/physical backend DEFER.
+
+R1-C.3c.6c.8d ACCEPTED (#592; ANCHOR_SERVICE_UID_CAS_ONLY). Next [R1-C.3c.6c.8e signed quorum witness non-equivocation precursor](REPOSITORY-R1C-QUORUM-WITNESS-20261208.md); QUORUM_WITNESS_NON_EQUIVOCATION_ONLY. Independent administration, distributed consensus and production backend DEFER.
