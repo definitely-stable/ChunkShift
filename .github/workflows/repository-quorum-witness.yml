@@ -1,0 +1,47 @@
+name: Repository signed quorum witness non-equivocation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-crash-lab/**"
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-quorum-witness.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quorum-witness:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test pinned quorum certificate contract
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_quorum_witness.py" -v
+      - name: Run physical signed quorum witness rollback matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl version
+          python -B tools/repository-crash-lab/run_quorum_witness.py --output "$RUNNER_TEMP/quorum-witness"
+          python -B -c 'import json,pathlib,sys,collections; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="QUORUM_WITNESS_NON_EQUIVOCATION_ONLY"; assert tuple(s[k] for k in ("seeds","keys","worker_calls","worker_refusals","signatures","subset_rows","accepted","rejected","negative_certificates","supervisor_rollbacks","honest_split_cases","one_equivocator_cases","two_equivocator_counterexamples","joint_rollback_counterexamples"))==(6,24,192,54,78,864,78,786,36,30,6,6,6,6); assert len(rows)==len({(r["case"],r["stage"],tuple(r["available"])) for r in rows})==864 and len({r["case"] for r in rows})==6; assert collections.Counter(r["stage"] for r in rows if r["accepted"])=={"initial-old":30,"one-equivocator-new":12,"two-equivocators-new":12,"two-equivocators-fork":12,"joint-rollback-old":12}; assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] for r in rows); assert s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and not any(s[k] for k in ("physical_independence","independent_admin","distributed_consensus","production_admitted"))' "$RUNNER_TEMP/quorum-witness" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head public signed quorum evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-quorum-witness-${{ matrix.os }}
+          path: ${{ runner.temp }}/quorum-witness/
+          if-no-files-found: error
+          retention-days: 90
