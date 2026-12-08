@@ -289,6 +289,24 @@ Cross-cutting Repository rules:
 - GC/repack publishes replacements before retirement and uses bounded external-memory reachability;
 - remote reconstruction uses batch metadata lookup and transport-neutral range plans rather than per-chunk HEAD/GET.
 
+## Ecosystem expansion (planned research, 2026-12-08)
+
+[Post-Repository ecosystem roadmap](docs/architecture/ECOSYSTEM-EXPANSION-ROADMAP-20261208.md)
+records the autumn/winter 2026 design review and conditional package candidates.
+It does not amend accepted RFCs or the current Repository critical path.
+
+- **M7:** ChunkShift.Repository.S3 remains the planned backend, with static HTTP/CDN support under #13/#148.
+- **Priority research:** ChunkShift.Updater (host-owned trust and OS publication; new RFC required), ChunkShift.Cache (verified disposable cache; internal first), ChunkShift.Trust (external trust integration only; RFC-0006 reopening gate).
+- **Conditional/experimental:** ChunkShift.AspNetCore (#18; independent host evidence), ChunkShift.Delta (existing Patching/Repository research first), ChunkShift.VirtualFileSystem (read-only verified views before OS adapters).
+- **Demand-gated:** ChunkShift.Repository.Azure and ChunkShift.Repository.Gcs; provider-specific semantics and real-service evidence.
+- **Cross-cutting:** ChunkShift.Cli remains an engineering integration tool until its own publication gate.
+
+Package names beyond the existing plan are provisional. No package extraction,
+public API, dependencies, trust authority, format change or release is approved
+by this entry; evidence may lead to ADOPT, DEFER or REJECT. Core/Patching
+remain independent. The immediate work order and previous acceptance gates
+remain unchanged.
+
 ## Immediate work order (reviewed 2026-11-24, main@da1ea6f1)
 
 1. **Patching release checkpoint: COMPLETE.** Published `ChunkShift` + `ChunkShift.Patching` `0.1.1` from the publication repository (2026-11-23). Research #251, CLI #140 and PublicAPI #470 were completed; the engineering repository does not publish packages. The CLI remains unpublished.
