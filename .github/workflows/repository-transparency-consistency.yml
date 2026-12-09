@@ -1,0 +1,46 @@
+name: Repository transparency consistency proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-crash-lab/**"
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-transparency-consistency.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transparency:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test proof generation and strict verification
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_transparency_consistency.py" -v
+      - name: Qualify all pairs and negative proof inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_transparency_consistency.py --output "$RUNNER_TEMP/transparency"
+          python -B -c 'import json,pathlib,sys,collections; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="TRANSPARENCY_CONSISTENCY_ONLY" and s["corpora"]==2 and s["max_size"]==128; assert len(rows)==s["observations"] and collections.Counter(r["label"] for r in rows)==s["counts"]; assert sum(r["proof_valid"] for r in rows)==16514 and s["valid"]==16514 and s["denied"]==len(rows)-16514; pairs=[(r["seed"],r["trusted"]["size"],json.loads(bytes.fromhex(r["request_hex"]))["new"]["size"]) for r in rows if r["label"]=="valid-pair"]; assert len(pairs)==16512 and set(pairs)=={(i,m,n) for i in range(2) for n in range(1,129) for m in range(1,n+1)}; assert all(r["proof_valid"] is r["expected"] and r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] for r in rows); assert s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and not any(s[k] for k in ("production_admitted","authenticated_checkpoint","persistence_qualified","global_freshness"))' "$RUNNER_TEMP/transparency" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head complete proof inputs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-transparency-consistency-${{ matrix.os }}
+          path: ${{ runner.temp }}/transparency/
+          if-no-files-found: error
+          retention-days: 90
