@@ -120,13 +120,10 @@ def run(output):
             stale = request(cps[16],cps[32],proof(heads[32],16))
             observe(seed,"retained-floor-denies-old",cps[64],stale,False)
             observe(seed,"joint-rollback-counterexample",cps[16],stale,True)
-    require(counts["valid-pair"] == 16512 and counts["joint-rollback-counterexample"] == 2,
-            "positive inventory differs")
-    for label in ("truncated","extra-node","new-root","foreign-scope","old-root"):
-        require(counts[label] == 24,"geometry inventory differs")
-    require(counts["bit-flip"] == 2*sum(len(proof(tree(
-        fixtures[0]["scope"],tuple(bytes.fromhex(p) for p in fixtures[0]["leaves"][:n])),m))
-        for m,n in GEOMETRY),"mutation inventory differs")
+    # Frozen inventory independently derived from the twelve tree geometries.
+    expected_counts = {"valid-pair":16512,"joint-rollback-counterexample":2,"bit-flip":106,"reordered":16,"truncated":24,"extra-node":24,"new-root":24,"foreign-scope":24,"old-root":24,"bool-size":2,"float-size":2,"zero-size":2,"oversize":2,"negative-size":2,"uppercase-root":2,"short-root":2,"zero-scope":2,"proof-not-list":2,"proof-short-node":2,"proof-too-many":2,"proof-not-string":2,"unexpected-field":2,"whitespace":2,"oversize-wire":2,"malformed-json":2,"non-ascii":2,"array":2,"duplicate-field":2,"same-size-fork":2,"equal-extra":2,"rollback":2,"changed-prefix":2,"retained-floor-denies-old":2}
+    require(counts == expected_counts and sum(counts.values()) == 16804,
+            "frozen observation inventory differs")
     write(output/"fixtures.json",wire(fixtures)+b"\n")
     summary = dict(commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                    machine=os.uname().machine,qualification=QUALIFICATION,corpora=2,max_size=128,

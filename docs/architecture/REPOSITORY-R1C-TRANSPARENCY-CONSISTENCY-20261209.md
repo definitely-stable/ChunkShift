@@ -60,7 +60,9 @@ expected/actual verdict and nonauthority on every row; both leaf
 inventories and all roots; summary and SHA-256 manifest. Preserve
 partial rows on failure; no summary or manifest until gates pass.
 Positive count per host 16,514 (16,512 pairs + 2 counterexamples).
-All other rows denied. Verify exact geometry and per-label counts;
+Exactly 290 denied rows per host: 120 fixed geometry negatives, 106
+single-node bit flips, 16 reordered paths, 48 fixed wire/semantic negatives.
+Total 16,804 observations. Verify exact geometry and frozen per-label counts;
 independent audit of both original ZIPs reconstructs leaves, roots,
 paths, negative mutations, retained checkpoints and all verdicts
 without candidate imports.
