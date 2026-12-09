@@ -1,0 +1,46 @@
+name: Repository stateful witness admission
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-crash-lab/**"
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-stateful-witness.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stateful-witness:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Strict request and policy tests
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_stateful_witness.py" -v
+      - name: Real process admission, CAS and cut matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_stateful_witness.py --output "$RUNNER_TEMP/stateful-witness"
+          python -B -c 'import json,pathlib,sys,collections; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; calls=[r for r in rows if r["kind"]=="call"]; assert s["commit"]==sys.argv[2] and s["qualification"]=="STATEFUL_WITNESS_ADMISSION_ONLY"; assert len(calls)==56 and len(rows)==68 and len({(r["seed"],r["mode"],r["label"]) for r in calls})==56; assert collections.Counter(r["status"] for r in calls)=={"read":14,"admitted":8,"unchanged":4,"conflict":10,"invalid":8,"auth-denied":8,"killed-before-commit":2,"killed-after-commit":2}; assert s["signed_receipts"]==26 and s["counts"]["commits"]==10 and s["counts"]["races"]==2 and s["counts"]["rollback_replacements"]==2; assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] for r in rows); assert s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and not any(s[k] for k in ("production_admitted","independent_admin","physical_independence","power_loss_qualified","global_freshness","semantic_history_validation"))' "$RUNNER_TEMP/stateful-witness" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head public stateful witness evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-stateful-witness-${{ matrix.os }}
+          path: ${{ runner.temp }}/stateful-witness/
+          if-no-files-found: error
+          retention-days: 90
