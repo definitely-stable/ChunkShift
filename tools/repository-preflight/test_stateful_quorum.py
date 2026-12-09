@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import combinations, product
 import unittest
 
 from stateful_quorum import Group, challenge, certificate, Entry
@@ -38,6 +39,17 @@ class StatefulQuorumTests(unittest.TestCase):
         for entries in ((),(Entry(0,b"",b""),)*2, (Entry(0,b"",b""),)*5, []):
             with self.assertRaises(ValueError):
                 certificate(self.group,None,(None,)*4,self.session,self.cp,entries)
+
+    def test_availability_is_not_distinct_certificate_count(self):
+        for size in range(5):
+            for pool in combinations(range(4),size):
+                valid=[]
+                for mask in product((False,True),repeat=4):
+                    selected=tuple(i for i in pool if mask[i])
+                    if len(selected)>=3:
+                        valid.append(selected)
+                self.assertEqual(len(valid),(0,0,0,2,5)[size])
+                self.assertEqual(len(set(valid)),(0,0,0,1,5)[size])
 
 
 if __name__=="__main__":

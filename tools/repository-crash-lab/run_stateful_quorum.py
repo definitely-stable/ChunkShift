@@ -44,6 +44,7 @@ def run(out):
     out.mkdir(parents=True,exist_ok=False)
     counts=Counter()
     accepted=Counter()
+    unique_certificates=set()
     fixtures=[]
     with tempfile.TemporaryDirectory() as work,(out/"cases.jsonl").open("xb") as evidence:
         base=Path(work)
@@ -176,6 +177,8 @@ def run(out):
                     require(actual==expected and ids==(selected if expected else ()),
                             "subset verdict differs")
                     accepted[stage]+=int(actual)
+                    if actual:
+                        unique_certificates.add((seed,stage,selected))
                     emit(dict(kind="subset",seed=seed,stage=stage,candidate=as_wire(candidate),
                         session=sessions[session],available=mask,signers=selected,
                         entries=[entry_wire(e) for e in entries],certificate_valid=actual))
@@ -204,6 +207,7 @@ def run(out):
             matrix("initial-old",old,"initial",initial,(0,1,2,3))
             snapshots=tuple((p/"state.db").read_bytes() for p in members)
             initial_states=tuple(state(i) for i in range(4))
+            fixtures[-1]["old_db_sha256"]=[sha256(raw).hexdigest() for raw in snapshots]
 
             def rollback(i,label):
                 db=members[i]/"state.db"
@@ -281,14 +285,15 @@ def run(out):
               "invalid":18,"killed-after-commit":2,"commits":22,"signed_receipts":30,
               "subset":288,"rollback":10,"negative":22,"historical":2,"terminal":8}
     stage_counts={"initial-old":10,"honest-split-new":0,"honest-split-fork":0,
-                  "fresh-old-denied":0,"one-equivocator-new":2,"one-equivocator-fork":0,
-                  "two-equivocators-new":2,"two-equivocators-fork":2,"joint-rollback-old":2}
-    require(dict(counts)==expected and dict(accepted)==stage_counts,"frozen inventory differs")
+                  "fresh-old-denied":0,"one-equivocator-new":4,"one-equivocator-fork":0,
+                  "two-equivocators-new":4,"two-equivocators-fork":4,"joint-rollback-old":4}
+    require(dict(counts)==expected and dict(accepted)==stage_counts and
+            len(unique_certificates)==18,"frozen inventory differs")
     (out/"fixtures.json").write_bytes(wire(fixtures)+b"\n")
     summary=dict(commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
         machine=platform.machine(),sqlite=__import__("sqlite3").sqlite_version,
         qualification=QUALIFICATION,counts=dict(counts),accepted_by_stage=dict(accepted),
-        subset_valid=18,subset_denied=270,observations=382,genesis=8,keys=10,
+        subset_valid=26,subset_denied=262,unique_stage_certificates=18,observations=382,genesis=8,keys=10,
         authority="NONE",ack_status="UNKNOWN",production_admitted=False,
         independent_admin=False,physical_independence=False,global_freshness=False,
         distributed_consensus=False,semantic_history_validation=False)

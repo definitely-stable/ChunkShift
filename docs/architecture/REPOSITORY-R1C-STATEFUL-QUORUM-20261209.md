@@ -81,7 +81,11 @@ in #596, no new concurrency or cross-host claim here.
 Nine stage/candidate pairs, all sixteen availability subsets per seed.
 Pool sizes: initial 4; split new/fork 2/2; fresh-old 0; one-equivocator
 new/fork 3/2; two-equivocators new/fork 3/3; joint-old 3. Expected valid
-counts per seed 5,0,0,0,1,0,1,1,1. Two-equivocator and joint-rollback
+availability-row counts per seed 5,0,0,0,2,0,2,2,2. A pool of exactly
+three receipts has two accepted availability masks but only one distinct
+signer subset; the fourth member may be available without a matching
+receipt. Distinct signer subsets counted per seed/stage: 5,0,0,0,1,0,1,1,1.
+Two-equivocator and joint-rollback
 acceptances intentional negative controls of safety/freshness assumptions.
 Eleven full negative certificate inputs per seed: duplicate, wrong
 session, foreign group policy, wrong candidate, mixed candidates,
@@ -91,13 +95,15 @@ Both historical positives explicitly do not claim currentness.
 Archive complete canonical raw requests/receipts, pre/post signed logical
 states, PID/exit/cut marker, all subset entries, complete negative
 certificate inputs, policy/public key and payload/genesis inventory,
-terminal states, exact-head summary and manifest. Preserve partial rows
+terminal states, initial closed DB hashes for every rollback target,
+exact-head summary and manifest. Preserve partial rows
 on failure; summary/manifest only after gates. No production data.
 
 Per host: 8 genesis, 10 keys, 52 worker calls (20 admitted, 8 unchanged,
 2 read, 2 conflict, 18 invalid, 2 killed after commit with no reply),
 30 witness receipts, 22 extension commits, 10 rollback replacements,
-288 subset rows (18 valid, 270 denied), 22 negative certificate rows,
+288 subset rows (26 valid, 262 denied; 18 distinct stage/signer-set
+certificates), 22 negative certificate rows,
 2 historical certificate rows, 8 terminal states. 382 evidence rows.
 All previous applicable exact-head workflows unchanged; new hosted
 Linux x64/ARM64; independent audit of BOTH original ZIPs reconstructs
