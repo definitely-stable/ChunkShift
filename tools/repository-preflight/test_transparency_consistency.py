@@ -73,6 +73,22 @@ class TransparencyTests(unittest.TestCase):
         with self.assertRaises(InvalidProof):
             verify_request(new,request(earlier,old,consistency(self.scope,self.leaves[:8],4)))
 
+    def test_candidate_size_not_authenticated_by_consistency(self):
+        old,actual_three,actual_four = self.cp(1),self.cp(3),self.cp(4)
+        path = consistency(self.scope,self.leaves[:3],1)
+        claimed_four = replace(actual_three,size=4)
+        self.assertNotEqual(claimed_four.root,actual_four.root)
+        verify_request(old,request(old,actual_three,path))
+        # Deliberate nonclaim, not an RFC verifier failure.
+        verify_request(old,request(old,claimed_four,path))
+
+    def test_matching_but_wrong_trusted_root(self):
+        old,new = self.cp(7),self.cp(19)
+        wrong = replace(old,root=bytes(32))
+        path = consistency(self.scope,self.leaves[:19],7)
+        with self.assertRaises(InvalidProof):
+            verify_request(wrong,request(wrong,new,path))
+
 
 if __name__ == "__main__":
     unittest.main()

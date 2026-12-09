@@ -53,16 +53,25 @@ types/extent/case, excessive nodes, equal-size fork, nonempty equal path,
 rollback and changed-prefix extension. Retained size 64 denies an
 otherwise valid size16->32 proof; if the independently supplied trusted
 floor itself is rolled back to 16, the proof accepts. Two explicit
-joint-rollback counterexamples; no global freshness claim.
+joint-rollback counterexamples; no global freshness claim. The proof
+for size 1->3 may verify for a claimed size 4 with the same root/path:
+the right sibling is an opaque hash and the path geometry is identical.
+Archive one such size-alias counterexample per corpus; this does not
+prove the existence of a genuine four-leaf history. A future witness
+must authenticate the complete candidate scope/size/root and must not
+infer leaf cardinality or semantic validity from consistency alone.
+Also test a wrong retained root supplied consistently in the trusted
+argument and request for every selected geometry; Merkle reconstruction,
+not merely request binding, must deny.
 
 Evidence: full request bytes as hex, trusted checkpoint, exact
 expected/actual verdict and nonauthority on every row; both leaf
 inventories and all roots; summary and SHA-256 manifest. Preserve
 partial rows on failure; no summary or manifest until gates pass.
-Positive count per host 16,514 (16,512 pairs + 2 counterexamples).
-Exactly 290 denied rows per host: 120 fixed geometry negatives, 106
-single-node bit flips, 16 reordered paths, 48 fixed wire/semantic negatives.
-Total 16,804 observations. Verify exact geometry and frozen per-label counts;
+Positive count per host 16,516 (16,512 pairs + 2 joint-rollback +
+2 size-alias counterexamples). Exactly 314 denied rows per host: 144
+fixed geometry negatives, 106 single-node bit flips, 16 reordered paths,
+48 fixed wire/semantic negatives. Total 16,830 observations. Verify exact geometry and frozen per-label counts;
 independent audit of both original ZIPs reconstructs leaves, roots,
 paths, negative mutations, retained checkpoints and all verdicts
 without candidate imports.
