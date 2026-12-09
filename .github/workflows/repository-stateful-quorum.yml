@@ -1,0 +1,46 @@
+name: Repository stateful quorum composition
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-crash-lab/**"
+      - "tools/repository-preflight/**"
+      - ".github/workflows/repository-stateful-quorum.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stateful-quorum:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Test strict composition contract
+        run: python -B -m unittest discover -s tools/repository-preflight -p "test_stateful_quorum.py" -v
+      - name: Run stateful quorum and rollback matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_stateful_quorum.py --output "$RUNNER_TEMP/stateful-quorum"
+          python -B -c 'import json,pathlib,sys,collections; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; subsets=[r for r in rows if r["kind"]=="subset"]; calls=[r for r in rows if r["kind"]=="call"]; assert s["commit"]==sys.argv[2] and s["qualification"]=="STATEFUL_QUORUM_COMPOSITION_ONLY"; assert len(rows)==s["observations"]==382 and collections.Counter(r["kind"] for r in rows)=={"call":52,"subset":288,"rollback":10,"negative":22,"historical":2,"terminal":8}; assert len({(r["seed"],r["stage"],tuple(r["available"])) for r in subsets})==288; assert collections.Counter(r["status"] for r in calls)=={"admitted":20,"unchanged":8,"read":2,"conflict":2,"invalid":18,"killed-after-commit":2}; assert collections.Counter(r["stage"] for r in subsets if r["certificate_valid"])=={"initial-old":10,"one-equivocator-new":2,"two-equivocators-new":2,"two-equivocators-fork":2,"joint-rollback-old":2}; assert all(not r["certificate_valid"] for r in rows if r["kind"]=="negative"); assert s["subset_valid"]==18 and s["subset_denied"]==270 and s["counts"]["commits"]==22 and s["counts"]["signed_receipts"]==30 and s["genesis"]==8 and s["keys"]==10; assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] for r in rows); assert s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and not any(s[k] for k in ("production_admitted","independent_admin","physical_independence","global_freshness","distributed_consensus","semantic_history_validation"))' "$RUNNER_TEMP/stateful-quorum" "$(git rev-parse HEAD)"
+      - name: Preserve exact-head public stateful quorum evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-stateful-quorum-${{ matrix.os }}
+          path: ${{ runner.temp }}/stateful-quorum/
+          if-no-files-found: error
+          retention-days: 90

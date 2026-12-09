@@ -199,3 +199,5 @@ R1-C.3c.6c.8d ACCEPTED (#592; ANCHOR_SERVICE_UID_CAS_ONLY). Next [R1-C.3c.6c.8e 
 R1-C.3c.6c.8e ACCEPTED (#593; QUORUM_WITNESS_NON_EQUIVOCATION_ONLY; post-merge 3/3 PASS). Next [R1-C.3c.6c.8f transparency consistency proof qualification](REPOSITORY-R1C-TRANSPARENCY-CONSISTENCY-20261209.md); TRANSPARENCY_CONSISTENCY_ONLY. Independent administration, production backend, global freshness and resource fencing DEFER.
 
 R1-C.3c.6c.8f ACCEPTED (#595; TRANSPARENCY_CONSISTENCY_ONLY). Next [R1-C.3c.6c.8g stateful witness admission](REPOSITORY-R1C-STATEFUL-WITNESS-20261209.md); STATEFUL_WITNESS_ADMISSION_ONLY. Independent administration, fencing and production authority DEFER.
+
+R1-C.3c.6c.8g ACCEPTED (#596; STATEFUL_WITNESS_ADMISSION_ONLY). Next [R1-C.3c.6c.8h stateful quorum composition](REPOSITORY-R1C-STATEFUL-QUORUM-20261209.md); STATEFUL_QUORUM_COMPOSITION_ONLY. Independent administration, distributed consensus, fencing and production authority DEFER.
