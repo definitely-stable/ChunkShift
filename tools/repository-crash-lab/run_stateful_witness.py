@@ -177,6 +177,10 @@ def run(out):
                     call("grow",request(one,three),"admitted")
                     call("equal",request(three,three,revision=1),"unchanged")
                     call("stale",request(one,three),"conflict")
+                    # Independent CAS controls: each component must match even
+                    # when the other component and the proposed proof are valid.
+                    call("wrong-revision-only",request(three,five,revision=0),"conflict")
+                    call("wrong-checkpoint-only",request(one,five,revision=1),"conflict")
                     call("rollback-denied",request(three,one,revision=1,path=()),"invalid")
                     call("same-size-fork",request(three,checkpoint(3,fork),revision=1,path=()),"invalid")
                     call("bad-proof",request(three,five,revision=1,path=(bytes(32),)),"invalid")
@@ -261,7 +265,7 @@ def run(out):
                 counts["genesis"]+=1
                 counts["terminal_states"]+=1
                 emit(dict(kind="terminal",seed=seed,mode=mode,state=state()))
-    expected={"calls":52,"read":14,"admitted":8,"unchanged":4,"conflict":6,
+    expected={"calls":56,"read":14,"admitted":8,"unchanged":4,"conflict":10,
               "invalid":8,"auth-denied":8,"killed-before-commit":2,"killed-after-commit":2,
               "commits":10,"races":2,"rollback_replacements":2,"genesis":8,"terminal_states":8}
     need(dict(counts)==expected,"inventory differs: "+str(counts))

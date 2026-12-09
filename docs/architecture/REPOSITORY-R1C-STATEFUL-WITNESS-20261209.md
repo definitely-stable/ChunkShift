@@ -59,14 +59,18 @@ log-signed opaque size aliases accepted (8f nonclaim); actual four-leaf
 root at that claimed size conflicts with the admitted root. Authentication
 does not prove a malicious log's actual cardinality or leaf semantics.
 
-Per host: 52 worker calls, 26 witness receipts (14 read, 8 admitted,
-4 unchanged), 6 conflict, 8 invalid, 8 authentication denial, 4 killed
+Per host: 56 worker calls, 26 witness receipts (14 read, 8 admitted,
+4 unchanged), 10 conflict, 8 invalid, 8 authentication denial, 4 killed
 without response. Ten extension commits including two post-COMMIT cuts;
 eight explicit genesis, two races, two rollback replacements and eight
-terminal states; total 64 evidence rows. Normal case tests tampered
+terminal states; total 68 evidence rows. Normal case tests tampered
 size/root, foreign scope, wrong signer, invalid proof, rollback and
-same-size fork. Unit tests cover exact canonical shape, revision aliases,
-duplicate fields, distinct pins and missing DB. Export full public key
+same-size fork. In addition to jointly stale CAS, exercise wrong revision
+with exact checkpoint and wrong checkpoint with exact revision, using
+otherwise valid extension proofs. Unit tests cover exact canonical shape,
+revision aliases, duplicate fields, distinct pins and missing DB, as well
+as signed receipt binding (alternate challenge, genuinely signed numeric
+aliases, wrong status/request digest, wrong signer and substituted pin). Export full public key
 inventory, synthetic payloads, signed initial checkpoints, state
 envelopes, exact request bytes, receipts, hashes of replaced DB bytes,
 summary and SHA-256 manifest. Preserve partial evidence on failure;
