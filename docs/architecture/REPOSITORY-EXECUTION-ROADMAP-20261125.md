@@ -201,3 +201,5 @@ R1-C.3c.6c.8e ACCEPTED (#593; QUORUM_WITNESS_NON_EQUIVOCATION_ONLY; post-merge 3
 R1-C.3c.6c.8f ACCEPTED (#595; TRANSPARENCY_CONSISTENCY_ONLY). Next [R1-C.3c.6c.8g stateful witness admission](REPOSITORY-R1C-STATEFUL-WITNESS-20261209.md); STATEFUL_WITNESS_ADMISSION_ONLY. Independent administration, fencing and production authority DEFER.
 
 R1-C.3c.6c.8g ACCEPTED (#596; STATEFUL_WITNESS_ADMISSION_ONLY). Next [R1-C.3c.6c.8h stateful quorum composition](REPOSITORY-R1C-STATEFUL-QUORUM-20261209.md); STATEFUL_QUORUM_COMPOSITION_ONLY. Independent administration, distributed consensus, fencing and production authority DEFER.
+
+R1-C.3c.6c.8h ACCEPTED (#597; STATEFUL_QUORUM_COMPOSITION_ONLY; main post-merge 3/3 PASS). Prioritize [R1-C.3c.6c.9a resource-side fencing contract](REPOSITORY-R1C-RESOURCE-FENCING-20261211.md) over further interhost witness transport (conditional DEFER). RESOURCE_SIDE_FENCING_CONTRACT_ONLY; no production authority. Private Pack/Index work remains parallel; independent rollback domains, native lease composition, physical protected publication and operation-specific recovery remain separate gates.
