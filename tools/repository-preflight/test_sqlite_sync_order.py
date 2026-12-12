@@ -62,6 +62,7 @@ class OrderingTests(unittest.TestCase):
             [l for l in raw if not l.startswith(f'close(3<{D}>)')],
             raw[:-1],
             raw[1:],
+            [*raw[:15], "pwrite64(3, \"x\", 1, 0) = 1", *raw[15:]],
             [raw[0].replace('"EXTRA"','"FULL"',1),*raw[1:]],
             [raw[0].replace('\\"A\\"','\\"B\\"',1),*raw[1:]],
         ]
@@ -77,7 +78,7 @@ class OrderingTests(unittest.TestCase):
             with self.subTest(i=i),self.assertRaises(AssertionError):
                 self.verify(mutated,"EXTRA")
         with self.assertRaises(AssertionError):
-            self.verify(raw,"FULL")
+            self.verify([raw[0].replace('"EXTRA"','"FULL"',1),*raw[1:]],"FULL")
 
     def test_nonmutating_trace(self):
         raw=trace(False)

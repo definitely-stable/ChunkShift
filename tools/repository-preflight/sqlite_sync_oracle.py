@@ -8,6 +8,7 @@ import re
 
 CALL = re.compile(r"([a-zA-Z0-9_]+)\((.*)\)\s+= (.*)")
 FD = re.compile(r"(\d+)<([^<>]+)>")
+FIRST_FD = re.compile(r"(close|write|writev|pwrite64|pwritev|pwritev2|fsync|fdatasync|ftruncate)\((\d+)(?=[<,)])")
 MARK = re.compile(r'1(?:<[^>]+>)?, "CS_MARK:([a-z-]+)\\n", (\d+)')
 META = {"access", "faccessat", "faccessat2", "stat", "lstat", "statx",
         "newfstatat", "fstatat64", "fstat", "readlink", "readlinkat", "getcwd"}
@@ -29,7 +30,8 @@ def parse_trace(raw, directory):
     for line in raw.splitlines():
         # Include every target-referencing call; do not silently drop malformed
         # target lines, even outside the expected transaction marker window.
-        relevant = directory in line
+        fd_call = FIRST_FD.match(line)
+        relevant = directory in line or (fd_call is not None and fd_call[2] in active)
         marker = "CS_MARK:" in line and line.startswith("write(1")
         launching = line.startswith(("execve(", "execveat("))
         if not (relevant or marker or launching):
@@ -47,7 +49,10 @@ def parse_trace(raw, directory):
                  "unexpected worker exec")
             mode, quoted = launch.groups()
             try:
-                cmd = json.loads(json.loads(quoted))
+                command_text = json.loads(quoted)
+                cmd = json.loads(command_text)
+                need(command_text==json.dumps(cmd,sort_keys=True,separators=(",",":"),
+                                             ensure_ascii=True,allow_nan=False),"noncanonical worker argv")
             except (TypeError, ValueError) as exc:
                 raise AssertionError("unparseable worker command") from exc
             events.append(["launch", mode, cmd])
@@ -125,7 +130,7 @@ def parse_trace(raw, directory):
 
 def qualify(events, sync_mode, expected_markers, committed, command):
     need(sync_mode in ("FULL", "EXTRA"), "mode")
-    need(events and events[0]==["launch",sync_mode,command] and
+    need(events and json.dumps(events[0],sort_keys=True)==json.dumps(["launch",sync_mode,command],sort_keys=True) and
          sum(e[0]=="launch" for e in events)==1,"launch binding")
     actual_markers = [e[1] for e in events if e[0] == "mark"]
     need(actual_markers == expected_markers, "marker population/order")
