@@ -171,30 +171,36 @@ def transaction(db, mode, arg, hook):
 def operate(path, command, hook=lambda phase: None, timeout_ms=10000):
     cfg = None
     if not validate(command):
-        return dict(status="DENIED", sqlite_error=None, config=None)
+        return dict(status="DENIED", sqlite_error=None, error_stage=None, config=None)
     mode, arg = command["mode"], command["arg"]
+    stage = "connect"
     try:
         db, cfg = connect(path, mode == "reconcile", timeout_ms)
         with closing(db):
             if mode == "reconcile":
+                stage = "reconcile"
                 old = read_binding(db, arg["op"])
                 status = ("UNKNOWN" if old is None else
                           "HISTORICAL_COMMIT" if old == tuple(arg[k] for k in FIELDS)
                           else "BINDING_CONFLICT")
             else:
                 hook("before-begin")
+                stage = "begin"
                 db.execute("BEGIN IMMEDIATE")
+                stage = "transaction"
                 hook("locked")
                 status = transaction(db, mode, arg, hook)
                 if status in ("ACTIVATED", "PREPARED", "MODEL_COMMITTED"):
                     hook("before-commit")
+                    stage = "commit"
                     db.execute("COMMIT")
                     hook("after-commit")
                 else:
+                    stage = "rollback"
                     db.execute("ROLLBACK")
-        return dict(status=status, sqlite_error=None, config=cfg)
+        return dict(status=status, sqlite_error=None, error_stage=None, config=cfg)
     except sqlite3.Error as exc:
         # Never convert a storage exception into a semantic CAS rejection.
         # Closing the connection may roll back an open transaction; COMMIT
         # outcome is not inferred here, and no retry is attempted.
-        return dict(status="UNKNOWN", sqlite_error=exc.sqlite_errorname, config=cfg)
+        return dict(status="UNKNOWN", sqlite_error=exc.sqlite_errorname, error_stage=stage, config=cfg)

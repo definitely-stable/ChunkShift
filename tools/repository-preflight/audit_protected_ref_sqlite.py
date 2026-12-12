@@ -4,6 +4,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
+import shutil
+import tempfile
 
 from protected_ref_plan import plan, evaluate, NONCLAIMS, QUALIFICATION
 from resource_fencing_oracle import initial, invariant
@@ -14,10 +16,12 @@ def check(ok, message):
         raise AssertionError(message)
 
 
-def inspect(path):
-    db=sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True, isolation_level=None)
+def inspect(path, recover=False):
+    uri=path.resolve().as_uri()+("?mode=rw" if recover else "?mode=ro")
+    db=sqlite3.connect(uri, uri=True, isolation_level=None)
     try:
-        db.execute("PRAGMA query_only=ON")
+        if not recover:
+            db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
         check(db.execute("PRAGMA integrity_check").fetchall()==[("ok",)], "snapshot integrity")
         check(db.execute("PRAGMA foreign_key_check").fetchall()==[], "snapshot foreign keys")
@@ -37,6 +41,10 @@ def inspect(path):
         db.close()
 
 
+def canonical(value):
+    return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+
+
 def audit(root, head):
     files={p.relative_to(root).as_posix():p for p in root.rglob("*")
            if p.is_file() and p.name!="sha256.txt"}
@@ -45,8 +53,10 @@ def audit(root, head):
     check((root/"sha256.txt").read_bytes()==expected_manifest.encode("ascii"),"manifest")
     summary=json.loads((root/"summary.json").read_bytes())
     rows=[json.loads(line) for line in (root/"cases.jsonl").read_bytes().splitlines()]
+    check((root/"summary.json").read_bytes()==canonical(summary)+b"\n","canonical summary")
+    check((root/"cases.jsonl").read_bytes()==b"".join(canonical(row)+b"\n" for row in rows),"canonical cases")
     check(summary["commit"]==head and summary["qualification"]==QUALIFICATION,"identity")
-    check(all(summary[k]==v for k,v in NONCLAIMS.items()),"summary nonclaims")
+    check(all(type(summary[k]) is type(v) and summary[k]==v for k,v in NONCLAIMS.items()),"summary nonclaims")
     used={"cases.jsonl","summary.json"}
     index=workers=kills=races=busy=0
     for scenario,specs in plan().items():
@@ -54,9 +64,10 @@ def audit(root, head):
         for number,spec in enumerate(specs):
             row=rows[index]
             index+=1
-            check((row["scenario"],row["number"],row["spec"],row["before"])==
-                  (scenario,number,spec,state),"population/before")
-            check(all(row[k]==v for k,v in NONCLAIMS.items()),"row nonclaims")
+            check(canonical([row["scenario"],row["number"],row["spec"],row["before"]])==
+                  canonical([scenario,number,spec,state]),"population/before")
+            check(all(type(row[k]) is type(v) and row[k]==v for k,v in NONCLAIMS.items()),"row nonclaims")
+            check(type(row["post_observe_journal"]) is bool,"journal observation type")
             kind=spec["kind"]
             calls=row["calls"]
             check(len(calls)==(0 if kind=="not-dispatched" else len(spec["commands"])),"call count")
@@ -74,23 +85,21 @@ def audit(root, head):
                           set(c["markers"])=={"ready",spec["phase"]},"kill proof")
                     continue
                 reply=c["reply"]
-                check(c["exitcode"]==0 and set(reply)=={"status","config","sqlite_error"} and
+                check(c["exitcode"]==0 and set(reply)=={"status","config","sqlite_error","error_stage"} and
                       reply["status"]==c["status"],"reply")
                 if kind=="invalid":
-                    check(reply["config"] is None and reply["sqlite_error"] is None,"invalid admission")
+                    check(reply["config"] is None and reply["sqlite_error"] is None and reply["error_stage"] is None,"invalid admission")
                 elif kind=="busy" and i==1:
-                    check(reply["sqlite_error"] in ("SQLITE_BUSY","SQLITE_BUSY_RECOVERY"),"busy evidence")
-                    # A zero-timeout open may encounter BUSY before configuration.
-                    if reply["config"] is not None:
-                        check(reply["config"]==dict(journal_mode="delete",synchronous=2,foreign_keys=1,
-                                                     query_only=0,busy_timeout=0),"busy config")
+                    check(reply["sqlite_error"]=="SQLITE_BUSY" and reply["error_stage"]=="begin","begin busy evidence")
+                    check(reply["config"]==dict(journal_mode="delete",synchronous=2,foreign_keys=1,
+                                                 query_only=0,busy_timeout=0),"busy config")
                 else:
-                    check(reply["sqlite_error"] is None and reply["config"]==dict(
+                    check(reply["sqlite_error"] is None and reply["error_stage"] is None and reply["config"]==dict(
                         journal_mode="delete",synchronous=2,foreign_keys=1,
                         query_only=int(spec["commands"][i]["mode"]=="reconcile"),busy_timeout=10000),"config")
                 check(set(c["markers"])==({"ready","locked"} if kind=="busy" and i==0 else {"ready"}),"markers")
             state=evaluate(state,spec,statuses)
-            check(row["after"]==state,"oracle state")
+            check(canonical(row["after"])==canonical(state),"oracle state")
             snapshot=row["snapshot"]
             prefix=scenario+"-"+str(number)
             check(snapshot["name"]==prefix+".db","snapshot name")
@@ -99,7 +108,7 @@ def audit(root, head):
                 check(name in files and name not in used,"artifact identity")
                 path=files[name]
                 data=path.read_bytes()
-                check(item["bytes"]==len(data) and item["sha256"]==sha256(data).hexdigest(),"artifact digest")
+                check(0<len(data)<=1024*1024 and item["bytes"]==len(data) and item["sha256"]==sha256(data).hexdigest(),"artifact digest")
                 used.add(name)
                 return path
             check(inspect(verify(snapshot))==state,"independent database projection")
@@ -107,13 +116,23 @@ def audit(root, head):
             if kind=="kill":
                 check([x["name"] for x in images] in ([prefix+".crash.db"],
                        [prefix+".crash.db",prefix+".crash.journal"]),"crash image population")
-                for image in images:
-                    verify(image)
+                check((len(images)==2)==(spec["phase"]!="after-commit"),"journal at cut")
+                sources=[verify(image) for image in images]
+                # Replay SQLite recovery on an isolated copy, never the originals.
+                # This verifies reproducibility with the same engine, not an
+                # independent implementation of SQLite journal recovery.
+                with tempfile.TemporaryDirectory() as work:
+                    replay=Path(work)/"resource.db"
+                    shutil.copyfile(sources[0],replay)
+                    if len(sources)==2:
+                        shutil.copyfile(sources[1],Path(str(replay)+"-journal"))
+                    check(inspect(replay,recover=True)==state,"crash image recovery replay")
             else:
                 check(not images,"unexpected crash image")
     check(index==len(rows) and used==set(files),"complete population")
     check((summary["scenarios"],summary["rows"],summary["workers"],summary["kills"],
            summary["races"],summary["busy"])==(len(plan()),index,workers,kills,races,busy),"summary counts")
+    check((len(plan()),index,workers,kills,races,busy)==(10,63,64,5,1,1),"frozen population")
     print("Independent artifact replay PASS:",index,"observations,",workers,"workers,",kills,"cuts")
 
 

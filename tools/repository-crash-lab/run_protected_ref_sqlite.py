@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real local process competition and controlled cuts. Disposable databases only."""
 import argparse
+from contextlib import closing
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -117,10 +118,26 @@ def cleanup(handles):
             proc.communicate(timeout=10)
 
 
-def save(path, target):
-    shutil.copyfile(path, target)
+def identity(target):
+    need(0 < target.stat().st_size <= 1024*1024, "image size")
     data = target.read_bytes()
     return dict(name=target.name, bytes=len(data), sha256=sha256(data).hexdigest())
+
+
+def save(path, target):
+    need(0 < path.stat().st_size <= 1024*1024, "image size before copy")
+    shutil.copyfile(path, target)
+    return identity(target)
+
+
+def snapshot_database(path, target):
+    # A non-hot rollback journal may legally remain after a killed process.
+    # Produce a standalone logical database image without deleting a journal
+    # or changing the resource. The raw pre-recovery bytes are kept separately.
+    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as src:
+        with closing(sqlite3.connect(target)) as dst:
+            src.backup(dst, pages=16)
+    return identity(target)
 
 
 def run(out):
@@ -181,10 +198,11 @@ def run(out):
                 after = observe(db)
                 statuses = [c["status"] for c in calls] or ["UNKNOWN"]
                 need(after == evaluate(before, spec, statuses), "oracle mismatch "+prefix)
-                need(not Path(str(db)+"-journal").exists(), "journal remains after recovery/open")
-                snapshot = save(db, archive/(prefix+".db"))
+                post_observe_journal = Path(str(db)+"-journal").exists()
+                snapshot = snapshot_database(db, archive/(prefix+".db"))
                 row = dict(scenario=scenario, number=number, spec=spec, before=before, after=after,
                            calls=calls, statuses=statuses, snapshot=snapshot, crash_image=crash_image,
+                           post_observe_journal=post_observe_journal,
                            **NONCLAIMS)
                 rows.append(row)
                 before = after
@@ -200,6 +218,7 @@ def run(out):
                    races=sum(r["spec"]["kind"]=="race" for r in rows),
                    busy=sum(r["spec"]["kind"]=="busy" for r in rows),
                    **NONCLAIMS)
+    need((summary["scenarios"],summary["rows"],summary["workers"],summary["kills"],summary["races"],summary["busy"]) == (10,63,64,5,1,1), "frozen population")
     (out/"summary.json").write_bytes(backend.wire(summary)+b"\n")
     with (out/"sha256.txt").open("x", encoding="ascii", newline="\n") as f:
         for path in sorted(p for p in out.rglob("*") if p.is_file() and p.name!="sha256.txt"):

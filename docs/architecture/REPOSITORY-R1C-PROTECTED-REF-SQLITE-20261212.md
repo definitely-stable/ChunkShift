@@ -31,19 +31,23 @@ historical binding and absence, non-dispatch, a two-process CAS race,
 a held write transaction and independent zero-timeout contender, and
 five controlled process terminations (after-ref, after-record,
 post-commit publication; after-grant and post-commit activation).
-The contender must return BUSY/UNKNOWN, not CONFLICT. The ordinary race
+The zero-timeout contender must return SQLITE_BUSY specifically at BEGIN IMMEDIATE after successful configuration, with UNKNOWN rather than CONFLICT. The ordinary race
 may have either winner but exactly one commit. Cut markers block the
 worker before response; never infer nonexecution from missing response.
 No automatic retry. A fresh SQLite open after process death may itself
 recover a journal: not a read-only native recovery claim.
 
+Frozen per-host population: 10 scenarios, 63 observations, 64 worker processes, 5 terminations, 1 two-worker CAS race and 1 held-lock control.
 Archive exact plan/input, before/after state, process IDs, exit codes,
-markers, returned status/configuration, quiescent DB snapshots per row
-and pre-recovery DB/journal copies for process cuts. Independent oracle
-replays every observation and checks separate read-only SQL projections
-of snapshots, integrity, exact manifest/population and nonclaims. Raw
-pre-recovery images are retained, not an asserted power-loss simulation
-or independent journal replay. Linux x64/ARM64 and Windows hosted jobs;
+markers, returned status/configuration, standalone quiescent SQLite backup images per row
+and raw pre-recovery DB/journal copies for process cuts. A non-hot journal
+may remain after a killed process; do not delete it or treat its presence
+as a failed semantic recovery. Record its post-observation presence.
+Independent oracle replays every observation and checks separate read-only
+SQL projections of snapshots, integrity, exact manifest/population and
+nonclaims. Reopen isolated copies of the original crash images with the
+same SQLite engine to verify recovery reproducibility; not an independent
+journal parser or a power-loss simulation. Linux x64/ARM64 and Windows hosted jobs;
 Windows process termination is not POSIX SIGKILL. Logical results must
 match, database bytes and race winner need not. Require independent
 audit of all three original ZIPs, exact-head applicable CI including
