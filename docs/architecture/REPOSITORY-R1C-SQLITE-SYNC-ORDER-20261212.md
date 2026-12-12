@@ -38,7 +38,8 @@ configuration checks.
 
 Observe raw strace -ff -qq -yy with file/descriptor operations and
 worker markers around actual backend BEGIN and COMMIT; one tracee per
-case. Verify target path and descriptor lifetimes, successful complete
+case. Bind the initial successful execve to the exact worker path,
+requested mode and command; reject additional execs. Verify target path and descriptor lifetimes, successful complete
 writes, syncs and unlink, no ambiguous target operation or missing
 marker. Last journal write precedes a journal sync before the first DB
 write; last DB write precedes a DB sync before journal unlink; small

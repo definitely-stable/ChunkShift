@@ -61,7 +61,7 @@ def audit(root, head):
                  +canonical(envelope)+b"\n","stdout binding")
             need((folder/"stderr.txt").read_bytes()==b"","stderr")
             events=parse_trace((folder/"syscalls.txt").read_text(encoding="ascii"),row["directory"])
-            counts=qualify(events,mode,marks,committed)
+            counts=qualify(events,mode,marks,committed,cmd)
             need(canonical([events,counts])==canonical([row["events"],row["counts"]]),"raw trace replay")
             signature=canonical([setup,cmd,before,after,status])
             if mode=="FULL":

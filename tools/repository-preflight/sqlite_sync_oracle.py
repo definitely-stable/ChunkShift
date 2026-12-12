@@ -3,6 +3,7 @@
 The trace is an observation of successful syscalls on identified paths and
 descriptor lifetimes, not proof of device persistence or all schedules.
 """
+import json
 import re
 
 CALL = re.compile(r"([a-zA-Z0-9_]+)\((.*)\)\s+= (.*)")
@@ -30,11 +31,27 @@ def parse_trace(raw, directory):
         # target lines, even outside the expected transaction marker window.
         relevant = directory in line
         marker = "CS_MARK:" in line and line.startswith("write(1")
-        if not (relevant or marker):
+        launching = line.startswith(("execve(", "execveat("))
+        if not (relevant or marker or launching):
             continue
         match = CALL.fullmatch(line)
         need(match is not None, "malformed target call: "+line[:200])
         name, args, result = match.groups()
+        if launching:
+            # %file includes execve. Bind the real initial worker argv,
+            # including the database path, mode and canonical command.
+            launch = re.search(r'"[^"]*/run_sqlite_sync_order\.py", "--worker", "'+
+                               re.escape(directory+"/resource.db")+
+                               r'", "(FULL|EXTRA)", ("(?:\\.|[^"\\])*")\],',args)
+            need(not events and name=="execve" and result=="0" and launch is not None,
+                 "unexpected worker exec")
+            mode, quoted = launch.groups()
+            try:
+                cmd = json.loads(json.loads(quoted))
+            except (TypeError, ValueError) as exc:
+                raise AssertionError("unparseable worker command") from exc
+            events.append(["launch", mode, cmd])
+            continue
         if marker:
             m = MARK.fullmatch(args)
             need(name == "write" and m is not None, "malformed marker")
@@ -102,11 +119,14 @@ def parse_trace(raw, directory):
         else:
             raise AssertionError("unexpected target syscall: "+line[:200])
     need(not active, "unclosed target descriptor")
+    need(events and events[0][0]=="launch","missing worker exec")
     return events
 
 
-def qualify(events, sync_mode, expected_markers, committed):
+def qualify(events, sync_mode, expected_markers, committed, command):
     need(sync_mode in ("FULL", "EXTRA"), "mode")
+    need(events and events[0]==["launch",sync_mode,command] and
+         sum(e[0]=="launch" for e in events)==1,"launch binding")
     actual_markers = [e[1] for e in events if e[0] == "mark"]
     need(actual_markers == expected_markers, "marker population/order")
     mark = {e[1]: i for i,e in enumerate(events) if e[0] == "mark"}
@@ -119,7 +139,7 @@ def qualify(events, sync_mode, expected_markers, committed):
     unlinks = indices("unlink","journal")
     db_open, journal_open = indices("open","db"), indices("open","journal")
     need(len(db_open) == 1 and mark["entry"] < db_open[0] < mark["returned"], "database open window")
-    need(all(mark["entry"] < i < mark["returned"] for i,e in enumerate(events) if e[0] != "mark"),
+    need(all(mark["entry"] < i < mark["returned"] for i,e in enumerate(events) if e[0] not in ("mark","launch")),
          "target call outside worker operation")
     if not committed:
         need(not (dw or jw or ds or js or dirs or unlinks or journal_open), "noncommit mutated/synced target")

@@ -1,3 +1,4 @@
+import json
 import tempfile
 from pathlib import Path
 import unittest
@@ -9,13 +10,17 @@ from sqlite_sync_plan import plan, prediction, markers, COMMITS
 P="/tmp/chunkshift-order-example/full-activate-first"
 D=P+"/resource.db"
 J=D+"-journal"
+CMD=dict(mode="activate",arg="A")
 
 
 def trace(extra):
     def mark(p):
         n=len("CS_MARK:"+p+"\n")
         return f'write(1<pipe:[7]>, "CS_MARK:{p}\\n", {n}) = {n}'
-    lines=[mark("entry"),f'openat(AT_FDCWD, "{D}", O_RDWR|O_CLOEXEC) = 3<{D}>',
+    mode="EXTRA" if extra else "FULL"
+    argv=json.dumps(json.dumps(CMD,sort_keys=True,separators=(",",":")))
+    lines=[f'execve("/usr/bin/python", ["/usr/bin/python", "-B", "/repo/run_sqlite_sync_order.py", "--worker", "{D}", "{mode}", {argv}], 0x123 /* 10 vars */) = 0',
+           mark("entry"),f'openat(AT_FDCWD, "{D}", O_RDWR|O_CLOEXEC) = 3<{D}>',
            mark("before-begin"),mark("locked"),
            f'openat(AT_FDCWD, "{J}", O_RDWR|O_CREAT|O_CLOEXEC, 0644) = 4<{J}>',
            f'pwrite64(4<{J}>, "x"..., 512, 0) = 512',
@@ -32,12 +37,12 @@ def trace(extra):
     return lines+[mark("after-commit"),f'close(3<{D}>) = 0',mark("returned")]
 
 
-MARKS=markers(dict(mode="activate",arg="A"),"ACTIVATED")
+MARKS=markers(CMD,"ACTIVATED")
 
 
 class OrderingTests(unittest.TestCase):
     def verify(self, lines, mode):
-        return qualify(parse_trace("\n".join(lines),P),mode,MARKS,True)
+        return qualify(parse_trace("\n".join(lines),P),mode,MARKS,True,CMD)
 
     def test_paired_trace(self):
         self.assertEqual(self.verify(trace(False),"FULL")["post_unlink_directory_syncs"],0)
@@ -56,6 +61,9 @@ class OrderingTests(unittest.TestCase):
             [l.replace('4096, 0) = 4096','4096, 0) = 1') for l in raw],
             [l for l in raw if not l.startswith(f'close(3<{D}>)')],
             raw[:-1],
+            raw[1:],
+            [raw[0].replace('"EXTRA"','"FULL"',1),*raw[1:]],
+            [raw[0].replace('\\"A\\"','\\"B\\"',1),*raw[1:]],
         ]
         for a,b in ((f'fdatasync(3<{D}>) = 0',f'unlink("{J}") = 0'),
                     (f'fdatasync(4<{J}>) = 0',f'pwrite64(3<{D}>, "x"..., 4096, 0) = 4096')):
@@ -73,11 +81,11 @@ class OrderingTests(unittest.TestCase):
 
     def test_nonmutating_trace(self):
         raw=trace(False)
-        lines=[raw[0],raw[1],raw[2],raw[3],raw[-2],raw[-1]]
+        lines=raw[:5]+raw[-2:]
         marks=["entry","before-begin","locked","returned"]
-        self.assertEqual(qualify(parse_trace("\n".join(lines),P),"FULL",marks,False)["db_writes"],0)
+        self.assertEqual(qualify(parse_trace("\n".join(lines),P),"FULL",marks,False,CMD)["db_writes"],0)
         with self.assertRaises(AssertionError):
-            qualify(parse_trace("\n".join(lines[:4]+[raw[14]]+lines[4:]),P),"FULL",marks,False)
+            qualify(parse_trace("\n".join(lines[:5]+[next(l for l in raw if l.startswith(f"pwrite64(3<{D}>"))]+lines[5:]),P),"FULL",marks,False,CMD)
 
     def test_mode_allowlist_and_population(self):
         self.assertEqual(len(plan()),14)

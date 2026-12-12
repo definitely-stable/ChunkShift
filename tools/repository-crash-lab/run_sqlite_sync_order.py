@@ -94,7 +94,7 @@ def run(out):
                 need(envelope==dict(reply=expected_reply,sqlite_source_id=source),"worker reply")
                 raw=(archive/"syscalls.txt").read_text(encoding="ascii")
                 events=parse_trace(raw,str(folder))
-                counts=qualify(events,mode,expected_marks,status in COMMITS)
+                counts=qualify(events,mode,expected_marks,status in COMMITS,cmd)
                 need(not journal.exists() and inspect(path)==target,"after state")
                 shutil.copyfile(path,archive/"after.db")
                 if status not in COMMITS:
