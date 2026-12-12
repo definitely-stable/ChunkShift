@@ -85,20 +85,23 @@ def validate(command):
     return mode in ("normal", "reconcile") and valid_request(arg)
 
 
-def connect(path, readonly=False, timeout_ms=10000):
+def connect(path, readonly=False, timeout_ms=10000, *, synchronous="FULL"):
+    if type(synchronous) is not str or synchronous not in ("FULL", "EXTRA"):
+        raise ValueError("unsupported experiment synchronous mode")
+    sync_value = {"FULL": 2, "EXTRA": 3}[synchronous]
     # Explicit SQL transactions, not Python's implicit transaction management.
     uri = Path(path).resolve().as_uri() + ("?mode=ro" if readonly else "?mode=rw")
     db = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=timeout_ms / 1000)
     try:
         db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA synchronous=" + synchronous)
         db.execute("PRAGMA query_only=" + ("ON" if readonly else "OFF"))
         cfg = {"journal_mode": db.execute("PRAGMA journal_mode").fetchone()[0],
                "synchronous": db.execute("PRAGMA synchronous").fetchone()[0],
                "foreign_keys": db.execute("PRAGMA foreign_keys").fetchone()[0],
                "query_only": db.execute("PRAGMA query_only").fetchone()[0],
                "busy_timeout": db.execute("PRAGMA busy_timeout").fetchone()[0]}
-        if cfg != dict(journal_mode="delete", synchronous=2, foreign_keys=1,
+        if cfg != dict(journal_mode="delete", synchronous=sync_value, foreign_keys=1,
                        query_only=int(readonly), busy_timeout=timeout_ms):
             raise RuntimeError("unexpected SQLite configuration: " + repr(cfg))
         return db, cfg
@@ -168,14 +171,14 @@ def transaction(db, mode, arg, hook):
     return "MODEL_COMMITTED"
 
 
-def operate(path, command, hook=lambda phase: None, timeout_ms=10000):
+def operate(path, command, hook=lambda phase: None, timeout_ms=10000, *, synchronous="FULL"):
     cfg = None
     if not validate(command):
         return dict(status="DENIED", sqlite_error=None, error_stage=None, config=None)
     mode, arg = command["mode"], command["arg"]
     stage = "connect"
     try:
-        db, cfg = connect(path, mode == "reconcile", timeout_ms)
+        db, cfg = connect(path, mode == "reconcile", timeout_ms, synchronous=synchronous)
         with closing(db):
             if mode == "reconcile":
                 stage = "reconcile"

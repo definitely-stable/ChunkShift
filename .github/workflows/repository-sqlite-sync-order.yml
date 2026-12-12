@@ -1,0 +1,51 @@
+name: Repository SQLite FULL EXTRA I/O ordering
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/repository-preflight/**"
+      - "tools/repository-crash-lab/**"
+      - ".github/workflows/repository-sqlite-sync-order.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sync-order:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.14"
+      - name: Baseline and strict trace oracle tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B -m unittest discover -s tools/repository-preflight -p test_protected_ref_sqlite.py -v
+          python -B -m unittest discover -s tools/repository-preflight -p test_sqlite_sync_order.py -v
+      - name: Observe actual paired transaction syscalls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tools/repository-crash-lab/run_sqlite_sync_order.py --output "$RUNNER_TEMP/sqlite-sync-order"
+          python -B tools/repository-preflight/audit_sqlite_sync_order.py --output "$RUNNER_TEMP/sqlite-sync-order" --head "$(git rev-parse HEAD)"
+      - name: Preserve exact-head raw traces and database images
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: repository-sqlite-sync-order-${{ matrix.os }}
+          path: ${{ runner.temp }}/sqlite-sync-order/
+          if-no-files-found: error
+          retention-days: 90
