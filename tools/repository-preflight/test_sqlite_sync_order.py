@@ -1,4 +1,6 @@
 import json
+import sys
+from hashlib import sha256
 import tempfile
 from pathlib import Path
 import unittest
@@ -47,6 +49,43 @@ class OrderingTests(unittest.TestCase):
     def test_paired_trace(self):
         self.assertEqual(self.verify(trace(False),"FULL")["post_unlink_directory_syncs"],0)
         self.assertEqual(self.verify(trace(True),"EXTRA")["post_unlink_directory_syncs"],1)
+
+    def test_unlinkat_native_forms(self):
+        for extra in (False,True):
+            mode="EXTRA" if extra else "FULL"
+            raw=trace(extra)
+            direct=f'unlink("{J}") = 0'
+            for cwd in ("AT_FDCWD","AT_FDCWD</home/runner/work/ChunkShift/ChunkShift>"):
+                with self.subTest(mode=mode,cwd=cwd):
+                    variant=[l.replace(direct,f'unlinkat({cwd}, "{J}", 0) = 0') for l in raw]
+                    self.assertEqual(self.verify(variant,mode),self.verify(raw,mode))
+            for invalid in (f'unlinkat(AT_FDCWD<relative>, "{J}", 0) = 0',
+                            f'unlinkat(4<{P}>, "{J}", 0) = 0',
+                            f'unlinkat(AT_FDCWD</repo>, "{J}", AT_REMOVEDIR) = 0',
+                            f'unlinkat(AT_FDCWD</repo>, "{J}-other", 0) = 0',
+                            f'unlinkat(AT_FDCWD</repo>, "{J}", 0) = -1 EIO (Input/output error)',
+                            f'unlinkat("{J}") = 0',
+                            f'unlink(AT_FDCWD</repo>, "{J}", 0) = 0'):
+                with self.subTest(invalid=invalid),self.assertRaises(AssertionError):
+                    self.verify([l.replace(direct,invalid) for l in raw],mode)
+
+    def test_manifest_lexical_relative_paths(self):
+        # Regression for pathlib component ordering vs POSIX string ordering.
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"repository-crash-lab"))
+        try:
+            from run_sqlite_sync_order import write_manifest
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            (root/"cases").mkdir()
+            payloads={"cases/after.db":b"a","cases.jsonl":b"b","summary.json":b"c"}
+            for name,data in payloads.items():
+                (root/name).write_bytes(data)
+            write_manifest(root)
+            expected="".join(sha256(payloads[n]).hexdigest()+"  "+n+"\n"
+                             for n in ("cases.jsonl","cases/after.db","summary.json"))
+            self.assertEqual((root/"sha256.txt").read_bytes(),expected.encode("ascii"))
 
     def test_negative_mutations(self):
         raw=trace(True)

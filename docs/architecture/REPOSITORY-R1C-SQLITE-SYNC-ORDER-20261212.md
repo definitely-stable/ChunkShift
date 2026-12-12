@@ -68,3 +68,26 @@ immutable generation verification is qualified. Next native I/O fault
 qualification only after acceptance and post-merge gates; do not
 assume EXTRA protects against arbitrary storage faults.
 Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Hosted failure correction (run 48961130053)
+
+Exact HEAD 01f83946f8c0fe7462fa032a43c8cf8e2fc1ccf0 failed both lanes.
+Original ZIPs retained: x64 artifact 16611880655, SHA256
+18b4c09593a6f51ee53dfe8e9622163e28e64ac3ba0a9701b95bfc63c9084d68;
+ARM64 artifact 16612001106, SHA256
+1d150646eddc887940cf7f84cdee5f1a1871ad77d72f37cae57a27e289548387.
+Outer digests and ZIP CRC verified. x64 completed all 28 target operations;
+all 142 internal manifest digests match, but producer used pathlib component
+order whereas auditor requires lexical relative POSIX names (cases.jsonl
+must precede cases/). Fix producer only; retain exact byte manifest gate.
+ARM64 stopped at first activation because real unlinkat used annotated
+AT_FDCWD</home/runner/work/ChunkShift/ChunkShift>. Admit only the observed
+absolute-path sentinel form and existing unannotated form, exact target
+journal, flags zero and successful return. Reject other dirfds, relative
+annotations, mismatched syscall signatures, wrong paths/flags and errors.
+No change to the experiment population, transaction implementation or
+sync ordering acceptance. Regression tests cover both defects. The x64
+runner mount reported ext4 with nobarrier and data=writeback; this is
+additional reason to retain device-persistence/power-loss nonclaims.
+Fresh exact-head hosted qualification required; failed artifacts are not
+acceptance evidence.

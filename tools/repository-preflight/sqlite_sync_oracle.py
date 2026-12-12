@@ -89,9 +89,13 @@ def parse_trace(raw, directory):
         if name in ("unlink", "unlinkat"):
             journal = directory+"/resource.db-journal"
             need('"'+journal+'"' in args and result == "0", "unexpected target unlink")
-            # A bounded, absolute-path operation only.
-            need(args == '"'+journal+'"' or args == 'AT_FDCWD, "'+journal+'", 0',
-                 "unsupported unlink arguments")
+            # ARM64 libc uses unlinkat; strace -yy may annotate the
+            # AT_FDCWD sentinel with its absolute current-directory path.
+            # The target remains an exact absolute journal path, flags zero.
+            direct = name=="unlink" and args=='"'+journal+'"'
+            at = name=="unlinkat" and re.fullmatch(
+                r'AT_FDCWD(?:</[A-Za-z0-9_./-]*>)?, "'+re.escape(journal)+r'", 0',args) is not None
+            need(direct or at,"unsupported unlink arguments")
             events.append(["unlink", "journal"])
             continue
         # For descriptor operations the annotation and active open must both

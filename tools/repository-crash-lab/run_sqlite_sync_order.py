@@ -46,6 +46,13 @@ def output(args):
     return subprocess.check_output(args,text=True,timeout=20).strip()
 
 
+def write_manifest(out):
+    files=(p for p in out.rglob("*") if p.is_file() and p.name!="sha256.txt")
+    with (out/"sha256.txt").open("x",encoding="ascii",newline="\n") as f:
+        for path in sorted(files,key=lambda p:p.relative_to(out).as_posix()):
+            f.write(sha256(path.read_bytes()).hexdigest()+"  "+path.relative_to(out).as_posix()+"\n")
+
+
 def run(out):
     out.mkdir(parents=True,exist_ok=False)
     need(platform.system()=="Linux" and shutil.which("strace") is not None, "Linux strace required")
@@ -112,9 +119,7 @@ def run(out):
                  post_unlink_directory_syncs=sum(r["counts"]["post_unlink_directory_syncs"] for r in rows),
                  **NONCLAIMS)
     (out/"summary.json").write_bytes(backend.wire(summary)+b"\n")
-    with (out/"sha256.txt").open("x",encoding="ascii",newline="\n") as f:
-        for path in sorted(p for p in out.rglob("*") if p.is_file() and p.name!="sha256.txt"):
-            f.write(sha256(path.read_bytes()).hexdigest()+"  "+path.relative_to(out).as_posix()+"\n")
+    write_manifest(out)
     print(json.dumps(summary,sort_keys=True))
 
 
