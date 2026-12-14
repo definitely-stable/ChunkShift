@@ -31,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test exact restore oracle and snapshot integrity
@@ -57,7 +57,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="ETCD_SNAPSHOT_RESTORE_ONLY" and len(rows)==len({r["case"] for r in rows})==6; assert (s["snapshot_revision"],s["source_revision"],s["revision_bump"],s["gateway_events"],s["pinned_read_denials"],s["rollback_observations"],s["unsafe_repinned_fork_success"],s["historical_denials"])==(13,19,1000,964,36,36,12,12); assert s["gateway_counts"]=={"source":370,"plain":297,"bumped":297}; assert [(r["profile"],r["initial_revision"],r["final_revision"],r["revision_floor_pass"]) for r in s["profiles"]]==[("plain",13,19,False),("bumped",1013,1019,True)]; assert len({s["source_cluster"],*(r["cluster"] for r in s["profiles"])})==3 and len(set(s["source_members"]+[m for r in s["profiles"] for m in r["members"]]))==9; assert s["corrupt_snapshot_denied"] is s["source_unchanged"] is s["policy_unchanged"] is s["rbac_tested"] is s["restore_tested"] is True and s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and s["auth_revision"]>0; assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and r["denied"]==15 and r["stale_denied"] is True and not any(r[k] for k in ("proposal_issued","production_admitted")) for r in rows); assert not any(s[k] for k in ("proposal_issued","independent_domain","qualified_backend","physical_durability","production_admitted","token_binding_tested"))' "$RUNNER_TEMP/etcd-restore" "$(git rev-parse HEAD)"
       - name: Preserve exact-head protocol evidence (no private keys)
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-etcd-restore-${{ matrix.os }}
           path: ${{ runner.temp }}/etcd-restore/

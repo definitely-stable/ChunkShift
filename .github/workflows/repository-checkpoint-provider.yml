@@ -26,7 +26,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Run existing and generative model tests
@@ -40,7 +40,7 @@ jobs:
           if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.cases -ne 90 -or $s.issued -ne 54 -or $s.validated -ne 18 -or $s.attempts -ne 174 -or $s.hosts -ne 96 -or $s.replay_denied -ne 90 -or $s.reissue_denied -ne 90 -or $s.qualification -ne "LIVE_HOST_CHECKPOINT_PROVIDER_ONLY" -or $s.authority -ne "NONE" -or $s.ack_status -ne "UNKNOWN" -or $s.durable -or $s.physical_replay) { throw "Model qualification differs" }
       - name: Preserve exact-head corpus and live transcripts
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-checkpoint-provider-${{ matrix.os }}
           path: ${{ runner.temp }}/checkpoint-provider/
