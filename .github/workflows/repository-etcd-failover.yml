@@ -31,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test strict endpoint status agreement
@@ -57,7 +57,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="ETCD_LEADER_FAILOVER_ONLY" and len(rows)==len({r["case"] for r in rows})==6; assert (s["initial_voters"],s["surviving_voters"],s["genesis_success"],s["pre_cut_cas"],s["post_cut_cas"],s["refused_cas"],s["gateway_events"],s["range_success"],s["dead_leader_refusal"],s["before_revision"],s["final_revision"])==(3,2,12,6,6,12,145,108,1,19,25); assert s["old_leader"]!=s["new_leader"] and s["new_term"]>s["old_term"]; assert (s["pre_cut_reads"],s["post_cut_reads"],s["final_reads"],s["conditional_reviews"])==(36,24,24,6); assert all(r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" and not r["production_admitted"] and r["stale_denied"]==2 for r in rows); assert not any(s[k] for k in ("independent_domain","qualified_backend","physical_durability","production_admitted","lost_reply_tested","quorum_loss_tested","rejoin_tested"))' "$RUNNER_TEMP/etcd-failover" "$(git rev-parse HEAD)"
       - name: Preserve exact-head protocol evidence (no private keys)
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-etcd-failover-${{ matrix.os }}
           path: ${{ runner.temp }}/etcd-failover/
