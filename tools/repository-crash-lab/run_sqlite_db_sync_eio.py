@@ -100,8 +100,12 @@ def parked_trace(folder,child,directory,mode):
         traces=list(folder.glob("trace.*"))
         if len(traces)==1 and traces[0].suffix[1:].isdigit():
             raw=traces[0].read_text(encoding="ascii")
-            if "CS_MARK:before-commit" in raw and raw.endswith("\n"):
-                events=trace_events(raw,directory,mode,partial=True)
+            # A blocking stdin read can leave an unfinished non-target
+            # syscall at the end of strace's output. Only complete lines
+            # can witness the successful before-commit marker write.
+            complete=raw[:raw.rfind("\n")+1]
+            if "CS_MARK:before-commit" in complete:
+                events=trace_events(complete,directory,mode,partial=True)
                 if events and events[-1]==["mark","before-commit"]:
                     checkpoint(events)
                     pid=int(traces[0].suffix[1:])
@@ -109,7 +113,7 @@ def parked_trace(folder,child,directory,mode):
                     need(child.poll() is None and os.getpgid(pid)==child.pid and
                          any(l.split()==["TracerPid:",str(child.pid)] for l in status.splitlines()),
                          "parked tracee identity")
-                    (folder/"parked.trace").write_text(raw,encoding="ascii")
+                    (folder/"parked.trace").write_text(complete,encoding="ascii")
                     (folder/"tracee.status").write_text(status,encoding="utf-8")
                     return traces[0],pid,events
         time.sleep(0.05)
@@ -143,9 +147,9 @@ def case(root,out,mode):
         device=owned_mapper(name,token)
         need(int(run("sudo","blockdev","--getsize64",device))==SIZE,"mapper extent")
         table(name,linear)
-        mount_attempted=True
         run("sudo","mkfs.ext4","-F","-q","-b",str(BLOCK),"-m","0","-J","size=4",
             "-O","^fast_commit","-e","remount-ro","-E","lazy_itable_init=0,lazy_journal_init=0",device)
+        mount_attempted=True
         mount_rw(point,device)
         mounted=True
         qualify_mount(point,device,name,token,folder,"initial")
@@ -177,7 +181,7 @@ def case(root,out,mode):
         need(path.read_bytes()==original and inspect(path)==before and
              extent(fiemap(path,device))==target,"remount fixture differs")
         args=["strace","-ff","-qq","-yy","-s","256",
-              "-e","trace=%file,close,write,writev,pwrite64,pwritev,pwritev2,fsync,fdatasync,ftruncate,read,readv,pread64,preadv,preadv2,fcntl",
+              "-e","trace=%file,close,write,writev,pwrite64,pwritev,pwritev2,fsync,fdatasync,ftruncate,read,readv,pread64,preadv,preadv2,fcntl,dup,dup2,dup3",
               "-o",str(folder/"trace"),sys.executable,"-B",str(HERE),"--worker",str(path),mode]
         with (folder/"stderr.txt").open("xb") as stderr:
             with subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -249,7 +253,12 @@ def case(root,out,mode):
             observed_unmount(point,device)
         need(not os.path.ismount(point),"mount active")
         if active_fault:
-            need(owned_loop(loop,image)==identity,"restore loop identity")
+            need(owned_mapper(name,token)==device and owned_loop(loop,image)==identity,"restore ownership")
+            # Preserve a partial fault fixture too, but never read its raw
+            # backing while mounted or restore an ambiguous table.
+            if not (folder/"unmounted.img").exists():
+                need(image.stat().st_size==SIZE,"partial fault image extent")
+                shutil.copyfile(image,folder/"unmounted.img")
             switch(point,name,token,failed_table,linear)
         need(not loop_attempted or loop is not None,"ambiguous loop; quarantine")
         need(not mapper_attempted or created,"ambiguous mapper; quarantine")

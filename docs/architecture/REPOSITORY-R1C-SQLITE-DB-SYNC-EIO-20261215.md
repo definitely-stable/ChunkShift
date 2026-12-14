@@ -67,3 +67,13 @@ lease, authenticated owner, independent rollback or production authority.
 Next: targeted journal failure and separately restored isolated recovery
 experiments only after this capability gate is accepted and post-merge
 CI PASS. Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Checkpoint and cleanup review
+
+Preserve complete strace lines at the park boundary; a blocking stdin read
+may leave an unfinished non-target line. Require the complete successful
+marker and replay the identical parsed prefix in the final trace. Admit
+explicit ordinary SQLite descriptor-lock/flag operations only; reject FD
+duplication and unknown descriptor controls. Archive the unmounted fault
+image also on a failed experiment if the fault mapping remains active and
+ownership/unmount are unambiguous. Never archive raw mounted storage.

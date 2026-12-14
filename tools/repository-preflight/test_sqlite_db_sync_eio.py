@@ -87,6 +87,24 @@ class Tests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             verify(early,early+f[len(p):],True)
 
+    def test_checkpoint_partial_and_descriptor_controls(self):
+        p,f=trace(False)
+        parked="\n".join(p)+"\n"
+        # Preserve the complete prefix; a blocked stdin read is not a
+        # target syscall and cannot manufacture a checkpoint.
+        raw=parked+"read(0<pipe:[9]>, "
+        self.assertEqual(trace_events(raw,D,"control",True),
+                         trace_events(parked,D,"control",True))
+        flags=f'fcntl(3<{DB}>, F_GETFD) = 0x1 (flags FD_CLOEXEC)'
+        insert=3
+        self.assertEqual(verify(p[:insert]+[flags]+p[insert:],
+                                f[:insert]+[flags]+f[insert:],False)["errno"],None)
+        for bad in (f'dup(3<{DB}>) = 6<{DB}>',
+                    f'fcntl(3<{DB}>, F_DUPFD, 6) = 6',
+                    f'fcntl(3<{DB}>, F_SETFD, FD_CLOEXEC) = 0x1 (flags FD_CLOEXEC)'):
+            with self.subTest(bad=bad),self.assertRaises(AssertionError):
+                verify(p[:insert]+[bad]+p[insert:],f[:insert]+[bad]+f[insert:],False)
+
     def test_physical(self):
         before=b"SQLite format 3\0\x10\x00"+bytes(BLOCK-18)
         after=before[:-1]+b"x"

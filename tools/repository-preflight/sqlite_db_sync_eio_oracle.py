@@ -18,7 +18,7 @@ PREFIX = ["entry","before-begin","locked","after-ref","after-record","before-com
 CONFIG = dict(journal_mode="delete",synchronous=2,foreign_keys=1,query_only=0,busy_timeout=10000)
 CALL = re.compile(r"([a-zA-Z0-9_]+)\((.*)\)\s+= (.*)")
 FD = re.compile(r"(\d+)<([^<>]+)>")
-FIRST = re.compile(r"(close|write|writev|pwrite64|pwritev|pwritev2|fsync|fdatasync|ftruncate|read|readv|pread64|preadv|preadv2|fcntl|fstat)\((\d+)(?=[<,)])")
+FIRST = re.compile(r"(close|write|writev|pwrite64|pwritev|pwritev2|fsync|fdatasync|ftruncate|read|readv|pread64|preadv|preadv2|fcntl|fstat|dup|dup2|dup3)\((\d+)(?=[<,)])")
 MARK = re.compile(r'1(?:<[^>]+>)?, "CS_MARK:([a-z-]+)\\n", (\d+)')
 META = {"access","faccessat","faccessat2","stat","lstat","statx",
         "newfstatat","fstatat64","fstat","readlink","readlinkat","getcwd"}
@@ -159,7 +159,19 @@ def trace_events(raw,directory,mode,partial=False):
         need(path in objects and active.get(fd)==path,"descriptor lifetime/path")
         kind=objects[path]
         tail=args[m.end():]
-        code=result_code(result)
+        if name=="fcntl":
+            lock_command=re.match(r", (F_[A-Z0-9_]+)(?:,|$)",tail)
+            need(lock_command is not None and lock_command[1] in
+                 ("F_GETFD","F_SETFD","F_GETFL","F_GETLK","F_SETLK","F_SETLKW",
+                  "F_GETLK64","F_SETLK64","F_SETLKW64"),"unsupported descriptor control")
+            hexflags=re.fullmatch(r"0x([0-9a-f]+) \(flags [^)]*\)",result)
+            if hexflags:
+                need(lock_command[1] in ("F_GETFD","F_GETFL"),"unexpected flag result")
+                code=int(hexflags[1],16)
+            else:
+                code=result_code(result)
+        else:
+            code=result_code(result)
         if name=="close":
             need(not tail and code==0,"unchecked close")
             del active[fd]
@@ -206,6 +218,8 @@ def checkpoint(events):
          "database dirtied or error before fault release")
     need(sum(e[:2]==["open","db"] for e in events)==1 and
          sum(e[:2]==["open","journal"] for e in events)==1,"checkpoint open population")
+    journal=next(e for e in events if e[:2]==["open","journal"])
+    need("O_CREAT" in journal[3] and "O_RDWR" in journal[3],"initial journal open flags")
     need(events[-1]==["mark","before-commit"],"checkpoint boundary")
 
 
