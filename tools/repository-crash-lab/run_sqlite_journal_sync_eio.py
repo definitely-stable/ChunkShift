@@ -27,7 +27,7 @@ import protected_ref_sqlite as backend
 from audit_protected_ref_sqlite import inspect
 from sqlite_journal_sync_eio_oracle import (
     BLOCK,SIZE,COMMAND,SETUP,PREFIX,QUALIFICATION,NONCLAIMS,need,extent,tables,
-    prediction,db_offsets,extract_db,parked_records)
+    prediction,db_offsets,extract_db,parked_records,mount_evidence)
 
 WORKER=Path(__file__).with_name("run_sqlite_db_sync_eio.py").resolve()
 
@@ -69,6 +69,12 @@ def fd_identity(pid,fd,path,device):
     return i
 
 
+def checked_mount(point,device,name,token,folder,label):
+    qualify_mount(point,device,name,token,folder,label)
+    mount_evidence((folder/(label+"-mount-options.txt")).read_text(),
+                   (folder/(label+"-effective-options.txt")).read_text())
+
+
 def case(root,out,mode):
     fault=mode=="fault"
     folder=out/mode
@@ -102,7 +108,7 @@ def case(root,out,mode):
         mount_attempted=True
         mount_rw(point,device)
         mounted=True
-        qualify_mount(point,device,name,token,folder,"initial")
+        checked_mount(point,device,name,token,folder,"initial")
         run("sudo","chown",f"{os.getuid()}:{os.getgid()}","--",point)
         path.parent.mkdir()
         backend.initialize(path)
@@ -126,7 +132,7 @@ def case(root,out,mode):
         mount_attempted=True
         mount_rw(point,device)
         mounted=True
-        qualify_mount(point,device,name,token,folder,"active")
+        checked_mount(point,device,name,token,folder,"active")
         need(identity(path,device)==db_id and path.read_bytes()==original and inspect(path)==before
              and db_offsets(db_map(path,device),len(original))==offsets,"linear remount state")
         args=["strace","-ff","-qq","-yy","-s","256",
@@ -160,6 +166,7 @@ def case(root,out,mode):
                     preflush=switch_live(point,device,name,token,linear,linear)
                     transition=False
                     need(preflush==linear and child.poll() is None,"preflush table/worker")
+                    checked_mount(point,device,name,token,folder,"preflush")
                     need(fd_identity(pid,jfd,journal,device)==journal_id and
                          fd_identity(pid,dbfd,path,device)==db_id,"post-preflush inode identity")
                     payload=journal.read_bytes()
@@ -175,13 +182,16 @@ def case(root,out,mode):
                     (folder/"parked-db.fiemap").write_bytes(dbb)
                     linear,failed_table=tables(loop_id,target)
                     need(owned_loop(loop,image)==loop_id and owned_mapper(name,token)==device,"fault ownership")
-                    observed=table(name,linear)
-                    if fault:
-                        transition=True
-                        observed=switch_live(point,device,name,token,linear,error_table(loop_id,target))
-                        transition=False
-                        active_fault=True
+                    table(name,linear)
+                    # Both cases execute the second normal suspend/resume.
+                    # Only the replacement mapping differs.
+                    transition=True
+                    observed=switch_live(point,device,name,token,linear,
+                                         error_table(loop_id,target) if fault else linear)
+                    transition=False
+                    active_fault=fault
                     need(observed==(failed_table if fault else linear),"active table")
+                    checked_mount(point,device,name,token,folder,"armed")
                     armed=fiemap(journal,device)
                     need(extent(armed)==target and child.poll() is None and
                          fd_identity(pid,jfd,journal,device)==journal_id and

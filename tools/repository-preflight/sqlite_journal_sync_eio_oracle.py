@@ -81,22 +81,26 @@ def write_layout(records):
     return out
 
 
-def small_writes(raw,journal_path):
-    """Bind the untruncated 4/12 byte strace payloads to their actual offsets."""
+def write_payloads(raw,journal_path):
+    """Bind all shown pwrite bytes (strace -s256), never infer hidden bytes."""
     prefix=re.compile(r"pwrite64\((\d+)<"+re.escape(journal_path)+r">, (.*), (\d+), (\d+)\)\s+= (\d+)")
     out=[]
     for line in raw.splitlines():
         m=prefix.fullmatch(line)
-        if not m or int(m[3]) not in (4,12):
+        if not m:
             continue
-        need(int(m[3])==int(m[5]) and re.fullmatch(r'"(?:\\.|[^"\\])*"',m[2]),
-             "incomplete small journal write")
+        count=int(m[3])
+        truncated=count>256
+        shown=m[2]
+        need(count==int(m[5]) and shown.endswith("...")==truncated,"journal write truncation/result")
+        literal=shown[:-3] if truncated else shown
+        need(re.fullmatch(r'"(?:\\.|[^"\\])*"',literal),"journal byte string")
         try:
-            data=ast.literal_eval("b"+m[2])
+            data=ast.literal_eval("b"+literal)
         except (ValueError,SyntaxError) as exc:
             raise AssertionError("invalid strace byte string") from exc
-        need(type(data) is bytes and len(data)==int(m[3]),"journal small payload size")
-        out.append((int(m[1]),int(m[4]),data))
+        need(type(data) is bytes and len(data)==min(count,256),"journal shown payload size")
+        out.append((int(m[1]),int(m[4]),count,data))
     return out
 
 
@@ -106,7 +110,7 @@ def qualify_journal(raw,parked_raw,directory,mode,journal,before):
     park=trace_events(parked_raw,directory,mode,partial=True)
     checkpoint(park)
     events=trace_events(raw,directory,mode)
-    need(events[:len(park)]==park,"parked trace prefix")
+    need(raw.startswith(parked_raw) and events[:len(park)]==park,"parked raw/parsed trace prefix")
     need(marks(events)==PREFIX+["released"]+([] if fault else ["after-commit"])+["returned"]
          and events[-1]==["mark","returned"],"transaction lifecycle")
     release=events.index(["mark","released"])
@@ -146,15 +150,17 @@ def qualify_journal(raw,parked_raw,directory,mode,journal,before):
             if seen==2:
                 break
     need(seen==2,"raw boundary binding")
-    expected_small=[]
+    expected_payloads=[(fd,0,SECTOR,journal[:256])]
     for i,num in enumerate(all_records):
         off=SECTOR+i*RECORD
-        expected_small.extend(((fd,off,num.to_bytes(4,"big")),
-            (fd,off+4+BLOCK,checksum(nonce,before[(num-1)*BLOCK:num*BLOCK]).to_bytes(4,"big"))))
-    need(small_writes("\n".join(boundary_lines),directory+"/resource.db-journal")==
-         expected_small+[(fd,0,HEADER)],"journal page-number/checksum/header payload")
-    need(small_writes(parked_raw,directory+"/resource.db-journal")==expected_small[:-2],
-         "parked small-write payloads")
+        page=before[(num-1)*BLOCK:num*BLOCK]
+        expected_payloads.extend(((fd,off,4,num.to_bytes(4,"big")),
+            (fd,off+4,BLOCK,page[:256]),
+            (fd,off+4+BLOCK,4,checksum(nonce,page).to_bytes(4,"big"))))
+    need(write_payloads("\n".join(boundary_lines),directory+"/resource.db-journal")==
+         expected_payloads+[(fd,0,12,HEADER)],"journal shown page/checksum/header payload")
+    need(write_payloads(parked_raw,directory+"/resource.db-journal")==expected_payloads[:-3],
+         "parked write payloads")
     errors=[i for i,e in enumerate(events) if failed(e)]
     if fault:
         need(errors and errors[0]==second,"first target failure must be second journal sync EIO")
@@ -169,6 +175,23 @@ def qualify_journal(raw,parked_raw,directory,mode,journal,before):
                 header_hex=HEADER.hex(),db_writes_before_second_sync=0,
                 subsequent_io_errors=len(errors)-int(fault),tail=events[second+1:],
                 application_retry=False)
+
+
+def mount_evidence(visible,effective):
+    """Fail before arming on unexpected effective policy (and replay later)."""
+    listed=visible.strip().split(",")
+    full=effective.splitlines()
+    for opts in (listed,full):
+        need(opts.count("rw")==1 and not any(x in opts for x in
+             ("ro","emergency_ro","shutdown","errors=panic","discard","nobarrier","barrier=0")),
+             "unsafe mount options")
+        for key,allowed in (("commit","commit=600"),("errors","errors=remount-ro"),
+                            ("data","data=ordered")):
+            values=[x for x in opts if x==key or x.startswith(key+"=")]
+            need(not values or values==[allowed],"conflicting mount option "+key)
+    need("commit=600" in listed and all(full.count(x)==1 for x in
+         ("barrier","data=ordered","errors=remount-ro","commit=600")),
+         "missing effective mount policy")
 
 
 def physical_witness(image,offsets,target,journal,before,after,fault):

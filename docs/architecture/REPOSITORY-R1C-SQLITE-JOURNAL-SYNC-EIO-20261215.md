@@ -73,3 +73,15 @@ directory EIO, post-fault recovery, native lease or production claim.
 References: https://www.sqlite.org/atomiccommit.html ;
 https://www.sqlite.org/fileformat2.html ; https://docs.kernel.org/filesystems/fiemap.html .
 Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Source-review tightening
+
+Both cases use the second normal live suspend/resume, with only the
+replacement table different. Require effective barrier, data=ordered,
+errors=remount-ro, commit=600 and no discard/nobarrier at initial,
+active, preflush and armed mount checks, before releasing the worker.
+Recheck and archive all four policy observations per case. Require a
+byte-exact parked raw prefix and validate the first 256 bytes of every
+long journal write as printed by strace -s256, plus every complete
+small write. Full parked record contents are independently compared
+from the captured journal; do not claim hidden trace bytes observed.

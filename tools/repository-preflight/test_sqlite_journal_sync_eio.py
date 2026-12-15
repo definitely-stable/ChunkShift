@@ -3,7 +3,7 @@ import unittest
 
 from sqlite_journal_sync_eio_oracle import (
     BLOCK,SIZE,SECTOR,RECORD,HEADER,checksum,parked_records,db_offsets,extract_db,
-    qualify_journal,physical_witness,PREFIX)
+    qualify_journal,physical_witness,PREFIX,mount_evidence)
 
 D="/tmp/chunkshift-sqlite-eio-journal-example/mount/private"
 DB=D+"/resource.db"
@@ -27,8 +27,8 @@ def trace(fault):
         n=len("CS_MARK:"+p+"\n")
         return f'write(1<pipe:[1]>, "CS_MARK:{p}\\n", {n}) = {n}'
     def pwrite(fd,path,data,offset):
-        payload='"'+''.join("\\%03o"%b for b in data[:16])+'"'
-        if len(data)>16:
+        payload='"'+''.join("\\%03o"%b for b in data[:256])+'"'
+        if len(data)>256:
             payload+="..."
         return f'pwrite64({fd}<{path}>, {payload}, {len(data)}, {offset}) = {len(data)}'
     def writes(n,index):
@@ -84,7 +84,9 @@ class Tests(unittest.TestCase):
         sync=f'fdatasync(4<{J}>) = 0'
         fail=f'fdatasync(4<{J}>) = -1 EIO (Input/output error)'
         header=next(l for l in f if l.startswith(f"pwrite64(4<{J}>") and l.endswith(", 12, 0) = 12"))
+        sixth=next(l for l in f if l.startswith(f"pwrite64(4<{J}>") and l.endswith(", 4096, 21036) = 4096"))
         variants=[
+            [l.replace(sixth,sixth.replace("\\123","\\124",1)) for l in f],
             [l.replace(sync,fail) for l in f],
             [l.replace(fail,sync) for l in f],
             [l.replace(fail,fail.replace("EIO","ENOSPC")) for l in f],
@@ -100,6 +102,18 @@ class Tests(unittest.TestCase):
         for i,bad in enumerate(variants):
             with self.subTest(i=i),self.assertRaises(AssertionError):
                 verify(p,bad,True)
+
+    def test_mount_policy(self):
+        visible="rw,nodev,nosuid,noexec,noatime,commit=600"
+        effective="rw\nbarrier\ndata=ordered\nerrors=remount-ro\ncommit=600\n"
+        mount_evidence(visible,effective)
+        for v,e in ((visible+",discard",effective),(visible,effective+"nobarrier\n"),
+                    (visible,effective.replace("barrier\n","")),
+                    (visible+",data=writeback",effective),
+                    (visible,effective.replace("errors=remount-ro","errors=panic")),
+                    (visible,effective+"commit=30\n")):
+            with self.subTest(v=v,e=e),self.assertRaises(AssertionError):
+                mount_evidence(v,e)
 
     def test_physical_map(self):
         offsets=[BLOCK*(500+i) for i in range(9)]

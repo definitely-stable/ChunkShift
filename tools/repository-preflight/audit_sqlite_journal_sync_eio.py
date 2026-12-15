@@ -9,7 +9,7 @@ from audit_sqlite_db_sync_eio import load
 from sqlite_journal_sync_eio_oracle import (
     BLOCK,SIZE,COMMAND,PREFIX,QUALIFICATION,NONCLAIMS,canonical,need,extent,tables,
     prediction,db_offsets,extract_db,parked_records,qualify_journal,reply_expected,
-    physical_witness,trace_events)
+    physical_witness,trace_events,mount_evidence)
 
 
 def inode(row):
@@ -44,14 +44,9 @@ def audit_case(folder,mode):
     status=(folder/"tracee.status").read_text()
     need(any(l.split()==["TracerPid:",str(armed["tracer"])] for l in status.splitlines()) and
          any(l.split()==["Pid:",str(armed["pid"])] for l in status.splitlines()),"tracee binding")
-    for label in ("initial","active"):
-        visible=(folder/(label+"-mount-options.txt")).read_text().strip().split(",")
-        effective=(folder/(label+"-effective-options.txt")).read_text().splitlines()
-        need("rw" in visible and "ro" not in visible and "commit=600" in visible and
-             "errors=remount-ro" in effective and "rw" in effective and "commit=600" in effective and
-             "barrier" in effective and "data=ordered" in effective and
-             not any(x in effective for x in ("ro","emergency_ro","shutdown","errors=panic","discard","nobarrier")),
-             "mount policy")
+    for label in ("initial","active","preflush","armed"):
+        mount_evidence((folder/(label+"-mount-options.txt")).read_text(),
+                       (folder/(label+"-effective-options.txt")).read_text())
     before,after=prediction()
     original=(folder/"before.db").read_bytes()
     need(len(original)==armed["db"]["size"] and inspect(folder/"before.db")==before,"initial DB snapshot")
@@ -98,7 +93,8 @@ def audit(root,head):
             "initial-db.fiemap","parked-db.fiemap","armed-db.fiemap","final-db.fiemap",
             "parked-journal.fiemap","armed-journal.fiemap","parked-journal.bin",
             "initial-mount-options.txt","initial-effective-options.txt","active-mount-options.txt",
-            "active-effective-options.txt","parked.trace","syscalls.txt","stdout.txt","stderr.txt",
+            "active-effective-options.txt","preflush-mount-options.txt","preflush-effective-options.txt",
+            "armed-mount-options.txt","armed-effective-options.txt","parked.trace","syscalls.txt","stdout.txt","stderr.txt",
             "initial.img","unmounted.img","final.json"}
     for mode in ("control","fault"):
         names.update(mode+"/"+n for n in common)
