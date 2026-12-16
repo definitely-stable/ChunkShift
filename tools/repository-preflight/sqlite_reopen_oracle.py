@@ -1,4 +1,5 @@
 """Bounded file-set provenance and native reopen witness; no backend imports."""
+import ast
 import json
 import re
 import struct
@@ -72,6 +73,40 @@ def admission(pinned,origin,files):
          digest(v)==pinned["files"][k]["sha256"] for k,v in files.items()),"file-set bytes differ")
 
 
+def reject(pinned,origin,files):
+    try:
+        admission(pinned,origin,files)
+    except AssertionError:
+        return
+    raise AssertionError("invalid file-set admitted")
+
+
+def negative_cases(origin,files):
+    label=origin["source"]
+    wrong=dict(origin,source="journal-fault" if label!="journal-fault" else "db-fault")
+    invalid=[("wrong-source",wrong,files),("extra-file",origin,dict(files,unexpected=b"x")),
+             ("missing-db",origin,{k:v for k,v in files.items() if k!=DB}),
+             ("altered-db",origin,dict(files,**{DB:bytes([files[DB][0]^1])+files[DB][1:]}))]
+    if J in files:
+        invalid.extend((("missing-journal",origin,{DB:files[DB]}),
+                        ("altered-journal",origin,dict(files,**{J:files[J][:-1]+bytes([files[J][-1]^1])}))))
+    for _,candidate,payload in invalid:
+        reject(origin,candidate,payload)
+    return [name for name,_,_ in invalid]
+
+
+def cross_source_negatives(hot_origin,hot,control_origin,control,cold_origin,cold):
+    need(hot_origin["source"]=="db-fault" and control_origin["source"]=="db-control" and
+         cold_origin["source"]=="journal-fault" and hot[DB]!=control[DB] and hot[DB]==cold[DB],
+         "cross-source controls population")
+    # Real mixed bytes, real different image origin, and byte-identical
+    # DB from a different source (origin metadata, not content, distinguishes it).
+    reject(hot_origin,hot_origin,{DB:control[DB],J:hot[J]})
+    reject(hot_origin,control_origin,hot)
+    reject(hot_origin,cold_origin,{DB:cold[DB],J:hot[J]})
+    return ["committed-db-with-fault-journal","different-control-origin","same-db-different-fault-origin"]
+
+
 def command(binding):
     need(binding in ("exact","changed"),"binding")
     arg=dict(COMMAND["arg"])
@@ -89,7 +124,7 @@ def expected_reply(source,probe,binding):
     return dict(status=status,sqlite_error=None,error_stage=None,config=dict(CONFIG,query_only=1))
 
 
-def io_trace(raw,directory,probe,binding):
+def io_trace(raw,directory,probe,binding,before=None):
     """Single process, exact target descriptor lifetimes, fail closed."""
     need(probe in ("ro","recover","recovered") and binding in ("exact","changed") and
          re.fullmatch(r"/[A-Za-z0-9_./-]+",directory),"trace identity")
@@ -160,7 +195,20 @@ def io_trace(raw,directory,probe,binding):
             size=re.search(r", (\d+), (\d+)$",tail)
             need(kind=="db" and size and int(size[1])==B and result==size[1] and int(size[2])%B==0,
                  "target page write")
-            events.append(["write",kind,number,int(size[2])])
+            need(before is not None and len(before)==9*B and int(size[2])+B<=len(before),
+                 "rollback page bounds")
+            payload=tail[:size.start()]
+            need(payload.startswith(', '),"rollback payload framing")
+            literal=payload[2:]
+            need(literal.endswith("...") and re.fullmatch(r'"(?:\\.|[^"\\])*"',literal[:-3]),
+                 "rollback shown payload framing")
+            try:
+                shown=ast.literal_eval("b"+literal[:-3])
+            except (ValueError,SyntaxError) as exc:
+                raise AssertionError("rollback trace byte string") from exc
+            offset=int(size[2])
+            need(len(shown)==256 and shown==before[offset:offset+256],"rollback shown page bytes")
+            events.append(["write",kind,number,offset,digest(shown)])
         elif name=="ftruncate":
             need(kind=="db" and tail==", "+str(9*B) and result=="0","target truncate")
             events.append(["truncate",kind,number,9*B])
@@ -192,6 +240,8 @@ def qualify_trace(events,probe,hot=False):
     need(len(writes)==6 and sorted(events[i][3]//B+1 for i in writes)==[1,2,6,7,8,9] and
          len(syncs)==1 and len(unlinks)==1 and max(writes)<syncs[0]<unlinks[0],"engine rollback order")
     need(all(events[i][2]==opens[0][2] for i in writes+syncs),"engine DB descriptor")
+    journal_syncs=[i for i,e in mutations if e[:2]==["sync","journal"]]
+    need(len(journal_syncs)==1 and journal_syncs[0]<min(writes),"hot journal sync before replay")
     need(all(e[1]=="db" if e[0] in ("write","truncate") else True for _,e in mutations),"unexpected mutation")
     need(not any(i>unlinks[0] for i,e in mutations if e[0]!="unlink"),"I/O after journal unlink")
-    return dict(db_writes=6,db_syncs=1,journal_unlinks=1)
+    return dict(db_writes=6,db_syncs=1,journal_syncs=1,journal_unlinks=1)

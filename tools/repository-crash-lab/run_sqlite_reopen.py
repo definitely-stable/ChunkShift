@@ -1,6 +1,7 @@
 """Hosted-only restored file-set observation; original fault images immutable."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sqlite3
@@ -16,7 +17,8 @@ sys.path.insert(0,str(ROOT/"tools/repository-preflight"))
 import protected_ref_sqlite as backend
 from audit_protected_ref_sqlite import inspect
 from sqlite_reopen_oracle import (SOURCES,DB,J,QUALIFICATION,NONCLAIMS,canonical,need,digest,
-    extract,admission,command,expected_reply,io_trace,qualify_trace,prediction)
+    extract,admission,command,expected_reply,io_trace,qualify_trace,prediction,
+    negative_cases,cross_source_negatives)
 HERE=Path(__file__).resolve()
 
 
@@ -78,7 +80,7 @@ def probe(root,out,source,kind,binding,files,pinned,origin):
         pid=int(traces[0].suffix[1:])
         traces[0].rename(folder/"syscalls.txt")
         after=snapshot(work)
-        events=io_trace((folder/"syscalls.txt").read_text(encoding="ascii"),str(work),kind,binding)
+        events=io_trace((folder/"syscalls.txt").read_text(encoding="ascii"),str(work),kind,binding,files[DB])
         witness=qualify_trace(events,kind,J in files)
         if kind=="recover":
             need(after=={DB:files[DB]},"recovered file set differs")
@@ -111,7 +113,7 @@ def source_case(root,out,label,native,mode):
     # to narrow parser. No -w, mount, journal replay, or filesystem repair.
     for name,value in files.items():
         dest=target/("debugfs-"+name)
-        need(repr(str(dest)).startswith("'") and " " not in str(dest),"debugfs path")
+        need(re.fullmatch(r"/[A-Za-z0-9_./-]+",str(dest)),"debugfs path")
         p=subprocess.run(["debugfs","-R","dump /private/"+name+" "+str(dest),
                           str(folder/"unmounted.img")],capture_output=True,timeout=20)
         (target/("debugfs-"+name+".log")).write_bytes(p.stdout+p.stderr)
@@ -122,21 +124,7 @@ def source_case(root,out,label,native,mode):
         (target/k).write_bytes(v)
     # All wrong-origin, missing, added or altered files rejected before any
     # SQLite probe. Byte-identical files alone are not authenticated origins.
-    negatives=0
-    wrong=dict(origin,source="journal-fault" if label!="journal-fault" else "db-fault")
-    invalid=[(wrong,files),(origin,dict(files,unexpected=b"x")),
-             (origin,{k:v for k,v in files.items() if k!=DB}),
-             (origin,dict(files,**{DB:bytes([files[DB][0]^1])+files[DB][1:]}))]
-    if J in files:
-        invalid.extend(((origin,{DB:files[DB]}),
-                        (origin,dict(files,**{J:files[J][:-1]+bytes([files[J][-1]^1])}))))
-    for candidate,payload in invalid:
-        try:
-            admission(origin,candidate,payload)
-        except AssertionError:
-            negatives+=1
-        else:
-            raise AssertionError("invalid file-set admitted")
+    rejected=negative_cases(origin,files)
     rows=[]
     for binding in ("exact","changed"):
         _,row=probe(root,target,label,"ro",binding,files,origin,origin)
@@ -154,8 +142,8 @@ def source_case(root,out,label,native,mode):
             rows.append(row)
     need((folder/"unmounted.img").read_bytes()==original and
          all((target/k).read_bytes()==v for k,v in files.items()),"source image/file-set mutation")
-    emit(target/"results.json",dict(negative_rejections=negatives,rows=rows))
-    return rows,negatives
+    emit(target/"results.json",dict(negative_rejections=rejected,rows=rows))
+    return rows,len(rejected),origin,files
 
 
 def main():
@@ -182,14 +170,17 @@ def main():
             emit(native/"source-results.json",rows)
         observed=[]
         negatives=0
+        admitted={}
         for label in SOURCES:
             kind,mode=label.split("-")
-            rows,n=source_case(root,out,label,out/("native-"+kind),mode)
+            rows,n,origin,files=source_case(root,out,label,out/("native-"+kind),mode)
             observed.extend(rows)
             negatives+=n
-        need(len(observed)==11 and negatives==18,"population")
-        emit(out/"results.json",dict(rows=observed,negative_rejections=negatives))
-        print("Restored file-set observation: 11 probes and 18 admission rejections")
+            admitted[label]=(origin,files)
+        cross=cross_source_negatives(*admitted["db-fault"],*admitted["db-control"],*admitted["journal-fault"])
+        need(len(observed)==11 and negatives==18 and len(cross)==3,"population")
+        emit(out/"results.json",dict(rows=observed,negative_rejections=negatives+len(cross),cross_source=cross))
+        print("Restored file-set observation: 11 probes and 21 admission rejections")
     finally:
         manifest(out)
 

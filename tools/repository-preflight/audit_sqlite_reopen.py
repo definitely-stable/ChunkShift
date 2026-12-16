@@ -7,7 +7,8 @@ from audit_sqlite_db_sync_eio import load,audit_case as db_case
 from audit_sqlite_journal_sync_eio import audit_case as journal_case
 from audit_protected_ref_sqlite import inspect
 from sqlite_reopen_oracle import (SOURCES,DB,J,QUALIFICATION,NONCLAIMS,canonical,need,digest,
-    extract,admission,expected_reply,io_trace,qualify_trace,prediction)
+    extract,admission,expected_reply,io_trace,qualify_trace,prediction,
+    negative_cases,cross_source_negatives)
 
 
 def audit_probe(folder,source,kind,binding,files,origin):
@@ -17,7 +18,7 @@ def audit_probe(folder,source,kind,binding,files,origin):
     need(type(row["pid"]) is int and row["pid"]>0 and
          Path(row["directory"]).is_absolute() and Path(row["directory"]).name.startswith("chunkshift-reopen-"),
          "probe identity")
-    events=io_trace((folder/"syscalls.txt").read_text(encoding="ascii"),row["directory"],kind,binding)
+    events=io_trace((folder/"syscalls.txt").read_text(encoding="ascii"),row["directory"],kind,binding,files[DB])
     witness=qualify_trace(events,kind,J in files)
     if kind=="recover":
         after={DB:files[DB]}
@@ -57,6 +58,7 @@ def audit(root,head):
         need(canonical(rows)==canonical(load(native/"source-results.json")),"native replay")
     rows=[]
     negatives=0
+    admitted={}
     for label in SOURCES:
         kind,mode=label.split("-")
         native=root/("native-"+kind)/mode
@@ -83,14 +85,16 @@ def audit(root,head):
                 _,row=audit_probe(target/("recovered-"+binding),label,"recovered",binding,recovered,derived)
                 source_rows.append(row)
             expected_names|={"recover-exact","recovered-exact","recovered-changed","recovered-origin.json"}
-        n=6 if J in files else 4
-        need(set(p.name for p in target.iterdir())==expected_names and
-             canonical(load(target/"results.json"))==canonical(dict(rows=source_rows,negative_rejections=n)),
+        rejected=negative_cases(origin,files)
+        need(len(rejected)==(6 if J in files else 4) and set(p.name for p in target.iterdir())==expected_names and
+             canonical(load(target/"results.json"))==canonical(dict(rows=source_rows,negative_rejections=rejected)),
              "source population")
-        negatives+=n
+        negatives+=len(rejected)
         rows.extend(source_rows)
-    need(len(rows)==11 and negatives==18 and canonical(load(root/"results.json"))==
-         canonical(dict(rows=rows,negative_rejections=negatives)),"experiment population")
+        admitted[label]=(origin,files)
+    cross=cross_source_negatives(*admitted["db-fault"],*admitted["db-control"],*admitted["journal-fault"])
+    need(len(rows)==11 and negatives==18 and len(cross)==3 and canonical(load(root/"results.json"))==
+         canonical(dict(rows=rows,negative_rejections=negatives+len(cross),cross_source=cross)),"experiment population")
     print("Native source replay / namespace extraction / 11 reopen probes PASS")
 
 

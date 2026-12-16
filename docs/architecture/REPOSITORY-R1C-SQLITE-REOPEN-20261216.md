@@ -46,9 +46,9 @@ Replay native audits and full reopen evidence independently; preserve
 all earlier workflow gates. Negative tests for provenance, journal
 framing, missing/misordered writes/syncs, FD and read-only mutation.
 Per ABI 4 native cases, 6 ext4 images (96 MiB), 11 reopen probes
-(8 initial RO, 1 engine reopen, 2 recovered RO), 18 pre-open rejection
-controls. Total 8 native cases, 12 images, 22 reopen probes, 36 rejection
-controls. All applicable exact-head CI and independent original dual ZIP
+(8 initial RO, 1 engine reopen, 2 recovered RO), 21 rejection
+controls (18 per-source before probes, 3 cross-source). Total 8 native
+cases, 12 images, 22 reopen probes, 42 rejection controls. All applicable exact-head CI and independent original dual ZIP
 audit required. Unexpected engine behavior fails closed, not alternate
 PASS. Native faults only from accepted private fixture helpers; no host
 filesystem fault, no raw mounted access, no recovery under error mapping.
@@ -59,3 +59,15 @@ https://man7.org/linux/man-pages/man8/debugfs.8.html .
 No device persistence, power loss, arbitrary post-fault recovery,
 directory EIO, native lease, authenticated principal or production claim.
 Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Source-review tightening
+
+Require hot-journal sync before the six engine replay page writes.
+Bind the 256 visible bytes of every DB rollback pwrite to its exact
+original page; full output bytes must independently match. Repeat all
+admission rejection controls in the artifact auditor, preserve their
+names, and use actual different fixture file sets for three cross-source
+controls, including byte-identical DB with different recorded origin.
+These are trusted provenance checks, not authentication. Original
+source admission is completed before each probe; cross-source controls
+never invoke SQLite.
