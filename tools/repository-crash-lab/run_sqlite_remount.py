@@ -112,8 +112,10 @@ def phase_case(work,out,source,phase,before,files):
     image,point=work/"clone.img",work/"mount"
     folder=out/phase
     folder.mkdir()
-    need(not os.path.ismount(point) and not list(point.iterdir()) and image.read_bytes()==before,
-         "unmounted clone admission")
+    need(not os.path.ismount(point) and not list(point.iterdir()) and
+         image.is_file() and not image.is_symlink() and image.stat().st_nlink==1 and
+         image.read_bytes()==before and not run("sudo","losetup","--associated",image),
+         "unmounted, unattached clone admission")
     ro=phase!="engine-rw"
     loop=None
     loop_attempted=mount_attempted=mounted=False
@@ -182,7 +184,11 @@ def source_case(root,out,source,native):
     image=work/"clone.img"
     point=work/"mount"
     point.mkdir()
-    image.write_bytes(original)
+    with image.open("xb") as stream:
+        need(stream.write(original)==len(original),"clone write")
+        stream.flush()
+        os.fsync(stream.fileno())
+    need(image.read_bytes()==original and image.stat().st_nlink==1,"clone bytes/identity")
     current=original
     rows=[]
     for phase in phases(source):

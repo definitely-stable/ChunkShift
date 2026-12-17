@@ -38,6 +38,12 @@ def mount_record(row,phase):
          type(row["block_ro"]) is int and row["block_ro"]==int(ro) and
          type(row["statvfs_ro"]) is bool and row["statvfs_ro"]==ro and
          type(row["capacity"]) is int and row["capacity"]==SIZE,"mount identity/mode")
+    # Decode the Linux dev_t representation independently of the host
+    # running the offline auditor (including Windows regression tests).
+    dev=row["device"]
+    major=((dev>>8)&0xfff)|((dev>>32)&~0xfff)
+    minor=(dev&0xff)|((dev>>12)&~0xff)
+    need(major==7 and row["loop_identity"]==f"{major}:{minor}","loop dev_t binding")
     point=PurePosixPath(row["mountpoint"])
     backing=PurePosixPath(row["backing"])
     need(point.is_absolute() and point.name=="mount" and
@@ -47,8 +53,10 @@ def mount_record(row,phase):
     effective=row["effective"].splitlines()
     need(all(x in opts for x in ("nodev","nosuid","noexec","noatime")),"mount safety")
     if ro:
-        need(opts.count("ro")==1 and "rw" not in opts and
-             any(x in opts+effective for x in ("noload","norecovery")),"read-only no-replay policy")
+        need(opts.count("ro")==1 and "rw" not in opts+effective and
+             any(x in opts+effective for x in ("noload","norecovery")) and
+             not any(x in opts+effective for x in ("discard","errors=panic")),
+             "read-only no-replay policy")
     else:
         need(not any(x in opts+effective for x in ("noload","norecovery")),"unexpected RW no-replay mode")
         mount_evidence(row["options"],row["effective"])

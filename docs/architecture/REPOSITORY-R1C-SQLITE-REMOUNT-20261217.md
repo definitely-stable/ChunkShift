@@ -57,3 +57,13 @@ authenticated provenance, native lease or production qualification.
 References: https://docs.kernel.org/admin-guide/ext4.html ;
 https://www.sqlite.org/lockingv3.html ; https://www.sqlite.org/rescode.html .
 Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Source-review tightening
+
+Bind recorded loop major/minor to Linux dev_t independently of the
+platform running the auditor. Require a fresh exclusive clone file,
+fsync its bytes before first attachment, and require no existing loop
+association before every phase. Add negative controls for wrong device
+identity, RO image mutation, unauthorized writable phase, mismatched
+input file set and missing journal removal. No earlier acceptance
+criteria changed.

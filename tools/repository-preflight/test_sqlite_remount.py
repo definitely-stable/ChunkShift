@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from sqlite_remount_oracle import (SOURCES,SIZE,phases,probes,mount_record,probe_result)
+from sqlite_remount_oracle import (SOURCES,SIZE,phases,probes,mount_record,probe_result,image_result)
 from sqlite_reopen_oracle import io_trace
 
 D="/tmp/chunkshift-remount-example/mount/private"
@@ -30,7 +31,9 @@ class Tests(unittest.TestCase):
         mount_record(mount("ro"),"initial-ro")
         mount_record(mount("rw"),"engine-rw")
         for patch in (dict(block_ro=0),dict(statvfs_ro=False),dict(source="/dev/loop6"),
-                      dict(root_device=0),dict(options="ro,nodev,nosuid,noexec,noatime",effective="ro\n"),
+                      dict(root_device=0),dict(loop_identity="7:6"),
+                      dict(device=2053,root_device=2053),
+                      dict(options="ro,nodev,nosuid,noexec,noatime",effective="ro\n"),
                       dict(backing="/tmp/source.img"),dict(capacity=SIZE+4096)):
             with self.subTest(patch=patch),self.assertRaises(AssertionError):
                 mount_record(dict(mount("ro"),**patch),"initial-ro")
@@ -38,6 +41,35 @@ class Tests(unittest.TestCase):
             mount_record(mount("ro"),"engine-rw")
         with self.assertRaises(AssertionError):
             mount_record(dict(mount("rw"),effective=mount("rw")["effective"]+"nobarrier\n"),"engine-rw")
+
+    def test_phase_image_gate(self):
+        # Isolate the transition gate from the separately tested ext4
+        # parser. The actual hosted gate must parse full original images.
+        before=b"a"*SIZE
+        after=b"b"+before[1:]
+        hot={"resource.db":b"db","resource.db-journal":b"journal"}
+        cold={"resource.db":b"db"}
+        maps={"resource.db":[100],"resource.db-journal":[200]}
+        def parse(data):
+            class Fake:
+                def files(self):
+                    return (hot,maps) if data==before else (cold,{"resource.db":[100]})
+            return Fake()
+        with patch("sqlite_remount_oracle.Image",side_effect=parse):
+            final,witness=image_result("db-fault","initial-ro",before,before,hot)
+            self.assertEqual(final,hot)
+            self.assertEqual(witness["before_sha256"],witness["after_sha256"])
+            final,witness=image_result("db-fault","engine-rw",before,after,hot)
+            self.assertEqual(final,cold)
+            self.assertFalse(witness["journal_present"])
+            with self.assertRaises(AssertionError):
+                image_result("db-fault","initial-ro",before,after,hot)
+            with self.assertRaises(AssertionError):
+                image_result("db-fault","engine-rw",before,before,hot)
+            with self.assertRaises(AssertionError):
+                image_result("db-control","engine-rw",before,after,hot)
+            with self.assertRaises(AssertionError):
+                image_result("db-fault","initial-ro",before,before,cold)
 
     def test_worker_binding(self):
         def mark(p):
