@@ -124,10 +124,11 @@ def expected_reply(source,probe,binding):
     return dict(status=status,sqlite_error=None,error_stage=None,config=dict(CONFIG,query_only=1))
 
 
-def io_trace(raw,directory,probe,binding,before=None):
+def io_trace(raw,directory,probe,binding,before=None,*,worker_name="run_sqlite_reopen.py"):
     """Single process, exact target descriptor lifetimes, fail closed."""
     need(probe in ("ro","recover","recovered") and binding in ("exact","changed") and
          re.fullmatch(r"/[A-Za-z0-9_./-]+",directory),"trace identity")
+    need(worker_name in ("run_sqlite_reopen.py","run_sqlite_remount.py"),"worker name")
     need(len(raw)<=4*1024*1024,"trace cap")
     db=directory+"/"+DB
     journal=directory+"/"+J
@@ -144,7 +145,7 @@ def io_trace(raw,directory,probe,binding,before=None):
         need(m is not None,"incomplete target call: "+line[:160])
         name,args,result=m.groups()
         if launch:
-            pattern=(r'"[^"]*/run_sqlite_reopen\.py", "--worker", "'+re.escape(db)+
+            pattern=(r'"[^"]*/'+re.escape(worker_name)+r'", "--worker", "'+re.escape(db)+
                      r'", "'+probe+r'", "'+binding+r'"\],')
             need(not events and name=="execve" and result=="0" and re.search(pattern,args),"worker exec")
             events.append(["launch",probe,binding])
