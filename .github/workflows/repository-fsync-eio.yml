@@ -27,7 +27,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test syscall oracle negative controls
@@ -40,7 +40,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; root=pathlib.Path(sys.argv[1]); r=json.loads((root/"result.json").read_text()); m=json.loads((root/"manifest.json").read_text()); assert m["commit"]==sys.argv[2] and r["failure"]["syscalls"]=={"write":65536,"fsync_errno":5,"same_fd":True} and all(r[x]["syscalls"]=={"write":65536,"fsync_errno":0,"same_fd":True} for x in ("control","repair")) and r["linear"]==r["restored_table"] and r["cleanup"]=="confirmed" and r["outcome"]=="pass"; import hashlib; assert (root/"faulted-physical-block.bin").read_bytes()==(root/"before.bin").read_bytes()[4096:8192] and hashlib.sha256((root/"faulted-physical-block.bin").read_bytes()).hexdigest()==r["physical_block_sha256"]' "$RUNNER_TEMP/repository-fsync-eio-evidence" "$(git rev-parse HEAD)"
       - name: Preserve original syscall traces and physical block witness
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-fsync-eio-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-fsync-eio-evidence/
