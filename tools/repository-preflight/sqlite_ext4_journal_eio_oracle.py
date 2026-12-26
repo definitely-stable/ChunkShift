@@ -181,6 +181,8 @@ def qualify_ext4_journal(raw, parked_raw, directory, mode, journal, before):
         need(write_payloads("\n".join(boundary_lines), directory + "/resource.db-journal") ==
              expected_payloads, "journal shown page/checksum payload before fault")
         need(errors and errors[0] == first, "first target failure must be first journal sync EIO")
+        need(any(e == ["unlink", "journal", "EROFS"] for e in events[first + 1:]),
+             "missing post-abort EROFS journal unlink")
         return dict(
             journal_fd=fd,
             first_sync=events[first][3],
@@ -190,6 +192,7 @@ def qualify_ext4_journal(raw, parked_raw, directory, mode, journal, before):
             commit_records=all_records,
             directory_syncs_before_fault=0,
             db_writes_total=0,
+            post_abort_erofs=True,
             subsequent_io_errors=len(errors) - 1,
             tail=events[first + 1:],
             application_retry=False,
@@ -240,6 +243,7 @@ def qualify_ext4_journal(raw, parked_raw, directory, mode, journal, before):
         commit_records=all_records,
         directory_syncs_before_fault=None,
         db_writes_total=len(dbwrites),
+        post_abort_erofs=False,
         subsequent_io_errors=0,
         tail=events[second + 1:],
         application_retry=False,

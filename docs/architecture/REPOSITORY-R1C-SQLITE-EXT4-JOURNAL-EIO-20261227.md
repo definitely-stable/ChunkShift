@@ -44,8 +44,10 @@ On `fault`, the worker appends the sixth rollback-journal record
 extent and `i_size` metadata commit), then the first `fsync`/`fdatasync`
 on `journal_fd` must fail with real kernel `EIO` as the FIRST target
 error before any directory sync, 12-byte header write, second journal
-sync, or DB write. Kernel `errors=remount-ro` transitions the mount to
-read-only (observed at `observed_unmount`). SQLite must return
+sync, or DB write. Kernel `errors=remount-ro` marks the superblock
+read-only (evidenced by post-abort `unlink(..., EROFS)` in the raw trace
+and `s_state & 0x2 != 0` in the unmounted superblock, while `findmnt`
+VFS mount options are recorded as observed). SQLite must return
 `SQLITE_IOERR_FSYNC / commit / UNKNOWN`, with no `after-commit` marker,
 no DB writes/syncs/truncates anywhere in the trace, and no application
 retry. The unmounted `fault/unmounted.img` must record ext4 superblock
@@ -74,3 +76,25 @@ References: https://www.sqlite.org/atomiccommit.html ;
 https://docs.kernel.org/filesystems/ext4/journal.html ;
 https://www.sqlite.org/rescode.html .
 Authority NONE / ACK UNKNOWN / Production DEFER.
+
+## Hosted failure correction (run 52016520303)
+
+Initial HEAD `d3c00d667c07d5e31a5e58057e9189656ec8b029` failed both lanes
+at `unexpected final mount mode`. Diagnostic artifacts retained:
+x64 `17938987491` (`238987` B,
+`sha256:391259858ce6ef48957be936cb80dba790feaa6652e2a17a11d4292f89e0268d`)
+and ARM64 `17938871950` (`238528` B,
+`sha256:bb6c973c197bb437c56502aba399c11131abce013dfc8fbff02981e9a9d11daa`).
+On both ABIs `control` completed cleanly, and `fault` triggered real
+`fdatasync(journal_fd) = -1 EIO`, post-abort `unlinkat(journal) = -1 EROFS`,
+`SQLITE_IOERR_FSYNC / commit / UNKNOWN`, `s_state = 3`
+(`EXT4_VALID_FS | EXT4_ERROR_FS`), intact `before.db`, and retained jbd2
+magic, while `findmnt` mount-entry options remained `rw` because ext4
+`errors=remount-ro` sets superblock read-only state rather than VFS
+`MNT_READONLY`.
+
+Updated checks record actual `unmount_options` (`rw` still required on
+`control`; unambiguous `ro`/`rw` required on both) and strictly require
+post-abort `unlink(..., EROFS)` alongside `s_state & 2 != 0` on `fault`.
+No safety or physical invariant is weakened. Failed artifacts are not
+acceptance evidence; fresh exact-head hosted qualification is required.

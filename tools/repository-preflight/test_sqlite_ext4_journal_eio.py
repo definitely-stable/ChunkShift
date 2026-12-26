@@ -37,7 +37,7 @@ EXTENTS:
 """
 
 
-def trace(fault, first_errno="EIO", with_tail=False):
+def trace(fault, first_errno="EIO", with_erofs_unlink=True):
     mode = "fault" if fault else "control"
 
     def mark(p):
@@ -73,9 +73,10 @@ def trace(fault, first_errno="EIO", with_tail=False):
     f = p + [mark("released"), *writes(1, 5)]
     if fault:
         f.append(f"fdatasync(4<{J}>) = -1 {first_errno} (Injected error)")
-        if with_tail:
+        f.append(f"close(4<{J}>) = 0")
+        if with_erofs_unlink:
             f.append(f'unlinkat(AT_FDCWD</repo>, "{J}", 0) = -1 EROFS (Read-only file system)')
-        f.extend((f"close(4<{J}>) = 0", f"close(3<{DB}>) = 0", mark("returned")))
+        f.extend((f"close(3<{DB}>) = 0", mark("returned")))
     else:
         f.extend((
             f"fdatasync(4<{J}>) = 0",
@@ -133,10 +134,12 @@ class Tests(unittest.TestCase):
         c = verify(*trace(False), False)
         self.assertIsNone(c["errno"])
         self.assertEqual(c["db_writes_total"], 6)
-        ft = verify(*trace(True, with_tail=True), True)
+        self.assertFalse(c["post_abort_erofs"])
+        ft = verify(*trace(True), True)
         self.assertEqual(ft["errno"], "EIO")
         self.assertEqual(ft["directory_syncs_before_fault"], 0)
         self.assertEqual(ft["db_writes_total"], 0)
+        self.assertTrue(ft["post_abort_erofs"])
         self.assertEqual(ft["subsequent_io_errors"], 1)
 
     def test_fault_negatives(self):
@@ -147,6 +150,7 @@ class Tests(unittest.TestCase):
         variants = [
             verify_args for verify_args in [
                 (p, trace(True, first_errno="EROFS")[1]),
+                (p, trace(True, with_erofs_unlink=False)[1]),
                 (p, f[:idx] + [f'openat(AT_FDCWD, "{D}", O_RDONLY|O_CLOEXEC) = 5<{D}>', f"fdatasync(5<{D}>) = 0", f"close(5<{D}>) = 0"] + f[idx:]),
                 (p, f[:idx] + [f'pwrite64(4<{J}>, "\\331\\325\\005\\371\\040\\241\\143\\327\\000\\000\\000\\006", 12, 0) = 12'] + f[idx:]),
                 (p, f[:idx] + [f'pwrite64(3<{DB}>, "x"..., 4096, 0) = 4096'] + f[idx:]),

@@ -75,8 +75,7 @@ def audit_case(folder, mode):
     need(set(final) == {"db", "journal", "unmount_options"} and final["db"] == armed["db"] and
          type(final["unmount_options"]) is list and
          (("ro" in final["unmount_options"]) != ("rw" in final["unmount_options"])), "final identity/unmount")
-    need(("ro" in final["unmount_options"]) if fault else ("rw" in final["unmount_options"]),
-         "unexpected final mount mode")
+    need(fault or "rw" in final["unmount_options"], "unexpected control mount mode")
     if final["journal"] is not None:
         inode(final["journal"])
         need(final["journal"]["device"] == armed["journal"]["device"] and
@@ -107,7 +106,7 @@ def audit_case(folder, mode):
         reply=reply["reply"], witness=witness, journal_target=jtarget,
         ext4_journal_extents=[list(x) for x in extents], physical=physical,
         final_journal_present=final["journal"] is not None,
-        final_mount_mode="ro" if fault else "rw", cleanup="confirmed", **NONCLAIMS,
+        final_mount_mode="ro" if "ro" in final["unmount_options"] else "rw", cleanup="confirmed", **NONCLAIMS,
     )
 
 

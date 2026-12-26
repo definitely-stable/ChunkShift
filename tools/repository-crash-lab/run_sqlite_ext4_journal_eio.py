@@ -203,7 +203,7 @@ def case(root, out, mode):
         need(owned_mapper(name, token) == device and owned_loop(loop, image) == loop_id, "unmount ownership")
         options = observed_unmount(point, device)
         mounted = mount_attempted = False
-        need(("ro" in options) if fault else ("rw" in options), "unexpected final mount mode")
+        need(("ro" in options) != ("rw" in options) and (fault or "rw" in options), "unexpected final mount mode")
         emit(folder / "final.json", dict(db=db_id, journal=final_journal, unmount_options=options))
         need(not os.path.ismount(point) and image.stat().st_size == SIZE, "unmounted image")
         unmounted_img = image.read_bytes()
