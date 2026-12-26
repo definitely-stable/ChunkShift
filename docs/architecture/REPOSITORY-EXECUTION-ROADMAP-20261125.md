@@ -216,4 +216,6 @@ R1-C.3c.6c.9b.3b ACCEPTED (#603; SQLITE_JOURNAL_HEADER_SYNC_EIO_ONLY; main post-
 
 R1-C.3c.6c.9b.3c.2 ACCEPTED (#605; SQLITE_CLEAN_IMAGE_REMOUNT_ONLY; main post-merge 3/3 PASS). Next [R1-C.3c.6c.9b.3d native SQLite ext4 journal barrier EIO](REPOSITORY-R1C-SQLITE-EXT4-JOURNAL-EIO-20261227.md); SQLITE_EXT4_JOURNAL_BARRIER_EIO_ONLY, qualification pending. Dirty filesystem replay, arbitrary directory EIO, native lease and complete immutable publication remain separate. Authority NONE / ACK UNKNOWN / Production DEFER.
 
+R1-C.3c.6c.9b.3d ACCEPTED (#607; SQLITE_EXT4_JOURNAL_BARRIER_EIO_ONLY; main post-merge 3/3 PASS). Next [R1-C.3c.6c.9b.4 SQLite native directory lease composition](REPOSITORY-R1C-SQLITE-NATIVE-LEASE-20261227.md); SQLITE_NATIVE_LEASE_COMPOSITION_ONLY, qualification pending. Dirty filesystem replay, complete immutable publication composition and production authority remain separate. Authority NONE / ACK UNKNOWN / Production DEFER.
+
 R1-C.3c.6c.9b.3c.1 ACCEPTED (#604; SQLITE_RESTORED_FILESET_RECONCILIATION_ONLY; main post-merge 3/3 PASS). Next [R1-C.3c.6c.9b.3c.2 clean SQLite image remount](REPOSITORY-R1C-SQLITE-REMOUNT-20261217.md); SQLITE_CLEAN_IMAGE_REMOUNT_ONLY, qualification pending. Dirty ext4 replay, directory EIO, native lease and immutable publication remain separate. Authority NONE / ACK UNKNOWN / Production DEFER.
