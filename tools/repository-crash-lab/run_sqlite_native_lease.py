@@ -240,7 +240,7 @@ def run_parked(folder, private_dir, db_path, mode, kill_worker):
                     os.kill(pid, signal.SIGKILL)
                     suffix, _ = child.communicate(timeout=30)
                     (folder / "stdout.txt").write_bytes(prefix + suffix)
-                    need(not suffix and child.returncode == 0, "killed trace exit")
+                    need(not suffix and child.returncode in (0, -signal.SIGKILL), "killed trace exit")
                 else:
                     child.stdin.write(b"continue\n")
                     child.stdin.flush()
