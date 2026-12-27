@@ -40,8 +40,10 @@
         137
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "same-profile SIMD/word-parallel FastCDC"
+      "status": "REJECT",
+      "question": "same-profile SIMD/word-parallel FastCDC",
+      "evidence": "docs/research/results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md",
+      "closeoutRationale": "Local f08 scalar 4x-unroll (+5.1%) and Unsafe.Add (+1.3%) regressed against .NET 10 JIT baseline; edits reverted."
     },
     {
       "id": "CORE011-SCAN-003",
@@ -49,8 +51,9 @@
         153
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "read-size and buffer topology"
+      "status": "EVIDENCE_READY",
+      "question": "read-size and buffer topology",
+      "evidence": "docs/research/results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md"
     },
     {
       "id": "CORE011-SCAN-004",
