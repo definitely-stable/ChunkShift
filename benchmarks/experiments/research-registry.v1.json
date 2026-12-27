@@ -212,10 +212,11 @@
         152
       ],
       "area": "core-api",
-      "status": "DEFER",
+      "status": "SUPERSEDED",
       "question": "CORE-VERIFY-001 confirmatory run: no pool spinning, cache-sized warm file",
       "protocol": "docs/benchmarks/CORE-VERIFY-002-PROTOCOL.md",
-      "evidence": "docs/research/results/CORE-VERIFY-002-EVIDENCE-20260929-001.md"
+      "evidence": "docs/research/results/CORE-VERIFY-002-EVIDENCE-20260929-001.md",
+      "supersededBy": "docs/research/results/CORE-VERIFY-003-EVIDENCE-20261227-001.md"
     },
     {
       "id": "CORE-VERIFY-003",
@@ -224,9 +225,10 @@
         152
       ],
       "area": "core-api",
-      "status": "PLANNED",
+      "status": "ADOPT",
       "question": "CORE-VERIFY-002 rerun: one execution per platform, fail-closed provenance, Windows residency against an uncached read",
-      "protocol": "docs/benchmarks/CORE-VERIFY-003-PROTOCOL.md"
+      "protocol": "docs/benchmarks/CORE-VERIFY-003-PROTOCOL.md",
+      "evidence": "docs/research/results/CORE-VERIFY-003-EVIDENCE-20261227-001.md"
     },
     {
       "id": "CORE-BOUNDARY-001",
