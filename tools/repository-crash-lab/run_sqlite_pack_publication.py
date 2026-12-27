@@ -311,7 +311,6 @@ def run_case(point, out, suite, scenario, source_pack, fixture):
 
 
 def main():
-    enable_subreaper()
     root = hosted_root()
     need(not run("git", "-C", ROOT, "status", "--porcelain") and
          all(shutil.which(x) for x in ("dotnet", "strace", "mkfs.ext4", "findmnt", "dmsetup", "losetup", "blockdev")),
@@ -367,6 +366,9 @@ def main():
         mounted = True
         checked_mount(point, device, name, token, out, "fixture")
         run("sudo", "chown", f"{os.getuid()}:{os.getgid()}", "--", point)
+        # The isolated subreaper must not adopt compiler/MSBuild servers or
+        # preparation helpers. Activate only after all build/mount setup.
+        enable_subreaper()
         rows = []
         for suite in SUITES:
             sp, fx = fixtures[suite]
