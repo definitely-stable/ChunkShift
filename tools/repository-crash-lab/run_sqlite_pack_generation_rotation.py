@@ -322,6 +322,17 @@ def run_normal_worker(folder, db_path, mode, source_pack, fixture, expected_repl
     return qualify_rot_trace(events, mode)
 
 
+def _shared_fd_observation(pid, fd, path, evidence, label):
+    proc = Path(f"/proc/{pid}/fd")
+    st = os.stat(proc / str(fd))
+    p_st = path.stat()
+    need((st.st_dev, st.st_ino) == (p_st.st_dev, p_st.st_ino), "shared descriptor identity differs")
+    need(os.readlink(proc / str(fd)) == str(path), "shared descriptor name differs")
+    info = Path(f"/proc/{pid}/fdinfo/{fd}").read_text(encoding="utf-8")
+    (evidence / (label + "-fdinfo.txt")).write_text(info, encoding="utf-8")
+    verify_shared_fdinfo(info)
+
+
 def run_parked_reader_with_blocked_writer(folder, case_dir, db_path, source_pack, fixture, before_bytes):
     folder.mkdir()
     inspect_out = folder / "inspect.json"
@@ -358,7 +369,7 @@ def run_parked_reader_with_blocked_writer(folder, case_dir, db_path, source_pack
                 flocks = [e for e in parked_events if e[0] == "flock"]
                 need(len(flocks) == 1 and flocks[0][2] == "LOCK_SH|LOCK_NB" and flocks[0][3] == 0, "parked sh flock")
                 lease_fd = flocks[0][1]
-                fd_observation(worker_pid, lease_fd, case_dir, folder, "parked")
+                _shared_fd_observation(worker_pid, lease_fd, case_dir, folder, "parked")
                 verify_shared_fdinfo((folder / "parked-fdinfo.txt").read_text(encoding="utf-8"))
                 sh_d = run_contender(case_dir, "sh", folder / "contend-sh-during.json", True)
                 blocked = run_normal_worker(
