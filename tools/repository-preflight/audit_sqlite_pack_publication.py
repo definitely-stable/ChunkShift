@@ -111,7 +111,7 @@ def audit(root, head):
                     dict(prepare=dict(status="PREPARED", sqlite_error=None, error_stage=None, config=CONFIG),
                          publish=dict(status="MODEL_COMMITTED", sqlite_error=None, error_stage=None, config=CONFIG)),
                     ["lease-open", "lease-acquired", "pack-verified",
-                     "prepare-entry", "before-begin", "locked", "after-commit", "prepare-returned",
+                     "prepare-entry", "before-begin", "locked", "before-commit", "after-commit", "prepare-returned",
                      "publish-entry", "before-begin", "locked", "after-ref", "after-record",
                      "before-commit", "after-commit", "publish-returned", "lease-released"],
                 )

@@ -269,7 +269,7 @@ def qualify_pub_trace(events, mode):
     if mode == "publish-verified":
         need(m == [
             "lease-open", "lease-acquired", "pack-verified",
-            "prepare-entry", "before-begin", "locked", "after-commit", "prepare-returned",
+            "prepare-entry", "before-begin", "locked", "before-commit", "after-commit", "prepare-returned",
             "publish-entry", "before-begin", "locked", "after-ref", "after-record",
             "before-commit", "after-commit", "publish-returned", "lease-released",
         ], "publish-verified marks")

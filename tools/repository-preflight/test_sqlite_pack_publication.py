@@ -30,7 +30,7 @@ def _trace(mode):
             _mark("lease-acquired"), _mark("pack-verified"),
             _mark("prepare-entry"),
             f'openat(AT_FDCWD, "{DB}", O_RDWR|O_CLOEXEC) = 4<{DB}>',
-            _mark("before-begin"), _mark("locked"), _mark("after-commit"),
+            _mark("before-begin"), _mark("locked"), _mark("before-commit"), _mark("after-commit"),
             f'close(4<{DB}>) = 0', _mark("prepare-returned"),
             _mark("publish-entry"),
             f'openat(AT_FDCWD, "{DB}", O_RDWR|O_CLOEXEC) = 4<{DB}>',
