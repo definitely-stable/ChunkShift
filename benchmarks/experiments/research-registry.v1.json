@@ -154,8 +154,9 @@
         153
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "scanner property/differential fuzz oracle"
+      "status": "EVIDENCE_READY",
+      "question": "scanner property/differential fuzz oracle",
+      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs"
     },
     {
       "id": "CORE011-FUZZ-002",
@@ -163,8 +164,9 @@
         137
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "periodic and low-entropy adversarial matrix"
+      "status": "EVIDENCE_READY",
+      "question": "periodic and low-entropy adversarial matrix",
+      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs"
     },
     {
       "id": "CORE011-SCAN-007",
