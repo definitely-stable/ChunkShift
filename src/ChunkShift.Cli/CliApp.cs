@@ -446,18 +446,49 @@ internal static class CliApp
         string[] args,
         CancellationToken cancellationToken)
     {
-        if (args.Length is < 1 or > 2)
+        bool integrityOnly = false;
+        var positionals = new List<string>(2);
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            if (args[index] == "--integrity-only")
+            {
+                if (integrityOnly)
+                {
+                    return UsageError("verify: --integrity-only may be given only once.");
+                }
+
+                integrityOnly = true;
+            }
+            else if (args[index].StartsWith("--", StringComparison.Ordinal))
+            {
+                return UsageError($"Unknown verify option '{args[index]}'.");
+            }
+            else
+            {
+                positionals.Add(args[index]);
+            }
+        }
+
+        if (positionals.Count is < 1 or > 2)
         {
             return UsageError(
-                "verify requires <manifest> [content].");
+                "verify requires <manifest> [content] [--integrity-only].");
+        }
+
+        if (integrityOnly && positionals.Count != 2)
+        {
+            return UsageError(
+                "verify: --integrity-only requires <content>.");
         }
 
         await using FileStream manifest =
-            OpenRead(UserPath(args[0]));
+            OpenRead(UserPath(positionals[0]));
 
         ManifestVerificationResult result;
+        bool hasContent = positionals.Count == 2;
 
-        if (args.Length == 1)
+        if (!hasContent)
         {
             result = await ChunkManifest.VerifyManifestAsync(
                 manifest,
@@ -466,18 +497,23 @@ internal static class CliApp
         else
         {
             await using FileStream content =
-                OpenRead(UserPath(args[1]));
+                OpenRead(UserPath(positionals[1]));
 
-            result = await ChunkManifest.VerifyAsync(
-                content,
-                manifest,
-                cancellationToken).ConfigureAwait(false);
+            result = integrityOnly
+                ? await ChunkManifest.VerifyContentIntegrityAsync(
+                    content,
+                    manifest,
+                    cancellationToken).ConfigureAwait(false)
+                : await ChunkManifest.VerifyAsync(
+                    content,
+                    manifest,
+                    cancellationToken).ConfigureAwait(false);
         }
 
         CliOutput.Write(new CliReply("manifest.verify")
         {
             Manifest = CliManifestData.From(result.Manifest),
-            Verification = CliVerificationData.From(result),
+            Verification = CliVerificationData.From(result, includeBoundaryStatus: hasContent),
         });
         return result.IsValid ? 0 : 3;
     }
@@ -567,22 +603,38 @@ internal static class CliApp
         var flags = new HashSet<string>(StringComparer.Ordinal);
 
         if (ParseOptions(
-            "manifest verify", args, options, positionals, flags) is string error)
+            "manifest verify", args, options, positionals, flags,
+            "--integrity-only") is string error)
         {
             return UsageError(error);
         }
 
         if (positionals.Count != 1)
         {
-            return UsageError("manifest verify requires exactly <manifest> [--content <content>].");
+            return UsageError(
+                "manifest verify requires exactly <manifest> [--content <content>] [--integrity-only].");
         }
 
-        string[] forwarded = options["--content"] is string content
-            ? [positionals[0], content]
-            : [positionals[0]];
+        bool integrityOnly = flags.Contains("--integrity-only");
+        if (integrityOnly && options["--content"] is null)
+        {
+            return UsageError(
+                "manifest verify: --integrity-only requires --content <content>.");
+        }
+
+        var forwarded = new List<string>(3) { positionals[0] };
+        if (options["--content"] is string content)
+        {
+            forwarded.Add(content);
+        }
+
+        if (integrityOnly)
+        {
+            forwarded.Add("--integrity-only");
+        }
 
         return await RunVerifyAsync(
-            forwarded, cancellationToken).ConfigureAwait(false);
+            forwarded.ToArray(), cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<int> RunPatchPlanAsync(
@@ -626,7 +678,7 @@ internal static class CliApp
               chunkshift manifest create <content> -o <manifest>
                                          [--bidx] [--sha256|--blake3] [--overwrite]
               chunkshift manifest inspect <manifest>
-              chunkshift manifest verify <manifest> [--content <content>]
+              chunkshift manifest verify <manifest> [--content <content>] [--integrity-only]
             """);
     }
 
@@ -1194,7 +1246,7 @@ internal static class CliApp
               chunkshift manifest create <content> -o <manifest>
                                          [--bidx] [--sha256|--blake3] [--overwrite]
               chunkshift manifest inspect <manifest>
-              chunkshift manifest verify <manifest> [--content <content>]
+              chunkshift manifest verify <manifest> [--content <content>] [--integrity-only]
               chunkshift patch plan --base-manifest <base.csm> --target-manifest <target.csm>
               chunkshift patch create --target-manifest <target.csm>
                                       --target <target> -o <patch.csp>
@@ -1208,7 +1260,7 @@ internal static class CliApp
               chunkshift create <content> <manifest> [--bidx] [--sha256|--blake3] [--overwrite]
               chunkshift inspect <manifest>
               chunkshift plan --base <base.csm> --target <target.csm>
-              chunkshift verify <manifest> [content]
+              chunkshift verify <manifest> [content] [--integrity-only]
 
             Use 'chunkshift manifest --help' or 'chunkshift patch --help'
             for command-group help. --json emits a versioned UTF-8

@@ -47,10 +47,18 @@ internal sealed record CliManifestData(
         info.HasBlockIndex);
 }
 
-internal sealed record CliVerificationData(bool Valid, string Failures)
+internal sealed record CliVerificationData(
+    bool Valid,
+    string Failures,
+    bool? ContentBoundariesVerified = null)
 {
-    internal static CliVerificationData From(ManifestVerificationResult result) =>
-        new(result.IsValid, result.Failures.ToString());
+    internal static CliVerificationData From(
+        ManifestVerificationResult result,
+        bool includeBoundaryStatus = false) =>
+        new(
+            result.IsValid,
+            result.Failures.ToString(),
+            includeBoundaryStatus ? result.ContentBoundariesVerified : null);
 }
 
 internal sealed record CliPatchData(
@@ -362,6 +370,11 @@ internal static partial class CliOutput
     {
         s_stdout.WriteLine($"valid={value.Valid.ToString().ToLowerInvariant()}");
         s_stdout.WriteLine($"failures={value.Failures}");
+        if (value.ContentBoundariesVerified is bool boundariesVerified)
+        {
+            s_stdout.WriteLine(
+                $"content-boundaries-verified={boundariesVerified.ToString().ToLowerInvariant()}");
+        }
     }
 
     private static void PrintPatch(CliPatchData value)
