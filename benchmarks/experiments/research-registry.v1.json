@@ -228,7 +228,7 @@
       "status": "ADOPT",
       "question": "CORE-VERIFY-002 rerun: one execution per platform, fail-closed provenance, Windows residency against an uncached read",
       "protocol": "docs/benchmarks/CORE-VERIFY-003-PROTOCOL.md",
-      "evidence": "docs/research/results/CORE-VERIFY-003-EVIDENCE-20261227-001.md"
+      "evidence": "docs/research/results/CORE-VERIFY-003-EVIDENCE-20261227-002.md"
     },
     {
       "id": "CORE-BOUNDARY-001",
