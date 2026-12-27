@@ -1,0 +1,2176 @@
+[
+  {
+    "calibration": {
+      "rungs": [
+        6442450944,
+        4294967296,
+        3221225472,
+        2147483648
+      ],
+      "trials": [
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 0,
+          "residency": "resident",
+          "probeGiBPerSecond": 14.752258392078588,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 1,
+          "residency": "resident",
+          "probeGiBPerSecond": 13.842809780402744,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 2,
+          "residency": "resident",
+          "probeGiBPerSecond": 13.878566721437537,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        }
+      ],
+      "largeBytes": 6442450944,
+      "passed": true
+    },
+    "commit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+    "complete": true,
+    "endedUtc": "2026-12-27T16:29:25.8976511+00:00",
+    "environment": {
+      "osDescription": "Ubuntu 24.04.5 LTS",
+      "osArchitecture": "Arm64",
+      "processArchitecture": "Arm64",
+      "frameworkDescription": ".NET 10.0.16",
+      "processorCount": 4,
+      "gitCommit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+      "processorDescription": "Arm64 (Ubuntu 24.04.5 LTS)"
+    },
+    "executionId": "333e6e5df784e4a4710d40fe1a483d37",
+    "experimentId": "CORE-VERIFY-003",
+    "groupTimes": [
+      {
+        "group": 0,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T14:55:15.6774127+00:00",
+        "endedUtc": "2026-12-27T14:58:37.0924366+00:00"
+      },
+      {
+        "group": 1,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T14:58:37.1414347+00:00",
+        "endedUtc": "2026-12-27T15:03:20.349992+00:00"
+      },
+      {
+        "group": 2,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:03:20.3538885+00:00",
+        "endedUtc": "2026-12-27T15:12:10.6224543+00:00"
+      },
+      {
+        "group": 3,
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:12:10.625644+00:00",
+        "endedUtc": "2026-12-27T15:13:37.4821113+00:00"
+      },
+      {
+        "group": 4,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:13:37.483819+00:00",
+        "endedUtc": "2026-12-27T15:15:11.2103943+00:00"
+      },
+      {
+        "group": 5,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:15:11.2121616+00:00",
+        "endedUtc": "2026-12-27T15:18:48.2738775+00:00"
+      },
+      {
+        "group": 6,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:18:48.2754013+00:00",
+        "endedUtc": "2026-12-27T15:26:38.5683003+00:00"
+      },
+      {
+        "group": 7,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:26:38.5706014+00:00",
+        "endedUtc": "2026-12-27T15:28:31.9803554+00:00"
+      },
+      {
+        "group": 8,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:28:31.9823554+00:00",
+        "endedUtc": "2026-12-27T15:37:56.5626589+00:00"
+      },
+      {
+        "group": 9,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:37:56.5653187+00:00",
+        "endedUtc": "2026-12-27T15:48:36.2387273+00:00"
+      },
+      {
+        "group": 10,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:48:36.2423705+00:00",
+        "endedUtc": "2026-12-27T16:23:10.6941381+00:00"
+      },
+      {
+        "group": 11,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T16:23:10.6971622+00:00",
+        "endedUtc": "2026-12-27T16:29:25.8937578+00:00"
+      }
+    ],
+    "host": {
+      "cpu": {
+        "CPU implementer": {
+          "value": "0x41",
+          "reason": null
+        },
+        "CPU part": {
+          "value": "0xd49",
+          "reason": null
+        },
+        "CPU revision": {
+          "value": "0",
+          "reason": null
+        },
+        "CPU variant": {
+          "value": "0x0",
+          "reason": null
+        },
+        "model name": {
+          "value": "unavailable",
+          "reason": "model name is absent from /proc/cpuinfo"
+        }
+      },
+      "logicalProcessors": 4,
+      "physicalCores": {
+        "value": "unavailable",
+        "reason": "/proc/cpuinfo reports no physical id/core id pairs"
+      },
+      "storage": {
+        "device": {
+          "value": "sda (mount 8:1 /dev/sda1)",
+          "reason": null
+        },
+        "fileSystem": {
+          "value": "ext4",
+          "reason": null
+        },
+        "model": {
+          "value": "Virtual Disk",
+          "reason": null
+        },
+        "rotational": {
+          "value": "1",
+          "reason": null
+        },
+        "size": {
+          "value": "161061273600 bytes",
+          "reason": null
+        },
+        "transport": {
+          "value": "unavailable",
+          "reason": "lsblk reports no transport"
+        }
+      },
+      "actions": {
+        "CHECK_RUN_ID": {
+          "value": "161181082922",
+          "reason": null
+        },
+        "GITHUB_EVENT_NAME": {
+          "value": "workflow_dispatch",
+          "reason": null
+        },
+        "GITHUB_HEAD_REF": {
+          "value": "unavailable",
+          "reason": "GITHUB_HEAD_REF is not set"
+        },
+        "GITHUB_JOB": {
+          "value": "execute",
+          "reason": null
+        },
+        "GITHUB_REF": {
+          "value": "refs/heads/main",
+          "reason": null
+        },
+        "GITHUB_RUN_ATTEMPT": {
+          "value": "1",
+          "reason": null
+        },
+        "GITHUB_RUN_ID": {
+          "value": "52125845320",
+          "reason": null
+        },
+        "GITHUB_RUN_NUMBER": {
+          "value": "1343",
+          "reason": null
+        },
+        "ImageOS": {
+          "value": "ubuntu24-arm64",
+          "reason": null
+        },
+        "ImageVersion": {
+          "value": "20261213.212.1",
+          "reason": null
+        },
+        "RUNNER_ARCH": {
+          "value": "ARM64",
+          "reason": null
+        },
+        "RUNNER_NAME": {
+          "value": "GitHub Actions 1000104986",
+          "reason": null
+        },
+        "RUNNER_OS": {
+          "value": "Linux",
+          "reason": null
+        }
+      }
+    },
+    "idlePeakWorkingSetBytes": 35037184,
+    "plan": [
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      }
+    ],
+    "planFingerprint": "39688e3ad71e01e362b7cdd8faf2edc830f0e8689622234d95ad274c722a3c97",
+    "platform": "linux-arm64",
+    "reference": null,
+    "runId": "CORE-VERIFY-003/RUN-20261227-1343-e5a04d3-linux-arm64",
+    "schema": "chunkshift.verify-lab-run.v3",
+    "skipped": [],
+    "smoke": false,
+    "startedUtc": "2026-12-27T14:55:11.7575145+00:00",
+    "totalMemoryBytes": 16715862016,
+    "workloads": [
+      {
+        "id": "S1",
+        "definition": "splitmix64 seed=0xC0FE0001 bytes=1073741824",
+        "bytes": 1073741824,
+        "files": 1,
+        "contentDigest": "57528a0b33b276292e435462e50f50ee8b6f5273edbb876678e6b4fe97eb7f38",
+        "sha256": "520974e9a85c4c750a84cfd334198364abe8e0824ab2a07f12e653dee66f62bc"
+      },
+      {
+        "id": "SL",
+        "definition": "splitmix64 seed=0xC0FE0020 bytes=6442450944",
+        "bytes": 6442450944,
+        "files": 1,
+        "contentDigest": "31840063cc1ddc9c57f52db15b4d7958a3dca506b0bec1ae1cd0a79fa8727829",
+        "sha256": "7092431e212dc83737fe47f3884ce42dd2340721ebbc9d692b57830790ca6a81"
+      },
+      {
+        "id": "T",
+        "definition": "patch-corpus changed targets pairsSha256=8b3b92a9d0fba4bee80602aeafbdd443e5c612ff94889621537b8fb910fd22dd",
+        "bytes": 855440301,
+        "files": 1892,
+        "contentDigest": "7ad7bae664cc5d19296a445e8e194a80215ecb6ae24750bb0a3545ad6fa0e17a",
+        "sha256": null
+      }
+    ],
+    "sampleCount": 690
+  },
+  {
+    "calibration": {
+      "rungs": [
+        6442450944,
+        4294967296,
+        3221225472,
+        2147483648
+      ],
+      "trials": [
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 0,
+          "residency": "resident",
+          "probeGiBPerSecond": 9.182896090235701,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 1,
+          "residency": "resident",
+          "probeGiBPerSecond": 9.308873269932223,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 2,
+          "residency": "resident",
+          "probeGiBPerSecond": 9.338886239304413,
+          "residentFraction": 1,
+          "threshold": null,
+          "error": null,
+          "finalResidency": "resident"
+        }
+      ],
+      "largeBytes": 6442450944,
+      "passed": true
+    },
+    "commit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+    "complete": true,
+    "endedUtc": "2026-12-27T16:40:33.1314232+00:00",
+    "environment": {
+      "osDescription": "Ubuntu 24.04.5 LTS",
+      "osArchitecture": "X64",
+      "processArchitecture": "X64",
+      "frameworkDescription": ".NET 10.0.16",
+      "processorCount": 4,
+      "gitCommit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+      "processorDescription": "INTEL(R) XEON(R) PLATINUM 8573C"
+    },
+    "executionId": "37296a44f0c9abb0bbc77bb187e61088",
+    "experimentId": "CORE-VERIFY-003",
+    "groupTimes": [
+      {
+        "group": 0,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T14:57:34.4045457+00:00",
+        "endedUtc": "2026-12-27T15:00:49.1441809+00:00"
+      },
+      {
+        "group": 1,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:00:49.1904276+00:00",
+        "endedUtc": "2026-12-27T15:07:12.4947354+00:00"
+      },
+      {
+        "group": 2,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:07:12.4985857+00:00",
+        "endedUtc": "2026-12-27T15:16:05.3977523+00:00"
+      },
+      {
+        "group": 3,
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:16:05.4012052+00:00",
+        "endedUtc": "2026-12-27T15:17:39.2758061+00:00"
+      },
+      {
+        "group": 4,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:17:39.2780587+00:00",
+        "endedUtc": "2026-12-27T15:19:03.7801761+00:00"
+      },
+      {
+        "group": 5,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:19:03.7826246+00:00",
+        "endedUtc": "2026-12-27T15:22:20.6670473+00:00"
+      },
+      {
+        "group": 6,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:22:20.6688074+00:00",
+        "endedUtc": "2026-12-27T15:34:35.5642349+00:00"
+      },
+      {
+        "group": 7,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:34:35.5679147+00:00",
+        "endedUtc": "2026-12-27T15:36:03.2038058+00:00"
+      },
+      {
+        "group": 8,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:36:03.2060172+00:00",
+        "endedUtc": "2026-12-27T15:45:23.0402697+00:00"
+      },
+      {
+        "group": 9,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:45:23.0432147+00:00",
+        "endedUtc": "2026-12-27T15:59:23.5829664+00:00"
+      },
+      {
+        "group": 10,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:59:23.5885883+00:00",
+        "endedUtc": "2026-12-27T16:34:19.3683893+00:00"
+      },
+      {
+        "group": 11,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T16:34:19.3735816+00:00",
+        "endedUtc": "2026-12-27T16:40:33.1266577+00:00"
+      }
+    ],
+    "host": {
+      "cpu": {
+        "model name": {
+          "value": "INTEL(R) XEON(R) PLATINUM 8573C",
+          "reason": null
+        }
+      },
+      "logicalProcessors": 4,
+      "physicalCores": {
+        "value": "2",
+        "reason": null
+      },
+      "storage": {
+        "device": {
+          "value": "sda (mount 8:1 /dev/sda1)",
+          "reason": null
+        },
+        "fileSystem": {
+          "value": "ext4",
+          "reason": null
+        },
+        "model": {
+          "value": "Virtual Disk",
+          "reason": null
+        },
+        "rotational": {
+          "value": "1",
+          "reason": null
+        },
+        "size": {
+          "value": "161061273600 bytes",
+          "reason": null
+        },
+        "transport": {
+          "value": "unavailable",
+          "reason": "lsblk reports no transport"
+        }
+      },
+      "actions": {
+        "CHECK_RUN_ID": {
+          "value": "161181083230",
+          "reason": null
+        },
+        "GITHUB_EVENT_NAME": {
+          "value": "workflow_dispatch",
+          "reason": null
+        },
+        "GITHUB_HEAD_REF": {
+          "value": "unavailable",
+          "reason": "GITHUB_HEAD_REF is not set"
+        },
+        "GITHUB_JOB": {
+          "value": "execute",
+          "reason": null
+        },
+        "GITHUB_REF": {
+          "value": "refs/heads/main",
+          "reason": null
+        },
+        "GITHUB_RUN_ATTEMPT": {
+          "value": "1",
+          "reason": null
+        },
+        "GITHUB_RUN_ID": {
+          "value": "52125845320",
+          "reason": null
+        },
+        "GITHUB_RUN_NUMBER": {
+          "value": "1343",
+          "reason": null
+        },
+        "ImageOS": {
+          "value": "ubuntu24",
+          "reason": null
+        },
+        "ImageVersion": {
+          "value": "20261129.29.1",
+          "reason": null
+        },
+        "RUNNER_ARCH": {
+          "value": "X64",
+          "reason": null
+        },
+        "RUNNER_NAME": {
+          "value": "GitHub Actions 1000104987",
+          "reason": null
+        },
+        "RUNNER_OS": {
+          "value": "Linux",
+          "reason": null
+        }
+      }
+    },
+    "idlePeakWorkingSetBytes": 35946496,
+    "plan": [
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "cold",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      }
+    ],
+    "planFingerprint": "39688e3ad71e01e362b7cdd8faf2edc830f0e8689622234d95ad274c722a3c97",
+    "platform": "linux-x64",
+    "reference": null,
+    "runId": "CORE-VERIFY-003/RUN-20261227-1343-e5a04d3-linux-x64",
+    "schema": "chunkshift.verify-lab-run.v3",
+    "skipped": [],
+    "smoke": false,
+    "startedUtc": "2026-12-27T14:57:29.3240522+00:00",
+    "totalMemoryBytes": 16759283712,
+    "workloads": [
+      {
+        "id": "S1",
+        "definition": "splitmix64 seed=0xC0FE0001 bytes=1073741824",
+        "bytes": 1073741824,
+        "files": 1,
+        "contentDigest": "57528a0b33b276292e435462e50f50ee8b6f5273edbb876678e6b4fe97eb7f38",
+        "sha256": "520974e9a85c4c750a84cfd334198364abe8e0824ab2a07f12e653dee66f62bc"
+      },
+      {
+        "id": "SL",
+        "definition": "splitmix64 seed=0xC0FE0020 bytes=6442450944",
+        "bytes": 6442450944,
+        "files": 1,
+        "contentDigest": "31840063cc1ddc9c57f52db15b4d7958a3dca506b0bec1ae1cd0a79fa8727829",
+        "sha256": "7092431e212dc83737fe47f3884ce42dd2340721ebbc9d692b57830790ca6a81"
+      },
+      {
+        "id": "T",
+        "definition": "patch-corpus changed targets pairsSha256=8b3b92a9d0fba4bee80602aeafbdd443e5c612ff94889621537b8fb910fd22dd",
+        "bytes": 855440301,
+        "files": 1892,
+        "contentDigest": "7ad7bae664cc5d19296a445e8e194a80215ecb6ae24750bb0a3545ad6fa0e17a",
+        "sha256": null
+      }
+    ],
+    "sampleCount": 690
+  },
+  {
+    "calibration": {
+      "rungs": [
+        6442450944,
+        4294967296,
+        3221225472,
+        2147483648
+      ],
+      "trials": [
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 0,
+          "residency": "resident",
+          "probeGiBPerSecond": 5.009040815660486,
+          "residentFraction": null,
+          "threshold": 1.5651043091156134,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 1,
+          "residency": "resident",
+          "probeGiBPerSecond": 5.22159005289584,
+          "residentFraction": null,
+          "threshold": 1.5651043091156134,
+          "error": null,
+          "finalResidency": "resident"
+        },
+        {
+          "rung": 0,
+          "bytes": 6442450944,
+          "trial": 2,
+          "residency": "resident",
+          "probeGiBPerSecond": 5.037334358946381,
+          "residentFraction": null,
+          "threshold": 1.5651043091156134,
+          "error": null,
+          "finalResidency": "resident"
+        }
+      ],
+      "largeBytes": 6442450944,
+      "passed": true
+    },
+    "commit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+    "complete": true,
+    "endedUtc": "2026-12-27T16:13:24.5494051+00:00",
+    "environment": {
+      "osDescription": "Microsoft Windows 10.0.26100",
+      "osArchitecture": "X64",
+      "processArchitecture": "X64",
+      "frameworkDescription": ".NET 10.0.16",
+      "processorCount": 4,
+      "gitCommit": "e5a04d3da360f24dc4eb5ff74942239ff63f9f14",
+      "processorDescription": "Intel64 Family 6 Model 207 Stepping 2, GenuineIntel"
+    },
+    "executionId": "b548322a1aa435d10ad8fed5e278f214",
+    "experimentId": "CORE-VERIFY-003",
+    "groupTimes": [
+      {
+        "group": 0,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T14:57:27.6358293+00:00",
+        "endedUtc": "2026-12-27T15:00:53.7660352+00:00"
+      },
+      {
+        "group": 1,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:00:53.8167398+00:00",
+        "endedUtc": "2026-12-27T15:09:51.7297764+00:00"
+      },
+      {
+        "group": 2,
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:09:51.7334955+00:00",
+        "endedUtc": "2026-12-27T15:11:29.6365815+00:00"
+      },
+      {
+        "group": 3,
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:11:29.6390816+00:00",
+        "endedUtc": "2026-12-27T15:12:57.1770589+00:00"
+      },
+      {
+        "group": 4,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:12:57.17913+00:00",
+        "endedUtc": "2026-12-27T15:16:21.1101396+00:00"
+      },
+      {
+        "group": 5,
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T15:16:21.1128155+00:00",
+        "endedUtc": "2026-12-27T15:17:58.7764747+00:00"
+      },
+      {
+        "group": 6,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:17:58.7786667+00:00",
+        "endedUtc": "2026-12-27T15:28:57.5569542+00:00"
+      },
+      {
+        "group": 7,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "startedUtc": "2026-12-27T15:28:57.5607826+00:00",
+        "endedUtc": "2026-12-27T16:05:28.0950147+00:00"
+      },
+      {
+        "group": 8,
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "startedUtc": "2026-12-27T16:05:28.0993311+00:00",
+        "endedUtc": "2026-12-27T16:12:48.0067639+00:00"
+      }
+    ],
+    "host": {
+      "cpu": {
+        "PROCESSOR_IDENTIFIER": {
+          "value": "Intel64 Family 6 Model 207 Stepping 2, GenuineIntel",
+          "reason": null
+        },
+        "ProcessorNameString": {
+          "value": "INTEL(R) XEON(R) PLATINUM 8573C",
+          "reason": null
+        }
+      },
+      "logicalProcessors": 4,
+      "physicalCores": {
+        "value": "2",
+        "reason": null
+      },
+      "storage": {
+        "busType": {
+          "value": "NVMe",
+          "reason": null
+        },
+        "fileSystem": {
+          "value": "NTFS",
+          "reason": null
+        },
+        "friendlyName": {
+          "value": "Microsoft NVMe Direct Disk v2",
+          "reason": null
+        },
+        "mediaType": {
+          "value": "SSD",
+          "reason": null
+        },
+        "size": {
+          "value": "236223201280 bytes",
+          "reason": null
+        },
+        "volume": {
+          "value": "D:\\",
+          "reason": null
+        }
+      },
+      "actions": {
+        "CHECK_RUN_ID": {
+          "value": "161181083333",
+          "reason": null
+        },
+        "GITHUB_EVENT_NAME": {
+          "value": "workflow_dispatch",
+          "reason": null
+        },
+        "GITHUB_HEAD_REF": {
+          "value": "unavailable",
+          "reason": "GITHUB_HEAD_REF is not set"
+        },
+        "GITHUB_JOB": {
+          "value": "execute",
+          "reason": null
+        },
+        "GITHUB_REF": {
+          "value": "refs/heads/main",
+          "reason": null
+        },
+        "GITHUB_RUN_ATTEMPT": {
+          "value": "1",
+          "reason": null
+        },
+        "GITHUB_RUN_ID": {
+          "value": "52125845320",
+          "reason": null
+        },
+        "GITHUB_RUN_NUMBER": {
+          "value": "1343",
+          "reason": null
+        },
+        "ImageOS": {
+          "value": "win25-vs2026",
+          "reason": null
+        },
+        "ImageVersion": {
+          "value": "20261213.340.1",
+          "reason": null
+        },
+        "RUNNER_ARCH": {
+          "value": "X64",
+          "reason": null
+        },
+        "RUNNER_NAME": {
+          "value": "GitHub Actions 1000104988",
+          "reason": null
+        },
+        "RUNNER_OS": {
+          "value": "Windows",
+          "reason": null
+        }
+      }
+    },
+    "idlePeakWorkingSetBytes": 26640384,
+    "plan": [
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "sha256",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "S1",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W4",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W8",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "SL",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 5,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "throttled",
+        "pool": "spin-0",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V0",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V0",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V0",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V0",
+            "concurrency": 8
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      },
+      {
+        "workload": "T",
+        "suite": "blake3",
+        "mode": "warm",
+        "pool": "default",
+        "samples": 10,
+        "configurations": [
+          {
+            "lane": "V1",
+            "concurrency": 1
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 1
+          },
+          {
+            "lane": "V1",
+            "concurrency": 2
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 2
+          },
+          {
+            "lane": "V1",
+            "concurrency": 4
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 4
+          },
+          {
+            "lane": "V1",
+            "concurrency": 8
+          },
+          {
+            "lane": "V2-W2",
+            "concurrency": 8
+          }
+        ]
+      }
+    ],
+    "planFingerprint": "987d365b87f127debbf638eb109f9311f6699c20f96fc1d12036ca4e37882d31",
+    "platform": "win-x64",
+    "reference": {
+      "reads": [
+        {
+          "block": 1,
+          "read": 0,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5194692,
+          "giBPerSecond": 0.520857332558344
+        },
+        {
+          "block": 1,
+          "read": 1,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5486974,
+          "giBPerSecond": 0.5195391126968137
+        },
+        {
+          "block": 1,
+          "read": 2,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5008309,
+          "giBPerSecond": 0.5217014363718712
+        },
+        {
+          "block": 2,
+          "read": 0,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5267481,
+          "giBPerSecond": 0.5205284220620732
+        },
+        {
+          "block": 2,
+          "read": 1,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5131077,
+          "giBPerSecond": 0.5211451292165016
+        },
+        {
+          "block": 2,
+          "read": 2,
+          "fileBytes": 6442450944,
+          "successful": true,
+          "reason": null,
+          "logicalBytesPerSector": 512,
+          "physicalBytesPerSectorForPerformance": 4096,
+          "alignmentRequirement": 3,
+          "sectorAlignment": 4096,
+          "deviceAlignment": 4,
+          "bufferAlignment": 4096,
+          "bytesRead": 6442450944,
+          "seconds": 11.5008111,
+          "giBPerSecond": 0.5217023345423002
+        }
+      ],
+      "blockOneMaximum": 0.5217014363718712,
+      "blockOneThreshold": 1.5651043091156134,
+      "maximum": 0.5217023345423002,
+      "threshold": 1.5651070036269006,
+      "controls": [
+        {
+          "control": 1,
+          "trial": 0,
+          "probeGiBPerSecond": 5.045347515213416,
+          "error": null,
+          "threshold": 1.5651043091156134,
+          "passed": true,
+          "passesFinal": true
+        },
+        {
+          "control": 1,
+          "trial": 1,
+          "probeGiBPerSecond": 4.996496642004322,
+          "error": null,
+          "threshold": 1.5651043091156134,
+          "passed": true,
+          "passesFinal": true
+        },
+        {
+          "control": 1,
+          "trial": 2,
+          "probeGiBPerSecond": 4.91161597344887,
+          "error": null,
+          "threshold": 1.5651043091156134,
+          "passed": true,
+          "passesFinal": true
+        },
+        {
+          "control": 2,
+          "trial": 0,
+          "probeGiBPerSecond": 4.994583420424018,
+          "error": null,
+          "threshold": 1.5651070036269006,
+          "passed": true,
+          "passesFinal": true
+        },
+        {
+          "control": 2,
+          "trial": 1,
+          "probeGiBPerSecond": 4.979025426315327,
+          "error": null,
+          "threshold": 1.5651070036269006,
+          "passed": true,
+          "passesFinal": true
+        },
+        {
+          "control": 2,
+          "trial": 2,
+          "probeGiBPerSecond": 4.993426719803774,
+          "error": null,
+          "threshold": 1.5651070036269006,
+          "passed": true,
+          "passesFinal": true
+        }
+      ],
+      "controlsPassed": true,
+      "unverifiedReason": null
+    },
+    "runId": "CORE-VERIFY-003/RUN-20261227-1343-e5a04d3-win-x64",
+    "schema": "chunkshift.verify-lab-run.v3",
+    "skipped": [
+      "cold: dropping the page cache is available on Linux only"
+    ],
+    "smoke": false,
+    "startedUtc": "2026-12-27T14:56:29.0759459+00:00",
+    "totalMemoryBytes": 17174360064,
+    "workloads": [
+      {
+        "id": "S1",
+        "definition": "splitmix64 seed=0xC0FE0001 bytes=1073741824",
+        "bytes": 1073741824,
+        "files": 1,
+        "contentDigest": "57528a0b33b276292e435462e50f50ee8b6f5273edbb876678e6b4fe97eb7f38",
+        "sha256": "520974e9a85c4c750a84cfd334198364abe8e0824ab2a07f12e653dee66f62bc"
+      },
+      {
+        "id": "SL",
+        "definition": "splitmix64 seed=0xC0FE0020 bytes=6442450944",
+        "bytes": 6442450944,
+        "files": 1,
+        "contentDigest": "31840063cc1ddc9c57f52db15b4d7958a3dca506b0bec1ae1cd0a79fa8727829",
+        "sha256": "7092431e212dc83737fe47f3884ce42dd2340721ebbc9d692b57830790ca6a81"
+      },
+      {
+        "id": "T",
+        "definition": "patch-corpus changed targets pairsSha256=8b3b92a9d0fba4bee80602aeafbdd443e5c612ff94889621537b8fb910fd22dd",
+        "bytes": 855440301,
+        "files": 1892,
+        "contentDigest": "7ad7bae664cc5d19296a445e8e194a80215ecb6ae24750bb0a3545ad6fa0e17a",
+        "sha256": null
+      }
+    ],
+    "sampleCount": 495
+  }
+]
