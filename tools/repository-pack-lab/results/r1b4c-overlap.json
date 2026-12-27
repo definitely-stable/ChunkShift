@@ -1,0 +1,142 @@
+{
+  "experiment": "R1-B4c-BUILD-VERIFY-OVERLAP",
+  "status": "MEASURED_PRE_FREEZE_DISPOSITION",
+  "workloadMib": 256,
+  "samplesPerCell": 5,
+  "faultAbortCleanedAllFiles": true,
+  "disposition": "ADOPT_AFTER_HOSTED_CONFIRMATION",
+  "cells": [
+    {
+      "suite": "chunkshift.blake3-256.v1",
+      "targetMib": 16,
+      "packCount": 17,
+      "totalPhysicalBytes": 268668424,
+      "serialWallMsP50": 5411.13,
+      "overlapWallMsP50": 2833.96,
+      "serialVerifySharePct": 47.92,
+      "speedupMedianRatio": 1.9094,
+      "pairedMedianSpeedup": 1.9275,
+      "pairsFavoringOverlap": 5,
+      "samples": 5,
+      "serialMaxInFlightPacks": 1,
+      "overlapMaxInFlightPacks": 2,
+      "overlapMaxPendingBytes": 33554432,
+      "serialAllocMiBP50": 1.028,
+      "overlapAllocMiBP50": -0.327,
+      "logicalDigest": "9ea17c50af9ef572c2aef81b968e12a1a441ff4a35ba15375535621690a8010a",
+      "rawSerialMs": [
+        5411.13,
+        5054.69,
+        4421.97,
+        5956.15,
+        8619.94
+      ],
+      "rawOverlapMs": [
+        2833.96,
+        2470.22,
+        2294.21,
+        3629.96,
+        3478.35
+      ]
+    },
+    {
+      "suite": "chunkshift.blake3-256.v1",
+      "targetMib": 32,
+      "packCount": 9,
+      "totalPhysicalBytes": 268667080,
+      "serialWallMsP50": 5849.75,
+      "overlapWallMsP50": 3208.47,
+      "serialVerifySharePct": 47.11,
+      "speedupMedianRatio": 1.8232,
+      "pairedMedianSpeedup": 1.8419,
+      "pairsFavoringOverlap": 5,
+      "samples": 5,
+      "serialMaxInFlightPacks": 1,
+      "overlapMaxInFlightPacks": 2,
+      "overlapMaxPendingBytes": 67108864,
+      "serialAllocMiBP50": -0.468,
+      "overlapAllocMiBP50": 0.502,
+      "logicalDigest": "9ea17c50af9ef572c2aef81b968e12a1a441ff4a35ba15375535621690a8010a",
+      "rawSerialMs": [
+        5615.05,
+        6037.81,
+        6300.26,
+        5849.75,
+        5078.94
+      ],
+      "rawOverlapMs": [
+        3208.47,
+        3359.38,
+        3420.55,
+        2638.76,
+        2662.72
+      ]
+    },
+    {
+      "suite": "chunkshift.sha256.v1",
+      "targetMib": 16,
+      "packCount": 17,
+      "totalPhysicalBytes": 268668424,
+      "serialWallMsP50": 7195.11,
+      "overlapWallMsP50": 3083.71,
+      "serialVerifySharePct": 46.67,
+      "speedupMedianRatio": 2.3333,
+      "pairedMedianSpeedup": 2.26,
+      "pairsFavoringOverlap": 5,
+      "samples": 5,
+      "serialMaxInFlightPacks": 1,
+      "overlapMaxInFlightPacks": 2,
+      "overlapMaxPendingBytes": 33554432,
+      "serialAllocMiBP50": 2.311,
+      "overlapAllocMiBP50": 6.605,
+      "logicalDigest": "ee67985403a827973395c262c0b427d84a912929b94c4611d5ff0f2bca380530",
+      "rawSerialMs": [
+        5320.69,
+        8491.26,
+        7195.11,
+        6969.09,
+        7370.76
+      ],
+      "rawOverlapMs": [
+        2825.05,
+        2940.72,
+        3735.91,
+        3083.71,
+        3085.89
+      ]
+    },
+    {
+      "suite": "chunkshift.sha256.v1",
+      "targetMib": 32,
+      "packCount": 9,
+      "totalPhysicalBytes": 268667080,
+      "serialWallMsP50": 5494.43,
+      "overlapWallMsP50": 3029.19,
+      "serialVerifySharePct": 43.81,
+      "speedupMedianRatio": 1.8138,
+      "pairedMedianSpeedup": 1.7287,
+      "pairsFavoringOverlap": 5,
+      "samples": 5,
+      "serialMaxInFlightPacks": 1,
+      "overlapMaxInFlightPacks": 2,
+      "overlapMaxPendingBytes": 67108864,
+      "serialAllocMiBP50": 2.658,
+      "overlapAllocMiBP50": 1.405,
+      "logicalDigest": "ee67985403a827973395c262c0b427d84a912929b94c4611d5ff0f2bca380530",
+      "rawSerialMs": [
+        6660.32,
+        6045.9,
+        5102.39,
+        3778.98,
+        5494.43
+      ],
+      "rawOverlapMs": [
+        3626.14,
+        3029.19,
+        2951.59,
+        2828.19,
+        3806.32
+      ]
+    }
+  ]
+}
