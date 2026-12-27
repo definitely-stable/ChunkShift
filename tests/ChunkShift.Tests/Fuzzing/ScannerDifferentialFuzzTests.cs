@@ -6,9 +6,11 @@ namespace ChunkShift.Tests.Fuzzing;
 
 /// <summary>
 /// CORE011-FUZZ-001 &amp; CORE011-FUZZ-002 (#137): deterministic property-based
-/// differential fuzzing for the frozen ChunkScanner contract (P1-P9).
-/// Supports env-driven expansion via CHUNKSHIFT_FUZZ_SEEDS and
-/// CHUNKSHIFT_SCANNER_FUZZ_ITERATIONS (used automatically by Heavy validation).
+/// differential fuzzing for the frozen ChunkScanner contract (P1-P9) and the
+/// #153 scanner candidates (SCAN-002 boundary scanners &amp; SCAN-007 seekable
+/// parallel segment scanners).
+/// Supports env-driven expansion via CHUNKSHIFT_FUZZ_SEEDS,
+/// CHUNKSHIFT_SCANNER_FUZZ_ITERATIONS, and CHUNKSHIFT_FUZZ_HEAVY=1.
 /// </summary>
 public sealed class ScannerDifferentialFuzzTests
 {
@@ -16,13 +18,30 @@ public sealed class ScannerDifferentialFuzzTests
     private const int Target = 64 * 1024;
     private const int Maximum = 256 * 1024;
 
-    private static readonly ChunkingKernelProfile StableProfile =
-        ChunkingKernelProfile.FastCdcGear(FastCdcProfile.CreateStable64K());
+    private static readonly FastCdcProfile StableFastCdc = FastCdcProfile.CreateStable64K();
+    private static readonly FastCdcProfile CompactFastCdc = new(256, 1024, 4096);
 
-    private static readonly HashSuiteId[] Suites =
+    private static readonly ChunkingKernelProfile StableProfile =
+        ChunkingKernelProfile.FastCdcGear(StableFastCdc);
+
+    private static readonly HashSuiteId[] Suites = ScannerDifferentialOracle.AllHashSuites;
+
+    private static readonly StreamScannerAsync ProductionScanner =
+        static (source, handler, options, ct) => ChunkScanner.ScanAsync(source, handler, options, ct);
+
+    private static readonly int[] CanonicalPeriods =
     [
-        HashSuiteIds.Blake3256V1,
-        HashSuiteIds.Sha256V1,
+        1, 2, 3, 4, 7, 8, 16,
+        31, 32, 33,
+        63, 64, 65,
+        127, 128, 256,
+    ];
+
+    private static readonly int[] AliasingPeriods =
+    [
+        4096,
+        Minimum,
+        Target,
     ];
 
     private static int[] ReadSeeds()
@@ -55,6 +74,13 @@ public sealed class ScannerDifferentialFuzzTests
         return Math.Max(1, value);
     }
 
+    private static bool IsHeavyTierEnabled()
+    {
+        string? raw = Environment.GetEnvironmentVariable("CHUNKSHIFT_FUZZ_HEAVY");
+        return string.Equals(raw, "1", StringComparison.Ordinal) ||
+               string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task P1ToP6_SeededRandomAndBoundaryLengths_MatchReferenceAcrossSchedules()
     {
@@ -66,6 +92,7 @@ public sealed class ScannerDifferentialFuzzTests
         [
             0, 1, 2,
             Minimum - 1, Minimum, Minimum + 1,
+            Minimum + 62, Minimum + 63, Minimum + 64,
             Target - 1, Target, Target + 1,
             Maximum - 1, Maximum, Maximum + 1,
             2 * Maximum, 2 * Maximum + 1,
@@ -78,7 +105,17 @@ public sealed class ScannerDifferentialFuzzTests
             {
                 byte[] input = rng.NextBytes(length);
                 HashSuiteId suite = Suites[rng.NextInt(Suites.Length)];
-                await VerifyAllPropertiesAsync(input, suite, rng, includeNonZeroPosition: length > 0);
+                await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                    ProductionScanner,
+                    "ChunkScanner.Production",
+                    input,
+                    StableFastCdc,
+                    suite,
+                    seed,
+                    $"fixed-len-{length}",
+                    BuildRandomSchedule(ref rng),
+                    includeOneByteReads: length <= 4096,
+                    includeNonZeroPosition: length > 0);
             }
 
             for (int i = 0; i < iterations; i++)
@@ -94,7 +131,17 @@ public sealed class ScannerDifferentialFuzzTests
                 };
                 byte[] input = rng.NextBytes(length);
                 HashSuiteId suite = Suites[i % Suites.Length];
-                await VerifyAllPropertiesAsync(input, suite, rng, includeNonZeroPosition: i % 3 == 0 && length > 0);
+                await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                    ProductionScanner,
+                    "ChunkScanner.Production",
+                    input,
+                    StableFastCdc,
+                    suite,
+                    seed,
+                    $"random-{i}-len-{length}",
+                    BuildRandomSchedule(ref rng),
+                    includeOneByteReads: length <= 4096 || (i % 10 == 0 && length <= Target + 128),
+                    includeNonZeroPosition: i % 3 == 0 && length > 0);
             }
         }
     }
@@ -132,9 +179,17 @@ public sealed class ScannerDifferentialFuzzTests
                     {
                         byte[] mutated = ApplyEdit(baseInput, pos, op, (byte)rng.NextInt(256));
                         HashSuiteId suite = Suites[(b + op) % Suites.Length];
-                        ChunkKernelChunk[] reference = ChunkingReference.Chunk(mutated, StableProfile, suite);
-                        int[] schedule = BuildRandomSchedule(rng);
-                        await ScanAndAssertEquivalentAsync(mutated, suite, reference, new ScheduledStream(mutated, schedule, seekable: false));
+                        await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                            ProductionScanner,
+                            "ChunkScanner.Production",
+                            mutated,
+                            StableFastCdc,
+                            suite,
+                            seed,
+                            $"boundary-mut-b{b}-d{delta}-op{op}",
+                            BuildRandomSchedule(ref rng),
+                            includeOneByteReads: false,
+                            includeNonZeroPosition: op == 1);
                     }
                 }
             }
@@ -142,10 +197,16 @@ public sealed class ScannerDifferentialFuzzTests
     }
 
     [Fact]
-    public async Task Fuzz002_PeriodicAndLowEntropyAdversarialMatrix_MatchesReference()
+    public async Task Fuzz002_PeriodicLowEntropyAndCompositeAdversarialMatrix_MatchesReference()
     {
-        int[] lengths = [0, 1, Minimum - 1, Minimum, Target, Maximum - 1, Maximum, Maximum + 1, 2 * Maximum + 33];
-        int[] periods = [1, 2, 3, 7, 13, 31, 64];
+        int[] lengths =
+        [
+            0, 1,
+            Minimum - 1, Minimum, Minimum + 1,
+            Target - 1, Target, Target + 1,
+            Maximum - 1, Maximum, Maximum + 1,
+            1024 * 1024,
+        ];
 
         var rng = new XorShift64(0xAD7E_5A10_F022_0002UL);
         foreach (int length in lengths)
@@ -154,43 +215,171 @@ public sealed class ScannerDifferentialFuzzTests
             byte[] ones = new byte[length];
             Array.Fill(ones, (byte)0xFF);
 
-            await VerifyAcrossCanonicalSchedulesAsync(zeros, HashSuiteIds.Blake3256V1, rng);
-            await VerifyAcrossCanonicalSchedulesAsync(ones, HashSuiteIds.Sha256V1, rng);
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                zeros,
+                StableFastCdc,
+                HashSuiteIds.Blake3256V1,
+                20261227,
+                $"all-zero-len{length}",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: length <= 256,
+                includeNonZeroPosition: length > 0 && length <= Maximum);
+
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                ones,
+                StableFastCdc,
+                HashSuiteIds.Sha256V1,
+                20261227,
+                $"all-ff-len{length}",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: length <= 256,
+                includeNonZeroPosition: length > 0 && length <= Maximum);
+
+            if (length >= Maximum)
+            {
+                ChunkKernelChunk[] zeroChunks = ChunkingReference.Chunk(zeros, StableProfile, HashSuiteIds.Blake3256V1);
+                ChunkLengthDistribution dist = ScannerDifferentialOracle.ComputeDistribution(zeroChunks, length, StableFastCdc);
+                Assert.True(dist.ForcedMaximumCount >= length / Maximum);
+                Assert.Equal(Maximum, dist.MaxLength);
+            }
         }
 
-        // Short repeated periods.
+        // Full canonical period matrix from #137 (1, 2, 3, 4, 7, 8, 16, 31, 32, 33, 63, 64, 65, 127, 128, 256)
+        // plus aliasing periods (4096, Minimum, Target).
         int periodLength = 2 * Maximum + 19;
-        foreach (int period in periods)
+        foreach (int period in CanonicalPeriods.Concat(AliasingPeriods))
         {
-            byte[] data = new byte[periodLength];
-            for (int i = 0; i < data.Length; i++)
-            {
-                data[i] = (byte)((i % period) * 17 + 3);
-            }
-
+            byte[] data = ScannerDifferentialOracle.CreatePeriodicBuffer(periodLength, period);
             HashSuiteId suite = Suites[period % Suites.Length];
-            await VerifyAcrossCanonicalSchedulesAsync(data, suite, rng);
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                data,
+                StableFastCdc,
+                suite,
+                20261227,
+                $"periodic-p{period}",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: false,
+                includeNonZeroPosition: period is 31 or 64 or 4096);
         }
 
-        // Alternating entropy bands and long low-entropy spans embedded inside random data.
-        byte[] banded = new byte[3 * Maximum + 77];
-        for (int offset = 0; offset < banded.Length; offset += 24 * 1024)
+        // Periodic base with insert/delete immediately before, at, and after a known boundary.
         {
-            int sliceLen = Math.Min(24 * 1024, banded.Length - offset);
-            if (((offset / (24 * 1024)) & 1) == 0)
+            byte[] periodicBase = ScannerDifferentialOracle.CreatePeriodicBuffer(2 * Maximum + 33, 64);
+            ChunkKernelChunk[] baseCuts = ChunkingReference.Chunk(periodicBase, StableProfile, HashSuiteIds.Blake3256V1);
+            if (baseCuts.Length >= 2)
             {
-                rng.Fill(banded.AsSpan(offset, sliceLen));
-            }
-            else
-            {
-                banded.AsSpan(offset, sliceLen).Fill((byte)((offset >> 12) & 0xFF));
+                int cut = checked((int)baseCuts[0].Offset + baseCuts[0].Length);
+                foreach (int delta in new[] { -1, 0, 1 })
+                {
+                    int pos = Math.Clamp(cut + delta, 0, periodicBase.Length - 1);
+                    foreach (int op in new[] { 1, 2 })
+                    {
+                        byte[] mutated = ApplyEdit(periodicBase, pos, op, 0xA5);
+                        await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                            ProductionScanner,
+                            "ChunkScanner.Production",
+                            mutated,
+                            StableFastCdc,
+                            Suites[op % Suites.Length],
+                            20261227,
+                            $"periodic-mut-d{delta}-op{op}",
+                            BuildRandomSchedule(ref rng),
+                            includeOneByteReads: false,
+                            includeNonZeroPosition: false);
+                    }
+                }
             }
         }
-        await VerifyAcrossCanonicalSchedulesAsync(banded, HashSuiteIds.Blake3256V1, rng);
 
-        byte[] embeddedLowEntropy = rng.NextBytes(3 * Maximum + 55);
-        embeddedLowEntropy.AsSpan(Target, Maximum + 123).Fill(0x42);
-        await VerifyAcrossCanonicalSchedulesAsync(embeddedLowEntropy, HashSuiteIds.Sha256V1, rng);
+        // Composite 1: random -> periodic -> random.
+        {
+            int part = Maximum + 111;
+            byte[] composite = new byte[part * 3];
+            rng.Fill(composite.AsSpan(0, part));
+            ScannerDifferentialOracle.CreatePeriodicBuffer(part, 33).CopyTo(composite.AsSpan(part, part));
+            rng.Fill(composite.AsSpan(part * 2, part));
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                composite,
+                StableFastCdc,
+                HashSuiteIds.Blake3256V1,
+                20261227,
+                "composite-random-periodic-random",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: false,
+                includeNonZeroPosition: true);
+        }
+
+        // Composite 2: alternating entropy bands.
+        {
+            byte[] banded = new byte[3 * Maximum + 77];
+            for (int offset = 0; offset < banded.Length; offset += 24 * 1024)
+            {
+                int sliceLen = Math.Min(24 * 1024, banded.Length - offset);
+                if (((offset / (24 * 1024)) & 1) == 0)
+                {
+                    rng.Fill(banded.AsSpan(offset, sliceLen));
+                }
+                else
+                {
+                    banded.AsSpan(offset, sliceLen).Fill((byte)((offset >> 12) & 0xFF));
+                }
+            }
+
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                banded,
+                StableFastCdc,
+                HashSuiteIds.Blake3256V1,
+                20261227,
+                "composite-alternating-bands",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: false,
+                includeNonZeroPosition: false);
+        }
+
+        // Composite 3: long zero/sparse region embedded inside random content.
+        {
+            byte[] embeddedLowEntropy = rng.NextBytes(3 * Maximum + 55);
+            embeddedLowEntropy.AsSpan(Target, Maximum + 123).Fill(0x42);
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                embeddedLowEntropy,
+                StableFastCdc,
+                HashSuiteIds.Sha256V1,
+                20261227,
+                "composite-embedded-low-entropy",
+                BuildRandomSchedule(ref rng),
+                includeOneByteReads: false,
+                includeNonZeroPosition: false);
+        }
+
+        // Optional heavy tier: 64 MiB periodic/composite validation when CHUNKSHIFT_FUZZ_HEAVY=1.
+        if (IsHeavyTierEnabled())
+        {
+            const int heavyLength = 64 * 1024 * 1024;
+            byte[] heavyPeriodic = ScannerDifferentialOracle.CreatePeriodicBuffer(heavyLength, 65);
+            await ScannerDifferentialOracle.VerifyStreamPropertiesP1ToP6Async(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                heavyPeriodic,
+                StableFastCdc,
+                HashSuiteIds.Blake3256V1,
+                20261227,
+                "heavy-64mib-periodic-p65",
+                [64 * 1024, 131072, 16384, 262144],
+                includeOneByteReads: false,
+                includeNonZeroPosition: false);
+        }
     }
 
     [Fact]
@@ -198,254 +387,466 @@ public sealed class ScannerDifferentialFuzzTests
     {
         var rng = new XorShift64(0x7878_ABCD_137UL);
         byte[] input = rng.NextBytes(3 * Maximum + 111);
-        ChunkKernelChunk[] reference = ChunkingReference.Chunk(input, StableProfile, HashSuiteIds.Blake3256V1);
-        using var stream = new ScheduledStream(input, [13, 4096, 65537, 1, 173], seekable: false);
 
-        int activeCallbacks = 0;
-        long nextIndex = 0;
-        long nextOffset = 0;
-        using var rebuilt = new MemoryStream(input.Length);
-
-        await ChunkScanner.ScanAsync(
-            stream,
-            async (chunk, content, _) =>
-            {
-                Assert.Equal(1, Interlocked.Increment(ref activeCallbacks));
-                byte[] snapshot = content.ToArray();
-                try
-                {
-                    await Task.Yield();
-                    // P8: borrowed memory must remain identical throughout the incomplete ValueTask.
-                    Assert.True(content.Span.SequenceEqual(snapshot), "Borrowed buffer mutated while callback was still active.");
-                    Assert.Equal(nextIndex, chunk.Index);
-                    Assert.Equal(nextOffset, chunk.Offset);
-                    Assert.Equal(reference[nextIndex].Length, chunk.Length);
-                    Assert.Equal(reference[nextIndex].Id, chunk.Id);
-
-                    rebuilt.Write(content.Span);
-                    nextOffset += chunk.Length;
-                    nextIndex++;
-                }
-                finally
-                {
-                    Assert.Equal(0, Interlocked.Decrement(ref activeCallbacks));
-                }
-            },
-            new ChunkScanOptions { HashSuite = HashSuiteIds.Blake3256V1 });
-
-        Assert.Equal(reference.Length, nextIndex);
-        Assert.Equal(input.LongLength, nextOffset);
-        Assert.Equal(input, rebuilt.ToArray());
+        foreach (HashSuiteId suite in Suites)
+        {
+            await ScannerDifferentialOracle.VerifyStreamOrderingAndBorrowLifetimeAsync(
+                ProductionScanner,
+                "ChunkScanner.Production",
+                input,
+                StableFastCdc,
+                suite,
+                seed: 20261227);
+        }
     }
 
     [Fact]
-    public async Task P9_CancellationAndFaultInjection_ObeyTerminalAndOwnershipContracts()
+    public async Task P9_CancellationFaultInjectionAndZeroByteEof_ObeyContracts()
     {
         var rng = new XorShift64(0x9999_C0DE_137UL);
         byte[] input = rng.NextBytes(3 * Maximum + 512);
-        ChunkKernelChunk[] reference = ChunkingReference.Chunk(input, StableProfile, HashSuiteIds.Blake3256V1);
-        Assert.True(reference.Length >= 3);
 
-        // 1. Cancelled before first read: zero reads, zero callbacks, not disposed.
-        using (var cts = new CancellationTokenSource())
-        {
-            cts.Cancel();
-            using var stream = new ScheduledStream(input, [64 * 1024], seekable: false);
-            int calls = 0;
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                ChunkScanner.ScanAsync(stream, (_, _, _) => { calls++; return ValueTask.CompletedTask; }, cancellationToken: cts.Token));
-            Assert.Equal(0, calls);
-            Assert.Equal(0, stream.ReadCalls);
-            Assert.False(stream.Disposed);
-        }
+        await ScannerDifferentialOracle.VerifyStreamCancellationAndFaultsAsync(
+            ProductionScanner,
+            "ChunkScanner.Production",
+            input,
+            StableFastCdc,
+            HashSuiteIds.Blake3256V1,
+            seed: 20261227);
 
-        // 2. Cancelled after N source reads.
-        foreach (int cancelAfterRead in new[] { 1, 3, 6 })
-        {
-            using var cts = new CancellationTokenSource();
-            using var stream = new ScheduledStream(input, [32 * 1024], seekable: false, cancelOnRead: cancelAfterRead, cts: cts);
-            int calls = 0;
-            bool cancelledObservedInHandler = false;
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                ChunkScanner.ScanAsync(
-                    stream,
-                    (_, _, ct) =>
-                    {
-                        Assert.False(cancelledObservedInHandler, "Callback started after cancellation was observed.");
-                        calls++;
-                        if (ct.IsCancellationRequested)
-                        {
-                            cancelledObservedInHandler = true;
-                        }
-                        return ValueTask.CompletedTask;
-                    },
-                    cancellationToken: cts.Token));
-            Assert.False(stream.Disposed);
-        }
-
-        // 3. Cancelled during Nth handler (does not preempt running handler, no subsequent callback).
-        foreach (int cancelAtChunk in new[] { 0, 1 })
-        {
-            using var cts = new CancellationTokenSource();
-            using var stream = new ScheduledStream(input, [64 * 1024], seekable: false);
-            int calls = 0;
-            bool completedActiveHandler = false;
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                ChunkScanner.ScanAsync(
-                    stream,
-                    async (chunk, _, _) =>
-                    {
-                        int current = calls++;
-                        if (current == cancelAtChunk)
-                        {
-                            cts.Cancel();
-                            await Task.Yield();
-                            completedActiveHandler = true;
-                        }
-                    },
-                    cancellationToken: cts.Token));
-            Assert.True(completedActiveHandler);
-            Assert.Equal(cancelAtChunk + 1, calls);
-            Assert.False(stream.Disposed);
-        }
-
-        // 4. Source read exception propagates without disposing source.
-        {
-            var expected = new IOException("injected read failure");
-            using var stream = new ScheduledStream(input, [32 * 1024], seekable: false, failOnRead: 2, readException: expected);
-            IOException thrown = await Assert.ThrowsAsync<IOException>(() =>
-                ChunkScanner.ScanAsync(stream, (_, _, _) => ValueTask.CompletedTask));
-            Assert.Same(expected, thrown);
-            Assert.False(stream.Disposed);
-        }
-
-        // 5. Handler exception propagates without starting further callbacks or disposing source.
-        {
-            var expected = new InvalidOperationException("injected handler failure");
-            using var stream = new ScheduledStream(input, [64 * 1024], seekable: false);
-            int calls = 0;
-            InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                ChunkScanner.ScanAsync(
-                    stream,
-                    (chunk, _, _) =>
-                    {
-                        calls++;
-                        if (chunk.Index == 1)
-                        {
-                            throw expected;
-                        }
-                        return ValueTask.CompletedTask;
-                    }));
-            Assert.Same(expected, thrown);
-            Assert.Equal(2, calls);
-            Assert.False(stream.Disposed);
-        }
-    }
-
-    private static async Task VerifyAllPropertiesAsync(
-        byte[] input,
-        HashSuiteId suite,
-        XorShift64 rng,
-        bool includeNonZeroPosition)
-    {
-        ChunkKernelChunk[] reference = ChunkingReference.Chunk(input, StableProfile, suite);
-
-        // MemoryStream (seekable, position 0).
-        using (var ms = new MemoryStream(input, writable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, ms);
-        }
-
-        // Alternating tiny/large reads (non-seekable).
-        using (var alt = new ScheduledStream(input, [1, 131072, 3, 65536, 7], seekable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, alt);
-        }
-
-        // Seeded random short reads (non-seekable).
-        using (var random = new ScheduledStream(input, BuildRandomSchedule(rng), seekable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, random);
-        }
-
-        // 1-byte reads on small/medium inputs to keep CI fast while guaranteeing full coverage.
-        if (input.Length <= 4096 || rng.NextInt(10) == 0 && input.Length <= Target + 128)
-        {
-            using var oneByte = new ScheduledStream(input, [1], seekable: false);
-            await ScanAndAssertEquivalentAsync(input, suite, reference, oneByte);
-        }
-
-        // Non-zero starting Position on seekable stream.
-        if (includeNonZeroPosition)
-        {
-            int prefixLen = 1 + rng.NextInt(256);
-            byte[] prefixed = new byte[prefixLen + input.Length];
-            rng.Fill(prefixed.AsSpan(0, prefixLen));
-            input.CopyTo(prefixed, prefixLen);
-            using var ms = new MemoryStream(prefixed, writable: false);
-            ms.Position = prefixLen;
-            await ScanAndAssertEquivalentAsync(input, suite, reference, ms);
-        }
-    }
-
-    private static async Task VerifyAcrossCanonicalSchedulesAsync(
-        byte[] input,
-        HashSuiteId suite,
-        XorShift64 rng)
-    {
-        ChunkKernelChunk[] reference = ChunkingReference.Chunk(input, StableProfile, suite);
-        using (var ms = new MemoryStream(input, writable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, ms);
-        }
-        using (var nonSeek = new ScheduledStream(input, [1, 64 * 1024, 3, Maximum - 1, 7], seekable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, nonSeek);
-        }
-        using (var random = new ScheduledStream(input, BuildRandomSchedule(rng), seekable: false))
-        {
-            await ScanAndAssertEquivalentAsync(input, suite, reference, random);
-        }
-    }
-
-    private static async Task ScanAndAssertEquivalentAsync(
-        byte[] input,
-        HashSuiteId suite,
-        ChunkKernelChunk[] reference,
-        Stream stream)
-    {
-        using var rebuilt = new MemoryStream(input.Length);
-        int index = 0;
-        long nextOffset = 0;
-
+        // Zero-byte read signals EOF per Stream contract and must not loop.
+        using var eofAfterPartial = new ZeroByteEofStream(input, stopAfterBytes: Minimum + 500);
+        int chunks = 0;
+        long total = 0;
         await ChunkScanner.ScanAsync(
-            stream,
-            (chunk, content, _) =>
+            eofAfterPartial,
+            (chunk, _, _) =>
             {
-                Assert.True(index < reference.Length, "Unexpected extra chunk emitted.");
-                Assert.Equal(index, chunk.Index);
-                Assert.Equal(nextOffset, chunk.Offset);
-                Assert.Equal(reference[index].Offset, chunk.Offset);
-                Assert.Equal(reference[index].Length, chunk.Length);
-                Assert.Equal(reference[index].Id, chunk.Id);
-                Assert.Equal(chunk.Length, content.Length);
-                Assert.InRange(chunk.Length, 1, Maximum);
-                Assert.True(chunk.Length >= Minimum || chunk.Offset + chunk.Length == input.LongLength);
-                Assert.Equal(new ChunkId(HashSuiteHasher.Hash(suite, content.Span)), chunk.Id);
-
-                rebuilt.Write(content.Span);
-                nextOffset += chunk.Length;
-                index++;
+                chunks++;
+                total += chunk.Length;
                 return ValueTask.CompletedTask;
-            },
-            new ChunkScanOptions { HashSuite = suite });
-
-        Assert.Equal(reference.Length, index);
-        Assert.Equal(input.LongLength, nextOffset);
-        Assert.True(input.AsSpan().SequenceEqual(rebuilt.GetBuffer().AsSpan(0, (int)rebuilt.Length)));
+            });
+        Assert.Equal(1, chunks);
+        Assert.Equal(Minimum + 500, total);
+        Assert.False(eofAfterPartial.Disposed);
     }
 
-    private static int[] BuildRandomSchedule(XorShift64 rng)
+    [Fact]
+    public void Scan002Oracle_ProductionScalar_PassesStableAndCompactProfiles()
+    {
+        ScannerDifferentialOracle.VerifyBoundaryFinder(
+            FastCdcScalar.FindCut,
+            "FastCdcScalar.Production",
+            StableFastCdc,
+            seed: 20261227,
+            randomInputs: 8);
+
+        ScannerDifferentialOracle.VerifyBoundaryFinder(
+            FastCdcScalar.FindCut,
+            "FastCdcScalar.Production",
+            CompactFastCdc,
+            seed: 20261227,
+            blockSizes: [256, 512, 1024],
+            randomInputs: 12);
+    }
+
+    [Fact]
+    public async Task Scan007Oracle_ReferenceSpeculativeParallelScanner_PassesStableAndCompactProfiles()
+    {
+        ParallelSegmentScanner refParallel = ReferenceSpeculativeParallelScanAsync;
+
+        await ScannerDifferentialOracle.VerifyParallelSegmentScannerAsync(
+            refParallel,
+            "ReferenceSpeculativeParallel",
+            StableFastCdc,
+            seed: 20261227,
+            randomJitterTrials: 4,
+            checkWastedWorkBound: true);
+
+        await ScannerDifferentialOracle.VerifyParallelSegmentScannerAsync(
+            refParallel,
+            "ReferenceSpeculativeParallel",
+            CompactFastCdc,
+            seed: 20261227,
+            randomJitterTrials: 6,
+            checkWastedWorkBound: true);
+    }
+
+    [Fact]
+    public void Scan002Oracle_DetectsInjectedBugsAndEmitsReplayDiagnostics()
+    {
+        // Mutant 1: stops prefix / drops candidate at Minimum + 63.
+        ScannerOracleException ex1 = Assert.Throws<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyBoundaryFinder(
+                (src, prof) =>
+                {
+                    int cut = FastCdcScalar.FindCut(src, prof);
+                    return cut == prof.Minimum + 63 ? Math.Min(src.Length, prof.Maximum) : cut;
+                },
+                "Mutant.DropMinPlus63",
+                StableFastCdc,
+                seed: 20261227,
+                laneCounts: [2],
+                blockSizes: [256],
+                randomInputs: 0));
+        Assert.Equal("Mutant.DropMinPlus63", ex1.Report.BackendName);
+        Assert.Equal(20261227, ex1.Report.Seed);
+        Assert.False(string.IsNullOrWhiteSpace(ex1.Report.SourceSha256));
+        Assert.False(string.IsNullOrWhiteSpace(ex1.Report.ProfileFingerprint));
+        Assert.True(
+            ex1.Report.CaseDescription.Contains("min+63", StringComparison.Ordinal) ||
+            ex1.Report.ExpectedPreview.Contains($"+{StableFastCdc.Minimum + 63}", StringComparison.Ordinal),
+            $"Unexpected failure report for DropMinPlus63: {ex1.Report}");
+
+        // Mutant 2: uses StrictMask across the entire chunk (breaks Target switch).
+        ScannerOracleException ex2 = Assert.Throws<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyBoundaryFinder(
+                (src, prof) =>
+                {
+                    int remaining = Math.Min(src.Length, prof.Maximum);
+                    if (remaining <= prof.Minimum)
+                    {
+                        return remaining;
+                    }
+
+                    ulong hash = 0;
+                    for (int i = prof.Minimum; i < remaining; i++)
+                    {
+                        hash = unchecked((hash << 1) + FastCdcGearTable.Get(src[i]));
+                        if ((hash & prof.StrictMask) == 0)
+                        {
+                            return i;
+                        }
+                    }
+
+                    return remaining;
+                },
+                "Mutant.StrictMaskEverywhere",
+                CompactFastCdc,
+                seed: 20261227,
+                laneCounts: [2],
+                blockSizes: [256],
+                randomInputs: 0));
+        Assert.Equal("Mutant.StrictMaskEverywhere", ex2.Report.BackendName);
+        Assert.NotEqual(ex2.Report.ExpectedPreview, ex2.Report.ActualPreview);
+
+        // Mutant 3: uses RelaxedMask across the entire chunk (cuts at Target - 1 shadow).
+        ScannerOracleException ex3 = Assert.Throws<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyBoundaryFinder(
+                (src, prof) =>
+                {
+                    int remaining = Math.Min(src.Length, prof.Maximum);
+                    if (remaining <= prof.Minimum)
+                    {
+                        return remaining;
+                    }
+
+                    ulong hash = 0;
+                    for (int i = prof.Minimum; i < remaining; i++)
+                    {
+                        hash = unchecked((hash << 1) + FastCdcGearTable.Get(src[i]));
+                        if ((hash & prof.RelaxedMask) == 0)
+                        {
+                            return i;
+                        }
+                    }
+
+                    return remaining;
+                },
+                "Mutant.RelaxedMaskEverywhere",
+                CompactFastCdc,
+                seed: 20261227,
+                laneCounts: [2],
+                blockSizes: [256],
+                randomInputs: 0));
+        Assert.Equal("Mutant.RelaxedMaskEverywhere", ex3.Report.BackendName);
+        Assert.NotEqual(ex3.Report.ExpectedPreview, ex3.Report.ActualPreview);
+
+        // Mutant 4: skips candidate inside OR-reduced group (returns second hit instead of first).
+        ScannerOracleException ex4 = Assert.Throws<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyBoundaryFinder(
+                (src, prof) =>
+                {
+                    int remaining = Math.Min(src.Length, prof.Maximum);
+                    if (remaining <= prof.Minimum)
+                    {
+                        return remaining;
+                    }
+
+                    int center = Math.Min(prof.Target, remaining);
+                    ulong hash = 0;
+                    int firstHit = -1;
+                    for (int i = prof.Minimum; i < remaining; i++)
+                    {
+                        hash = unchecked((hash << 1) + FastCdcGearTable.Get(src[i]));
+                        ulong mask = i < center ? prof.StrictMask : prof.RelaxedMask;
+                        if ((hash & mask) == 0)
+                        {
+                            if (firstHit < 0)
+                            {
+                                firstHit = i;
+                                continue;
+                            }
+
+                            return i;
+                        }
+                    }
+
+                    return firstHit >= 0 ? firstHit : remaining;
+                },
+                "Mutant.PickSecondHit",
+                CompactFastCdc,
+                seed: 20261227,
+                laneCounts: [2],
+                blockSizes: [256],
+                randomInputs: 0));
+        Assert.Equal("Mutant.PickSecondHit", ex4.Report.BackendName);
+        Assert.NotEqual(ex4.Report.ExpectedPreview, ex4.Report.ActualPreview);
+
+        // Also assert exact synthesized edge invariants directly (independent of tail bytes).
+        var rng = new XorShift64(0x1370_5CA2_0002UL);
+        byte[] adjTarget = FastCdcCandidateSynthesizer.BuildAdjacentPairBuffer(
+            CompactFastCdc.Maximum + 128,
+            CompactFastCdc.Target - 1,
+            CutCandidateKind.RelaxedOnly,
+            CompactFastCdc.Target,
+            CutCandidateKind.RelaxedOnly,
+            CompactFastCdc,
+            ref rng);
+        Assert.Equal(CompactFastCdc.Target, FastCdcScalar.FindCut(adjTarget, CompactFastCdc));
+        ulong hBeforeTarget = FastCdcCandidateSynthesizer.ComputeZeroStartedHash(adjTarget, CompactFastCdc.Target - 1, CompactFastCdc);
+        Assert.Equal(0UL, hBeforeTarget & CompactFastCdc.RelaxedMask);
+        Assert.NotEqual(0UL, hBeforeTarget & CompactFastCdc.StrictMask);
+
+        byte[] multiHit = FastCdcCandidateSynthesizer.BuildMultiCandidateBuffer(
+            CompactFastCdc.Maximum + 128,
+            [(CompactFastCdc.Minimum + 256, CutCandidateKind.Natural), (CompactFastCdc.Minimum + 260, CutCandidateKind.Natural), (CompactFastCdc.Minimum + 267, CutCandidateKind.Natural)],
+            CompactFastCdc,
+            ref rng);
+        Assert.Equal(CompactFastCdc.Minimum + 256, FastCdcScalar.FindCut(multiHit, CompactFastCdc));
+        foreach (int hitPos in new[] { CompactFastCdc.Minimum + 256, CompactFastCdc.Minimum + 260, CompactFastCdc.Minimum + 267 })
+        {
+            ulong h = FastCdcCandidateSynthesizer.ComputeZeroStartedHash(multiHit, hitPos, CompactFastCdc);
+            Assert.Equal(0UL, h & FastCdcCandidateSynthesizer.MaskForOffset(hitPos, CompactFastCdc));
+        }
+    }
+
+    [Fact]
+    public async Task Scan007Oracle_DetectsCutMismatchAndUnboundedWastedWork()
+    {
+        // Mutant 1: blindly cuts each segment independently without converging.
+        ScannerOracleException ex1 = await Assert.ThrowsAsync<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyParallelSegmentScannerAsync(
+                (source, profile, suite, splits, _) =>
+                {
+                    var kp = ChunkingKernelProfile.FastCdcGear(profile);
+                    var chunks = new List<ChunkKernelChunk>();
+                    int start = 0;
+                    for (int s = 0; s <= splits.Length; s++)
+                    {
+                        int end = s < splits.Length ? splits[s] : source.Length;
+                        ChunkKernelChunk[] segChunks = ChunkingReference.Chunk(source.Span[start..end], kp, suite);
+                        foreach (ChunkKernelChunk c in segChunks)
+                        {
+                            chunks.Add(new ChunkKernelChunk(start + c.Offset, c.Length, c.Id));
+                        }
+
+                        start = end;
+                    }
+
+                    return ValueTask.FromResult(new ParallelScanOutput([.. chunks]));
+                },
+                "Mutant.NoConvergence",
+                CompactFastCdc,
+                seed: 20261227,
+                segmentCounts: [2],
+                randomJitterTrials: 1));
+        Assert.Equal(2, ex1.Report.SegmentCountK);
+        Assert.NotNull(ex1.Report.SplitOffsets);
+        Assert.NotEmpty(ex1.Report.SplitOffsets);
+
+        // Mutant 2: exact cuts, but reports runaway WastedSpeculativeBytes.
+        ScannerOracleException ex2 = await Assert.ThrowsAsync<ScannerOracleException>(() =>
+            ScannerDifferentialOracle.VerifyParallelSegmentScannerAsync(
+                (source, profile, suite, splits, _) =>
+                {
+                    ChunkKernelChunk[] exact = ChunkingReference.Chunk(source.Span, ChunkingKernelProfile.FastCdcGear(profile), suite);
+                    long bogusWasted = source.Length * 100L + profile.Maximum * 100L;
+                    return ValueTask.FromResult(new ParallelScanOutput(exact, new ScanDiagnosticTelemetry(bogusWasted, 0)));
+                },
+                "Mutant.RunawayWastedWork",
+                CompactFastCdc,
+                seed: 20261227,
+                segmentCounts: [2],
+                randomJitterTrials: 1,
+                checkWastedWorkBound: true));
+        Assert.Contains("WastedSpeculativeBytes", ex2.Report.FailureDetail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetainedSeedReplay_ProducesIdenticalDigestAndChunkSequence()
+    {
+        const int retainedSeed = 20261227;
+        var rng = new XorShift64(unchecked((ulong)(uint)retainedSeed ^ 0x1370_BEEF_CAFEUL));
+        byte[] sample = rng.NextBytes(2 * Maximum + 777);
+
+        ChunkKernelChunk[] first = ChunkingReference.Chunk(sample, StableProfile, HashSuiteIds.Blake3256V1);
+        ChunkKernelChunk[] second = ChunkingReference.Chunk(sample, StableProfile, HashSuiteIds.Blake3256V1);
+        Assert.Equal(first, second);
+
+        ChunkLengthDistribution dist = ScannerDifferentialOracle.ComputeDistribution(first, sample.Length, StableFastCdc);
+        Assert.Equal(first.Length, dist.ChunkCount);
+        Assert.InRange(dist.MinLength, 1, Maximum);
+        Assert.InRange(dist.MaxLength, dist.MinLength, Maximum);
+        Assert.True(dist.BoundaryDensityPerMiB > 0);
+    }
+
+    /// <summary>
+    /// Test-only reference exact speculative parallel segment scanner implementing the
+    /// SCAN-007 theorem (same coordinates => shared cut position resynchronizes the stream)
+    /// and tracking wasted speculative bytes + stitch-buffer bytes copied.
+    /// </summary>
+    private static async ValueTask<ParallelScanOutput> ReferenceSpeculativeParallelScanAsync(
+        ReadOnlyMemory<byte> source,
+        FastCdcProfile profile,
+        HashSuiteId suite,
+        int[] splitOffsets,
+        CancellationToken cancellationToken)
+    {
+        int totalLength = source.Length;
+        if (totalLength == 0)
+        {
+            return new ParallelScanOutput([], default);
+        }
+
+        int[] normalized = ScannerDifferentialOracle.NormalizeSplits(totalLength, splitOffsets);
+        int segmentCount = normalized.Length + 1;
+        int[] segStarts = new int[segmentCount];
+        int[] segEnds = new int[segmentCount];
+        for (int i = 0; i < segmentCount; i++)
+        {
+            segStarts[i] = i == 0 ? 0 : normalized[i - 1];
+            segEnds[i] = i < normalized.Length ? normalized[i] : totalLength;
+        }
+
+        // Phase 1: speculatively cut segments 1..K-1 from their segment starts in parallel.
+        List<int>[] speculativeCuts = new List<int>[segmentCount];
+        if (segmentCount > 1)
+        {
+            Task[] tasks = new Task[segmentCount - 1];
+            for (int seg = 1; seg < segmentCount; seg++)
+            {
+                int localSeg = seg;
+                tasks[seg - 1] = Task.Run(() =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int start = segStarts[localSeg];
+                    int end = segEnds[localSeg];
+                    var cuts = new List<int>();
+                    int pos = start;
+                    while (pos < end)
+                    {
+                        int cutLen = FastCdcScalar.FindCut(source.Span[pos..end], profile);
+                        pos += cutLen;
+                        // Record only interior cuts (excluding segment EOF forced cut).
+                        if (pos < end)
+                        {
+                            cuts.Add(pos);
+                        }
+                    }
+
+                    speculativeCuts[localSeg] = cuts;
+                }, cancellationToken);
+            }
+
+            await Task.WhenAll(tasks);
+        }
+
+        // Phase 2: walk true cuts sequentially, adopting a segment's speculative tail as soon as
+        // a true cut coincides with one of its interior speculative cut positions.
+        var result = new List<ChunkKernelChunk>();
+        long wastedBytes = 0;
+        long bytesCopied = 0;
+        int current = 0;
+
+        for (int seg = 0; seg < segmentCount && current < totalLength; seg++)
+        {
+            int segStart = segStarts[seg];
+            int segEnd = segEnds[seg];
+            if (current >= segEnd)
+            {
+                // This segment was completely spanned by a chunk straddling from an earlier segment.
+                if (seg > 0)
+                {
+                    wastedBytes += segEnd - segStart;
+                }
+
+                continue;
+            }
+
+            HashSet<int>? specSet = null;
+            List<int>? specList = seg > 0 ? speculativeCuts[seg] : null;
+            if (specList is { Count: > 0 })
+            {
+                specSet = new HashSet<int>(specList);
+            }
+
+            bool converged = false;
+            while (current < segEnd)
+            {
+                if (seg > 0 && specSet is not null && specSet.Contains(current))
+                {
+                    // Exact convergence: adopt speculative interior cuts from this position onward!
+                    wastedBytes += current - segStart;
+                    converged = true;
+
+                    int startIdx = specList!.BinarySearch(current);
+                    int nextPos = current;
+                    for (int idx = startIdx + 1; idx < specList.Count; idx++)
+                    {
+                        int cutPos = specList[idx];
+                        Hash256 h = HashSuiteHasher.Hash(suite, source.Span[nextPos..cutPos]);
+                        result.Add(new ChunkKernelChunk(nextPos, cutPos - nextPos, new ChunkId(h)));
+                        nextPos = cutPos;
+                    }
+
+                    current = nextPos;
+                    break;
+                }
+
+                // True sequential step (also handles chunks straddling into later segments).
+                int len = FastCdcScalar.FindCut(source.Span[current..], profile);
+                int nextCut = current + len;
+                if (nextCut > segEnd && seg < segmentCount - 1)
+                {
+                    bytesCopied += len;
+                }
+
+                Hash256 hash = HashSuiteHasher.Hash(suite, source.Span[current..nextCut]);
+                result.Add(new ChunkKernelChunk(current, len, new ChunkId(hash)));
+                current = nextCut;
+            }
+
+            if (seg > 0 && !converged)
+            {
+                // Speculative cuts in this segment never coincided with true cuts.
+                wastedBytes += segEnd - segStart;
+            }
+        }
+
+        // If a tail chunk remains inside the final segment after convergence adopted interior cuts:
+        while (current < totalLength)
+        {
+            int len = FastCdcScalar.FindCut(source.Span[current..], profile);
+            Hash256 hash = HashSuiteHasher.Hash(suite, source.Span[current..(current + len)]);
+            result.Add(new ChunkKernelChunk(current, len, new ChunkId(hash)));
+            current += len;
+        }
+
+        return new ParallelScanOutput([.. result], new ScanDiagnosticTelemetry(wastedBytes, bytesCopied));
+    }
+
+    private static int[] BuildRandomSchedule(ref XorShift64 rng)
     {
         int count = 4 + rng.NextInt(9);
         int[] schedule = new int[count];
@@ -459,6 +860,7 @@ public sealed class ScannerDifferentialFuzzTests
                 _ => 65537 + rng.NextInt(Maximum),
             };
         }
+
         return schedule;
     }
 
@@ -486,78 +888,24 @@ public sealed class ScannerDifferentialFuzzTests
         return removed;
     }
 
-    private struct XorShift64(ulong seed)
-    {
-        private ulong _state = seed == 0 ? 0x9E37_79B9_7F4A_7C15UL : seed;
-
-        public ulong NextUInt64()
-        {
-            ulong x = _state;
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            _state = x;
-            return x;
-        }
-
-        public int NextInt(int maxExclusive) => (int)(NextUInt64() % (ulong)maxExclusive);
-
-        public byte[] NextBytes(int length)
-        {
-            byte[] data = new byte[length];
-            Fill(data);
-            return data;
-        }
-
-        public void Fill(Span<byte> destination)
-        {
-            int i = 0;
-            while (i + 8 <= destination.Length)
-            {
-                BitConverter.TryWriteBytes(destination.Slice(i, 8), NextUInt64());
-                i += 8;
-            }
-            if (i < destination.Length)
-            {
-                ulong tail = NextUInt64();
-                while (i < destination.Length)
-                {
-                    destination[i++] = (byte)tail;
-                    tail >>= 8;
-                }
-            }
-        }
-    }
-
-    private sealed class ScheduledStream(
-        byte[] data,
-        int[] schedule,
-        bool seekable,
-        int cancelOnRead = -1,
-        CancellationTokenSource? cts = null,
-        int failOnRead = -1,
-        Exception? readException = null) : Stream
+    private sealed class ZeroByteEofStream(byte[] data, int stopAfterBytes) : Stream
     {
         private int _position;
-        public int ReadCalls { get; private set; }
         public bool Disposed { get; private set; }
 
         public override bool CanRead => true;
-        public override bool CanSeek => seekable;
+        public override bool CanSeek => false;
         public override bool CanWrite => false;
-        public override long Length => seekable ? data.Length : throw new NotSupportedException();
+        public override long Length => throw new NotSupportedException();
         public override long Position
         {
-            get => seekable ? _position : throw new NotSupportedException();
-            set => _position = seekable ? checked((int)value) : throw new NotSupportedException();
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
         }
 
-        public override int Read(byte[] buffer, int offset, int count) =>
-            ReadCore(buffer.AsSpan(offset, count));
+        public override int Read(byte[] buffer, int offset, int count) => ReadCore(buffer.AsSpan(offset, count));
 
-        public override ValueTask<int> ReadAsync(
-            Memory<byte> buffer,
-            CancellationToken cancellationToken = default)
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return ValueTask.FromResult(ReadCore(buffer.Span));
@@ -565,21 +913,12 @@ public sealed class ScannerDifferentialFuzzTests
 
         private int ReadCore(Span<byte> destination)
         {
-            ReadCalls++;
-            if (failOnRead > 0 && ReadCalls == failOnRead)
-            {
-                throw readException!;
-            }
-            if (cancelOnRead > 0 && ReadCalls == cancelOnRead)
-            {
-                cts!.Cancel();
-            }
-            if (destination.IsEmpty || _position == data.Length)
+            if (destination.IsEmpty || _position >= stopAfterBytes)
             {
                 return 0;
             }
-            int budget = schedule[(ReadCalls - 1) % schedule.Length];
-            int count = Math.Min(Math.Min(budget, destination.Length), data.Length - _position);
+
+            int count = Math.Min(destination.Length, stopAfterBytes - _position);
             data.AsSpan(_position, count).CopyTo(destination);
             _position += count;
             return count;
