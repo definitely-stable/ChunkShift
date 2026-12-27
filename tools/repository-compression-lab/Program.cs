@@ -184,6 +184,42 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--compression-a24d", var a24dOutput])
+        {
+            try
+            {
+                return await CompressionA24d.RunAsync(a24dOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
+        if (args is ["--compression-comp002", var comp002Output])
+        {
+            try
+            {
+                return await CompressionComp002.RunAsync(comp002Output).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
+        if (args is ["--compression-a24d-selftest", var a24dSelfTestOutput])
+        {
+            try
+            {
+                return await A24dSelfTest.RunAsync(a24dSelfTestOutput).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--compression-a2-calibration", var fixture, var measureSuite, var measureLane, var measureOutput])
         {
             try
