@@ -387,8 +387,14 @@ def qualify_rot_trace(events, mode, *, parked=None):
         need(len(db_opens) == 1 and "O_RDONLY" in db_opens[0][1][3] and "O_RDWR" not in db_opens[0][1][3] and
              len(db_closes) == 1 and oi < fi < acq < db_opens[0][0] < db_closes[0] < ret < lc < rel,
              f"{mode} RO db lifetime")
-        need(not _mutations(events) and not any(e[:2] == ["open", "journal"] for e in events) and
+        need(not _mutations(events) and
              not any(failed(e) for e in events if e[0] != "flock"), f"{mode} mutated target")
+        journal_opens = [e for e in events if e[:2] == ["open", "journal"]]
+        if mode == "pinned-read-gA":
+            need(all("O_RDONLY" in e[3] and not any(x in e[3] for x in ("O_RDWR", "O_WRONLY", "O_CREAT", "O_TRUNC"))
+                     for e in journal_opens), f"{mode} non-readonly journal open")
+        else:
+            need(not journal_opens, f"{mode} unexpectedly opened journal")
         return dict(lease_fd=lfd, killed=False, db_opens=1, db_writes=0, pack_verified=True)
     if mode in ("rotate-gB", "owner-B-rotate"):
         need(m == MARKS[mode], f"{mode} marks: {m}")

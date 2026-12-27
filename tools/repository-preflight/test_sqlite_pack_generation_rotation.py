@@ -174,6 +174,31 @@ class Tests(unittest.TestCase):
             qualify_rot_trace(parse_rot_trace("\n".join(cut), D, "cut-before-gB-commit", killed=True),
                                "cut-before-gB-commit")
 
+    def test_pinned_read_gA_journal_inspection(self):
+        # Allow O_RDONLY journal header inspection after pre-commit SIGKILL.
+        ro_j = _trace("pinned-read-gA")
+        idx = ro_j.index(f'close(4<{DB}>) = 0')
+        ro_j.insert(idx, f'openat(AT_FDCWD, "{J}", O_RDONLY|O_CLOEXEC) = 5<{J}>')
+        ro_j.insert(idx + 1, f'close(5<{J}>) = 0')
+        w = qualify_rot_trace(parse_rot_trace("\n".join(ro_j), D, "pinned-read-gA"), "pinned-read-gA")
+        self.assertEqual(w["db_writes"], 0)
+        # Reject O_RDWR journal open.
+        rw_j = [l.replace(f'"{J}", O_RDONLY|O_CLOEXEC', f'"{J}", O_RDWR|O_CLOEXEC') for l in ro_j]
+        with self.assertRaises(AssertionError):
+            qualify_rot_trace(parse_rot_trace("\n".join(rw_j), D, "pinned-read-gA"), "pinned-read-gA")
+        # Reject mutation during pinned-read-gA.
+        mut_j = list(ro_j)
+        mut_j.insert(idx + 1, f'pwrite64(4<{DB}>, "x", 4, 0) = 4')
+        with self.assertRaises(AssertionError):
+            qualify_rot_trace(parse_rot_trace("\n".join(mut_j), D, "pinned-read-gA"), "pinned-read-gA")
+        # Reject journal open on pinned-read-gB.
+        gb_j = _trace("pinned-read-gB")
+        gidx = gb_j.index(f'close(4<{DB}>) = 0')
+        gb_j.insert(gidx, f'openat(AT_FDCWD, "{J}", O_RDONLY|O_CLOEXEC) = 5<{J}>')
+        gb_j.insert(gidx + 1, f'close(5<{J}>) = 0')
+        with self.assertRaises(AssertionError):
+            qualify_rot_trace(parse_rot_trace("\n".join(gb_j), D, "pinned-read-gB"), "pinned-read-gB")
+
 
 if __name__ == "__main__":
     unittest.main()
