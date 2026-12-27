@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\ChunkShift.Repository.LocalityLab.csproj" />
+    <ProjectReference Include="..\..\..\src\ChunkShift\ChunkShift.csproj" />
+    <ProjectReference Include="..\..\..\src\ChunkShift.Repository\ChunkShift.Repository.csproj" />
+  </ItemGroup>
+</Project>

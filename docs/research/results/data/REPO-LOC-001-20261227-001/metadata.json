@@ -1,0 +1,600 @@
+{
+  "experimentId": "REPO-LOC-001",
+  "issue": 146,
+  "timestampUtc": "2026-12-27T18:06:18.0457773\u002B00:00",
+  "scale": "full",
+  "versionCount": 8,
+  "baseSizeBytes": 4194304,
+  "defaultPackTargetBytes": 1048576,
+  "measuredSamples": 7,
+  "warmupRuns": 2,
+  "os": "Microsoft Windows 10.0.26300",
+  "arch": "X64",
+  "framework": ".NET 10.0.16",
+  "remoteCostProfiles": [
+    {
+      "ProfileId": "wan-object-store",
+      "Description": "WAN S3/R2/GCS-class object store (45 ms TTFB, 100 MB/s, $0.0004/1k GET, concurrency 8)",
+      "RequestTtfbMs": 45,
+      "BandwidthMBps": 100,
+      "CostPer1kGetRequestsUsd": 0.0004,
+      "MaxConcurrentRequests": 8
+    },
+    {
+      "ProfileId": "regional-cloud-store",
+      "Description": "Same-region cloud object store (12 ms TTFB, 500 MB/s, $0.0004/1k GET, concurrency 16)",
+      "RequestTtfbMs": 12,
+      "BandwidthMBps": 500,
+      "CostPer1kGetRequestsUsd": 0.0004,
+      "MaxConcurrentRequests": 16
+    },
+    {
+      "ProfileId": "high-latency-edge",
+      "Description": "High-latency edge/consumer WAN (120 ms TTFB, 25 MB/s, $0.0004/1k GET, concurrency 4)",
+      "RequestTtfbMs": 120,
+      "BandwidthMBps": 25,
+      "CostPer1kGetRequestsUsd": 0.0004,
+      "MaxConcurrentRequests": 4
+    }
+  ],
+  "encodingCostParameters": {
+    "RequestFixedCostBytesEquivalent": 262144,
+    "RawDecodeCostMultiplier": 1,
+    "ZstdPerChunkDecodeCostMultiplier": 1.35,
+    "ZstdBoundedGroupDecodeCostMultiplier": 1.45,
+    "ZstdDictionaryDecodeCostMultiplier": 1.4,
+    "CoalescingWastePenaltyMultiplier": 1.1
+  },
+  "corpusDigests": [
+    {
+      "workloadId": "game-pak",
+      "hashSuite": "chunkshift.blake3-256.v1",
+      "corpusDigestHex": "7eeff674dcf40ef998f4b99b8dc266eb9bc5f9d04cbaaa702f2d851d8da3e97e",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4216862,
+          "chunkCount": 53,
+          "fileDigestHex": "0b9bb46540bd8b5bd9035a4e5cea7aea38cb4c82c9541f524a7f98ed14d8f56f"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4112714,
+          "chunkCount": 50,
+          "fileDigestHex": "b7548dc2446735163623210b28db47363afaaf2bceab361442f2d8f0199f1aac"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4108653,
+          "chunkCount": 51,
+          "fileDigestHex": "f18377a981ce4a9c69bab1c5397acc2c21f9f8c9a49976844f48cd75675fcec1"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4108653,
+          "chunkCount": 51,
+          "fileDigestHex": "99400e5298e57978f4d0a7f969362d2dfac714a01aad7a2a0a47427156bc93b0"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4090153,
+          "chunkCount": 51,
+          "fileDigestHex": "7feca6a4324a67fa4d308b77e745eab97abeff403e1c95cf9c33d02e96970758"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 3984368,
+          "chunkCount": 49,
+          "fileDigestHex": "fecfe7cc9c163d0b541c9644174ef599dc9e33e8d77b5166e37a2ba5099aff53"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 3947725,
+          "chunkCount": 48,
+          "fileDigestHex": "72746cef0e3495f777a881451ea062d9767be5bd010a0a05ba93cd352434876b"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 3939287,
+          "chunkCount": 47,
+          "fileDigestHex": "6e2654f5483cbc03c83ed5a59c3a7ad0e1fd8c8725633e16f4d52bff29c0b247"
+        }
+      ]
+    },
+    {
+      "workloadId": "game-pak",
+      "hashSuite": "chunkshift.sha256.v1",
+      "corpusDigestHex": "7eeff674dcf40ef998f4b99b8dc266eb9bc5f9d04cbaaa702f2d851d8da3e97e",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4216862,
+          "chunkCount": 53,
+          "fileDigestHex": "0b9bb46540bd8b5bd9035a4e5cea7aea38cb4c82c9541f524a7f98ed14d8f56f"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4112714,
+          "chunkCount": 50,
+          "fileDigestHex": "b7548dc2446735163623210b28db47363afaaf2bceab361442f2d8f0199f1aac"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4108653,
+          "chunkCount": 51,
+          "fileDigestHex": "f18377a981ce4a9c69bab1c5397acc2c21f9f8c9a49976844f48cd75675fcec1"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4108653,
+          "chunkCount": 51,
+          "fileDigestHex": "99400e5298e57978f4d0a7f969362d2dfac714a01aad7a2a0a47427156bc93b0"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4090153,
+          "chunkCount": 51,
+          "fileDigestHex": "7feca6a4324a67fa4d308b77e745eab97abeff403e1c95cf9c33d02e96970758"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 3984368,
+          "chunkCount": 49,
+          "fileDigestHex": "fecfe7cc9c163d0b541c9644174ef599dc9e33e8d77b5166e37a2ba5099aff53"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 3947725,
+          "chunkCount": 48,
+          "fileDigestHex": "72746cef0e3495f777a881451ea062d9767be5bd010a0a05ba93cd352434876b"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 3939287,
+          "chunkCount": 47,
+          "fileDigestHex": "6e2654f5483cbc03c83ed5a59c3a7ad0e1fd8c8725633e16f4d52bff29c0b247"
+        }
+      ]
+    },
+    {
+      "workloadId": "app-bundle",
+      "hashSuite": "chunkshift.blake3-256.v1",
+      "corpusDigestHex": "291c6acb7cc91440511bce8a39a9378ff0420029c9a81155233058bc42106a61",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "011a89bd0d0777ccced2c29736b329a3d51dadecf5be36d02cf6f36c49b86501"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "4eee093ca79f00125bd4b6686bc72d0db1da4beb7547fac2a3c3c6e44127e0f6"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4128800,
+          "chunkCount": 48,
+          "fileDigestHex": "960efa766a6cebf4c1bf7d2b5c978e2abd00edca9955a5642bb6197bf8ea56d6"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4128800,
+          "chunkCount": 48,
+          "fileDigestHex": "349c410bb382106a854a5383be75578b22da9a672a54dbacd9022c07dfe76002"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4128800,
+          "chunkCount": 50,
+          "fileDigestHex": "1a0d4024fb72a86b55736964e6be669b833792a924ccf45f6517918d9ee1f0ea"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4128800,
+          "chunkCount": 49,
+          "fileDigestHex": "7b2333ab89c9af814a3501897b25b7f9aff023f0a2964859d1233c19e6731d51"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4128800,
+          "chunkCount": 50,
+          "fileDigestHex": "62eee8002d66c1ee1f6c74a35e95117c15a4a2fd49e7d77f13f9193b8f166dc6"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "a4548a924a90da07a64afdd003a409905ab0a8f61ef7d222932423e0819adc22"
+        }
+      ]
+    },
+    {
+      "workloadId": "app-bundle",
+      "hashSuite": "chunkshift.sha256.v1",
+      "corpusDigestHex": "291c6acb7cc91440511bce8a39a9378ff0420029c9a81155233058bc42106a61",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "011a89bd0d0777ccced2c29736b329a3d51dadecf5be36d02cf6f36c49b86501"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "4eee093ca79f00125bd4b6686bc72d0db1da4beb7547fac2a3c3c6e44127e0f6"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4128800,
+          "chunkCount": 48,
+          "fileDigestHex": "960efa766a6cebf4c1bf7d2b5c978e2abd00edca9955a5642bb6197bf8ea56d6"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4128800,
+          "chunkCount": 48,
+          "fileDigestHex": "349c410bb382106a854a5383be75578b22da9a672a54dbacd9022c07dfe76002"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4128800,
+          "chunkCount": 50,
+          "fileDigestHex": "1a0d4024fb72a86b55736964e6be669b833792a924ccf45f6517918d9ee1f0ea"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4128800,
+          "chunkCount": 49,
+          "fileDigestHex": "7b2333ab89c9af814a3501897b25b7f9aff023f0a2964859d1233c19e6731d51"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4128800,
+          "chunkCount": 50,
+          "fileDigestHex": "62eee8002d66c1ee1f6c74a35e95117c15a4a2fd49e7d77f13f9193b8f166dc6"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4128800,
+          "chunkCount": 51,
+          "fileDigestHex": "a4548a924a90da07a64afdd003a409905ab0a8f61ef7d222932423e0819adc22"
+        }
+      ]
+    },
+    {
+      "workloadId": "db-vm-image",
+      "hashSuite": "chunkshift.blake3-256.v1",
+      "corpusDigestHex": "413c2be68c0e5bb9256e7a2b16388cb46b5f6b6475482c14d7df8460cbf555c5",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4194304,
+          "chunkCount": 42,
+          "fileDigestHex": "a2abd06d112e8d1621c2a2ed1954f4876cff90ecb83c4144bebc99fc60135a0e"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "9fa7a2a281b9e42c9a1231016c47821cf266a763d506f83bfab70a9e9b1d3eb4"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "3625e1663ff75f87e9487802b89f07a2b3695a762b5abf44b136c201eb7b9bcb"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "88bd00b83234d45b28fab9aeb897c65598b5532111c2b15482eb367d593829bc"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4194304,
+          "chunkCount": 42,
+          "fileDigestHex": "8a208e40007ac307923143e0988be17edcd0cc8a36270e181c58f671248c62f5"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4194304,
+          "chunkCount": 44,
+          "fileDigestHex": "fcf3b519df6eed6bb2a6cdc3d274c85c586ee10d22f39ba4a660a65acdeeda06"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4194304,
+          "chunkCount": 43,
+          "fileDigestHex": "e3283870ecbafc7da765faef7f15c74b6df81fff7a232db5904b1d69a9d273df"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4194304,
+          "chunkCount": 44,
+          "fileDigestHex": "70d82777e64a03e3b687a71ff0aa077b1d2337f45f0f9640db94f467052c021c"
+        }
+      ]
+    },
+    {
+      "workloadId": "db-vm-image",
+      "hashSuite": "chunkshift.sha256.v1",
+      "corpusDigestHex": "413c2be68c0e5bb9256e7a2b16388cb46b5f6b6475482c14d7df8460cbf555c5",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4194304,
+          "chunkCount": 42,
+          "fileDigestHex": "a2abd06d112e8d1621c2a2ed1954f4876cff90ecb83c4144bebc99fc60135a0e"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "9fa7a2a281b9e42c9a1231016c47821cf266a763d506f83bfab70a9e9b1d3eb4"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "3625e1663ff75f87e9487802b89f07a2b3695a762b5abf44b136c201eb7b9bcb"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4194304,
+          "chunkCount": 40,
+          "fileDigestHex": "88bd00b83234d45b28fab9aeb897c65598b5532111c2b15482eb367d593829bc"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4194304,
+          "chunkCount": 42,
+          "fileDigestHex": "8a208e40007ac307923143e0988be17edcd0cc8a36270e181c58f671248c62f5"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4194304,
+          "chunkCount": 44,
+          "fileDigestHex": "fcf3b519df6eed6bb2a6cdc3d274c85c586ee10d22f39ba4a660a65acdeeda06"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4194304,
+          "chunkCount": 43,
+          "fileDigestHex": "e3283870ecbafc7da765faef7f15c74b6df81fff7a232db5904b1d69a9d273df"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4194304,
+          "chunkCount": 44,
+          "fileDigestHex": "70d82777e64a03e3b687a71ff0aa077b1d2337f45f0f9640db94f467052c021c"
+        }
+      ]
+    },
+    {
+      "workloadId": "high-churn-mix",
+      "hashSuite": "chunkshift.blake3-256.v1",
+      "corpusDigestHex": "d49211ad3fcc8890ffc79dff2dfe7313fb51b4dca0c71f5c2cb992ebb264caac",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4237137,
+          "chunkCount": 57,
+          "fileDigestHex": "16c2c6b4cf58a013704d15150308081b4fc3554eaffd50854cbc8326c511b3fe"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4441138,
+          "chunkCount": 53,
+          "fileDigestHex": "6cc577fcfe572ae5d249c8255c12301ec105fa6a6b0c2ec43db10d8308037ba2"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4647605,
+          "chunkCount": 55,
+          "fileDigestHex": "f00dbc2869c94d392a305f9a42009523432dd54f146cbbadce29c4b60116725c"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4883703,
+          "chunkCount": 56,
+          "fileDigestHex": "ed5205af8c407bcd5f45d665441ba9e38a7f9d90a0005d0828edb4dfc53f4390"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4846735,
+          "chunkCount": 63,
+          "fileDigestHex": "1dbc2ef8d70f570ef371b240f787c7f484c21263eb64e9c38ae2039283bfd27c"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4866361,
+          "chunkCount": 59,
+          "fileDigestHex": "455a05c82803f1b0299e51110362b63049c43c54f843e930e1a501000c613339"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4939128,
+          "chunkCount": 61,
+          "fileDigestHex": "51d76e12b33a70b80481363448f2272867809539a114b8cf2070d9eb5087aeda"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4971649,
+          "chunkCount": 61,
+          "fileDigestHex": "ada42dc8eb3164e8de73295dcc5075a5b0c2d38f732ea4abcf651dd9a6e0b9e2"
+        }
+      ]
+    },
+    {
+      "workloadId": "high-churn-mix",
+      "hashSuite": "chunkshift.sha256.v1",
+      "corpusDigestHex": "d49211ad3fcc8890ffc79dff2dfe7313fb51b4dca0c71f5c2cb992ebb264caac",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4237137,
+          "chunkCount": 57,
+          "fileDigestHex": "16c2c6b4cf58a013704d15150308081b4fc3554eaffd50854cbc8326c511b3fe"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4441138,
+          "chunkCount": 53,
+          "fileDigestHex": "6cc577fcfe572ae5d249c8255c12301ec105fa6a6b0c2ec43db10d8308037ba2"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4647605,
+          "chunkCount": 55,
+          "fileDigestHex": "f00dbc2869c94d392a305f9a42009523432dd54f146cbbadce29c4b60116725c"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4883703,
+          "chunkCount": 56,
+          "fileDigestHex": "ed5205af8c407bcd5f45d665441ba9e38a7f9d90a0005d0828edb4dfc53f4390"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4846735,
+          "chunkCount": 63,
+          "fileDigestHex": "1dbc2ef8d70f570ef371b240f787c7f484c21263eb64e9c38ae2039283bfd27c"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4866361,
+          "chunkCount": 59,
+          "fileDigestHex": "455a05c82803f1b0299e51110362b63049c43c54f843e930e1a501000c613339"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4939128,
+          "chunkCount": 61,
+          "fileDigestHex": "51d76e12b33a70b80481363448f2272867809539a114b8cf2070d9eb5087aeda"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4971649,
+          "chunkCount": 61,
+          "fileDigestHex": "ada42dc8eb3164e8de73295dcc5075a5b0c2d38f732ea4abcf651dd9a6e0b9e2"
+        }
+      ]
+    },
+    {
+      "workloadId": "incompressible-ctrl",
+      "hashSuite": "chunkshift.blake3-256.v1",
+      "corpusDigestHex": "5abe7b6e581bf0fc2678ebd241b761f918662798b048a1f5cdb14f09ebc750a9",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4177952,
+          "chunkCount": 48,
+          "fileDigestHex": "6945da7ec3c741948591210973cf2bca5c5d9aad80fdc042e6a303733e8559de"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4177952,
+          "chunkCount": 49,
+          "fileDigestHex": "34543b62e83d8bd2381d3c6d1f5126dd2826c6feb6a8adcc3e0c29a20e36a94e"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "f2a194e016a261ecf39962f2dda56d12249ef2e900fd4b7497ca9437cbb06e1c"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "1637fac90a019c7bc6b3cf355a14a62296785b22dbaa276ec543c481c24346b0"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4177952,
+          "chunkCount": 51,
+          "fileDigestHex": "c7f803d08cf4a686908d215d9c8cc8be867305d7d432e4ddb6002e835c5d25ab"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "a487ca74cd71b3941c3a5ae7528b2db65e8fc80dc00ab4eca06e751e8b689660"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4177952,
+          "chunkCount": 49,
+          "fileDigestHex": "95d7e16a4fbcb82c53ec024cd7e57305a906c4e21e584b1210185f42d8af875a"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4177952,
+          "chunkCount": 46,
+          "fileDigestHex": "def61a35f952a53454771b448f39e5e07f17eb1353d9bf6788bf623a9ed54c36"
+        }
+      ]
+    },
+    {
+      "workloadId": "incompressible-ctrl",
+      "hashSuite": "chunkshift.sha256.v1",
+      "corpusDigestHex": "5abe7b6e581bf0fc2678ebd241b761f918662798b048a1f5cdb14f09ebc750a9",
+      "versions": [
+        {
+          "VersionIndex": 1,
+          "LogicalBytes": 4177952,
+          "chunkCount": 48,
+          "fileDigestHex": "6945da7ec3c741948591210973cf2bca5c5d9aad80fdc042e6a303733e8559de"
+        },
+        {
+          "VersionIndex": 2,
+          "LogicalBytes": 4177952,
+          "chunkCount": 49,
+          "fileDigestHex": "34543b62e83d8bd2381d3c6d1f5126dd2826c6feb6a8adcc3e0c29a20e36a94e"
+        },
+        {
+          "VersionIndex": 3,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "f2a194e016a261ecf39962f2dda56d12249ef2e900fd4b7497ca9437cbb06e1c"
+        },
+        {
+          "VersionIndex": 4,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "1637fac90a019c7bc6b3cf355a14a62296785b22dbaa276ec543c481c24346b0"
+        },
+        {
+          "VersionIndex": 5,
+          "LogicalBytes": 4177952,
+          "chunkCount": 51,
+          "fileDigestHex": "c7f803d08cf4a686908d215d9c8cc8be867305d7d432e4ddb6002e835c5d25ab"
+        },
+        {
+          "VersionIndex": 6,
+          "LogicalBytes": 4177952,
+          "chunkCount": 52,
+          "fileDigestHex": "a487ca74cd71b3941c3a5ae7528b2db65e8fc80dc00ab4eca06e751e8b689660"
+        },
+        {
+          "VersionIndex": 7,
+          "LogicalBytes": 4177952,
+          "chunkCount": 49,
+          "fileDigestHex": "95d7e16a4fbcb82c53ec024cd7e57305a906c4e21e584b1210185f42d8af875a"
+        },
+        {
+          "VersionIndex": 8,
+          "LogicalBytes": 4177952,
+          "chunkCount": 46,
+          "fileDigestHex": "def61a35f952a53454771b448f39e5e07f17eb1353d9bf6788bf623a9ed54c36"
+        }
+      ]
+    }
+  ]
+}
