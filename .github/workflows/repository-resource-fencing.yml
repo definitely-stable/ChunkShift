@@ -23,7 +23,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Run focused fencing and nonclaim tests
@@ -37,7 +37,7 @@ jobs:
           if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.states -ne 204 -or $s.edges -ne 118320 -or $s.request_space -ne 144 -or $s.qualification -ne "RESOURCE_SIDE_FENCING_CONTRACT_ONLY" -or $s.authority -ne "NONE" -or $s.ack_status -ne "UNKNOWN" -or $s.production_admitted -or $s.physical_durability -or $s.independent_rollback_protection -or $s.lease_lifetime_qualified -or $s.production_fencing -or -not $s.atomicity_assumed -or -not $s.authenticated_owner_assumed -or -not $s.complete_view_assumed) { throw "Model qualification differs" }
       - name: Preserve exact-head fencing graph
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-resource-fencing-${{ matrix.os }}
           path: ${{ runner.temp }}/resource-fencing/

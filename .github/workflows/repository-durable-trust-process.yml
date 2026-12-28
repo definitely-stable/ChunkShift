@@ -29,7 +29,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test process cut oracle
@@ -44,7 +44,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="DURABLE_TRUST_PROCESS_CUTS_ONLY" and len(rows)==len({(r["case"],r["scenario"]) for r in rows})==72; assert sum(r["admitted"] for r in rows)==sum(r["validated"] for r in rows)==30 and sum(r["writer_ack_observed"] for r in rows)==54 and sum(r["witness_cas"] for r in rows)==60 and sum(r["witness_reopened"] for r in rows)==66; assert all(r["source_reopened"] and r["replay_denied"] and not r["mismatch_validated"] and r["authority"]=="NONE" and r["ack_status"]=="UNKNOWN" for r in rows); assert not any(s[k] for k in ("physical_durability","qualified_backend","joint_rollback_protected"))' "$RUNNER_TEMP/durable-trust-process" "$(git rev-parse HEAD)"
       - name: Preserve exact-head process evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-durable-trust-process-${{ matrix.os }}
           path: ${{ runner.temp }}/durable-trust-process/
