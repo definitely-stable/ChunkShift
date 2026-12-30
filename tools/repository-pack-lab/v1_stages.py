@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 import v1_fanout
 from v1_fanout_oracle import FILTERS, WINDOWS
@@ -109,18 +109,55 @@ def audit(data, prior=None):
     require(m["final"] == state, "final cache and LRU state")
 
 
+def after_search(sample):
+    return sample["total"] - sample["search"]
+
+
+def components(sample):
+    return (sample["group"], sample["resolve"] - sample["gather"] - sample["scatter"],
+            sample["gather"], sample["scatter"])
+
+
+def paired(case):
+    triples = zip(*(case[mode] for mode in MODES), strict=True)
+    return [(b["total"] / a["total"], after_search(d) / after_search(b)) for a, b, d in triples]
+
+
+def shares(samples, denominator):
+    return [mean(t / denominator(s) for t, s in zip(part, samples, strict=True))
+            for part in zip(*(components(s) for s in samples), strict=True)]
+
+
 def report(data):
-    m = next(iter(data["profiles"].values()))["measured"]
+    mixed = "mixed" in data["profiles"]
+    m = data["profiles"]["mixed" if mixed else "ceiling"]["measured"]
     scale = 1000 / m["frequency"]
-    print("Medians in ms. A, fused B, diagnostic B, group, visits+control, gather, scatter")
+    selected = []
+    print("Medians in ms. A, B, B post, B group, diagnostic B, search, group, residual, gather, scatter.")
+    print("Next are paired B/A and diagnostic/B post [min,max], then mean diagnostic post shares (%).")
     for q, cases in m["cases"].items():
         for label, case in cases.items():
-            totals = [median(s["total"] for s in case[mode]) for mode in MODES]
-            staged = case["staged"]
-            parts = [median(s["group"] for s in staged),
-                     median(s["resolve"] - s["gather"] - s["scatter"] for s in staged),
-                     median(s["gather"] for s in staged), median(s["scatter"] for s in staged)]
-            print(q, f"{label:7}", *(f"{t * scale:7.3f}" for t in totals + parts))
+            if mixed or label in FILTERS:
+                selected.append(case)
+            a, b, d = (case[mode] for mode in MODES)
+            times = [median(s["total"] for s in a), median(s["total"] for s in b),
+                     median(map(after_search, b)), median(s["group"] for s in b),
+                     median(s["total"] for s in d), median(s["search"] for s in d)]
+            times.extend(map(median, zip(*(components(s) for s in d), strict=True)))
+            direct, split = zip(*paired(case), strict=True)
+            print(q, f"{label:7}", *(f"{t * scale:7.3f}" for t in times),
+                  f"{median(direct):.2f} {median(split):.3f} [{min(split):.3f},{max(split):.3f}]",
+                  *(f"{100*x:.1f}" for x in shares(d, after_search)))
+    print("Mixed copies" if mixed else "Original workloads only", len(selected), "cases")
+    b = [s for c in selected for s in c["fused"]]
+    d = [s for c in selected for s in c["staged"]]
+    ratios = [r for c in selected for _, r in paired(c)]
+    print(f"B median post share {median(after_search(s)/s['total'] for s in b):.2%}, "
+          f"mean group/post {mean(s['group']/after_search(s) for s in b):.2%}")
+    print("Diagnostic group, residual, gather, scatter")
+    for name, denominator in (("of total", lambda s: s["total"]), ("of post", after_search)):
+        print(name, *(f"{x:.2%}" for x in shares(d, denominator)))
+    print(f"Diagnostic/B post {median(ratios):.3f} [{min(ratios):.3f}, {max(ratios):.3f}]")
 
 
 def run(root, scale, reference, mixed):

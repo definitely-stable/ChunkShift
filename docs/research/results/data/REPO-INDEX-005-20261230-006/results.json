@@ -1,0 +1,1072 @@
+{
+  "experiment": "REPO-INDEX-005",
+  "issues": [
+    145,
+    148
+  ],
+  "startedUtc": "2026-12-30T19:13:13.344090+00:00",
+  "runId": "REPO-INDEX-005/RUN-20261230-006-66b0cf5-linux-x64",
+  "commit": "66b0cf5f43fc36315d89c1f5a689469b653af287",
+  "dirty": false,
+  "definitionSha256": "e8769abc051e32d1e2ba626add92d55dd9081d5c8425f86d742c245275ae88a1",
+  "sourceSha256": {
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "BoundedIndexCache.cs": "788913a9dc5eb51bb1d56bc4227761d1ea88a4467e3e7d54ce82c8ed32ae42d0",
+    "FanoutStudy.cs": "87a61b8a7fb83163081de249b93d5c4243a292f3428ebd51fdeb14f2aeb50b62",
+    "LocationColumns.cs": "1e8e38659a08633de46351a8449cce6b2608c2e7284191952584f386fc829787",
+    "LocationProbe.cs": "23e410e1dde8bfabbc211ce50a35f7267f932e160af600c7fdc18dd6a034ccb7",
+    "Program.cs": "95acda179d5f9aa7c03e1e7a77a96ee2f44d06438d238ae2e7dbd5c59b45c905",
+    "StageStudy.cs": "9cd0797173b927638ea042e17a0c9fc583899fae22d9fd0027e9ce7d90bb8b8c",
+    "ThresholdStudy.cs": "7c1f2ffa815fdf1e1afb7b872d76a9e6ad5263d9c18a5495315633355786827a",
+    "V1-STAGES.md": "111e44d8d4c6aab6910233039ffe39ad6fcf57974e5e31ac60f6fa5c3c94b720",
+    "V1Locations.cs": "f202f53a5b058c79e1f6cd3c6dbb5d97ccaaba02b05625d77aa80e3964d9cfae",
+    "V1Scale.cs": "a73ff3da9e622575752f0ccf7b3d68e94af62a807882454138f5de23af400475",
+    "v1_cache_oracle.py": "9182fc77276ff162d8755a587aa6d31099e05ac005560e32fd6f4ff5775ff01d",
+    "v1_fanout.py": "b80ac5971e4448948f8c619bcaba7d768df8224b7a89b4d53da0aa90ecd460f3",
+    "v1_fanout_oracle.py": "56796166ff1b6a3d0d3ed22bb21061bb22d77c9de36aecb4d19daa937f0e567c",
+    "v1_locations_oracle.py": "83f7c2caa93d7f2c2d8996eb4218406bcb44fb48310020c7b063709d99b7083b",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_scale_oracle.py": "cc6d5af1f373f21f7dadaf9a561f9e4e1305f921a2eaa4171caa72cb75a96e1a",
+    "v1_stages.py": "acd27a1483bb579fdc0c4c65624e170fb33aac0a0f3f2d9fe9e910078b3cdb95",
+    "v1_stages_oracle.py": "c28cc6ad0a5858ffa3b3ee82e3cc8eceedb79c2c0318e38983ae8f805670bf09",
+    "v1_threshold.py": "eb5668fbd45828fd7d1ded4cf93d17f891973039c6c9ea236a1a08cae6b91d7a",
+    "v1_threshold_oracle.py": "0c66f47c1629e269499c04f6b8d0e7f9729b15146cfcdaa4e1a6dcb87dcd257d",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "47de7cc9610cc7c1d9f5ac57f4e989e28050be730c52b6886f6d3dcaf916b766",
+    "ChunkShift.Repository.dll": "cccd86debbfd76ff20a11c86a5589cdd6549145f11311dd2cf44816796d81626",
+    "ChunkShift.dll": "318a3cad2e29d5b62b3407cc36447188f55a6f2df32d60e87de7799c496dc120",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "10.0.204",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.0",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "tools/repository-pack-lab/v1_stages.py",
+    "/workspace/scratch/144/scale/stages/mixed",
+    "--scale",
+    "/workspace/scratch/144/scale/run",
+    "--mixed"
+  ],
+  "raw": "results.json",
+  "scaleRun": "REPO-PACK-001/RUN-20261230-010-b115d71-linux-x64",
+  "scaleSha256": "6b76ca2eae4bb88c7b3c74d33ba10514fd5a907399dbb15dc4ba637985b06e05",
+  "profiles": {
+    "mixed": {
+      "source": {
+        "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+        "packs": 128,
+        "locations": 64000,
+        "physicalBytes": 10952652,
+        "decodedBytes": 13516800,
+        "zstdFrames": 6400
+      },
+      "oracle": {
+        "32000": {
+          "p128": {
+            "answer": {
+              "queries": 32000,
+              "hits": 24000,
+              "locations": 26665,
+              "packs": 128,
+              "indexBytes": 3861504,
+              "cacheBytes": 4117504,
+              "resultSha256": "f0f45a46317ff0abcfb27697050c236a18d987ca92429e75ead5f04f227ebf56"
+            },
+            "countsSha256": "d29cb5796baa9b4d1317d04e8137b8e76abed22740de91609c7482c1e5c8ca37",
+            "minRows": 190,
+            "maxRows": 226
+          },
+          "p96": {
+            "answer": {
+              "queries": 32000,
+              "hits": 24000,
+              "locations": 26685,
+              "packs": 96,
+              "indexBytes": 2896128,
+              "cacheBytes": 3088128,
+              "resultSha256": "d0882aec9a46ac6721de4e082dcf67f2330cc54911f0da6eb6f62d8ef218a929"
+            },
+            "countsSha256": "927dd283664da735bd50c34eb81ca8829dbd16cd48d3572f0c3b50b38f0d7fbf",
+            "minRows": 261,
+            "maxRows": 297
+          },
+          "p80": {
+            "answer": {
+              "queries": 32000,
+              "hits": 24000,
+              "locations": 26661,
+              "packs": 80,
+              "indexBytes": 2413440,
+              "cacheBytes": 2573440,
+              "resultSha256": "19107576e855961fe75fda445af24aa52af6a6d7fdd9554e2e713b24695a7dd0"
+            },
+            "countsSha256": "b5a8b1968b9b97858139c589f1979b8628e8ba0b1e6edb6bab3158e4c49c65c0",
+            "minRows": 310,
+            "maxRows": 355
+          }
+        },
+        "48000": {
+          "p128": {
+            "answer": {
+              "queries": 48000,
+              "hits": 36000,
+              "locations": 40029,
+              "packs": 128,
+              "indexBytes": 3861504,
+              "cacheBytes": 4117504,
+              "resultSha256": "1a4dcc152c07c2051b33c368ba4f9049f0eb7ca6b01943fd4e40bef5f7b90290"
+            },
+            "countsSha256": "5860a0e9ede3e767efd71997eefe29cd21f685b2a0cca42ef1c13ca663de00ff",
+            "minRows": 293,
+            "maxRows": 336
+          },
+          "p112": {
+            "answer": {
+              "queries": 48000,
+              "hits": 36000,
+              "locations": 40056,
+              "packs": 112,
+              "indexBytes": 3378816,
+              "cacheBytes": 3602816,
+              "resultSha256": "a55df0a9468b0ac66408309a81bc92794b7fd2996dce8bf6e34c7c48a8a07bd0"
+            },
+            "countsSha256": "1eeaccae519ec1781b622d5a7b1ac961c42c1c692ef619d4dc2b219dc582abe7",
+            "minRows": 335,
+            "maxRows": 386
+          }
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+          "packs": 128,
+          "locations": 64000,
+          "physicalBytes": 10952652,
+          "decodedBytes": 13516800,
+          "zstdFrames": 6400
+        },
+        "sizes": {
+          "keys": 57600,
+          "copies": 6400,
+          "packs": 128,
+          "keyBytes": 1843200,
+          "referenceBytes": 512000,
+          "parentBytes": 25600,
+          "coordinateBytes": 1536000,
+          "tableBytes": 11264
+        },
+        "budget": 67108864,
+        "initial": {
+          "hits": 0,
+          "opens": 128,
+          "evictions": 0,
+          "bypasses": 0,
+          "indexBytes": 3861504,
+          "resident": 4117504,
+          "peak": 4117504,
+          "livePeak": 4117504,
+          "peakSources": 128,
+          "oldestFirst": "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127"
+        },
+        "final": {
+          "hits": 7616,
+          "opens": 128,
+          "evictions": 0,
+          "bypasses": 0,
+          "indexBytes": 3861504,
+          "resident": 4117504,
+          "peak": 4117504,
+          "livePeak": 4117504,
+          "peakSources": 128,
+          "oldestFirst": "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127"
+        },
+        "orders": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            2,
+            1,
+            0
+          ],
+          [
+            1,
+            2,
+            0
+          ],
+          [
+            0,
+            2,
+            1
+          ],
+          [
+            2,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            2
+          ]
+        ],
+        "cases": {
+          "32000": {
+            "p128": {
+              "answer": {
+                "queries": 32000,
+                "hits": 24000,
+                "locations": 26665,
+                "packs": 128,
+                "indexBytes": 3861504,
+                "cacheBytes": 4117504,
+                "resultSha256": "f0f45a46317ff0abcfb27697050c236a18d987ca92429e75ead5f04f227ebf56"
+              },
+              "countsSha256": "d29cb5796baa9b4d1317d04e8137b8e76abed22740de91609c7482c1e5c8ca37",
+              "minRows": 190,
+              "maxRows": 226,
+              "direct": [
+                {
+                  "total": 4655761,
+                  "search": 3406302,
+                  "group": 0,
+                  "resolve": 1249459,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 4482761,
+                  "search": 2395352,
+                  "group": 0,
+                  "resolve": 2087409,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 2972059,
+                  "search": 1791834,
+                  "group": 0,
+                  "resolve": 1180225,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3881948,
+                  "search": 2276063,
+                  "group": 0,
+                  "resolve": 1605885,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3993726,
+                  "search": 2346879,
+                  "group": 0,
+                  "resolve": 1646847,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3835508,
+                  "search": 2174100,
+                  "group": 0,
+                  "resolve": 1661408,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "fused": [
+                {
+                  "total": 9268358,
+                  "search": 2049642,
+                  "group": 280412,
+                  "resolve": 6938304,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 8703529,
+                  "search": 2133709,
+                  "group": 135594,
+                  "resolve": 6434226,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 17248419,
+                  "search": 2557572,
+                  "group": 734534,
+                  "resolve": 13956313,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 14386335,
+                  "search": 3306522,
+                  "group": 149335,
+                  "resolve": 10930478,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 17063545,
+                  "search": 2513249,
+                  "group": 144317,
+                  "resolve": 14405979,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 9159344,
+                  "search": 1826697,
+                  "group": 140491,
+                  "resolve": 7192156,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "staged": [
+                {
+                  "total": 9691324,
+                  "search": 1726386,
+                  "group": 151297,
+                  "resolve": 7813641,
+                  "gather": 5303923,
+                  "scatter": 2399865
+                },
+                {
+                  "total": 12109741,
+                  "search": 2926541,
+                  "group": 234503,
+                  "resolve": 8948697,
+                  "gather": 6727697,
+                  "scatter": 2126650
+                },
+                {
+                  "total": 13984741,
+                  "search": 2030393,
+                  "group": 263497,
+                  "resolve": 11690851,
+                  "gather": 8796787,
+                  "scatter": 2777071
+                },
+                {
+                  "total": 11379213,
+                  "search": 2274200,
+                  "group": 281614,
+                  "resolve": 8823399,
+                  "gather": 6760250,
+                  "scatter": 1968644
+                },
+                {
+                  "total": 10623306,
+                  "search": 2949005,
+                  "group": 324167,
+                  "resolve": 7350134,
+                  "gather": 5190759,
+                  "scatter": 2055318
+                },
+                {
+                  "total": 13060341,
+                  "search": 2806861,
+                  "group": 269766,
+                  "resolve": 9983714,
+                  "gather": 7364978,
+                  "scatter": 2467656
+                }
+              ]
+            },
+            "p96": {
+              "answer": {
+                "queries": 32000,
+                "hits": 24000,
+                "locations": 26685,
+                "packs": 96,
+                "indexBytes": 2896128,
+                "cacheBytes": 3088128,
+                "resultSha256": "d0882aec9a46ac6721de4e082dcf67f2330cc54911f0da6eb6f62d8ef218a929"
+              },
+              "countsSha256": "927dd283664da735bd50c34eb81ca8829dbd16cd48d3572f0c3b50b38f0d7fbf",
+              "minRows": 261,
+              "maxRows": 297,
+              "direct": [
+                {
+                  "total": 6874689,
+                  "search": 4060276,
+                  "group": 0,
+                  "resolve": 2814413,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 5562083,
+                  "search": 4151723,
+                  "group": 0,
+                  "resolve": 1410360,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 4306045,
+                  "search": 2601111,
+                  "group": 0,
+                  "resolve": 1704934,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 5689857,
+                  "search": 2919991,
+                  "group": 0,
+                  "resolve": 2769866,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 7230845,
+                  "search": 2839921,
+                  "group": 0,
+                  "resolve": 4390924,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3092391,
+                  "search": 1966497,
+                  "group": 0,
+                  "resolve": 1125894,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "fused": [
+                {
+                  "total": 18359429,
+                  "search": 3058189,
+                  "group": 142024,
+                  "resolve": 15159216,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 16764191,
+                  "search": 2437536,
+                  "group": 142114,
+                  "resolve": 14184541,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 11534856,
+                  "search": 2601332,
+                  "group": 156535,
+                  "resolve": 8776989,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 11737070,
+                  "search": 2604877,
+                  "group": 278859,
+                  "resolve": 8853334,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 19520094,
+                  "search": 4860470,
+                  "group": 143065,
+                  "resolve": 14516559,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 7994121,
+                  "search": 1808029,
+                  "group": 135974,
+                  "resolve": 6050118,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "staged": [
+                {
+                  "total": 17508490,
+                  "search": 2728233,
+                  "group": 405990,
+                  "resolve": 14374267,
+                  "gather": 10654026,
+                  "scatter": 3626328
+                },
+                {
+                  "total": 8956248,
+                  "search": 2077304,
+                  "group": 202855,
+                  "resolve": 6676089,
+                  "gather": 5169546,
+                  "scatter": 1446885
+                },
+                {
+                  "total": 10457166,
+                  "search": 1998285,
+                  "group": 289586,
+                  "resolve": 8169295,
+                  "gather": 6208787,
+                  "scatter": 1895709
+                },
+                {
+                  "total": 15787060,
+                  "search": 2487440,
+                  "group": 168553,
+                  "resolve": 13131067,
+                  "gather": 10030423,
+                  "scatter": 2861552
+                },
+                {
+                  "total": 21910389,
+                  "search": 2819440,
+                  "group": 142004,
+                  "resolve": 18948945,
+                  "gather": 14408906,
+                  "scatter": 4326797
+                },
+                {
+                  "total": 16291299,
+                  "search": 4536743,
+                  "group": 159890,
+                  "resolve": 11594666,
+                  "gather": 8857249,
+                  "scatter": 2654822
+                }
+              ]
+            },
+            "p80": {
+              "answer": {
+                "queries": 32000,
+                "hits": 24000,
+                "locations": 26661,
+                "packs": 80,
+                "indexBytes": 2413440,
+                "cacheBytes": 2573440,
+                "resultSha256": "19107576e855961fe75fda445af24aa52af6a6d7fdd9554e2e713b24695a7dd0"
+              },
+              "countsSha256": "b5a8b1968b9b97858139c589f1979b8628e8ba0b1e6edb6bab3158e4c49c65c0",
+              "minRows": 310,
+              "maxRows": 355,
+              "direct": [
+                {
+                  "total": 8398575,
+                  "search": 4239476,
+                  "group": 0,
+                  "resolve": 4159099,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3437509,
+                  "search": 2289753,
+                  "group": 0,
+                  "resolve": 1147756,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 10104286,
+                  "search": 6221507,
+                  "group": 0,
+                  "resolve": 3882779,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 5457486,
+                  "search": 3401755,
+                  "group": 0,
+                  "resolve": 2055731,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3997492,
+                  "search": 2343254,
+                  "group": 0,
+                  "resolve": 1654238,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3358180,
+                  "search": 1842671,
+                  "group": 0,
+                  "resolve": 1515509,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "fused": [
+                {
+                  "total": 11885674,
+                  "search": 1921279,
+                  "group": 145058,
+                  "resolve": 9819337,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 12965477,
+                  "search": 2618357,
+                  "group": 139780,
+                  "resolve": 10207340,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 9095899,
+                  "search": 2323804,
+                  "group": 139350,
+                  "resolve": 6632745,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 16617961,
+                  "search": 2837237,
+                  "group": 286390,
+                  "resolve": 13494334,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 8541936,
+                  "search": 2292878,
+                  "group": 167652,
+                  "resolve": 6081406,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 10808594,
+                  "search": 2968254,
+                  "group": 344688,
+                  "resolve": 7495652,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "staged": [
+                {
+                  "total": 12762332,
+                  "search": 2905840,
+                  "group": 201082,
+                  "resolve": 9655410,
+                  "gather": 7239576,
+                  "scatter": 2207224
+                },
+                {
+                  "total": 19862951,
+                  "search": 2133599,
+                  "group": 139079,
+                  "resolve": 17590273,
+                  "gather": 14056842,
+                  "scatter": 3218355
+                },
+                {
+                  "total": 15819039,
+                  "search": 3185701,
+                  "group": 142214,
+                  "resolve": 12491124,
+                  "gather": 9809142,
+                  "scatter": 2598908
+                },
+                {
+                  "total": 20987567,
+                  "search": 3245792,
+                  "group": 269815,
+                  "resolve": 17471960,
+                  "gather": 11658591,
+                  "scatter": 5691827
+                },
+                {
+                  "total": 12344835,
+                  "search": 2772800,
+                  "group": 331899,
+                  "resolve": 9240136,
+                  "gather": 6900639,
+                  "scatter": 2270726
+                },
+                {
+                  "total": 11105661,
+                  "search": 1983412,
+                  "group": 141613,
+                  "resolve": 8980636,
+                  "gather": 6718665,
+                  "scatter": 2190291
+                }
+              ]
+            }
+          },
+          "48000": {
+            "p128": {
+              "answer": {
+                "queries": 48000,
+                "hits": 36000,
+                "locations": 40029,
+                "packs": 128,
+                "indexBytes": 3861504,
+                "cacheBytes": 4117504,
+                "resultSha256": "1a4dcc152c07c2051b33c368ba4f9049f0eb7ca6b01943fd4e40bef5f7b90290"
+              },
+              "countsSha256": "5860a0e9ede3e767efd71997eefe29cd21f685b2a0cca42ef1c13ca663de00ff",
+              "minRows": 293,
+              "maxRows": 336,
+              "direct": [
+                {
+                  "total": 4085003,
+                  "search": 1827097,
+                  "group": 0,
+                  "resolve": 2257906,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 4236590,
+                  "search": 1746596,
+                  "group": 0,
+                  "resolve": 2489994,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 6677682,
+                  "search": 4438154,
+                  "group": 0,
+                  "resolve": 2239528,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3824282,
+                  "search": 1724374,
+                  "group": 0,
+                  "resolve": 2099908,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 4002840,
+                  "search": 1742100,
+                  "group": 0,
+                  "resolve": 2260740,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 6526797,
+                  "search": 2542665,
+                  "group": 0,
+                  "resolve": 3984132,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "fused": [
+                {
+                  "total": 13629876,
+                  "search": 1695329,
+                  "group": 580663,
+                  "resolve": 11353884,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 18901314,
+                  "search": 2416944,
+                  "group": 347593,
+                  "resolve": 16136777,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 15658258,
+                  "search": 1654598,
+                  "group": 434274,
+                  "resolve": 13569386,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 16840820,
+                  "search": 2497146,
+                  "group": 245579,
+                  "resolve": 14098095,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 20044319,
+                  "search": 2020880,
+                  "group": 212639,
+                  "resolve": 17810800,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 30856361,
+                  "search": 2084275,
+                  "group": 275565,
+                  "resolve": 28496521,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "staged": [
+                {
+                  "total": 17249865,
+                  "search": 2413629,
+                  "group": 231849,
+                  "resolve": 14604387,
+                  "gather": 11158596,
+                  "scatter": 3341436
+                },
+                {
+                  "total": 33352066,
+                  "search": 3229877,
+                  "group": 200572,
+                  "resolve": 29921617,
+                  "gather": 24293180,
+                  "scatter": 5380183
+                },
+                {
+                  "total": 19794668,
+                  "search": 2576936,
+                  "group": 969027,
+                  "resolve": 16248705,
+                  "gather": 12675703,
+                  "scatter": 3469564
+                },
+                {
+                  "total": 21758236,
+                  "search": 2349124,
+                  "group": 211798,
+                  "resolve": 19197314,
+                  "gather": 14399233,
+                  "scatter": 4671219
+                },
+                {
+                  "total": 18119834,
+                  "search": 1770012,
+                  "group": 235134,
+                  "resolve": 16114688,
+                  "gather": 10652868,
+                  "scatter": 5268449
+                },
+                {
+                  "total": 19310635,
+                  "search": 2146739,
+                  "group": 213281,
+                  "resolve": 16950615,
+                  "gather": 12516262,
+                  "scatter": 4322326
+                }
+              ]
+            },
+            "p112": {
+              "answer": {
+                "queries": 48000,
+                "hits": 36000,
+                "locations": 40056,
+                "packs": 112,
+                "indexBytes": 3378816,
+                "cacheBytes": 3602816,
+                "resultSha256": "a55df0a9468b0ac66408309a81bc92794b7fd2996dce8bf6e34c7c48a8a07bd0"
+              },
+              "countsSha256": "1eeaccae519ec1781b622d5a7b1ac961c42c1c692ef619d4dc2b219dc582abe7",
+              "minRows": 335,
+              "maxRows": 386,
+              "direct": [
+                {
+                  "total": 5165318,
+                  "search": 2192788,
+                  "group": 0,
+                  "resolve": 2972530,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 3649018,
+                  "search": 1856382,
+                  "group": 0,
+                  "resolve": 1792636,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 5637678,
+                  "search": 3148354,
+                  "group": 0,
+                  "resolve": 2489324,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 5618199,
+                  "search": 2342713,
+                  "group": 0,
+                  "resolve": 3275486,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 6450462,
+                  "search": 2567391,
+                  "group": 0,
+                  "resolve": 3883071,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 4216402,
+                  "search": 2196363,
+                  "group": 0,
+                  "resolve": 2020039,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "fused": [
+                {
+                  "total": 13807283,
+                  "search": 1993087,
+                  "group": 330698,
+                  "resolve": 11483498,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 21724931,
+                  "search": 3954898,
+                  "group": 413442,
+                  "resolve": 17356591,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 19869760,
+                  "search": 1764454,
+                  "group": 240001,
+                  "resolve": 17865305,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 16638882,
+                  "search": 2089953,
+                  "group": 210978,
+                  "resolve": 14337951,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 18399354,
+                  "search": 2255622,
+                  "group": 217327,
+                  "resolve": 15926405,
+                  "gather": 0,
+                  "scatter": 0
+                },
+                {
+                  "total": 28772626,
+                  "search": 3968228,
+                  "group": 227232,
+                  "resolve": 24577166,
+                  "gather": 0,
+                  "scatter": 0
+                }
+              ],
+              "staged": [
+                {
+                  "total": 19339884,
+                  "search": 2048431,
+                  "group": 385039,
+                  "resolve": 16906414,
+                  "gather": 12908928,
+                  "scatter": 3853066
+                },
+                {
+                  "total": 21472251,
+                  "search": 2986471,
+                  "group": 406471,
+                  "resolve": 18079309,
+                  "gather": 12935621,
+                  "scatter": 4763598
+                },
+                {
+                  "total": 24380693,
+                  "search": 3382586,
+                  "group": 210777,
+                  "resolve": 20787330,
+                  "gather": 15801991,
+                  "scatter": 4871682
+                },
+                {
+                  "total": 20425085,
+                  "search": 2134590,
+                  "group": 237718,
+                  "resolve": 18052777,
+                  "gather": 13991198,
+                  "scatter": 3951524
+                },
+                {
+                  "total": 18349229,
+                  "search": 2891499,
+                  "group": 214283,
+                  "resolve": 15243447,
+                  "gather": 11178253,
+                  "scatter": 3968586
+                },
+                {
+                  "total": 21484304,
+                  "search": 2388092,
+                  "group": 455435,
+                  "resolve": 18640777,
+                  "gather": 14064668,
+                  "scatter": 4458255
+                }
+              ]
+            }
+          }
+        },
+        "frequency": 1000000000,
+        "capacity": 500,
+        "rowBytes": 104
+      }
+    }
+  },
+  "finishedUtc": "2026-12-30T19:13:22.595528+00:00"
+}

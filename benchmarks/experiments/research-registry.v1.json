@@ -506,7 +506,9 @@
       "thresholdEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-002.md",
       "fanoutProtocol": "tools/repository-pack-lab/V1-FANOUT.md",
       "fanoutEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-003.md",
-      "decision": "DEFER production selection. Preserve direct A, the 1:32 lab control and dense Gap32 comparator. Neither lower-bound merge nor byte fanout qualified to replace Gap32. Isolate B grouping and resolution next."
+      "stageProtocol": "tools/repository-pack-lab/V1-STAGES.md",
+      "stageEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-004.md",
+      "decision": "DEFER production selection. Preserve direct A, the 1:32 lab control and dense Gap32 comparator. Neither lower-bound merge nor byte fanout qualified to replace Gap32. Verified gather led warm diagnostic B. Compare fused resolution with grouped ordinals and control key identity across layouts next."
     },
     {
       "id": "REPO-VERIFY-001",

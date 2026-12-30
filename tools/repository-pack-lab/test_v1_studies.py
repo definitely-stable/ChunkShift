@@ -32,6 +32,7 @@ class StudyTests(unittest.TestCase):
         cls.fanout_path = DATA / "REPO-INDEX-005-20261230-004/results.json"
         cls.fanout = json.loads(cls.fanout_path.read_bytes())
         cls.stages = json.loads((DATA / "REPO-INDEX-005-20261230-005/results.json").read_bytes())
+        cls.mixed = json.loads((DATA / "REPO-INDEX-005-20261230-006/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -43,11 +44,37 @@ class StudyTests(unittest.TestCase):
         v1_fanout.audit(self.fanout)
         v1_stages.audit(self.stages, self.fanout)
         self.assertEqual(self.stages["fanoutSha256"], v1_scale.fingerprint(self.fanout_path))
-        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps, self.fanout, self.stages):
+        v1_stages.audit(self.mixed)
+        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps,
+                      self.fanout, self.stages, self.mixed):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_stage_alternate_locations_and_complete_groups(self):
+        for fault in ("collapsed", "group", "profile"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.mixed)
+                item = data["profiles"]["mixed"]
+                for row in (item["measured"]["cases"]["32000"]["p80"], item["oracle"]["32000"]["p80"]):
+                    if fault == "collapsed":
+                        row["answer"]["locations"] = row["answer"]["hits"]
+                    elif fault == "group":
+                        row["maxRows"] = row["answer"]["hits"] // row["answer"]["packs"] + 12
+                    else:
+                        data["fanoutRun"] = self.fanout["runId"]
+                with self.assertRaises(ValueError):
+                    v1_stages.audit(data)
+
+    def test_stage_report_uses_per_call_denominators(self):
+        samples = [dict(total=40, search=30, group=1, resolve=9, gather=6, scatter=2),
+                   dict(total=120, search=20, group=20, resolve=80, gather=40, scatter=30)]
+        shares = v1_stages.shares(samples, v1_stages.after_search)
+        for value, expected in zip(shares, (0.15, 0.1, 0.5, 0.25), strict=True):
+            self.assertAlmostEqual(value, expected)
+        case = dict(direct=[dict(total=20), dict(total=80)], fused=samples, staged=samples[::-1])
+        self.assertEqual(v1_stages.paired(case), [(2, 10), (1.5, 0.1)])
 
     def test_stage_time_accounting(self):
         for fault in ("total", "negative", "overlap", "unit", "unsplit", "count", "frequency"):
