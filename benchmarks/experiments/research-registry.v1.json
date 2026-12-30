@@ -510,7 +510,10 @@
       "stageEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-004.md",
       "ordinalProtocol": "tools/repository-pack-lab/V1-ORDINALS.md",
       "ordinalEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-005.md",
-      "decision": "DEFER production selection. Preserve direct A, the 1:32 lab control, dense Gap32 comparator and position-only B. The larger grouped ordinal list improved median time but only one workload cleared the screen twice. The bounded four-byte pair matched workspace size with two losses. Test fixed-key layouts before considering dispatch."
+      "layoutProtocol": "tools/repository-pack-lab/V1-LAYOUTS.md",
+      "replayProtocol": "tools/repository-pack-lab/V1-REPLAY.md",
+      "layoutEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md",
+      "decision": "DEFER production selection. Keep direct A, the 1:32 lab control, dense Gap32 and position-only B. Neither grouped pair met the replacement rule on fixed keys. Resident-first halved opens on repeated half-budget sweeps and won all three B0 cells, but the timing rule across all B layouts was not met. The 1M replay confirmed only the eight-byte stripes win."
     },
     {
       "id": "REPO-VERIFY-001",

@@ -4,6 +4,11 @@ See [the separate Fixed24 candidate guide](PACK-V1.md) for Pack v1 (#144),
 including the Python oracle, independent vectors, differential and process
 tests. The two formats use distinct commands, magic values and parsers.
 
+For #145, see the [four-way BatchLocate comparison](V1-LAYOUTS.md),
+[original 1M replay](V1-REPLAY.md) and
+[results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
+These experiments use verified Fixed24 packs and preserve direct addressing as the baseline.
+
 > **Historical P0 experiments**
 >
 > The components listed below target the provisional P0 raw pack format
