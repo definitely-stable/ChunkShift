@@ -516,6 +516,8 @@ internal static class CsmIntegrityVerifier
 
         while (filled < destination.Length)
         {
+            // A caller-owned stream can ignore the token, even on a short read.
+            cancellationToken.ThrowIfCancellationRequested();
             int want = Math.Min(PieceBytes, destination.Length - filled);
             int read = await content
                 .ReadAsync(destination.Slice(filled, want), cancellationToken)
@@ -528,6 +530,7 @@ internal static class CsmIntegrityVerifier
                     + "Stream.ReadAsync must return a count from 0 to the buffer length.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
             {
                 break;
@@ -544,6 +547,7 @@ internal static class CsmIntegrityVerifier
         ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] probe = buffers.Rent(1);
         try
         {
@@ -558,6 +562,7 @@ internal static class CsmIntegrityVerifier
                     + "Stream.ReadAsync must return a count from 0 to the buffer length.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             return read > 0;
         }
         finally

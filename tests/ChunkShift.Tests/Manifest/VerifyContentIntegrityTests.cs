@@ -389,6 +389,28 @@ public sealed class VerifyContentIntegrityTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1, 1024)]       // short read
+    [InlineData(1, 65536)]      // last content read
+    [InlineData(2, 65536)]      // trailing byte probe
+    public async Task Cancellation_StreamIgnoringToken_StopsAfterTheCurrentRead(
+        int cancelOnRead, int readSize)
+    {
+        byte[] content = CreateBytes(65536, 0xC0FE_1869u);
+        using var manifest = new MemoryStream(
+            await CreateManifestAsync(content, HashSuiteIds.Blake3256V1), writable: false);
+        using var source = new CancellationTokenSource();
+        using var stream = new ShortReadStream(
+            content, [readSize], seekable: false, cancelOnRead, source, ignoreCancellation: true);
+
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ChunkManifest.VerifyContentIntegrityAsync(stream, manifest, source.Token));
+        Assert.Equal(source.Token, canceled.CancellationToken);
+        Assert.Equal(cancelOnRead, stream.ReadCalls);
+        Assert.False(stream.Disposed);
+        Assert.True(manifest.CanRead);
+    }
+
     [Fact]
     public async Task ManifestOnlyAndReader_ReportContentBoundariesVerifiedFalse()
     {
@@ -497,11 +519,13 @@ public sealed class VerifyContentIntegrityTests : IDisposable
         int[] schedule,
         bool seekable,
         int cancelOnRead = -1,
-        CancellationTokenSource? cts = null) : Stream
+        CancellationTokenSource? cts = null,
+        bool ignoreCancellation = false) : Stream
     {
         private int _position;
         private int _calls;
 
+        public int ReadCalls => _calls;
         public bool Disposed { get; private set; }
         public override bool CanRead => true;
         public override bool CanSeek => seekable;
@@ -518,7 +542,10 @@ public sealed class VerifyContentIntegrityTests : IDisposable
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (!ignoreCancellation)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             return ValueTask.FromResult(ReadCore(buffer.Span));
         }
 
