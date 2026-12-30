@@ -258,6 +258,98 @@ public sealed class VerifyIntegrityBufferTests
         pool.AssertBalanced();
     }
 
+    [Theory]
+    [InlineData(Range - 1)]
+    [InlineData(Range)]
+    [InlineData(Range + 1)]
+    [InlineData(2 * Range - 1)]
+    [InlineData(2 * Range)]
+    [InlineData(2 * Range + 1)]
+    [InlineData(3 * Range - 1)]
+    [InlineData(3 * Range)]
+    [InlineData(3 * Range + 1)]
+    [InlineData(4 * Range - 1)]
+    [InlineData(4 * Range)]
+    [InlineData(4 * Range + 1)]
+    public async Task ReadOnlyFile_WorkerLeasesAreBoundedByRemainingLengthAndCpu(int length)
+    {
+        const int prefix = 137;
+        using var file = CreateFile(prefix + length);
+        file.Position = prefix;
+        int[] lengths = Enumerable.Range(0, (length + Piece - 1) / Piece)
+            .Select(i => Math.Min(Piece, length - i * Piece))
+            .ToArray();
+        using var manifest = await EncodeZeroRangesAsync(lengths);
+        var pool = new TrackingPool();
+
+        var result = await CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+            .WaitAsync(HangGuard);
+
+        Assert.True(result.IsValid);
+        Assert.False(result.ContentBoundariesVerified);
+        Assert.Equal(prefix + length, file.Position);
+        Assert.Equal(manifest.Length, manifest.Position);
+        pool.AssertBalanced();
+
+        if (length <= Range || Environment.ProcessorCount == 1)
+        {
+            // Sequential only, with the extra one-byte EOF probe.
+            Assert.Equal([Math.Min(length, Range), 1], pool.Requests);
+        }
+        else
+        {
+            int workers = Math.Min(Math.Min(Environment.ProcessorCount, 4), (length + Range - 1) / Range);
+            Assert.Equal(Enumerable.Repeat(Range, workers), pool.Requests);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WritableOrDerivedFile_UsesStreamReadsInsteadOfPositionedReads(bool derived)
+    {
+        const int prefix = 137;
+        const int length = 5 * Piece;
+        string path = Path.GetTempFileName();
+        using (var output = File.Create(path))
+        {
+            output.SetLength(prefix + length);
+        }
+        using FileStream file = derived
+            ? new FileStreamProbe(path)
+            : new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 4096,
+                FileOptions.DeleteOnClose);
+        file.Position = prefix;
+        using var manifest = await EncodeZeroRangesAsync(length);
+        var pool = new TrackingPool();
+
+        var result = await CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+            .WaitAsync(HangGuard);
+
+        Assert.True(result.IsValid);
+        Assert.False(result.ContentBoundariesVerified);
+        Assert.Equal(prefix + length, file.Position);
+        Assert.Equal([Piece, 1], pool.Requests);
+        pool.AssertBalanced();
+        if (file is FileStreamProbe probe)
+        {
+            Assert.True(probe.Reads >= 6);
+        }
+    }
+
+    private sealed class FileStreamProbe(string path) :
+        FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose)
+    {
+        internal int Reads { get; private set; }
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Reads++;
+            return base.ReadAsync(buffer, cancellationToken);
+        }
+    }
+
     private sealed class BlockingEofStream(byte[] bytes, ManualResetEventSlim reachedEof)
         : MemoryStream(bytes, writable: false)
     {
