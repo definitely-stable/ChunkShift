@@ -41,7 +41,7 @@ def logical_digest(path):
 def run(args):
     out = args.out.resolve()
     out.mkdir(parents=True)
-    require(subprocess.check_output(["dotnet", "--version"], text=True).strip() == "10.0.204",
+    require(subprocess.check_output(["dotnet", "--version"], text=True).strip() == "10.0.405",
             "install the pinned SDK in a private DOTNET_ROOT")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO), "dirty source tree")

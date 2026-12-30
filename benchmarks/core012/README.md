@@ -9,7 +9,7 @@ the checkout and a unique batch for each package build. Keep all failed runs.
 
 ## Setup
 
-Install the SDK from `global.json`, the .NET 8 runtime, Git and Python 3.14
+Install SDK 10.0.405 (allowed by `global.json`), .NET 8.0.34, Git and Python 3.14
 with `compression.zstd`. Linux NativeAOT needs a system compiler and the
 usual linker and zlib development files. The paired collector and evaluator
 also run under Python 3.12. Record the SDK, actual runtime patch versions,
@@ -28,6 +28,12 @@ python3.14 -m unittest discover -s tools/release-compat -p 'test_*.py'
 python3.14 -m unittest discover -s tools/csp-fixtures -p 'test_*.py'
 python3.14 "$d/feed.py" --out "$work/feed" --nuget
 ```
+
+The feed pins ILLink and the 8.0.34 reference packs, including the Windows
+desktop targeting pack. Keep the online compiler restore audited. Its
+ILCompiler and runtime graph must match 10.0.16. Historical screens using
+SDK 10.0.204 are separate data and do not qualify a current AOT build.
+The older runtime package used as input below supplies data bytes only.
 
 For offline use replace `--nuget` with `--mirror /flat/nupkg/directory`.
 The immutable control is the two signed packages from nuget.org, version

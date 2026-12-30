@@ -76,9 +76,9 @@ def run(args):
         def check_assets(mode, project_dir=source):
             assets = json.loads((project_dir / "obj/project.assets.json").read_bytes())
             compiler = {} if mode == "jit" else {
-                "Microsoft.DotNet.ILCompiler": "10.0.8",
-                "Microsoft.NET.ILLink.Tasks": "10.0.8",
-                f"runtime.{args.rid}.Microsoft.DotNet.ILCompiler": "10.0.8",
+                "Microsoft.DotNet.ILCompiler": "10.0.16",
+                "Microsoft.NET.ILLink.Tasks": "10.0.16",
+                f"runtime.{args.rid}.Microsoft.DotNet.ILCompiler": "10.0.16",
             }
             resolved = set(assets["libraries"])
             require(resolved == {f"{name}/{v}" for name, v in (expected | compiler).items()}

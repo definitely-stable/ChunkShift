@@ -7,15 +7,15 @@ import urllib.request
 from corpus import RUNTIMES
 from hosts import packages, require, sha, write
 
-# Build tools and 8.0 reference packs resolved by SDK 10.0.204.
+# Build tools and 8.0 reference packs resolved by SDK 10.0.405.
 PINS = {
     **packages.PINNED,
-    "Microsoft.NET.ILLink.Tasks/10.0.8": "204cb4d94a7f5f33f36dc42d11e3f6966b04e858e249f5464b6858402c163195",
-    "Microsoft.NET.ILLink.Tasks/8.0.27": "b764791e12a062dcd45fcdf50c2c65024cff406cb3d6d99d72a893db804efc53",
+    "Microsoft.NET.ILLink.Tasks/10.0.16": "134764dcc75bf66ab8e69ac8326eeb580df4ed6ac149a997db5e94bf38c38e45",
+    "Microsoft.NET.ILLink.Tasks/8.0.34": "ee9ae4ff0d2123d8acd59f6db9a51f0ec0883c5b23dcb926f96d10238c1707ae",
     "Microsoft.CodeAnalysis.PublicApiAnalyzers/5.6.0": "d3ea70f5682d7538e628e8bfff90632649e7702d9e4ebf365c643ed82ee1e510",
-    "Microsoft.NETCore.App.Ref/8.0.27": "17f14bd29b65bb009fc4de12f77fd400ab387d1b722fe0f836848f739086c89a",
-    "Microsoft.AspNetCore.App.Ref/8.0.27": "9f006b305013170a494b58aaf417febef590d5d0c67ab80cb98f34f6d52aa3ad",
-    "Microsoft.WindowsDesktop.App.Ref/8.0.27": "3e2d4386b8cbe82a3cda500652e15233931588cdc30c2ab31e1868197fb02b88",
+    "Microsoft.NETCore.App.Ref/8.0.34": "accb7df24a176a7f0489ecaaa000bd8c70d535401d6d1af226212792875ec74a",
+    "Microsoft.AspNetCore.App.Ref/8.0.34": "2deadd234f1a00ed1aaa16c50a10b96484d86f524b1c150015ff1b86b310f965",
+    "Microsoft.WindowsDesktop.App.Ref/8.0.34": "5989566e437b7f1b1d9bb3c3ff4118a6b7306de6e58edff6d342afa9bfe032c0",
     **{f"Microsoft.NETCore.App.Runtime.linux-x64/{v}": digest for v, digest, _ in RUNTIMES},
 }
 
