@@ -9,7 +9,7 @@ This table is the human-readable research index. Machine-readable experiment def
 | --- | --- | --- | --- | --- | --- |
 | CORE011-HASH-001 | Core 0.1.1 | #127, #152 | Managed/native/current BLAKE3 backend matrix and package/runtime cost | PLANNED | — |
 | CORE011-SCAN-001 | Core 0.1.1 | #153, #152 | Refresh .NET 10 production scanner/Amdahl baseline | RUNNING | [pilot #1](results/CORE011-SCAN-001-PILOT-20261011-001.md) + [copy/async attribution](results/CORE011-SCAN-001-ATTRIBUTION-20261011-001.md) (both non-decision); [protocol](../benchmarks/CORE011-SCAN-001-ATTRIBUTION-PROTOCOL.md) |
-| CORE011-SCAN-002 | Core 0.1.1 | #153, #137 | Exact same-profile SIMD/word-parallel FastCDC backend | REJECT | [local scalar unroll/Unsafe.Add evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (A +5.1%, A2 +1.3%; reverted) |
+| CORE011-SCAN-002 | Core 0.1.1 | #153, #137 | Exact same-profile SIMD/word-parallel FastCDC backend | EVIDENCE_READY | [002b AVX2 multi-lane evidence](results/CORE011-SCAN-002-SIMD-EVIDENCE-20261227-001.md) (1.33–1.61× boundary, +22.5–31.2% cut+hash; pending hosted Linux x64/ARM64/NativeAOT/`cross-arch-determinism` CI); prior [local scalar unroll/Unsafe.Add evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (`002a0` rejected/reverted) |
 | CORE011-SCAN-003 | Core 0.1.1 | #153 | Source read-size and bounded buffer topology | EVIDENCE_READY | [local B1/B2 evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (B2 256K/1M: −75% reads, −70% copy, +11.6–18.6% file-seq) |
 | CORE011-SCAN-004 | Core 0.1.1 | #153 | One-read-ahead overlap | PLANNED | — |
 | CORE011-SCAN-005 | Core 0.1.1 | #153 | Pooled raw-content buffer clearing/hygiene | PLANNED | — |
