@@ -16,6 +16,30 @@ import time
 from inputs import decode, forward_apply, prepare
 from packages import REPO, SOURCE, TFMS, build, check_runtime, dotnet, require, sha, write
 
+SUITES = ("chunkshift.blake3-256.v1", "chunkshift.sha256.v1")
+
+
+def control_names():
+    cases = {f"{base}-{source}-{fault}"
+             for base in ("base-a", "base-a-blake3")
+             for source in ("base", "both", "payload")
+             for fault in ("valid", "length", "before-tail", "crc", "digest")}
+    cases.update(f"{base}-base-missing-base" for base in ("base-a", "base-a-blake3"))
+    cases.update(f"{suite}-{fault}" for suite in SUITES
+                 for fault in ("payload-crc", "payload-hash", "recut"))
+    return cases
+
+
+def check_apply(observed, targets):
+    names = control_names()
+    names.update(f"{suite}/{stem}.{mode}.csp" for suite in SUITES for stem in targets
+                 for mode in ("self", "delta"))
+    names.update(f"{suite}/mixed.delta.csp/{fault}" for suite in SUITES for fault in
+                 ("missing-base", "wrong-base", "interrupt-1-True", "interrupt-5-True", "interrupt-5-False"))
+    expected = {(name, exists) for name in names for exists in (False, True)}
+    actual = {(row["name"], row["exists"]) for row in observed}
+    require(len(observed) == len(expected) and actual == expected, "missing or duplicate Apply verdict")
+
 
 def run(root, inputs, tfm, binary, expected, mode, artifacts, label):
     path = root / f"{label}-{tfm}.jsonl"
@@ -27,17 +51,16 @@ def run(root, inputs, tfm, binary, expected, mode, artifacts, label):
     runtime, = rows.pop("runtime")
     check_runtime(tfm, binary, runtime, expected)
     files = list(inputs.glob("*.bin"))
-    targets = len(list(inputs.glob("*-target.bin")))
+    stems = {p.name.removesuffix("-target.bin") for p in inputs.glob("*-target.bin")}
+    targets = len(stems)
     counts = {"scan": 2 * len(files), "manifest": 4 * len(files)}
     if tfm == "net10.0":
         counts["plan"] = 2 * targets
         if mode == "produce":
             counts["physical"] = 4 * targets
         else:
-            controls = (inputs / "controls/cases.tsv").read_text(encoding="utf-8").splitlines()
-            # Two destinations per patch, five extra failure probes per mixed
-            # delta and destination on both suites, plus every control twice.
-            counts["apply"] = 8 * targets + 20 + 2 * len(controls)
+            check_apply(rows["apply"], stems)
+            counts["apply"] = 8 * targets + 20 + 2 * len(control_names())
     require({k: len(v) for k, v in rows.items()} == counts, f"incomplete coverage: {path}")
     return dict(rows)
 
