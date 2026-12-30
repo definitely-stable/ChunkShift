@@ -553,8 +553,11 @@
         144
       ],
       "area": "repository-index",
-      "status": "PLANNED",
-      "question": "direct location vs PackOrdinal+FrameOrdinal"
+      "status": "RUNNING",
+      "question": "direct location vs PackOrdinal+FrameOrdinal",
+      "protocol": "tools/repository-pack-lab/V1-LOCATIONS.md",
+      "evidence": "docs/research/results/REPO-INDEX-003-EVIDENCE-20261230-001.md",
+      "decision": "DEFER layout selection. First local A/B study through 1M locations. Measure bounded caches, remote ranges and a disambiguated hybrid before selection."
     },
     {
       "id": "REPO-INDEX-004",

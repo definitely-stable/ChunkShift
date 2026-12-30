@@ -1,0 +1,1408 @@
+{
+  "experiment": "REPO-INDEX-003",
+  "issues": [
+    145,
+    144
+  ],
+  "startedUtc": "2026-12-30T16:56:48.803290+00:00",
+  "runId": "REPO-INDEX-003/RUN-20261230-001-9dfa811-linux-x64",
+  "commit": "9dfa8112f5420b9512df9d31f8ad83f2f590a6aa",
+  "dirty": false,
+  "definitionSha256": "15d4453f5047b6db59317b126de7feaf34ab581adce8cf492af161eb28a4d407",
+  "sourceSha256": {
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "LocationColumns.cs": "5e8fc9edcbc0f506d2aa3e7f7790d114efce3096775510a335956cc88690dca1",
+    "LocationProbe.cs": "03dee43eea28bdac247f8a037791c6e6d5af5e1cf7a497b86c611281e6be2ed2",
+    "Program.cs": "c0e37db93a1e3085a78934bdd5a442d17e6702aea4a3b856ac204872d32e2232",
+    "V1-LOCATIONS.md": "bbfcf9700efd59ae21b6476b966929b8b58cb8f58addcf03835499704bb74647",
+    "V1Locations.cs": "461e7c643b5d0f0819b5248526bc5c74843b43418c6d54da1095b03129ae52cf",
+    "V1Scale.cs": "a73ff3da9e622575752f0ccf7b3d68e94af62a807882454138f5de23af400475",
+    "v1_locations.py": "cc7d633c414a6744b3df480996a0ab4156623b702deff4582aa0955ab40a4732",
+    "v1_locations_oracle.py": "83f7c2caa93d7f2c2d8996eb4218406bcb44fb48310020c7b063709d99b7083b",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_scale_oracle.py": "cc6d5af1f373f21f7dadaf9a561f9e4e1305f921a2eaa4171caa72cb75a96e1a",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "e6b8fafada48fde88b38e797fb7d4d3fde61b003eb95a82f356a5bda02ece4a0",
+    "ChunkShift.Repository.dll": "07fc8812a8b9cf1e74d8b3340353ad1813e67ec445d8fb3078b7fa4862866d36",
+    "ChunkShift.dll": "4c393ee8d04ca62406f6c764e08aa020d68536819ffcf7321e9601386c77857f",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "10.0.204",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.0",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "tools/repository-pack-lab/v1_locations.py",
+    "/workspace/scratch/144/scale/locations",
+    "--scale",
+    "/workspace/scratch/144/scale/run"
+  ],
+  "raw": "results.json",
+  "scaleRun": "REPO-PACK-001/RUN-20261230-010-b115d71-linux-x64",
+  "scaleSha256": "6b76ca2eae4bb88c7b3c74d33ba10514fd5a907399dbb15dc4ba637985b06e05",
+  "profiles": {
+    "single": {
+      "source": {
+        "mapSha256": "e27ede2d0391f75a063e65fd783e03aae32a079875a37f61a946d9b93e1761b6",
+        "packs": 1,
+        "locations": 65536,
+        "physicalBytes": 4456616,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      },
+      "oracle": {
+        "point": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 1,
+          "packs": 1,
+          "indexBytes": 3932328,
+          "cacheBytes": 4194472,
+          "resultSha256": "aa6b109471bb427c611c3fe2b5b63f5f12c4883abe6d530d1b582e6c9ceb2c0f"
+        },
+        "miss": {
+          "queries": 1,
+          "hits": 0,
+          "locations": 0,
+          "packs": 0,
+          "indexBytes": 0,
+          "cacheBytes": 0,
+          "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+        },
+        "batch1000": {
+          "queries": 1000,
+          "hits": 750,
+          "locations": 750,
+          "packs": 1,
+          "indexBytes": 3932328,
+          "cacheBytes": 4194472,
+          "resultSha256": "3bfdcaae85276b86932ed9225434d6d2e6adbc7ff114e382d53a54fc5a126ffe"
+        },
+        "batch10000": {
+          "queries": 10000,
+          "hits": 7500,
+          "locations": 7500,
+          "packs": 1,
+          "indexBytes": 3932328,
+          "cacheBytes": 4194472,
+          "resultSha256": "f76248b6ceec42dce4629451e6024a48fb54c91ea8c63fa55e123fb25ca5948f"
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "e27ede2d0391f75a063e65fd783e03aae32a079875a37f61a946d9b93e1761b6",
+          "packs": 1,
+          "locations": 65536,
+          "physicalBytes": 4456616,
+          "decodedBytes": 524288,
+          "zstdFrames": 0
+        },
+        "sizes": {
+          "keys": 65536,
+          "copies": 0,
+          "packs": 1,
+          "keyBytes": 2097152,
+          "referenceBytes": 524288,
+          "parentBytes": 0,
+          "coordinateBytes": 1572864,
+          "tableBytes": 88
+        },
+        "buildMs": 125.9997,
+        "buildAllocated": 6561152,
+        "probes": {
+          "point": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 1,
+              "packs": 1,
+              "indexBytes": 3932328,
+              "cacheBytes": 4194472,
+              "resultSha256": "aa6b109471bb427c611c3fe2b5b63f5f12c4883abe6d530d1b582e6c9ceb2c0f"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.255029296875,
+                "cachedUs": 0.6649169921875,
+                "fillUs": 28567.1,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.641748046875,
+                "cachedUs": 0.367333984375,
+                "fillUs": 49922.7,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.331982421875,
+                "cachedUs": 0.3289794921875,
+                "fillUs": 14937.9,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.3441162109375,
+                "cachedUs": 0.422412109375,
+                "fillUs": 14439.6,
+                "opened": 1,
+                "metadataBytes": 4194472
+              }
+            ]
+          },
+          "miss": {
+            "answer": {
+              "queries": 1,
+              "hits": 0,
+              "locations": 0,
+              "packs": 0,
+              "indexBytes": 0,
+              "cacheBytes": 0,
+              "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.323095703125,
+                "cachedUs": 0.6012451171875,
+                "fillUs": 3.7,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.2428466796875,
+                "cachedUs": 0.33994140625,
+                "fillUs": 2.9,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.268603515625,
+                "cachedUs": 0.3326416015625,
+                "fillUs": 2.4,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.34189453125,
+                "cachedUs": 0.414990234375,
+                "fillUs": 2.8,
+                "opened": 0,
+                "metadataBytes": 0
+              }
+            ]
+          },
+          "batch1000": {
+            "answer": {
+              "queries": 1000,
+              "hits": 750,
+              "locations": 750,
+              "packs": 1,
+              "indexBytes": 3932328,
+              "cacheBytes": 4194472,
+              "resultSha256": "3bfdcaae85276b86932ed9225434d6d2e6adbc7ff114e382d53a54fc5a126ffe"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 8188.75,
+                "cachedUs": 1625.65,
+                "fillUs": 72203.3,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 1247.15,
+                "cachedUs": 1583.65,
+                "fillUs": 37901.3,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 1592.85,
+                "cachedUs": 2107.95,
+                "fillUs": 39447.1,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": true,
+                "directUs": 1668.75,
+                "cachedUs": 1901.8,
+                "fillUs": 23499.3,
+                "opened": 1,
+                "metadataBytes": 4194472
+              }
+            ]
+          },
+          "batch10000": {
+            "answer": {
+              "queries": 10000,
+              "hits": 7500,
+              "locations": 7500,
+              "packs": 1,
+              "indexBytes": 3932328,
+              "cacheBytes": 4194472,
+              "resultSha256": "f76248b6ceec42dce4629451e6024a48fb54c91ea8c63fa55e123fb25ca5948f"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 2071.25,
+                "cachedUs": 3807.1,
+                "fillUs": 22035.4,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 2166.05,
+                "cachedUs": 3147.55,
+                "fillUs": 19173.3,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": false,
+                "directUs": 2723.4,
+                "cachedUs": 4623.25,
+                "fillUs": 21040.4,
+                "opened": 1,
+                "metadataBytes": 4194472
+              },
+              {
+                "directFirst": true,
+                "directUs": 4146.6,
+                "cachedUs": 4261.15,
+                "fillUs": 38952,
+                "opened": 1,
+                "metadataBytes": 4194472
+              }
+            ]
+          }
+        }
+      }
+    },
+    "many": {
+      "source": {
+        "mapSha256": "d4a0debe6677ca182ff778d0be50659829ad57b3d6ad8c391c6fef302eadc827",
+        "packs": 1024,
+        "locations": 65536,
+        "physicalBytes": 4628480,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      },
+      "oracle": {
+        "point": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 1,
+          "packs": 1,
+          "indexBytes": 4008,
+          "cacheBytes": 4264,
+          "resultSha256": "53cef53de9b7400e39b937bb7b135e1d224001ce0e5b7912cc3d4b8abdda75e6"
+        },
+        "miss": {
+          "queries": 1,
+          "hits": 0,
+          "locations": 0,
+          "packs": 0,
+          "indexBytes": 0,
+          "cacheBytes": 0,
+          "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+        },
+        "batch1000": {
+          "queries": 1000,
+          "hits": 750,
+          "locations": 750,
+          "packs": 750,
+          "indexBytes": 3006000,
+          "cacheBytes": 3198000,
+          "resultSha256": "b62911a8279a3a3f681132178ec118e82812e9b10e00b4f869fdd6afcc387c82"
+        },
+        "batch10000": {
+          "queries": 10000,
+          "hits": 7500,
+          "locations": 7500,
+          "packs": 1024,
+          "indexBytes": 4104192,
+          "cacheBytes": 4366336,
+          "resultSha256": "b41d4854bcf5ecc0d0201e8e027cb771be2119ba48d4ac8abda38cb33d95a8e9"
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "d4a0debe6677ca182ff778d0be50659829ad57b3d6ad8c391c6fef302eadc827",
+          "packs": 1024,
+          "locations": 65536,
+          "physicalBytes": 4628480,
+          "decodedBytes": 524288,
+          "zstdFrames": 0
+        },
+        "sizes": {
+          "keys": 65536,
+          "copies": 0,
+          "packs": 1024,
+          "keyBytes": 2097152,
+          "referenceBytes": 524288,
+          "parentBytes": 0,
+          "coordinateBytes": 1572864,
+          "tableBytes": 90112
+        },
+        "buildMs": 73.3987,
+        "buildAllocated": 6707800,
+        "probes": {
+          "point": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 1,
+              "packs": 1,
+              "indexBytes": 4008,
+              "cacheBytes": 4264,
+              "resultSha256": "53cef53de9b7400e39b937bb7b135e1d224001ce0e5b7912cc3d4b8abdda75e6"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.4947509765625,
+                "cachedUs": 0.707666015625,
+                "fillUs": 166.7,
+                "opened": 1,
+                "metadataBytes": 4264
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.2749755859375,
+                "cachedUs": 0.355908203125,
+                "fillUs": 122.5,
+                "opened": 1,
+                "metadataBytes": 4264
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.244677734375,
+                "cachedUs": 0.2977783203125,
+                "fillUs": 76.9,
+                "opened": 1,
+                "metadataBytes": 4264
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.2807861328125,
+                "cachedUs": 0.4794921875,
+                "fillUs": 54.1,
+                "opened": 1,
+                "metadataBytes": 4264
+              }
+            ]
+          },
+          "miss": {
+            "answer": {
+              "queries": 1,
+              "hits": 0,
+              "locations": 0,
+              "packs": 0,
+              "indexBytes": 0,
+              "cacheBytes": 0,
+              "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.423681640625,
+                "cachedUs": 0.3517822265625,
+                "fillUs": 26.4,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.3123291015625,
+                "cachedUs": 0.2526123046875,
+                "fillUs": 3.4,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.5875,
+                "cachedUs": 0.2218017578125,
+                "fillUs": 3.2,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.31552734375,
+                "cachedUs": 0.833544921875,
+                "fillUs": 3,
+                "opened": 0,
+                "metadataBytes": 0
+              }
+            ]
+          },
+          "batch1000": {
+            "answer": {
+              "queries": 1000,
+              "hits": 750,
+              "locations": 750,
+              "packs": 750,
+              "indexBytes": 3006000,
+              "cacheBytes": 3198000,
+              "resultSha256": "b62911a8279a3a3f681132178ec118e82812e9b10e00b4f869fdd6afcc387c82"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 1553.85,
+                "cachedUs": 3646.9,
+                "fillUs": 45673.8,
+                "opened": 750,
+                "metadataBytes": 3198000
+              },
+              {
+                "directFirst": false,
+                "directUs": 2299.65,
+                "cachedUs": 2237.2,
+                "fillUs": 36426.2,
+                "opened": 750,
+                "metadataBytes": 3198000
+              },
+              {
+                "directFirst": false,
+                "directUs": 1142.45,
+                "cachedUs": 2680.75,
+                "fillUs": 32755.4,
+                "opened": 750,
+                "metadataBytes": 3198000
+              },
+              {
+                "directFirst": true,
+                "directUs": 1209.35,
+                "cachedUs": 2340.05,
+                "fillUs": 26589.5,
+                "opened": 750,
+                "metadataBytes": 3198000
+              }
+            ]
+          },
+          "batch10000": {
+            "answer": {
+              "queries": 10000,
+              "hits": 7500,
+              "locations": 7500,
+              "packs": 1024,
+              "indexBytes": 4104192,
+              "cacheBytes": 4366336,
+              "resultSha256": "b41d4854bcf5ecc0d0201e8e027cb771be2119ba48d4ac8abda38cb33d95a8e9"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 1878.7,
+                "cachedUs": 5009.45,
+                "fillUs": 46816.8,
+                "opened": 1024,
+                "metadataBytes": 4366336
+              },
+              {
+                "directFirst": false,
+                "directUs": 2163.1,
+                "cachedUs": 5731.5,
+                "fillUs": 36159.9,
+                "opened": 1024,
+                "metadataBytes": 4366336
+              },
+              {
+                "directFirst": false,
+                "directUs": 2339.95,
+                "cachedUs": 4997.3,
+                "fillUs": 38330.7,
+                "opened": 1024,
+                "metadataBytes": 4366336
+              },
+              {
+                "directFirst": true,
+                "directUs": 3160.7,
+                "cachedUs": 7364.1,
+                "fillUs": 65216.9,
+                "opened": 1024,
+                "metadataBytes": 4366336
+              }
+            ]
+          }
+        }
+      }
+    },
+    "blake": {
+      "source": {
+        "mapSha256": "d97bcfa609c50425c0cf4fab8eb9d4394917af6417f903776928c02770774d17",
+        "packs": 16,
+        "locations": 4000,
+        "physicalBytes": 685838,
+        "decodedBytes": 844800,
+        "zstdFrames": 400
+      },
+      "oracle": {
+        "point": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 1,
+          "packs": 1,
+          "indexBytes": 15168,
+          "cacheBytes": 16168,
+          "resultSha256": "45a6c8917dcf074371b43aa86f5b1feaa7ed8e26043610bf8130bcbd38b1c81c"
+        },
+        "miss": {
+          "queries": 1,
+          "hits": 0,
+          "locations": 0,
+          "packs": 0,
+          "indexBytes": 0,
+          "cacheBytes": 0,
+          "resultSha256": "3ef8f0bb7fe7e21a4383e31c01c8cf7001bcf11adfe25b4de3679e6033a57c38"
+        },
+        "copy": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 2,
+          "packs": 2,
+          "indexBytes": 30336,
+          "cacheBytes": 32336,
+          "resultSha256": "27e770662eaa9899b5954bd58ebd0e927a77a11fd2aafb24fcfdd376db911662"
+        },
+        "batch1000": {
+          "queries": 1000,
+          "hits": 750,
+          "locations": 836,
+          "packs": 16,
+          "indexBytes": 242688,
+          "cacheBytes": 258688,
+          "resultSha256": "7e5aa37b20a9b4f7eadc02a46df7ae59061609f07710f52b5762f4db85ae2239"
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "d97bcfa609c50425c0cf4fab8eb9d4394917af6417f903776928c02770774d17",
+          "packs": 16,
+          "locations": 4000,
+          "physicalBytes": 685838,
+          "decodedBytes": 844800,
+          "zstdFrames": 400
+        },
+        "sizes": {
+          "keys": 3600,
+          "copies": 400,
+          "packs": 16,
+          "keyBytes": 115200,
+          "referenceBytes": 32000,
+          "parentBytes": 1600,
+          "coordinateBytes": 96000,
+          "tableBytes": 1408
+        },
+        "buildMs": 14.6763,
+        "buildAllocated": 391632,
+        "probes": {
+          "point": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 1,
+              "packs": 1,
+              "indexBytes": 15168,
+              "cacheBytes": 16168,
+              "resultSha256": "45a6c8917dcf074371b43aa86f5b1feaa7ed8e26043610bf8130bcbd38b1c81c"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.281982421875,
+                "cachedUs": 0.722119140625,
+                "fillUs": 963.8,
+                "opened": 1,
+                "metadataBytes": 16168
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.571337890625,
+                "cachedUs": 0.4148681640625,
+                "fillUs": 209.1,
+                "opened": 1,
+                "metadataBytes": 16168
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.3158203125,
+                "cachedUs": 0.4091552734375,
+                "fillUs": 816.2,
+                "opened": 1,
+                "metadataBytes": 16168
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.427880859375,
+                "cachedUs": 0.3259521484375,
+                "fillUs": 256.2,
+                "opened": 1,
+                "metadataBytes": 16168
+              }
+            ]
+          },
+          "miss": {
+            "answer": {
+              "queries": 1,
+              "hits": 0,
+              "locations": 0,
+              "packs": 0,
+              "indexBytes": 0,
+              "cacheBytes": 0,
+              "resultSha256": "3ef8f0bb7fe7e21a4383e31c01c8cf7001bcf11adfe25b4de3679e6033a57c38"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.1693359375,
+                "cachedUs": 0.1649658203125,
+                "fillUs": 1.7,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.1664794921875,
+                "cachedUs": 0.1728515625,
+                "fillUs": 0.4,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.1898681640625,
+                "cachedUs": 0.1644775390625,
+                "fillUs": 0.8,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.1833251953125,
+                "cachedUs": 0.1687744140625,
+                "fillUs": 0.7,
+                "opened": 0,
+                "metadataBytes": 0
+              }
+            ]
+          },
+          "copy": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 2,
+              "packs": 2,
+              "indexBytes": 30336,
+              "cacheBytes": 32336,
+              "resultSha256": "27e770662eaa9899b5954bd58ebd0e927a77a11fd2aafb24fcfdd376db911662"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.3135986328125,
+                "cachedUs": 0.3577880859375,
+                "fillUs": 477.9,
+                "opened": 2,
+                "metadataBytes": 32336
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.2395751953125,
+                "cachedUs": 0.3481201171875,
+                "fillUs": 380.9,
+                "opened": 2,
+                "metadataBytes": 32336
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.327734375,
+                "cachedUs": 0.313720703125,
+                "fillUs": 325.7,
+                "opened": 2,
+                "metadataBytes": 32336
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.2960205078125,
+                "cachedUs": 0.3124755859375,
+                "fillUs": 238.7,
+                "opened": 2,
+                "metadataBytes": 32336
+              }
+            ]
+          },
+          "batch1000": {
+            "answer": {
+              "queries": 1000,
+              "hits": 750,
+              "locations": 836,
+              "packs": 16,
+              "indexBytes": 242688,
+              "cacheBytes": 258688,
+              "resultSha256": "7e5aa37b20a9b4f7eadc02a46df7ae59061609f07710f52b5762f4db85ae2239"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 112.35,
+                "cachedUs": 149.2,
+                "fillUs": 2205.6,
+                "opened": 16,
+                "metadataBytes": 258688
+              },
+              {
+                "directFirst": false,
+                "directUs": 136.05,
+                "cachedUs": 173.55,
+                "fillUs": 2422.2,
+                "opened": 16,
+                "metadataBytes": 258688
+              },
+              {
+                "directFirst": false,
+                "directUs": 103.3,
+                "cachedUs": 142.7,
+                "fillUs": 1571.8,
+                "opened": 16,
+                "metadataBytes": 258688
+              },
+              {
+                "directFirst": true,
+                "directUs": 195.3,
+                "cachedUs": 147.6,
+                "fillUs": 1673.7,
+                "opened": 16,
+                "metadataBytes": 258688
+              }
+            ]
+          }
+        }
+      }
+    },
+    "mixed": {
+      "source": {
+        "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+        "packs": 128,
+        "locations": 64000,
+        "physicalBytes": 10952652,
+        "decodedBytes": 13516800,
+        "zstdFrames": 6400
+      },
+      "oracle": {
+        "point": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 1,
+          "packs": 1,
+          "indexBytes": 30168,
+          "cacheBytes": 32168,
+          "resultSha256": "8ef6fe5897e2302625b400f6b133fb844c7e3995d8c7778005a3ceb424ed1e08"
+        },
+        "miss": {
+          "queries": 1,
+          "hits": 0,
+          "locations": 0,
+          "packs": 0,
+          "indexBytes": 0,
+          "cacheBytes": 0,
+          "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+        },
+        "copy": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 2,
+          "packs": 2,
+          "indexBytes": 60336,
+          "cacheBytes": 64336,
+          "resultSha256": "40584201b842ff76f7f2dfaadc7b391079e43490d3052c720615f83d6205f6c3"
+        },
+        "batch1000": {
+          "queries": 1000,
+          "hits": 750,
+          "locations": 853,
+          "packs": 128,
+          "indexBytes": 3861504,
+          "cacheBytes": 4117504,
+          "resultSha256": "ef00e2e9604f878ef192e5f8a42b6e034f99458f35e853e8e7a77cf82aa4443a"
+        },
+        "batch10000": {
+          "queries": 10000,
+          "hits": 7500,
+          "locations": 8376,
+          "packs": 128,
+          "indexBytes": 3861504,
+          "cacheBytes": 4117504,
+          "resultSha256": "c2e3c73c459ba21dcbf5634e9dfc7c6e8078c73d7dba74686041de5999a44158"
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+          "packs": 128,
+          "locations": 64000,
+          "physicalBytes": 10952652,
+          "decodedBytes": 13516800,
+          "zstdFrames": 6400
+        },
+        "sizes": {
+          "keys": 57600,
+          "copies": 6400,
+          "packs": 128,
+          "keyBytes": 1843200,
+          "referenceBytes": 512000,
+          "parentBytes": 25600,
+          "coordinateBytes": 1536000,
+          "tableBytes": 11264
+        },
+        "buildMs": 84.9621,
+        "buildAllocated": 6240016,
+        "probes": {
+          "point": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 1,
+              "packs": 1,
+              "indexBytes": 30168,
+              "cacheBytes": 32168,
+              "resultSha256": "8ef6fe5897e2302625b400f6b133fb844c7e3995d8c7778005a3ceb424ed1e08"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.260302734375,
+                "cachedUs": 0.2909912109375,
+                "fillUs": 225,
+                "opened": 1,
+                "metadataBytes": 32168
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.97177734375,
+                "cachedUs": 0.276220703125,
+                "fillUs": 136.2,
+                "opened": 1,
+                "metadataBytes": 32168
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.255810546875,
+                "cachedUs": 0.27744140625,
+                "fillUs": 167.9,
+                "opened": 1,
+                "metadataBytes": 32168
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.2508056640625,
+                "cachedUs": 0.28310546875,
+                "fillUs": 107.4,
+                "opened": 1,
+                "metadataBytes": 32168
+              }
+            ]
+          },
+          "miss": {
+            "answer": {
+              "queries": 1,
+              "hits": 0,
+              "locations": 0,
+              "packs": 0,
+              "indexBytes": 0,
+              "cacheBytes": 0,
+              "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.2239501953125,
+                "cachedUs": 0.88515625,
+                "fillUs": 0.9,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.254541015625,
+                "cachedUs": 0.2323486328125,
+                "fillUs": 1.8,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.2360595703125,
+                "cachedUs": 0.2316650390625,
+                "fillUs": 0.8,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.2315673828125,
+                "cachedUs": 0.262060546875,
+                "fillUs": 0.5,
+                "opened": 0,
+                "metadataBytes": 0
+              }
+            ]
+          },
+          "copy": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 2,
+              "packs": 2,
+              "indexBytes": 60336,
+              "cacheBytes": 64336,
+              "resultSha256": "40584201b842ff76f7f2dfaadc7b391079e43490d3052c720615f83d6205f6c3"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.3023193359375,
+                "cachedUs": 0.3687255859375,
+                "fillUs": 367.5,
+                "opened": 2,
+                "metadataBytes": 64336
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.50390625,
+                "cachedUs": 0.6697265625,
+                "fillUs": 237.2,
+                "opened": 2,
+                "metadataBytes": 64336
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.3027587890625,
+                "cachedUs": 0.3551025390625,
+                "fillUs": 273.7,
+                "opened": 2,
+                "metadataBytes": 64336
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.6862060546875,
+                "cachedUs": 0.37373046875,
+                "fillUs": 245.5,
+                "opened": 2,
+                "metadataBytes": 64336
+              }
+            ]
+          },
+          "batch1000": {
+            "answer": {
+              "queries": 1000,
+              "hits": 750,
+              "locations": 853,
+              "packs": 128,
+              "indexBytes": 3861504,
+              "cacheBytes": 4117504,
+              "resultSha256": "ef00e2e9604f878ef192e5f8a42b6e034f99458f35e853e8e7a77cf82aa4443a"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 1644.5,
+                "cachedUs": 2659.05,
+                "fillUs": 38334.8,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": false,
+                "directUs": 1155.6,
+                "cachedUs": 1459.1,
+                "fillUs": 19283.2,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": false,
+                "directUs": 984.1,
+                "cachedUs": 1445.15,
+                "fillUs": 18572.7,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": true,
+                "directUs": 1386.75,
+                "cachedUs": 1739.8,
+                "fillUs": 18601.6,
+                "opened": 128,
+                "metadataBytes": 4117504
+              }
+            ]
+          },
+          "batch10000": {
+            "answer": {
+              "queries": 10000,
+              "hits": 7500,
+              "locations": 8376,
+              "packs": 128,
+              "indexBytes": 3861504,
+              "cacheBytes": 4117504,
+              "resultSha256": "c2e3c73c459ba21dcbf5634e9dfc7c6e8078c73d7dba74686041de5999a44158"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 2718.05,
+                "cachedUs": 4315.75,
+                "fillUs": 42564.3,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": false,
+                "directUs": 1970.65,
+                "cachedUs": 5464.1,
+                "fillUs": 71750.2,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": false,
+                "directUs": 3990.15,
+                "cachedUs": 5532.5,
+                "fillUs": 28119.8,
+                "opened": 128,
+                "metadataBytes": 4117504
+              },
+              {
+                "directFirst": true,
+                "directUs": 2767.95,
+                "cachedUs": 6050.5,
+                "fillUs": 26655.5,
+                "opened": 128,
+                "metadataBytes": 4117504
+              }
+            ]
+          }
+        }
+      }
+    },
+    "ceiling": {
+      "source": {
+        "mapSha256": "006390778649727e9256744c3c9bc17d4d74cac80948b8a7b22a25d67ffbbd37",
+        "packs": 1024,
+        "locations": 1000000,
+        "physicalBytes": 68172032,
+        "decodedBytes": 8000000,
+        "zstdFrames": 0
+      },
+      "oracle": {
+        "point": {
+          "queries": 1,
+          "hits": 1,
+          "locations": 1,
+          "packs": 1,
+          "indexBytes": 58788,
+          "cacheBytes": 62696,
+          "resultSha256": "ab9f61977b10582c1caade58c2297afa083b29b3bbf7e793082c28d7eb887d07"
+        },
+        "miss": {
+          "queries": 1,
+          "hits": 0,
+          "locations": 0,
+          "packs": 0,
+          "indexBytes": 0,
+          "cacheBytes": 0,
+          "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+        },
+        "batch1000": {
+          "queries": 1000,
+          "hits": 750,
+          "locations": 750,
+          "packs": 750,
+          "indexBytes": 44072760,
+          "cacheBytes": 47002544,
+          "resultSha256": "ab8fdd9cefe918ab5a4921205db65c156ae2e1296e0fe192dbac4b59e2570ebd"
+        },
+        "batch10000": {
+          "queries": 10000,
+          "hits": 7500,
+          "locations": 7500,
+          "packs": 1024,
+          "indexBytes": 60172032,
+          "cacheBytes": 64172032,
+          "resultSha256": "4ec7e362f82c2c69f95215bc49f4cb71394d7575048bca51f7a2a2e785549142"
+        }
+      },
+      "measured": {
+        "runtime": "10.0.8",
+        "observed": {
+          "mapSha256": "006390778649727e9256744c3c9bc17d4d74cac80948b8a7b22a25d67ffbbd37",
+          "packs": 1024,
+          "locations": 1000000,
+          "physicalBytes": 68172032,
+          "decodedBytes": 8000000,
+          "zstdFrames": 0
+        },
+        "sizes": {
+          "keys": 1000000,
+          "copies": 0,
+          "packs": 1024,
+          "keyBytes": 32000000,
+          "referenceBytes": 8000000,
+          "parentBytes": 0,
+          "coordinateBytes": 24000000,
+          "tableBytes": 90112
+        },
+        "buildMs": 3614.7368,
+        "buildAllocated": 100152240,
+        "probes": {
+          "point": {
+            "answer": {
+              "queries": 1,
+              "hits": 1,
+              "locations": 1,
+              "packs": 1,
+              "indexBytes": 58788,
+              "cacheBytes": 62696,
+              "resultSha256": "ab9f61977b10582c1caade58c2297afa083b29b3bbf7e793082c28d7eb887d07"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.425732421875,
+                "cachedUs": 0.35361328125,
+                "fillUs": 376.8,
+                "opened": 1,
+                "metadataBytes": 62696
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.39921875,
+                "cachedUs": 0.63759765625,
+                "fillUs": 250.2,
+                "opened": 1,
+                "metadataBytes": 62696
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.581201171875,
+                "cachedUs": 0.4315185546875,
+                "fillUs": 298.4,
+                "opened": 1,
+                "metadataBytes": 62696
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.3620361328125,
+                "cachedUs": 0.618212890625,
+                "fillUs": 228.3,
+                "opened": 1,
+                "metadataBytes": 62696
+              }
+            ]
+          },
+          "miss": {
+            "answer": {
+              "queries": 1,
+              "hits": 0,
+              "locations": 0,
+              "packs": 0,
+              "indexBytes": 0,
+              "cacheBytes": 0,
+              "resultSha256": "f2f67bbbf07b6f629eac4897d9cd5729d9280729118075db3258103eb82bb3a4"
+            },
+            "iterations": 4096,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 0.29345703125,
+                "cachedUs": 0.6521240234375,
+                "fillUs": 3.7,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.3213623046875,
+                "cachedUs": 0.5572265625,
+                "fillUs": 4.3,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": false,
+                "directUs": 0.5283935546875,
+                "cachedUs": 0.334814453125,
+                "fillUs": 3.5,
+                "opened": 0,
+                "metadataBytes": 0
+              },
+              {
+                "directFirst": true,
+                "directUs": 0.3927734375,
+                "cachedUs": 0.3492431640625,
+                "fillUs": 3.9,
+                "opened": 0,
+                "metadataBytes": 0
+              }
+            ]
+          },
+          "batch1000": {
+            "answer": {
+              "queries": 1000,
+              "hits": 750,
+              "locations": 750,
+              "packs": 750,
+              "indexBytes": 44072760,
+              "cacheBytes": 47002544,
+              "resultSha256": "ab8fdd9cefe918ab5a4921205db65c156ae2e1296e0fe192dbac4b59e2570ebd"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 33537.8,
+                "cachedUs": 48419,
+                "fillUs": 892391.8,
+                "opened": 750,
+                "metadataBytes": 47002544
+              },
+              {
+                "directFirst": false,
+                "directUs": 33748.1,
+                "cachedUs": 38897.25,
+                "fillUs": 538262.7,
+                "opened": 750,
+                "metadataBytes": 47002544
+              },
+              {
+                "directFirst": false,
+                "directUs": 39552.3,
+                "cachedUs": 47682.25,
+                "fillUs": 414035,
+                "opened": 750,
+                "metadataBytes": 47002544
+              },
+              {
+                "directFirst": true,
+                "directUs": 118635.75,
+                "cachedUs": 60215.6,
+                "fillUs": 499705.8,
+                "opened": 750,
+                "metadataBytes": 47002544
+              }
+            ]
+          },
+          "batch10000": {
+            "answer": {
+              "queries": 10000,
+              "hits": 7500,
+              "locations": 7500,
+              "packs": 1024,
+              "indexBytes": 60172032,
+              "cacheBytes": 64172032,
+              "resultSha256": "4ec7e362f82c2c69f95215bc49f4cb71394d7575048bca51f7a2a2e785549142"
+            },
+            "iterations": 2,
+            "samples": [
+              {
+                "directFirst": true,
+                "directUs": 37965.6,
+                "cachedUs": 30945.9,
+                "fillUs": 515306.5,
+                "opened": 1024,
+                "metadataBytes": 64172032
+              },
+              {
+                "directFirst": false,
+                "directUs": 29696.9,
+                "cachedUs": 28482.2,
+                "fillUs": 703862.3,
+                "opened": 1024,
+                "metadataBytes": 64172032
+              },
+              {
+                "directFirst": false,
+                "directUs": 34167.3,
+                "cachedUs": 47410.5,
+                "fillUs": 675983,
+                "opened": 1024,
+                "metadataBytes": 64172032
+              },
+              {
+                "directFirst": true,
+                "directUs": 20060.25,
+                "cachedUs": 22799.25,
+                "fillUs": 583488.9,
+                "opened": 1024,
+                "metadataBytes": 64172032
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "finishedUtc": "2026-12-30T16:57:40.863990+00:00"
+}
