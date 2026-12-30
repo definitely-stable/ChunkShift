@@ -52,7 +52,7 @@ def sha(path):
 
 
 def write(path, data):
-    path.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def archive(destination, revision):

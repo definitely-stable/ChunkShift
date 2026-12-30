@@ -12,6 +12,9 @@ class ApplyMatrixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work) / "inputs"
             controls(folder)
+            raw = (folder / "cases.tsv").read_bytes()
+            self.assertNotIn(b"\r", raw)
+            self.assertEqual(38, raw.count(b"\n"))
             generated = [line.split("\t")[0] for line in
                          (folder / "cases.tsv").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(38, len(generated))

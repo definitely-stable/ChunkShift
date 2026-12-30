@@ -32,7 +32,7 @@ def sha(path):
 
 
 def write(path, data):
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def check_restore(assets, cache):

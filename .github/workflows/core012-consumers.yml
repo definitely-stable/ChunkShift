@@ -128,6 +128,7 @@ jobs:
             ${{ runner.temp }}/check/smoke/*.json
             ${{ runner.temp }}/check/cross/*.json*
             ${{ runner.temp }}/check/cross/*/*.json*
+            ${{ runner.temp }}/check/cross/inputs/controls/cases.tsv
             ${{ runner.temp }}/check/p6-*/*.json*
             ${{ runner.temp }}/check/hosts/*/app/obj/project.assets.json
             ${{ runner.temp }}/check/smoke/commands.jsonl
@@ -157,8 +158,9 @@ jobs:
         run: |
           set -euo pipefail
           cd compare
-          diff -u qualified-linux-{x64,arm64}/evidence/portable.json
-          diff -u qualified-{linux,win}-x64/evidence/portable.json
-          diff -u qualified-linux-{x64,arm64}/evidence/staged/scanner.json
-          diff -u qualified-{linux,win}-x64/evidence/staged/scanner.json
+          for file in cross/inputs.json cross/inputs/controls/cases.tsv packs/selected/sources.json \
+                      evidence/staged/staging.json evidence/staged/scanner.json evidence/portable.json; do
+            diff -u "qualified-linux-x64/$file" "qualified-linux-arm64/$file"
+            diff -u "qualified-linux-x64/$file" "qualified-win-x64/$file"
+          done
           diff -u qualified-linux-{x64,arm64}/evidence/large.txt

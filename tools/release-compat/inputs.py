@@ -20,7 +20,7 @@ RUNTIME_PAIR = (
 
 def controls(directory):
     directory.mkdir()
-    with (directory / "cases.tsv").open("x", encoding="utf-8") as listing:
+    with (directory / "cases.tsv").open("x", encoding="utf-8", newline="\n") as listing:
         def add(key, data, expected, base=None, content=None):
             (directory / (key + ".csp")).write_bytes(data)
             if base is not None:
