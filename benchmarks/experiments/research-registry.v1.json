@@ -270,10 +270,11 @@
         182
       ],
       "area": "core-0.1.2",
-      "status": "RUNNING",
+      "status": "ADOPT",
       "question": "Paired published 0.1.1 versus local package consumers and end-to-end outcomes",
       "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md",
-      "consumerEvidence": "docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-401.md"
+      "consumerEvidence": "docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-401.md",
+      "hostedEvidence": "docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-850.md"
     },
     {
       "id": "CORE-BOUNDARY-001",
