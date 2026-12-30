@@ -35,7 +35,8 @@ internal static class StageStudy
     internal static async Task<object> RunAsync(string name, V1Scale spec, PackRebuild source, int[] starts,
         string[] paths, LocationColumns columns)
     {
-        if (name != "ceiling" || columns.Copies != 0) throw new InvalidDataException("Expected ceiling.");
+        if (name is not ("ceiling" or "mixed") || spec.Copies != (columns.Copies > 0))
+            throw new InvalidDataException("Unexpected stage profile.");
         const int budget = 64 << 20;
         using var cache = new BoundedIndexCache(columns.Table, paths, budget);
         for (int p = 0; p < paths.Length; ++p) await cache.VisitAsync(p, static _ => { });
@@ -70,7 +71,8 @@ internal static class StageStudy
                         if (!results.TryGetValue(work.Name, out var result))
                         {
                             if (block != -1 || mode != Mode.Direct || answer.Packs != work.Packs ||
-                                answer.Locations != count - count / 4 || answer.Hits != answer.Locations)
+                                answer.Hits != count - count / 4 || answer.Locations < answer.Hits ||
+                                (answer.Locations > answer.Hits) != spec.Copies)
                                 throw new InvalidDataException("Invalid control or batch footprint.");
                             results.Add(work.Name, result = new(answer, new int[paths.Length]));
                         }
@@ -141,6 +143,15 @@ internal static class StageStudy
     private static Work[] Requests(PackRebuild source, V1Scale spec, int[] starts,
         int count, int first, int end, int origin)
     {
+        if (spec.Copies)
+        {
+            // Complete adjacent Raw/zstd pack pairs. Each window must
+            // contain enough distinct IDs before the misses are introduced.
+            int[] widths = count == 32_000 ? [128, 96, 80] : [128, 112];
+            return widths.Select(width => new Work($"p{width}",
+                V1Locations.Batch(source, starts[..width], spec, count), width)).ToArray();
+        }
+
         var original = FanoutStudy.Select(source, spec, starts, count, first, end, origin);
         var cases = new List<Work>();
         for (int i = 0; i < original.Length; ++i)

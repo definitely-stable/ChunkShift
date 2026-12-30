@@ -70,7 +70,7 @@ def expected_batches(root: Path, profile: str) -> dict[str, dict]:
     return _answers(root, profile, requests)
 
 
-def _answers(root, profile, requests):
+def _lookup(root, profile, requests):
     """Verify each numbered pack once, retaining only requested locations."""
     packs, total, copies = PROFILES[profile]
     suite = 1 if profile == "blake" else 2
@@ -109,6 +109,11 @@ def _answers(root, profile, requests):
                 matches[key].append((d.pack_id, row))
         del pack
 
+    return batches, suite, matches, counts
+
+
+def _answers(root, profile, requests):
+    batches, suite, matches, counts = _lookup(root, profile, requests)
     ordinals = {pack_id: i for i, pack_id in enumerate(sorted(counts))}
 
     def result(keys):

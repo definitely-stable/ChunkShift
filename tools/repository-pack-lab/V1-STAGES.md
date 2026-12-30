@@ -79,12 +79,38 @@ phase for follow-up only if it is the largest median post-search
 component in a majority of the original cases and a majority of the
 widths at **each** size. This descriptive study selects no new default.
 
+## Supplementary run 006 with alternate locations
+
+Keep these five cases separate from the 16 replays and the two
+width series above. Check whether the same stage dominates in a
+smaller index with real alternative locations. Reuse the mixed scale
+fixture of 57,600 distinct keys and 64,000 locations in 128 packs,
+including 6,400 keys with Raw and zstd copies in adjacent numbered
+files. The LRU holds all indexes. The diagnostic array holds 500 rows.
+Use the same mode orders, alternating case traversal, clocks, answer
+checks and reporting rule. No payload reads during timing.
+
+| Q | Pack counts in initial order |
+|---:|---|
+| 32,000 | 128, 96, 80 |
+| 48,000 | 128, 112 |
+
+Take the first P files as complete pairs. At each ordinal in ascending
+order visit these files in numeric order and retain the first Q distinct
+keys. Sort, flip and sort as in run 005. The available 450 distinct
+keys per file on average constrain the lower end of P. Require 75%
+hits, strictly more physical rows than hits, a correct ordered digest
+including every copy, and a histogram of locations per pack. The number
+of returned rows can vary with the chosen IDs. This run checks the
+direction of the finding on mixed data. It cannot isolate the cost of
+a second copy or a codec.
+
 ## Reproduction
 
 Use a clean checkout, .NET 10, Python 3.14 and enough file descriptors
 for all packs plus the runtime. Reuse a verified [scale](V1-SCALE.md)
-directory where available. Only the two retained JSON files are needed
-for the last command.
+directory where available. Only the retained JSON files are needed
+for the audit commands.
 
 ```bash
 lab=tools/repository-pack-lab
@@ -93,5 +119,7 @@ dotnet build "$lab" -c Release
 root=$(mktemp -d)
 python3.14 -B "$lab/v1_scale.py" "$root/scale"
 python3.14 -B "$lab/v1_stages.py" "$root/stages" --scale "$root/scale" --fanout "$old"
+python3.14 -B "$lab/v1_stages.py" "$root/mixed" --scale "$root/scale" --mixed
+python3.14 -B "$lab/v1_stages.py" "$root/mixed" --audit
 python3.14 -B "$lab/v1_stages.py" "$root/stages" --audit --fanout "$old"
 ```
