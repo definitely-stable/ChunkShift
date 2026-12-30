@@ -78,6 +78,7 @@ internal static class CsmIntegrityVerifier
                 remainingLength,
                 reader,
                 registration,
+                buffers,
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -147,6 +148,7 @@ internal static class CsmIntegrityVerifier
         long remainingLength,
         CsmStreamReaderCore reader,
         ChunkScanConfiguration.ProfileRegistration registration,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         int maxWorkers = Math.Clamp(Environment.ProcessorCount, 1, MaxParallelWorkers);
@@ -162,17 +164,19 @@ internal static class CsmIntegrityVerifier
             reader.HashSuite,
             workers,
             workerBufferBytes,
+            buffers,
             cancellationToken);
 
         CsmReadResult manifestResult = default;
         Exception? producerFailure = null;
+        Exception? workerFailure;
 
         try
         {
             while (true)
             {
                 int count = await reader
-                    .ReadAsync(batch, cancellationToken)
+                    .ReadAsync(batch, slices.Token)
                     .ConfigureAwait(false);
 
                 if (count == 0)
@@ -200,17 +204,29 @@ internal static class CsmIntegrityVerifier
             producerFailure = exception;
             slices.Abort();
         }
+        finally
+        {
+            // Join even if cancellation invokes a throwing callback.
+            workerFailure = await slices.JoinAsync().ConfigureAwait(false);
+        }
 
-        Exception? workerFailure = await slices.JoinAsync().ConfigureAwait(false);
-
-        if (workerFailure is not null)
+        // Preserve the original fault over cancellation of the other side.
+        // A canceled worker may have left queued ranges unread, even after
+        // the producer reached EOF. Never turn its cancellation into success.
+        if (workerFailure is not null and not OperationCanceledException)
         {
             ExceptionDispatchInfo.Throw(workerFailure);
         }
 
-        if (producerFailure is not null)
+        if (producerFailure is not null and not OperationCanceledException)
         {
             ExceptionDispatchInfo.Throw(producerFailure);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if ((producerFailure ?? workerFailure) is { } canceled)
+        {
+            ExceptionDispatchInfo.Throw(canceled);
         }
 
         if (!manifestResult.IsValid)
@@ -622,6 +638,7 @@ internal static class CsmIntegrityVerifier
         private readonly long _startPosition;
         private readonly HashSuiteId _hashSuite;
         private readonly int _bufferBytes;
+        private readonly ArrayPool<byte> _buffers;
         private readonly Channel<SliceRange> _queue;
         private readonly CancellationTokenSource _cancellation;
         private readonly RangeBuilder _ranges = new();
@@ -634,12 +651,14 @@ internal static class CsmIntegrityVerifier
             HashSuiteId hashSuite,
             int workers,
             int bufferBytes,
+            ArrayPool<byte> buffers,
             CancellationToken cancellationToken)
         {
             _handle = handle;
             _startPosition = startPosition;
             _hashSuite = hashSuite;
             _bufferBytes = bufferBytes;
+            _buffers = buffers;
             _queue = Channel.CreateBounded<SliceRange>(new BoundedChannelOptions(2 * workers)
             {
                 SingleWriter = true,
@@ -653,6 +672,8 @@ internal static class CsmIntegrityVerifier
                 _workers[i] = Task.Run(WorkAsync, CancellationToken.None);
             }
         }
+
+        internal CancellationToken Token => _cancellation.Token;
 
         internal bool HasMismatch => Volatile.Read(ref _hasMismatch) != 0;
 
@@ -695,12 +716,13 @@ internal static class CsmIntegrityVerifier
                 await Task.WhenAll(_workers).ConfigureAwait(false);
                 return null;
             }
-            catch
+            catch (Exception failure)
             {
                 return _workers
                     .Where(static worker => worker.IsFaulted)
                     .Select(static worker => worker.Exception!.InnerException!)
-                    .FirstOrDefault(static exception => exception is not OperationCanceledException);
+                    .FirstOrDefault(static exception => exception is not OperationCanceledException)
+                    ?? failure;
             }
         }
 
@@ -709,10 +731,12 @@ internal static class CsmIntegrityVerifier
         private async Task WorkAsync()
         {
             CancellationToken token = _cancellation.Token;
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(_bufferBytes);
+            byte[]? buffer = null;
 
             try
             {
+                // A failed rent must also unblock a producer awaiting queue space.
+                buffer = _buffers.Rent(_bufferBytes);
                 ChannelReader<SliceRange> reader = _queue.Reader;
 
                 while (await reader.WaitToReadAsync(token).ConfigureAwait(false))
@@ -760,7 +784,10 @@ internal static class CsmIntegrityVerifier
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                if (buffer is not null)
+                {
+                    _buffers.Return(buffer);
+                }
             }
         }
 
