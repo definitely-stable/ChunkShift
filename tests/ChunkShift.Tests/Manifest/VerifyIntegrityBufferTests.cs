@@ -73,6 +73,220 @@ public sealed class VerifyIntegrityBufferTests
         pool.AssertBalanced();
     }
 
+    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
+
+    [ParallelFileFact]
+    public async Task Parallel_CancellationAfterProducerCompletion_CannotValidateUnreadContent()
+    {
+        const int length = 5 * Piece;
+        using var manifest = await EncodeZeroRangesAsync(length);
+        using var file = CreateFile(length, changeLastByte: true);
+        using var source = new CancellationTokenSource();
+        using var gate = new ManualResetEventSlim();
+        var pool = new TrackingPool { BeforeRent = _ => Assert.True(gate.Wait(HangGuard)) };
+
+        // This memory-backed producer drains synchronously. Hold all workers
+        // before their first read so cancellation cannot race a completed hash.
+        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token);
+        try
+        {
+            Assert.False(operation.IsCompleted);
+            Assert.Equal(manifest.Length, manifest.Position);
+            source.Cancel();
+        }
+        finally
+        {
+            gate.Set();
+        }
+
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            operation.WaitAsync(HangGuard));
+        Assert.Equal(source.Token, canceled.CancellationToken);
+        Assert.Equal([Range, Range], pool.Requests);
+        pool.AssertBalanced();
+        Assert.True(file.CanRead);
+
+        file.Position = 0;
+        manifest.Position = 0;
+        var control = await ChunkManifest.VerifyContentIntegrityAsync(file, manifest);
+        Assert.Equal(ManifestVerificationFailure.Content, control.Failures);
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_WorkerCancellationWithoutCallerCancellation_IsNotSuccess()
+    {
+        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+        using var file = CreateFile(5 * Piece, changeLastByte: true);
+        var pool = new TrackingPool { BeforeRent = _ => throw new OperationCanceledException() };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+                .WaitAsync(HangGuard));
+        pool.AssertBalanced();
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_WorkerRentFailure_InterruptsProducerOnFullQueue()
+    {
+        // More than twice the worker limit of four. With no readers the
+        // producer will block unless a worker's failed rent aborts the queue.
+        using var manifest = await EncodeZeroRangesAsync(Enumerable.Repeat(Range, 10).ToArray());
+        using var file = CreateFile(10 * Range);
+        using var source = new CancellationTokenSource();
+        var failure = new InvalidOperationException("Worker lease unavailable.");
+        var pool = new TrackingPool { BeforeRent = _ => throw failure };
+
+        try
+        {
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token)
+                    .WaitAsync(HangGuard)));
+            Assert.False(source.IsCancellationRequested);
+            pool.AssertBalanced();
+        }
+        finally
+        {
+            source.Cancel();
+        }
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_WorkerFailure_CancelsCooperativeManifestRead()
+    {
+        using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+        using var reachedEof = new ManualResetEventSlim();
+        using var manifest = new BlockingEofStream(encoded.ToArray(), reachedEof);
+        using var file = CreateFile(5 * Piece);
+        using var source = new CancellationTokenSource();
+        var failure = new IOException("Worker failed with the producer awaiting EOF.");
+        var pool = new TrackingPool
+        {
+            BeforeRent = _ =>
+            {
+                Assert.True(reachedEof.Wait(HangGuard));
+                throw failure;
+            },
+        };
+
+        try
+        {
+            Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+                CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token)
+                    .WaitAsync(HangGuard)));
+            Assert.False(source.IsCancellationRequested);
+            pool.AssertBalanced();
+        }
+        finally
+        {
+            source.Cancel();
+        }
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_PositionedReadFailure_JoinsWorkersAndReturnsBuffers()
+    {
+        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+        using var file = CreateFile(5 * Piece);
+        using var gate = new ManualResetEventSlim();
+        var pool = new TrackingPool { BeforeRent = _ => Assert.True(gate.Wait(HangGuard)) };
+
+        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None);
+        // Close only after path selection and before the first RandomAccess read.
+        file.Dispose();
+        gate.Set();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => operation.WaitAsync(HangGuard));
+        Assert.Equal([Range, Range], pool.Requests);
+        pool.AssertBalanced();
+        Assert.True(manifest.CanRead);
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_ProducerError_JoinsWorkersAndPreservesOriginalError()
+    {
+        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+        manifest.SetLength(manifest.Length - 1);
+        using var file = CreateFile(5 * Piece);
+        var pool = new TrackingPool();
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+                .WaitAsync(HangGuard));
+        Assert.Equal([Range, Range], pool.Requests);
+        pool.AssertBalanced();
+        Assert.True(file.CanRead);
+        Assert.True(manifest.CanRead);
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_WorkerFaultWinsOverProducerError()
+    {
+        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+        manifest.SetLength(manifest.Length - 1);
+        using var file = CreateFile(5 * Piece);
+        using var gate = new ManualResetEventSlim();
+        var failure = new IOException("Worker failed while producer rejected the trailer.");
+        var pool = new TrackingPool
+        {
+            BeforeRent = _ =>
+            {
+                Assert.True(gate.Wait(HangGuard));
+                throw failure;
+            },
+        };
+
+        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None);
+        gate.Set();
+
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+            operation.WaitAsync(HangGuard)));
+        pool.AssertBalanced();
+    }
+
+    private sealed class BlockingEofStream(byte[] bytes, ManualResetEventSlim reachedEof)
+        : MemoryStream(bytes, writable: false)
+    {
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == Length)
+            {
+                reachedEof.Set();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return base.Read(buffer.Span);
+        }
+    }
+
+    private static FileStream CreateFile(int length, bool changeLastByte = false)
+    {
+        string path = Path.GetTempFileName();
+        using (var output = File.Create(path))
+        {
+            output.SetLength(length);
+            if (changeLastByte)
+            {
+                output.Position = length - 1;
+                output.WriteByte(1);
+            }
+        }
+
+        return new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose);
+    }
+
+    private sealed class ParallelFileFactAttribute : FactAttribute
+    {
+        public ParallelFileFactAttribute()
+        {
+            if (Environment.ProcessorCount < 2)
+            {
+                Skip = "The FileStream parallel path requires two logical processors.";
+            }
+        }
+    }
+
     private static async Task<MemoryStream> EncodeZeroRangesAsync(params int[] lengths)
     {
         ChunkScanConfiguration.ProfileRegistration profile =
