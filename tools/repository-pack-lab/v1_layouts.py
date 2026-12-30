@@ -153,24 +153,51 @@ def describe(values):
             f"{sum(x > 1 for x in values)}/{len(values)} {screen(values)}")
 
 
+def aggregate(traces, left, right):
+    pairs = [ratios(samples(trace, left), samples(trace, right)) for trace in traces]
+    values = [r for pair in pairs for r in pair]
+    marks = [screen(pair) for pair in pairs]
+    return dict(speedup=median(values), change=median(100 * (1 / r - 1) for r in values),
+                faster=sum(r > 1 for r in values), count=len(values),
+                outcomes=[marks.count(mark) for mark in ("+", "-", "?")])
+
+
 def report(data):
-    print("P, workload, cache, ms per mode (A, B, Frame32, Frame16), "
-          "fused/candidate paired median [range] wins screen")
+    print("P, workload, cache, ms per mode (A, B0, B1, B2), "
+          "B0/B1 B0/B2 B1/B2 paired median [range] wins screen")
+    families = {label: [] for label in (*PARTIAL, "warm", "lru", "resident")}
+    io = {k: {"opens": 0, "indexBytes": 0} for k in ("lru", "resident")}
     for p in PACKS:
         m = data["profiles"][str(p)]["measured"]
         for label, item in m["cases"].items():
             for policy, trace in item["traces"].items():
+                families[policy].append(trace)
+                if policy == "warm":
+                    families[label].append(trace)
+                else:
+                    for mode in MODES[1:]:
+                        history = [s["state"] for s in trace["samples"] if s["mode"] == mode]
+                        for field in io[policy]:
+                            io[policy][field] += history[-1][field] - history[0][field]
                 direct, fused, wide, compact = [samples(trace, mode) for mode in MODES]
                 times = [1000 * median(t["total"] for t in row) / m["frequency"]
                          for row in (direct, fused, wide, compact)]
                 print(p, label, policy, *(f"{v:.3f}" for v in times),
-                      describe(ratios(fused, wide)), describe(ratios(fused, compact)))
+                      describe(ratios(fused, wide)), describe(ratios(fused, compact)),
+                      describe(ratios(wide, compact)))
             if "resident" in item["traces"]:
                 for mode in MODES[1:]:
                     a, b = [samples(item["traces"][k], mode) for k in ("lru", "resident")]
                     speed = ratios(a, b)
                     print(p, label, mode, "lru/resident", describe(speed),
                           "upper/lower starts", *(f"{median(speed[i::2]):.3f}" for i in range(2)))
+    print("Half-budget totals after warmup", io)
+    print("Family, control/candidate, speedup, candidate time change, faster pairs, win/loss/unresolved")
+    for group, traces in families.items():
+        for i, j in ((1, 0), (2, 0), (3, 0), (1, 2), (1, 3), (2, 3)):
+            s = aggregate(traces, MODES[i], MODES[j])
+            print(group, f"{MODES[i]}/{MODES[j]}", f'{s["speedup"]:.3f}', f'{s["change"]:+.2f}%',
+                  f'{s["faster"]}/{s["count"]}', *s["outcomes"])
 
 
 def run(root):
