@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-05",
+  "updated": "2026-12-30",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -232,6 +232,28 @@
       "question": "CORE-VERIFY-002 rerun: one execution per platform, fail-closed provenance, Windows residency against an uncached read",
       "protocol": "docs/benchmarks/CORE-VERIFY-003-PROTOCOL.md",
       "evidence": "docs/research/results/CORE-VERIFY-003-EVIDENCE-20261227-002.md"
+    },
+    {
+      "id": "CORE-VERIFY-004",
+      "issues": [
+        186,
+        152
+      ],
+      "area": "core-0.1.2",
+      "status": "PLANNED",
+      "question": "Public integrity verification versus strict verification, worker lifecycle and multi-file guard",
+      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"
+    },
+    {
+      "id": "CORE012-PAIR-001",
+      "issues": [
+        152,
+        182
+      ],
+      "area": "core-0.1.2",
+      "status": "PLANNED",
+      "question": "Paired published 0.1.1 versus local package consumers and end-to-end outcomes",
+      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"
     },
     {
       "id": "CORE-BOUNDARY-001",
