@@ -154,11 +154,11 @@ Switch to the serviced 10.0.405 SDK (allowed by `global.json` latestFeature),
 evidence=$(mktemp -d)
 folder=tools/repository-native-aot-probe
 project=$folder/ChunkShift.Repository.NativeAotProbe.csproj
-dotnet run --project "$project" -c Release --artifacts-path "$evidence/build" -- jit "$evidence/jit.txt"
+dotnet run --project "$project" -c Release --artifacts-path "$evidence/build" -- jit "$evidence/jit.txt" 2>&1 | tee "$evidence/jit.log"
 dotnet publish "$project" -c Release -r linux-x64 --self-contained true --artifacts-path "$evidence/build" \
   -p:PublishAot=true -p:PublishTrimmed=true -p:TreatWarningsAsErrors=true -p:ILLinkTreatWarningsAsErrors=true \
   -p:IlcTreatWarningsAsErrors=true -p:CppCompilerAndLinker=gcc -o "$evidence/out"
-"$evidence/out/ChunkShift.Repository.NativeAotProbe" aot "$evidence/aot.txt"
+"$evidence/out/ChunkShift.Repository.NativeAotProbe" aot "$evidence/aot.txt" 2>&1 | tee "$evidence/aot.log"
 pwsh -NoLogo -NoProfile -File "$folder/verify-evidence.ps1" -Evidence "$evidence" -Architecture X64
 DOTNET_EnableHWIntrinsic=0 dotnet "$evidence/build/bin/ChunkShift.Repository.NativeAotProbe/release/ChunkShift.Repository.NativeAotProbe.dll" \
   jit "$evidence/fallback.txt" | tee "$evidence/fallback.log"
@@ -213,6 +213,8 @@ to qualify the trace parser.
 
 For the remaining hosts, `.github/workflows/repository-pack-v1.yml`
 has a manual six-lane campaign with a required unused first serial.
+GitHub requires the workflow on the default branch before it accepts a
+manual dispatch. Select the intended candidate ref for each actual run.
 `.github/workflows/repository-native-aot.yml` exercises the application
 probe and independent checks. Workflow definitions cannot establish a
 result until the corresponding job runs on the target architecture.

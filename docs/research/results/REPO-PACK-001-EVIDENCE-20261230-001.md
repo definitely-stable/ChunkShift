@@ -9,9 +9,14 @@
 | Implementation | Local branch `feat/144-pack-v1-fixed24`, Refs #144. No PR or remote action |
 | Date | 2026-12-30 |
 
-**CANDIDATE — PENDING VALIDATION.** The owner selected Fixed24. This
-record tests the implementation and quantifies the trade-offs. The remaining
-platform, storage and approval gates are listed below.
+> **BLOCKED for revision 7c64e7d.** Final review after this run found
+> acceptance of invalid single-symbol FSE probability tables in frames
+> whose content fits in the window. Both readers also needed stricter
+> checks on the FSE alphabet for Huffman weights. The original measurements
+> and verdicts below describe that revision only. They do not qualify a
+> corrected reader. See `cae77bf` for the new regression cases and fix.
+> Repeat the unchanged protocol on a clean revision, with separate run
+> identifiers, before evaluating the candidate again.
 
 ## Hypothesis and frozen decision rule
 
