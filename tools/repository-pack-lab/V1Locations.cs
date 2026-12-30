@@ -38,13 +38,15 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
+        if (command == "v1-threshold")
+            return await ThresholdStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         if (command == "v1-batch")
             return await BatchStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         if (command == "v1-cache")
             return await CacheStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         var probes = new Dictionary<string, object>();
         foreach (var (scenario, keys) in Queries(source, numbered, spec))
-            probes.Add(scenario, await new LocationProbe(columns, byOrdinal, keys, mergeOnly: true).MeasureAsync());
+            probes.Add(scenario, await new LocationProbe(columns, byOrdinal, keys, BatchPlan.Merge).MeasureAsync());
 
         return new
         {
@@ -90,7 +92,12 @@ internal static class V1Locations
             }
         }
         if (candidates.Count != count) throw new InvalidDataException("Insufficient keys in window.");
-        var batch = candidates.ToArray();
+        return Prepare(candidates.ToArray(), flipEvery);
+    }
+
+    internal static ChunkObjectKey[] Prepare(ChunkObjectKey[] batch, int flipEvery)
+    {
+        int count = batch.Length;
         Array.Sort(batch, Compare);
         if (flipEvery > 0)
             for (int i = flipEvery - 1; i < count; i += flipEvery) batch[i] = Flip(batch[i]);

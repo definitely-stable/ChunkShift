@@ -9,12 +9,12 @@ namespace ChunkShift.Repository.PackLab;
 // Measure resolving the same sorted unique queries to all physical copies.
 // Scratch and the final result buffers are reused across candidates.
 internal sealed class LocationProbe(LocationColumns columns, string[] paths, ChunkObjectKey[] queries,
-    bool mergeOnly)
+    BatchPlan plan)
 {
     private readonly LocationColumns.Match[] _matches = new LocationColumns.Match[columns.Capacity(queries.Length)];
     private readonly RebuiltLocation[] _output = new RebuiltLocation[columns.Capacity(queries.Length)];
     private readonly int[] _order = new int[columns.Capacity(queries.Length)];
-    private readonly int[] _groups = new int[!mergeOnly && UsePairs(columns.Capacity(queries.Length), paths.Length)
+    private readonly int[] _groups = new int[plan != BatchPlan.Merge && UsePairs(columns.Capacity(queries.Length), paths.Length)
         ? columns.Capacity(queries.Length) : paths.Length];
     private int _count;
 
@@ -57,8 +57,8 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     // sort leaves the exclusive end of every pack in _groups.
     private bool Group()
     {
-        _count = columns.Locate(queries, _matches, mergeOnly);
-        if (!mergeOnly && UsePairs(_count, paths.Length))
+        _count = columns.Locate(queries, _matches, plan);
+        if (plan != BatchPlan.Merge && UsePairs(_count, paths.Length))
         {
             for (int i = 0; i < _count; ++i)
             {
@@ -146,7 +146,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     private void Resolve(Cache? cache)
     {
-        _count = columns.Locate(queries, _matches, mergeOnly);
+        _count = columns.Locate(queries, _matches, plan);
         for (int i = 0; i < _count; ++i)
         {
             var (q, row) = _matches[i];

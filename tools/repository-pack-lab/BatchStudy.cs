@@ -34,8 +34,8 @@ internal static class BatchStudy
         async Task AddAsync(string label, int count, int flipEvery)
         {
             var keys = V1Locations.Batch(source, window, spec, count, flipEvery);
-            var original = new LocationProbe(columns, paths, keys, mergeOnly: true);
-            var candidate = new LocationProbe(columns, paths, keys, mergeOnly: false);
+            var original = new LocationProbe(columns, paths, keys, BatchPlan.Merge);
+            var candidate = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32);
             original.Direct();
             var answer = original.Project();
             var modes = new Dictionary<string, object>();

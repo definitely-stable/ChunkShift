@@ -15,7 +15,7 @@ internal static class BatchChecks
         ChunkObjectKey[] keys = [source.Locations[1].Frame.Key, source.Locations[2].Frame.Key,
             source.Locations[columns.Table[0].FrameCount + 1].Frame.Key];
         Array.Sort(keys, static (a, b) => LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value));
-        var probe = new LocationProbe(columns, paths, keys, mergeOnly: false);
+        var probe = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32);
         probe.Direct();
         var expected = probe.Project();
         using var cache = new BoundedIndexCache(columns.Table, paths, 4 << 20);
@@ -31,7 +31,7 @@ internal static class BatchChecks
             throw new InvalidDataException("Incorrect pack order or group boundaries.");
     }
 
-    internal static int Validate()
+    internal static int Validate(BatchPlan plan = BatchPlan.Sparse32)
     {
         const int size = 4096;
         var packs = new List<PackDescriptor>();
@@ -80,7 +80,7 @@ internal static class BatchChecks
         void Check(ChunkObjectKey[] queries)
         {
             var matches = new LocationColumns.Match[columns.Capacity(queries.Length)];
-            int count = columns.Locate(queries, matches);
+            int count = columns.Locate(queries, matches, plan);
             int next = 0;
             for (int q = 0; q < queries.Length; ++q)
             {

@@ -4,6 +4,8 @@ using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.PackLab;
 
+internal enum BatchPlan { Merge, Sparse32, Gallop, Gallop8 }
+
 // #145 E3. One suite partition, no persisted segment or authority decision.
 // Both controls share the exact same key, pack and ordinal columns. Only A
 // uses the extra coordinate column. Neither stores a PackId per location.
@@ -109,16 +111,20 @@ internal sealed class LocationColumns
     // streaming merge. Sparse requests skip gaps in both sorted columns.
     internal bool IsSparse(int count) => count > 1 && count <= _keys.Length / 32;
 
-    internal int Locate(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches, bool mergeOnly = false)
+    internal int Locate(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches, BatchPlan plan = BatchPlan.Sparse32)
     {
-        if (mergeOnly || !IsSparse(queries.Length)) return Merge(queries, matches);
+        if (queries.Length <= 1 || plan == BatchPlan.Merge ||
+            (plan == BatchPlan.Sparse32 && !IsSparse(queries.Length))) return Merge(queries, matches);
 
+        // A wider first bracket skips up to eight keys with one comparison.
+        // Refine from the same low cursor even when the first probe overshoots.
+        int firstStep = plan == BatchPlan.Gallop8 ? 8 : 1;
         int entry = 0, alternate = 0, written = 0;
         for (int q = 0; q < queries.Length; ++q)
         {
             if (queries[q].HashSuite != Table[0].HashSuite) continue;
             var id = queries[q].ChunkId.Value;
-            entry = Advance(_keys, entry, new SearchKey(id));
+            entry = Advance(_keys, entry, new SearchKey(id), firstStep);
             if (entry == _keys.Length) break;
             if (_keys[entry] != id) continue;
             matches[written++] = new(q, entry);
@@ -141,10 +147,11 @@ internal sealed class LocationColumns
     // Gallop from the previous cursor, then find the first value >= target
     // in the bracket. A parent can occur more than once. An arbitrary equal
     // position would silently lose alternatives. Clamp before adding to low.
-    private static int Advance<T, TKey>(T[] data, int low, TKey target) where TKey : struct, IComparable<T>
+    private static int Advance<T, TKey>(T[] data, int low, TKey target, int firstStep = 1)
+        where TKey : struct, IComparable<T>
     {
         int high = data.Length;
-        for (long step = 1; low < high; step *= 2)
+        for (long step = firstStep; low < high; step *= 2)
         {
             int probe = low + (int)Math.Min(step, high - low) - 1;
             if (target.CompareTo(data[probe]) <= 0)

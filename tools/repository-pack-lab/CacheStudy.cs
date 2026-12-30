@@ -40,7 +40,7 @@ internal static class CacheStudy
             {
                 int first = trace == "wide" ? wide : narrow + (trace == "slide" ? step % 3 * 2 : 0);
                 var keys = V1Locations.Batch(source, starts[first..(first + width)], spec, 1000);
-                probes[step] = new LocationProbe(columns, paths, keys, mergeOnly: true);
+                probes[step] = new LocationProbe(columns, paths, keys, BatchPlan.Merge);
             }
             traces.Add(trace, await MeasureAsync(probes, columns.Table, paths));
         }
