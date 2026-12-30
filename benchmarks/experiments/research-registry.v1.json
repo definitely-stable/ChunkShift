@@ -498,8 +498,11 @@
         148
       ],
       "area": "repository-index",
-      "status": "PLANNED",
-      "question": "cache-aware batch lookup and bounded I/O scheduling"
+      "status": "RUNNING",
+      "question": "cache-aware batch lookup and bounded I/O scheduling",
+      "protocol": "tools/repository-pack-lab/V1-BATCH.md",
+      "evidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-001.md",
+      "decision": "DEFER production selection. Retain adaptive sparse lookup in the lab with direct A as baseline. Study crossover, real range access and bounded scheduling."
     },
     {
       "id": "REPO-VERIFY-001",

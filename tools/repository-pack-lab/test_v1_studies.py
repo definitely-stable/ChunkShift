@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
+import v1_batch
 import v1_cache
 import v1_locations
 import v1_scale
@@ -20,16 +21,47 @@ class StudyTests(unittest.TestCase):
         cls.scale = json.loads(cls.scale_path.read_bytes())
         cls.locations = json.loads((DATA / "REPO-INDEX-003-20261230-001/results.json").read_bytes())
         cls.cache = json.loads((DATA / "REPO-INDEX-003-20261230-002/results.json").read_bytes())
+        cls.batch = json.loads((DATA / "REPO-INDEX-005-20261230-001/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
         v1_locations.audit(self.locations)
         v1_cache.audit(self.cache)
-        for study in (self.locations, self.cache):
+        v1_batch.audit(self.batch)
+        for study in (self.locations, self.cache, self.batch):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_batch_matches_earlier_wide_trace(self):
+        for name, profile in self.batch["profiles"].items():
+            earlier = self.cache["profiles"][name]["oracle"]["wide"][0]
+            self.assertEqual(profile["oracle"]["1000"], earlier)
+            cases = profile["measured"]["cases"]
+            self.assertEqual(cases["hit128"]["answer"]["hits"], 128)
+            self.assertEqual(cases["miss128"]["modes"]["warm"]["initialFill"]["opens"], 0)
+            for label in ("32", "1000"):
+                modes = cases[label]["modes"]
+                self.assertEqual(modes["warm"]["initialFill"], modes["empty"]["initialFill"])
+
+    def test_batch_rejects_bad_dispatch_and_incomplete_pairs(self):
+        for field in ("dispatch", "groups", "raw", "cache", "capacity"):
+            with self.subTest(field=field):
+                item = copy.deepcopy(self.batch["profiles"]["ceiling"])
+                case = item["measured"]["cases"]["32"]
+                if field == "dispatch":
+                    case["sparse"] = False
+                elif field == "groups":
+                    case["sparseGrouping"] = False
+                elif field == "raw":
+                    case["modes"]["direct"]["adaptiveUs"][0].clear()
+                elif field == "cache":
+                    case["modes"]["warm"]["initialFill"]["opens"] += 1
+                else:
+                    case["capacity"] = 31
+                with self.assertRaises(ValueError):
+                    v1_batch.audit_profile("ceiling", item)
 
     def test_exact_fit_and_oversize_do_not_disturb_a_resident(self):
         steps = [{"groups": [[1, 1]]}, {"groups": [[2, 2]]}, {"groups": [[1, 1]]}]
