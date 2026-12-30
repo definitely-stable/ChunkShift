@@ -8,6 +8,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+import sequence
 from hosts import packages, require, sha, write
 from stage_tests import CORE, PATCH, SCANNER, prepare
 
@@ -32,11 +33,15 @@ def check_coverage(names, suite, settings, seeds=()):
                            ("VerifyIntegrityBufferTests", "integrity")):
             require(bool(classes[name]) == settings[flag], f"wrong scope for {name}")
         if settings["integrity"]:
-            for method in ("DeclaredDifferenceD1_FixedSliceManifest_AcceptedOnlyByIntegrityOnly",
-                           "Parallel_CancellationAfterProducerCompletion_CannotValidateUnreadContent",
-                           "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
-                           "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"):
-                require(any(parts[-1] == method for parts in methods), f"missing {method}")
+            d1 = "DeclaredDifferenceD1_FixedSliceManifest_AcceptedOnlyByIntegrityOnly"
+            require(any(parts[-1] == d1 for parts in methods), f"missing {d1}")
+            if settings.get("sequential"):
+                sequence.check_coverage(names)
+            else:
+                for method in ("Parallel_CancellationAfterProducerCompletion_CannotValidateUnreadContent",
+                               "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+                               "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"):
+                    require(any(parts[-1] == method for parts in methods), f"missing {method}")
     elif suite in ("csm-fuzz", "csp-fuzz"):
         trials = ["CsmReaderFuzzTests.MutatedManifests_AreClassifiedWithinBoundsAndConsistently"]
         if suite == "csp-fuzz":

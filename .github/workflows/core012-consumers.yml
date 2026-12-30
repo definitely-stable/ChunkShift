@@ -7,7 +7,7 @@ on:
       scope:
         description: Local package composition
         type: choice
-        options: [cleanup, dispatch, integrity, dispatch-integrity]
+        options: [cleanup, dispatch, integrity, dispatch-integrity, sequential-integrity]
         default: cleanup
       mode:
         description: Contract checks or one pre-qualified comparison

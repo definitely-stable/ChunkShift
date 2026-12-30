@@ -12,6 +12,7 @@ import sys
 import hosts
 from hosts import HERE, REPO, require, sha, write, packages
 import matrix
+import sequence
 
 EXPERIMENTS = {
     "hash": ["CORE011-HASH-001"],
@@ -45,7 +46,17 @@ def check_processors(group, cpus):
     if group == "workers":
         require(cpus >= 4, "worker caps need at least four available CPUs")
     if group in ("verify", "hygiene"):
-        require(cpus >= 2, "verification needs the positional path")
+        require(cpus >= 2, "verification comparisons require a multi-CPU host")
+
+
+def check_sequence(pair, commit, group, blocks):
+    require(group in ("verify", "patch", "pair") and pair["revision"] == commit and
+            pair.get("sequential") is True and pair["integrity"] and pair["cleanup"] and
+            not pair["io"] and not pair["dispatch"] and
+            pair["blake"] == "3.0.2" and pair["zstd"] == "0.8.8" and pair["clearing"] == "none"
+            and pair.get("writer", "a") == "a", "unexpected sequential control")
+    if group == "verify":
+        require(blocks == sequence.BLOCKS, "sequential verification requires thirty blocks")
 
 
 def check_encoders(graphs, commit):
@@ -88,6 +99,11 @@ def collect(args):
                 and not control["dispatch"] and settings["dispatch"] and not settings["io"] and not settings["integrity"]
                 and settings["blake"] == "3.0.2", "unisolated dispatch")
     check_processors(args.group, runtimes[0]["cpus"])
+    sequential = [g["pair"] for g in graphs.values() if g["pair"].get("sequential")]
+    if sequential:
+        require(len(sequential) == 1 and graphs[args.selected]["pair"] == sequential[0],
+                "expected one sequential candidate")
+        check_sequence(sequential[0], commit, args.group, args.n)
     if args.group == "encoder":
         check_encoders(graphs, commit)
     if args.group == "hygiene":
@@ -110,6 +126,10 @@ def collect(args):
     if args.group == "encoder":
         paths.extend([HERE / "compose.py", HERE / "qualify.py", REPO / "docs/benchmarks/CORE012-WRITER-PACKAGES.md"])
         paths.extend(REPO / "benchmarks/experiments/core012-writer" / f"{arm}.patch" for arm in "BC")
+    if sequential:
+        paths.extend([HERE / "compose.py", HERE / "qualify.py", HERE / "sequence.py",
+                      REPO / "docs/benchmarks/CORE012-SEQUENTIAL-VERIFY.md",
+                      sequence.EXPERIMENT / "sequence.patch", sequence.EXPERIMENT / "tests.patch"])
     spec.update(started=begun.isoformat(), commit=commit, runs=ids, rid=rid, graphs=graphs,
                 count=len(jobs), inputs=hosts.inputs(),
                 scripts={p.name: sha(p) for p in paths},

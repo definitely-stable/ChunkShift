@@ -11,6 +11,7 @@ import re
 import subprocess
 
 import hygiene
+import sequence
 from pack import REPO, apply_writer, archive, build, delta, pin_packages, snapshot, variants, write
 
 BEFORE_IO = "4bdcad92384726c897e9f0140938ad94fa99d983"
@@ -135,6 +136,12 @@ def compose(args):
         write(args.out / "clearing.json", dict(changes=changes, policy=args.buffer_return))
     settings = dict(integrity=args.integrity, io=args.io, dispatch=args.dispatch,
                     blake=args.blake3, zstd="0.8.8", cleanup=True, clearing=args.buffer_return)
+    if args.sequential:
+        if not args.integrity or args.io or args.dispatch or args.blake3 != "3.0.2" or (
+                args.buffer_return != "none" or args.writer != "a"):
+            raise ValueError("the sequential comparison requires the unmodified integrity controls")
+        write(args.out / "sequence.json", sequence.product(root))
+        settings["sequential"] = True
     if args.writer != "a":
         patch = REPO / "benchmarks/experiments/core012-writer" / (args.writer.upper() + ".patch")
         write(args.out / "writer.json", apply_writer(root, patch, args.writer))
@@ -158,6 +165,8 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--batch", required=True)
     parser.add_argument("--integrity", action="store_true")
+    parser.add_argument("--sequential", action="store_true",
+                        help="only with --integrity, test sequential verification on all streams")
     parser.add_argument("--io", action="store_true")
     parser.add_argument("--dispatch", action="store_true")
     parser.add_argument("--blake3", choices=("3.0.2", "3.1.0"), default="3.0.2")

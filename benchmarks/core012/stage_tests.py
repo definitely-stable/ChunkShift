@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import zipfile
 
+import sequence
 from compose import BEFORE_IO, blob, compose, git
 from hosts import require, sha, write
 from pack import snapshot
@@ -33,6 +34,10 @@ def selected_pair(pair, product):
     require(settings["blake"] == "3.0.2" and settings["zstd"] == "0.8.8"
             and not settings["io"] and settings["clearing"] == "none"
             and settings["cleanup"] and "writer" not in settings, "unexpected package reduction")
+    require(pair.get("sequential", False) == settings.get("sequential", False), "wrong verification mode")
+    if "sequential" in settings:
+        require(settings["sequential"] is True and settings["integrity"] and not settings["dispatch"],
+                "unexpected sequential reduction")
     return settings
 
 
@@ -52,6 +57,7 @@ def prepare(pack, out):
         fresh = Path(temp) / "stage"
         compose(argparse.Namespace(revision=base, out=fresh, sources_only=True,
                                    dispatch=options["dispatch"], integrity=options["integrity"],
+                                   sequential=options.get("sequential", False),
                                    io=False, blake3="3.0.2", buffer_return="none", writer="a"))
         require(json.loads((fresh / "sources.json").read_bytes()) == product, "source manifest mismatch")
         for path, digest in product["outputs"].items():
@@ -84,6 +90,8 @@ def prepare(pack, out):
         (out / src).unlink()
     for src in old:
         (out / src).write_bytes(blob(BEFORE_IO, src))
+    if options.get("sequential"):
+        write(out / "sequence-tests.json", sequence.tests(out))
     projects = ["src/ChunkShift", "src/ChunkShift.Patching", *PROGRAMS]
     project_lines = [f'  <Project Path="{path}/{Path(path).name}.csproj" />' for path in projects]
     (out / "ChunkShift.slnx").write_bytes("\n".join(["<Solution>", *project_lines, "</Solution>", ""]).encode())

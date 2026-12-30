@@ -100,6 +100,14 @@ packages. All three are built from the same commit and must pass the
 smoke, producer/consumer and staged source checks in this comparison.
 Any transfer of B or C requires separate full qualification.
 
+For the [sequential-only comparison](../../docs/benchmarks/CORE012-SEQUENTIAL-VERIFY.md)
+use `--scope sequential-integrity --mode verify`. This composes the
+existing sequential path on every stream in a fresh source copy. Each
+framework requires thirty blocks, also specify `--n 30` if calling
+`collect.py` separately. The [two reviewed diffs](../experiments/core012-sequence/README.md)
+pin source and test changes. The default `integrity` scope keeps both
+paths and the original worker tests. Retain its observations separately.
+
 ## Exercising the same source as the packages
 
 After qualifying the pair, use the same clean checkout and its completed

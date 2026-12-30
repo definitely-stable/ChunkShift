@@ -80,18 +80,27 @@ def delta(first, last):
             for name in sorted(set(first) | set(last)) if first.get(name) != last.get(name)}
 
 
-def apply_writer(root, patch, lane):
+def apply_reviewed(root, patch, expected_digest, expected_changes):
     """Apply one reviewed diff in a fresh source copy and verify its entire footprint."""
+    if root.resolve() == REPO or (root / ".git").exists():
+        raise ValueError("use a disposable tree outside the checkout")
     data = patch.read_bytes()
     fingerprint = hashlib.sha256(data).hexdigest()
-    if lane not in PATCHES or PATCHES[lane] != fingerprint or sha(root / WRITER) != ENCODERS["a"]:
-        raise ValueError("unrecognized writer input or patch")
+    if fingerprint != expected_digest or any(sha(root / p) != old for p, (old, _) in expected_changes.items()):
+        raise ValueError(f"unrecognized input or patch: {patch.name}")
     before = snapshot(root)
-    subprocess.run(["git", "apply", "--whitespace=error", "-"], cwd=root, input=data, check=True)
+    for options in (["--check"], []):
+        subprocess.run(["git", "apply", "--whitespace=error", *options, "-"], cwd=root, input=data, check=True)
     changed = delta(before, snapshot(root))
-    if changed != {WRITER: [ENCODERS["a"], ENCODERS[lane]]}:
-        raise ValueError(f"unapproved writer scope: {list(changed)}")
+    if changed != expected_changes:
+        raise ValueError(f"unapproved change in {patch.name}: {list(changed)}")
     return {"patch": fingerprint, "changes": changed}
+
+
+def apply_writer(root, patch, lane):
+    if lane not in PATCHES:
+        raise ValueError("unrecognized writer lane")
+    return apply_reviewed(root, patch, PATCHES[lane], {WRITER: [ENCODERS["a"], ENCODERS[lane]]})
 
 
 def build(work, feed, version, base, blake, source):

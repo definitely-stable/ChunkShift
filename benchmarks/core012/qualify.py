@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import sequence
 from hosts import HERE, REPO, require, sha, write
 from pack import ENCODERS, WRITER, delta
 
@@ -33,12 +34,17 @@ def check_archives(graph, pair):
 def check_scope(pair, source, commit, scope, writer="a"):
     settings = dict(blake="3.0.2", zstd="0.8.8", cleanup=True, clearing="none",
                     io=False, dispatch="dispatch" in scope, integrity="integrity" in scope)
+    if scope == sequence.SCOPE:
+        settings["sequential"] = True
+        require(all(source.get("outputs", {}).get(name) == after for name, (_, after) in sequence.PRODUCT.items()),
+                "unexpected sequential source")
     if writer != "a":
         require(scope == "cleanup" and writer in ("b", "c"), "unexpected writer comparison")
         settings["writer"] = writer
     require(pair["revision"] == source["base"] == commit, "wrong package revision")
     require(settings == source["settings"] and settings.items() <= pair.items()
-            and pair.get("writer", "a") == writer,
+            and pair.get("writer", "a") == writer
+            and pair.get("sequential", False) == settings.get("sequential", False),
             "unexpected reduction for requested scope")
 
 
@@ -75,7 +81,7 @@ def run(args):
     source = ["--mirror", args.mirror] if args.mirror else ["--nuget"]
     invoke(HERE / "feed.py", "--out", feed, *source)
     invoke(HERE / "corpus.py", "--root", corpus, "--runtime-feed", feed)
-    method = ["--" + flag for flag in ("integrity", "dispatch") if flag in args.scope]
+    method = ["--" + flag for flag in ("integrity", "dispatch", "sequential") if flag in args.scope]
     invoke(HERE / "compose.py", "--out", pack, "--feed", feed, "--revision", commit,
            "--batch", args.batch, *method)
     info = json.loads((pack / "pair.json").read_bytes())
@@ -135,9 +141,10 @@ def run(args):
                                       sources=sha(pack / "sources.json"), scope=args.scope,
                                       corpus=sha(corpus / "inputs.json")))
     if args.mode != "contract":
+        blocks = sequence.BLOCKS if args.scope == sequence.SCOPE and args.mode == "verify" else 10
         invoke(HERE / "collect.py", "--hosts", hosts, "--corpus", corpus,
                "--out", out / "paired", "--group", args.mode, "--selected", "selected",
-               "--number", args.number, "--tfm", args.tfm)
+               "--number", args.number, "--tfm", args.tfm, "--n", blocks)
         invoke(HERE / "evaluate.py", out / "paired")
 
 
@@ -148,7 +155,7 @@ if __name__ == "__main__":
     parser.add_argument("--compiler-feed", type=Path)
     parser.add_argument("--rid", required=True, choices=["linux-x64", "linux-arm64", "win-x64"])
     parser.add_argument("--scope", required=True,
-                        choices=["cleanup", "dispatch", "integrity", "dispatch-integrity"])
+                        choices=["cleanup", "dispatch", "integrity", "dispatch-integrity", sequence.SCOPE])
     parser.add_argument("--mode", required=True, choices=["contract", "pair", "patch", "verify", "dispatch", "encoder"])
     parser.add_argument("--tfm", choices=["net8.0", "net10.0"], default="net10.0")
     parser.add_argument("--batch", required=True)
