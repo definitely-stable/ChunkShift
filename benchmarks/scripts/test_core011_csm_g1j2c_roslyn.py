@@ -73,9 +73,10 @@ def synthetic_fixture(root):
         dump(lane/"build.json",{
             "schema":"chunkshift.core011.g1j1-build.v1",
             "variant":variant,"checkoutSha":CHECKOUT,
+            "sourceControlSha256": j.j1.g1i.CONTROL_SHA,
             "originalReaderSha256":j.j1.SOURCE_SHA,
             "sourceScope":"uncommitted temporary detached Git worktree",
-            "sourceSha256":f"{idx+1:064x}",
+            "sourceSha256":j.j1.g1i.SOURCES["sha256"][variant],
         })
         dump(lane/"plan.json",{
             "schema":j.j2.SAMPLE_SCHEMA,

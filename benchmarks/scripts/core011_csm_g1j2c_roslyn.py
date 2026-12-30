@@ -231,12 +231,8 @@ def check(output, run_id, checkout):
         result = json.loads(consumer_bytes)
         pid = result.get("consumerPid")
         source = build.get("sourceSha256")
-        if (build.get("schema") != "chunkshift.core011.g1j1-build.v1"
-            or build.get("variant") != variant
-            or build.get("checkoutSha") != checkout
-            or build.get("originalReaderSha256") != j1.SOURCE_SHA
-            or build.get("sourceScope") != "uncommitted temporary detached Git worktree"
-            or type(source) is not str or len(source) != 64 or source in sources
+        if (not j1.matches_build(build, variant, checkout)
+            or source in sources
             or result.get("schema") != j2.SAMPLE_SCHEMA
             or result.get("runId") != run_id
             or result.get("checkoutSha") != checkout
@@ -265,6 +261,7 @@ def check(output, run_id, checkout):
         lanes.append({"variant":variant,"consumerPid":pid,
                       "readerSourceSha256":source,"rawSha256":sha256(consumer_bytes)})
     return {
+        "sourceControlSha256": j1.g1i.CONTROL_SHA,
         "schema":SCHEMA, "runId":run_id, "checkoutSha":checkout,
         "builderPid":builder, "consumers":lanes,
         "corpus":{

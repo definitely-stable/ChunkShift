@@ -71,8 +71,9 @@ def build_fixture(root):
         write_json(folder / "build.json", {
             "schema": "chunkshift.core011.g1j1-build.v1",
             "variant": v, "checkoutSha": CHECKOUT,
+            "sourceControlSha256": g.j1.g1i.CONTROL_SHA,
             "originalReaderSha256": g.j1.SOURCE_SHA,
-            "sourceSha256": ("%064x" % (i+1)),
+            "sourceSha256": g.j1.g1i.SOURCES["sha256"][v],
             "sourceScope": "uncommitted temporary detached Git worktree",
         })
         write_json(folder / "plan.json", {
