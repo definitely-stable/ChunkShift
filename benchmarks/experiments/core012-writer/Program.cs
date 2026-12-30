@@ -41,9 +41,16 @@ internal static partial class Program
                     bidx switch { "0" => false, "1" => true, _ => throw new ArgumentException("BIDX=0/1") },
                     int.Parse(sessions, CultureInfo.InvariantCulture), runId);
                 break;
+            case ["matched", var path, var mode, var suite, var bidx, var sessions, var runId]:
+                await MatchedAsync(
+                    path, mode, Suite(suite),
+                    bidx switch { "0" => false, "1" => true, _ => throw new ArgumentException("BIDX=0/1") },
+                    int.Parse(sessions, CultureInfo.InvariantCulture), runId);
+                break;
             default:
                 throw new ArgumentException(
-                    "check DIR RUN_ID | million DIR RUN_ID | inspect RUN_ID | layout RUN_ID | measure COUNT SUITE BIDX SESSIONS RUN_ID");
+                    "check DIR RUN_ID | million DIR RUN_ID | inspect RUN_ID | layout RUN_ID | " +
+                    "measure COUNT SUITE BIDX SESSIONS RUN_ID | matched PATH MODE SUITE BIDX SESSIONS RUN_ID");
         }
     }
 
@@ -124,7 +131,7 @@ internal static partial class Program
                     }
 
                     using var input = File.OpenRead(path);
-                    await VerifyAsync(input, result, count);
+                    await VerifyAsync(input, result, count, Pairs);
                     input.Position = 0;
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
@@ -140,7 +147,7 @@ internal static partial class Program
         }
     }
 
-    private static async Task VerifyAsync(Stream input, CsmWriteResult result, int count)
+    private static async Task VerifyAsync(Stream input, CsmWriteResult result, int count, Pair[] pairs)
     {
         await using ManifestReader reader = await ManifestReader.OpenAsync(input);
         var batch = new ChunkInfo[256];
@@ -151,7 +158,7 @@ internal static partial class Program
         {
             for (int i = 0; i < n; i++)
             {
-                Pair expected = Pairs[index % Period];
+                Pair expected = pairs[index % pairs.Length];
                 ChunkInfo record = batch[i];
                 Require(record.Index == index && record.Offset == offset &&
                     record.Length == expected.Length && record.Id == expected.Id, "Entry mismatch");
