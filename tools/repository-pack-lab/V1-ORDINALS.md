@@ -88,6 +88,16 @@ in each workload family and no losses to justify paying for a larger
 list across these workloads. Examine grouping and resolution together
 to distinguish a moved cost from a full-batch gain.
 
+## Short replication
+
+After observing substantial dispersion in 007, repeat the complete
+schedule once in fresh workers (008). Keep the same binaries, fixtures,
+modes, orders, clock boundaries and allocation accounting. Retain all
+cases in both runs. Apply the same screen separately. Count a result
+as repeated only when the same cell clears the same direction twice.
+Do not pool the blocks to rescue a failed comparison. The repeated
+run records the first run digest. Use `--repeat-of` for the cross-check.
+
 ## Reproduction
 
 Use a clean checkout, .NET 10, Python 3.14 and enough file descriptors
@@ -102,4 +112,6 @@ root=$(mktemp -d)
 python3.14 -B "$lab/v1_scale.py" "$root/scale"
 python3.14 -B "$lab/v1_ordinals.py" "$root/ordinals" --scale "$root/scale"
 python3.14 -B "$lab/v1_ordinals.py" "$root/ordinals" --audit
+python3.14 -B "$lab/v1_ordinals.py" "$root/repeat" --scale "$root/scale" --repeat-of "$root/ordinals"
+python3.14 -B "$lab/v1_ordinals.py" "$root/repeat" --audit --repeat-of "$root/ordinals"
 ```
