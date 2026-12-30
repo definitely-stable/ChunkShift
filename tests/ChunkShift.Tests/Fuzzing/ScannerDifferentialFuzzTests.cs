@@ -451,6 +451,25 @@ public sealed class ScannerDifferentialFuzzTests
     }
 
     [Fact]
+    public void Scan002Oracle_AdvSimd_PassesStableAndCompactProfilesWhenSupported()
+    {
+        if (!System.Runtime.Intrinsics.Arm.AdvSimd.Arm64.IsSupported)
+        {
+            return;
+        }
+
+        Assert.True(ScannerDifferentialOracle.VerifyAdvSimdBoundaryFinderIfSupported(
+            StableFastCdc,
+            seed: 20261227,
+            randomInputs: 8));
+
+        Assert.True(ScannerDifferentialOracle.VerifyAdvSimdBoundaryFinderIfSupported(
+            CompactFastCdc,
+            seed: 20261227,
+            randomInputs: 12));
+    }
+
+    [Fact]
     public async Task Scan007Oracle_ReferenceSpeculativeParallelScanner_PassesStableAndCompactProfiles()
     {
         ParallelSegmentScanner refParallel = ReferenceSpeculativeParallelScanAsync;
