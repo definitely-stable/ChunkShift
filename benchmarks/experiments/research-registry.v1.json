@@ -36,8 +36,10 @@
         152
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "BLAKE3 backend matrix and package/runtime cost"
+      "status": "REJECT",
+      "question": "BLAKE3 backend matrix and package/runtime cost",
+      "evidence": "docs/research/results/CORE011-HASH-001-EVIDENCE-20261230-001.md",
+      "decision": "REJECT replacing managed Blake3 3.1.0 with Blake3.Native 3.1.0 (fails >=25% E2E gate on AVX2: +12.6% Amdahl, +3.8%-+9.3% min floor, +3.6%-+14.6% CPU; cdylib sidecar fails NativeAOT static linking; 16.0x .nupkg; narrower RID matrix; source-breaking struct Hasher). REJECT Blake3.Managed 1.13.0 and Soenneker.Hashing.Blake3 as Core dependencies. Retain managed Blake3 3.1.0."
     },
     {
       "id": "CORE011-SCAN-001",
@@ -210,8 +212,10 @@
         152
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "tiers, PGO and NativeAOT for short-lived processes"
+      "status": "EVIDENCE_READY",
+      "question": "tiers, PGO and NativeAOT for short-lived processes",
+      "evidence": "docs/research/results/CORE011-JIT-001-EVIDENCE-20261230-001.md",
+      "decision": "Zero src/ changes; keep Core IL-only + IsAotCompatible=true. REJECT DOTNET_TieredCompilation=0, DOTNET_TieredPGO=0, and ReadyToRun for CLI cold-start (r2r-fd saves ~7 ms, r2r-sc is 77.5 MiB). Baseline PublishAot=true (2.01 MiB, 1.5 ms m2f, 9.6 MiB WS) loses 2x steady-state BLAKE3 (crossover ~200-350 MiB) because IlcInstructionSet defaults to non-AVX2; DEFER for large-file CLI. ADOPT PublishAot=true + IlcInstructionSet=x86-64-v3 as recommended modern-x64 CLI (#69) packaging option (1,817 MiB/s BLAKE3 mem, 1,413 MiB/s file, +2 KiB exe, no crossover)."
     },
     {
       "id": "CORE-VERIFY-001",

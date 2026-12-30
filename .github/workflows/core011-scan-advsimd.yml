@@ -1,0 +1,104 @@
+name: Core 0.1.1 ARM64 AdvSimd FastCDC benchmark
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "benchmarks/ChunkShift.Benchmarks/AdvSimdBenchmarkHarness.cs"
+      - ".github/workflows/core011-scan-advsimd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core011-scan-advsimd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  NUGET_XMLDOC_MODE: skip
+
+jobs:
+  advsimd-bench:
+    name: AdvSimd FastCDC paired A/B (linux-arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore benchmarks/ChunkShift.Benchmarks.slnx
+
+      - name: Build
+        run: dotnet build benchmarks/ChunkShift.Benchmarks.slnx -c Release --no-restore
+
+      - name: Run paired ARM64 AdvSimd FastCDC benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project benchmarks/ChunkShift.Benchmarks/ChunkShift.Benchmarks.csproj -c Release --no-build -- \
+            core011-scan-advsimd --rounds 20 --warmup 48 \
+            --output "$RUNNER_TEMP/core011-scan-advsimd.json" \
+            --run-id "CORE011-SCAN-ADVSIMD/RUN-${{ github.run_id }}-${{ github.run_attempt }}-${GITHUB_SHA:0:8}-linux-arm64" \
+            | tee "$RUNNER_TEMP/core011-scan-advsimd.log"
+
+          {
+            echo ""
+            echo "=== F08 Cross-Check (target=65536) ==="
+            for variant in Scan ScalarLocals ChainFloor; do
+              dotnet run --project benchmarks/ChunkShift.Benchmarks/ChunkShift.Benchmarks.csproj -c Release --no-build -- \
+                f08 --variant "$variant" --target 65536 --seconds 4 --warmup-seconds 2
+            done
+          } | tee -a "$RUNNER_TEMP/core011-scan-advsimd.log"
+
+          python3 - "$RUNNER_TEMP/core011-scan-advsimd.json" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as f:
+              data = json.load(f)
+
+          assert data["environment"]["advSimdArm64"] is True, data["environment"]
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+          with open(summary_path, "a", encoding="utf-8") as out:
+              out.write("## CORE011-SCAN-ADVSIMD — hosted linux-arm64 paired A/B\n\n")
+              out.write(f"- RunId: `{data['runId']}`\n")
+              out.write(f"- Arch: `{data['environment']['architecture']}`, Cores: `{data['environment']['cores']}`\n")
+              out.write(f"- Best safe AdvSimd kernel: `{data['bestSafeAdvSimdKernel']}`\n\n")
+              out.write("| Variant | Family | min (ns/B) | p50 (ns/B) | mean (ns/B) | sd | p95 (ns/B) | GiB/s | vs ScalarLocals | vs ChainFloor |\n")
+              out.write("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+              for row in data["boundaryScan"]:
+                  out.write(
+                      f"| `{row['Name']}` | {row['Family']} | {row['MinNsPerByte']:.4f} | {row['P50NsPerByte']:.4f} | "
+                      f"{row['MeanNsPerByte']:.4f} | {row['StdDevNsPerByte']:.4f} | {row['P95NsPerByte']:.4f} | "
+                      f"{row['GiBPerSecond']:.2f} | {row['SpeedupVsScalarLocals']:.2f}x | {row['SpeedupVsChainFloor']:.2f}x |\n"
+                  )
+              out.write("\n| Mode | Suite | Baseline p50 (ms) | Candidate p50 (ms) | Gain | Speedup |\n")
+              out.write("| --- | --- | ---: | ---: | ---: | ---: |\n")
+              for row in data["pairedComparisons"]:
+                  out.write(
+                      f"| `{row['Mode']}` | `{row['Suite']}` | {row['BaselineP50Ms']:.3f} | {row['CandidateP50Ms']:.3f} | "
+                      f"{row['P50GainPercent']:+.1f}% | {row['P50Speedup']:.3f}x |\n"
+                  )
+          PY
+
+      - name: Upload ARM64 AdvSimd benchmark artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: core011-scan-advsimd-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/core011-scan-advsimd.json
+            ${{ runner.temp }}/core011-scan-advsimd.log
+          if-no-files-found: warn
+          retention-days: 90
