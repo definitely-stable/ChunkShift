@@ -34,7 +34,9 @@ class StudyTests(unittest.TestCase):
         cls.fanout = json.loads(cls.fanout_path.read_bytes())
         cls.stages = json.loads((DATA / "REPO-INDEX-005-20261230-005/results.json").read_bytes())
         cls.mixed = json.loads((DATA / "REPO-INDEX-005-20261230-006/results.json").read_bytes())
-        cls.ordinals = json.loads((DATA / "REPO-INDEX-005-20261230-007/results.json").read_bytes())
+        cls.ordinal_path = DATA / "REPO-INDEX-005-20261230-007/results.json"
+        cls.ordinals = json.loads(cls.ordinal_path.read_bytes())
+        cls.repeat = json.loads((DATA / "REPO-INDEX-005-20261230-008/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -48,12 +50,27 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(self.stages["fanoutSha256"], v1_scale.fingerprint(self.fanout_path))
         v1_stages.audit(self.mixed)
         v1_ordinals.audit(self.ordinals)
+        v1_ordinals.audit(self.repeat, self.ordinal_path)
         for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps,
-                      self.fanout, self.stages, self.mixed, self.ordinals):
+                      self.fanout, self.stages, self.mixed, self.ordinals, self.repeat):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_ordinal_repeat_binds_the_original_run(self):
+        for fault in ("link", "binary", "memory"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.repeat)
+                if fault == "link":
+                    data["repeatOf"]["sha256"] = "00" * 32
+                elif fault == "binary":
+                    data["binariesSha256"]["ChunkShift.Repository.PackLab.dll"] = "00" * 32
+                else:
+                    for side in data["profiles"]["ceiling"]["measured"]["memory"]["48000"].values():
+                        side["allocated"] += 8
+                with self.assertRaises(ValueError):
+                    v1_ordinals.audit(data, self.ordinal_path)
 
     def test_ordinal_layout_storage_and_replay(self):
         for fault in ("both", "partial", "capacity", "allocated", "cost", "projection", "counts",
@@ -92,6 +109,16 @@ class StudyTests(unittest.TestCase):
                     case["paired"][2]["group"] += 1
                 with self.assertRaises(ValueError):
                     v1_ordinals.audit(data)
+
+    def test_ordinal_summary_preserves_the_paired_denominator(self):
+        def sample(n):
+            return dict(total=3 * n, search=n, group=n, resolve=n)
+
+        case = dict(fused=[sample(4)] * 6, paired=[sample(2)] * 3 + [sample(8)] * 3)
+        stats = v1_ordinals.summary([case])
+        self.assertEqual(stats["speedups"], [1.25] * 5)
+        self.assertEqual(stats["changes"], [25] * 5)
+        self.assertEqual(stats["outcomes"], [0, 0, 1])
 
     def test_ordinal_screen_counts_block_wins_and_reverses_ratios(self):
         def sample(t):

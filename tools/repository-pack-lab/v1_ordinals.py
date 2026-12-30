@@ -68,16 +68,21 @@ def audit_profile(profile, item):
                             and t["total"] == t["search"] + t["group"] + t["resolve"], f"{key} {mode} timing")
 
 
+def first_run(path, data):
+    raw = path.read_bytes()
+    first = json.loads(raw)
+    require("repeatOf" not in first, "expected run 007")
+    audit(first)
+    for key in ("binariesSha256", "scaleSha256", "engine", "runtimes", "cpu", "limits"):
+        require(data[key] == first[key], f"replicate {key}")
+    return first, dict(runId=first["runId"], sha256=sha256(raw).hexdigest())
+
+
 def audit(data, first_path=None):
     sequence = "008" if "repeatOf" in data else "007"
     if first_path is not None:
-        first = json.loads(first_path.read_bytes())
-        require("repeatOf" not in first, "expected run 007")
-        audit(first)
-        require(data.get("repeatOf") == dict(runId=first["runId"], sha256=fingerprint(first_path)),
-                "replicate source")
-        for key in ("binariesSha256", "scaleSha256", "engine", "runtimes", "cpu", "limits"):
-            require(data[key] == first[key], f"replicate {key}")
+        first, stamp = first_run(first_path, data)
+        require(data.get("repeatOf") == stamp, "replicate source")
         for name in REFERENCES:
             require(data["profiles"][name]["measured"]["memory"] == first["profiles"][name]["measured"]["memory"],
                     f"{name} replicate workspace")
@@ -112,7 +117,19 @@ def screen(case):
     return "?"
 
 
+def summary(cases):
+    fields = ("search", "group", "resolve", "post", "total")
+    values = {k: [r for c in cases for r in ratios(c, k)] for k in fields}
+    times = values["total"]
+    marks = [screen(c) for c in cases]
+    return dict(speedups=[median(values[k]) for k in fields],
+                changes=[median(100 * (1 / r - 1) for r in values[k]) for k in fields],
+                wins=sum(v > 1 for v in times), pairs=len(times),
+                outcomes=[marks.count(mark) for mark in ("+", "-", "?")])
+
+
 def report(data):
+    families = {"original": [], "narrow": [], "mixed": []}
     for name, item in data["profiles"].items():
         m = item["measured"]
         unit = 1000 / m["frequency"]
@@ -121,13 +138,23 @@ def report(data):
             memory = m["memory"][q]
             print(q, "constructor bytes (fused, paired)", memory["fused"]["allocated"], memory["paired"]["allocated"])
             for label, case in cases.items():
+                family = "original" if case["answer"]["packs"] == m["sizes"]["packs"] else "narrow"
+                families["mixed" if name == "mixed" else family].append(case)
                 ms = [unit * median(s["total"] for s in case[mode]) for mode in MODES]
-                comparisons = [median(ratios(case, k)) for k in ("total", "post", "group", "resolve")]
+                total = ratios(case)
+                comparisons = [median(total)] + [median(ratios(case, k)) for k in ("post", "group", "resolve")]
                 print(q, f"{label:7}", *(f"{v:7.3f}" for v in ms + comparisons),
-                      sum(v > 1 for v in ratios(case)), screen(case))
+                      sum(v > 1 for v in total), screen(case), f"[{min(total):.3f}, {max(total):.3f}]")
         for mode in MODES:
             values = [t["allocated"] for cases in m["cases"].values() for c in cases.values() for t in c[mode]]
             print(mode, "bytes per call (min, median, max)", min(values), median(values), max(values))
+    print("Fused/paired and paired time change (%). Search, group, resolve, post, total.")
+    families["all"] = [c for cases in families.values() for c in cases]
+    for name, cases in families.items():
+        stats = summary(cases)
+        print(name, *(f"{v:.3f}" for v in stats["speedups"]),
+              f'{stats["wins"]}/{stats["pairs"]}', "win/loss/unresolved", *stats["outcomes"])
+        print(name, *(f"{v:+.2f}%" for v in stats["changes"]))
 
 
 def run(root, scale, first_path):
@@ -145,10 +172,7 @@ def run(root, scale, first_path):
     require(not data["dirty"], "use a clean checkout for retained timing")
     data.update(scaleRun=baseline["runId"], scaleSha256=fingerprint(source), profiles={})
     if first_path:
-        first = json.loads(first_path.read_bytes())
-        require("repeatOf" not in first, "expected run 007")
-        audit(first)
-        data["repeatOf"] = dict(runId=first["runId"], sha256=fingerprint(first_path))
+        _, data["repeatOf"] = first_run(first_path, data)
     for profile in REFERENCES:
         old, stamp = reference(profile)
         require(old["source"] == baseline["oracle"][profile], f"{profile} corpus mismatch")
