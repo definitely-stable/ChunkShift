@@ -89,8 +89,11 @@ def apply_reviewed(root, patch, expected_digest, expected_changes):
     if fingerprint != expected_digest or any(sha(root / p) != old for p, (old, _) in expected_changes.items()):
         raise ValueError(f"unrecognized input or patch: {patch.name}")
     before = snapshot(root)
+    # The disposable archive has no checkout attributes. Pin its LF bytes
+    # for both the dry check and the write, independent of Git for Windows.
+    command = ["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "apply", "--whitespace=error"]
     for options in (["--check"], []):
-        subprocess.run(["git", "apply", "--whitespace=error", *options, "-"], cwd=root, input=data, check=True)
+        subprocess.run([*command, *options, "-"], cwd=root, input=data, check=True)
     changed = delta(before, snapshot(root))
     if changed != expected_changes:
         raise ValueError(f"unapproved change in {patch.name}: {list(changed)}")

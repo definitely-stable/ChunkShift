@@ -1,9 +1,11 @@
 """Reject partial package observations before considering a measurement."""
 from copy import deepcopy
 from itertools import product
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import hygiene
 from collect import check_encoders, check_processors
@@ -14,6 +16,7 @@ from smoke import report_isa
 
 
 class QualificationTests(unittest.TestCase):
+    @patch.dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf", GIT_CONFIG_VALUE_0="true")
     def test_writer_uses_exact_reviewed_diff(self):
         patches = REPO / "benchmarks/experiments/core012-writer"
         for lane in ("b", "c"):

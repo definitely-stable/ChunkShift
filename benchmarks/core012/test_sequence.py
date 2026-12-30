@@ -1,7 +1,9 @@
 """Use the actual reviewed inputs and reject incomplete sequential comparisons."""
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import sequence
 from check_stage import check_coverage
@@ -15,6 +17,7 @@ class SequenceTests(unittest.TestCase):
     settings = dict(blake="3.0.2", zstd="0.8.8", cleanup=True, clearing="none",
                     io=False, dispatch=False, integrity=True, sequential=True)
 
+    @patch.dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf", GIT_CONFIG_VALUE_0="true")
     def test_only_the_reviewed_files_change(self):
         for change, expected in ((sequence.product, sequence.PRODUCT), (sequence.tests, sequence.TESTS)):
             with self.subTest(change=change.__name__), TemporaryDirectory() as work:

@@ -17,7 +17,9 @@ has a producer, a channel and a worker, so it remains a separate control.
 
 Use LF bytes. Reject any difference in the before or after hash, including
 an apparently successful fuzzy patch. Check each diff with
-`git apply --check` before applying it using `git apply` in the copy.
+`git -c core.autocrlf=false -c core.eol=lf apply --check` before repeating
+the same command without `--check` in the copy. The package harness does
+this for both patches.
 
 | File | SHA-256 before | SHA-256 after |
 | --- | --- | --- |
