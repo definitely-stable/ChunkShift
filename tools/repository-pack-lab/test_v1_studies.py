@@ -12,6 +12,7 @@ import v1_fanout_work
 import v1_index_space
 import v1_locations
 import v1_scale
+import v1_stages
 import v1_threshold
 
 
@@ -28,7 +29,9 @@ class StudyTests(unittest.TestCase):
         cls.batch = json.loads((DATA / "REPO-INDEX-005-20261230-001/results.json").read_bytes())
         cls.threshold = json.loads((DATA / "REPO-INDEX-005-20261230-002/results.json").read_bytes())
         cls.gaps = json.loads((DATA / "REPO-INDEX-005-20261230-003/results.json").read_bytes())
-        cls.fanout = json.loads((DATA / "REPO-INDEX-005-20261230-004/results.json").read_bytes())
+        cls.fanout_path = DATA / "REPO-INDEX-005-20261230-004/results.json"
+        cls.fanout = json.loads(cls.fanout_path.read_bytes())
+        cls.stages = json.loads((DATA / "REPO-INDEX-005-20261230-005/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -38,11 +41,67 @@ class StudyTests(unittest.TestCase):
         v1_threshold.audit(self.threshold)
         v1_threshold.audit(self.gaps)
         v1_fanout.audit(self.fanout)
-        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps, self.fanout):
+        v1_stages.audit(self.stages, self.fanout)
+        self.assertEqual(self.stages["fanoutSha256"], v1_scale.fingerprint(self.fanout_path))
+        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps, self.fanout, self.stages):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_stage_time_accounting(self):
+        for fault in ("total", "negative", "overlap", "unit", "unsplit", "count", "frequency"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.stages)
+                m = data["profiles"]["ceiling"]["measured"]
+                case = m["cases"]["32000"]["p128"]
+                sample = case["staged"][0]
+                if fault == "total":
+                    sample["total"] += 1
+                elif fault == "negative":
+                    sample["scatter"] = -1
+                elif fault == "overlap":
+                    sample["gather"] = sample["resolve"] - sample["scatter"] + 1
+                elif fault == "unit":
+                    sample["scatter"] = float(sample["scatter"])
+                elif fault == "unsplit":
+                    case["fused"][1]["gather"] = 1
+                elif fault == "count":
+                    case["direct"].pop()
+                else:
+                    m["frequency"] = 0
+                with self.assertRaises(ValueError):
+                    v1_stages.audit(data, self.fanout)
+
+    def test_stage_width_cache_and_replay(self):
+        for fault in ("prior", "missing", "groups", "rows", "width", "scratch", "budget", "order", "visits"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.stages)
+                item = data["profiles"]["ceiling"]
+                m = item["measured"]
+                cases = m["cases"]["48000"]
+                if fault == "prior":
+                    for row in (cases, item["oracle"]["48000"]):
+                        row["spread"]["answer"]["resultSha256"] = "00" * 32
+                elif fault == "missing":
+                    del cases["p512"]
+                elif fault == "groups":
+                    cases["p64"]["countsSha256"] = "00" * 32
+                elif fault == "rows":
+                    cases["p64"]["minRows"] += 1
+                elif fault == "width":
+                    for row in (cases, item["oracle"]["48000"]):
+                        row["p64"]["answer"]["packs"] = 63
+                elif fault == "scratch":
+                    m["capacity"] += 1
+                elif fault == "budget":
+                    m["budget"] += 1
+                elif fault == "order":
+                    m["final"]["oldestFirst"] = ""
+                else:
+                    m["final"]["hits"] -= 1
+                with self.assertRaises(ValueError):
+                    v1_stages.audit(data, self.fanout)
 
     def test_fanout_splits_endpoints_and_answers(self):
         for fault in ("empty", "last", "one", "projection", "workload", "cache", "samples", "split", "plan"):
