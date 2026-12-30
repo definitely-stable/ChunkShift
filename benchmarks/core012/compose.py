@@ -18,7 +18,7 @@ BEFORE_LAB = "5372678ae8451a71cc95eb24f30855cbbd7e0633"
 HARDENED = "da1ea6f1277ec420896241478841b79bf6d660f3"
 TREES = {
     "src/ChunkShift": "fcc92e82ed857d5db24323fc5228295d63ba3b72",
-    "src/ChunkShift.Patching": "57e2fb16a5e0e0d676415296daa6adf88b049100",
+    "src/ChunkShift.Patching": "de8ccde46482b7fbe86971af15cec80dde93256a",
 }
 CORE = "src/ChunkShift/"
 PATCH = "src/ChunkShift.Patching/"
