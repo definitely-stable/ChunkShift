@@ -1,4 +1,4 @@
-name: Core 0.1.2 hosted integrity · verify · 731
+name: Core 0.1.2 hosted integrity · verify · 732
 
 # Run only from this repository's dedicated review branch against the
 # engineering draft. Pin the source under test, including all test tools.
@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: "5aaddfc6c623b9724680ed6f25ab2fde9a806ee3"
+          ref: "c0e57ff9bc3bb2384a2c2672b090efe04fca20d1"
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -61,13 +61,13 @@ jobs:
           MODE: "verify"
           SCOPE: "integrity"
           TFM: "net10.0"
-          NUMBER: "731"
+          NUMBER: "732"
           RID: ${{ matrix.rid }}
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
           test "$(dotnet --version)" = "10.0.405"
-          test "$(git rev-parse HEAD)" = "5aaddfc6c623b9724680ed6f25ab2fde9a806ee3"
+          test "$(git rev-parse HEAD)" = "c0e57ff9bc3bb2384a2c2672b090efe04fca20d1"
           test -z "$(git status --porcelain)"
           echo "Source $(git rev-parse HEAD) for $RID"
           dotnet --info
