@@ -7,6 +7,8 @@ import unittest
 
 import v1_batch
 import v1_cache
+import v1_fanout
+import v1_fanout_work
 import v1_index_space
 import v1_locations
 import v1_scale
@@ -26,6 +28,7 @@ class StudyTests(unittest.TestCase):
         cls.batch = json.loads((DATA / "REPO-INDEX-005-20261230-001/results.json").read_bytes())
         cls.threshold = json.loads((DATA / "REPO-INDEX-005-20261230-002/results.json").read_bytes())
         cls.gaps = json.loads((DATA / "REPO-INDEX-005-20261230-003/results.json").read_bytes())
+        cls.fanout = json.loads((DATA / "REPO-INDEX-005-20261230-004/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -34,11 +37,66 @@ class StudyTests(unittest.TestCase):
         v1_batch.audit(self.batch)
         v1_threshold.audit(self.threshold)
         v1_threshold.audit(self.gaps)
-        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps):
+        v1_fanout.audit(self.fanout)
+        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps, self.fanout):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_fanout_splits_endpoints_and_answers(self):
+        for fault in ("empty", "last", "one", "projection", "workload", "cache", "samples", "split", "plan"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.fanout)
+                item = data["profiles"]["ceiling"]
+                m = item["measured"]
+                case = m["cases"]["stripes"]["32000"]
+                if fault == "empty":
+                    m["directory"]["ends"].clear()
+                elif fault == "last":
+                    m["directory"]["ends"][-1] -= 1
+                    item["ends"][-1] -= 1
+                elif fault == "one":
+                    m["directory"]["ends"][128] += 1
+                elif fault == "projection":
+                    case["answer"]["resultSha256"] = "00" * 32
+                elif fault == "workload":
+                    del m["cases"]["head"]["48000"]
+                elif fault == "cache":
+                    m["final"]["hits"] -= 1
+                elif fault == "samples":
+                    case["direct"][0].pop()
+                elif fault == "split":
+                    case["warmSearch"][2][1] = case["warm"][2][1] + 1
+                else:
+                    m["plans"].reverse()
+                with self.assertRaises(ValueError):
+                    v1_fanout.audit(data)
+
+    def test_fanout_sequential_work_ignores_initial_seek_and_skipped_buckets(self):
+        rows = [bytes((0, i)) for i in range(50)] + [bytes((1, i)) for i in range(40)] + [bytes((255, 1))]
+        queries = [bytes((0, 1)), bytes((0, 49)), bytes((2, 0)), bytes((255, 1))]
+        ranks, hits, ends = v1_fanout_work.ranks(queries, reversed(rows))
+        self.assertEqual(list(ranks), [1, 49, 90, 90, 91])
+        self.assertEqual(list(hits), [1, 1, 0, 1])
+        self.assertEqual(ends[:3], [50, 90, 90])
+        self.assertEqual(ends[-1], 91)
+        self.assertEqual(v1_fanout_work.advances(queries, queries, ranks, hits, ends), (3, 68, 90, 51, 2))
+
+    def test_fanout_workload_geometry(self):
+        from v1_fanout_oracle import FILTERS, WINDOWS
+
+        self.assertEqual(len(FILTERS), 8)
+        prior_end = 502  # Last ordinal used by the earlier threshold series was 501.
+        for size, begin, end, origin in WINDOWS:
+            self.assertGreaterEqual(begin, prior_end)
+            self.assertLessEqual(end, 976)
+            self.assertGreater(size, 1_000_000 // 32)
+            self.assertEqual(len({(origin + i * 405) % 1024 for i in range(1024)}), 1024)
+            prior_end = end
+        for shape, accepts in FILTERS.items():
+            hits = sum(accepts(bytes((i, j))) for i in range(256) for j in range(256))
+            self.assertEqual(hits, 65_536 if shape == "spread" else 16_384)
 
     def test_gap_reference_matches_complete_threshold_run(self):
         path = DATA / "REPO-INDEX-005-20261230-002/results.json"
