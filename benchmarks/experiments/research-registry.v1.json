@@ -476,8 +476,10 @@
         148
       ],
       "area": "repository-research",
-      "status": "PLANNED",
-      "question": "one-hop locality-bounded delta storage"
+      "status": "DEFER",
+      "question": "one-hop locality-bounded delta storage",
+      "evidence": "docs/research/results/REPO-DELTA-001-A0-EVIDENCE-20261227-001.md",
+      "decision": "A0 exact finite oracle complete (92.01% net savings on synthetic multi-version families, 0% on incompressible control); defer #151 A1-A4 post-Pack-v1 while reserving Encoding, RequiredFeatureBits, and separate RawLength/StoredLength in Pack v1 #144."
     },
     {
       "id": "REPO-COMP-003",
@@ -554,8 +556,10 @@
         145
       ],
       "area": "repository-pack",
-      "status": "PLANNED",
-      "question": "FrameDirectory and compressed monotone offsets"
+      "status": "EVIDENCE_READY",
+      "question": "FrameDirectory and compressed monotone offsets",
+      "evidence": "docs/research/results/REPO-PACK-001-PREFREEZE-EVIDENCE-20261227-001.md",
+      "decision": "Provisional pre-freeze evidence ready (pack-size policy 32-64 MiB, PrefixSumCompact24 recommended, R1-B4c ADOPT_AFTER_HOSTED_CONFIRMATION, P0 hardening complete); Pack v1 #144 NOT frozen. See docs/architecture/REPOSITORY-PRE-144-READINESS-20261227.md."
     },
     {
       "id": "REPO-COMP-001",
