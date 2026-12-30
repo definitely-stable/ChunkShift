@@ -1,0 +1,169 @@
+{
+  "evidenceIds": [
+    "CORE011-FUZZ-001/EVIDENCE-20261230-301",
+    "CORE011-FUZZ-002/EVIDENCE-20261230-301"
+  ],
+  "sha": "47b27ab641fb35c6a095e6a95bdf40845bc72929",
+  "dirty": false,
+  "definitionSha256": "f909c84b5bb1a388634615aa7d1907fdd348354e780e63c32602b8d61f4b6a04",
+  "sharedSemanticOutput": "fe2df3fbff3900c9003455c7badbf7fd80de79dfbc5a0100f59988050905abc3",
+  "command": "python3 tools/reference/run_scanner_fuzz.py --run-number 137 --iterations 160 --results <output>",
+  "records": [
+    {
+      "runIds": [
+        "CORE011-FUZZ-001/RUN-20261230-301-47b27ab-linux-x64",
+        "CORE011-FUZZ-002/RUN-20261230-301-47b27ab-linux-x64"
+      ],
+      "tfm": "net10.0",
+      "avx2": false,
+      "start": "2026-12-30T09:40:17.2011416+00:00",
+      "finish": "2026-12-30T09:40:35.9263708+00:00",
+      "passed": 11,
+      "cases": 11994,
+      "trx": "heavy/net10.0-avx2-off-sg4yjwwo/scanner.trx",
+      "trxSha256": "f82e88e10cc7a5d3912826060c980c8cf5f2e0eeaafdd242944dca20bb520e50",
+      "jitSha256": "272683fd56ca40e95fc59a6a08ea7506ab7e2537f26b6e9a09420f922b7bfc62",
+      "hit": false,
+      "heavy64MiB": 12
+    },
+    {
+      "runIds": [
+        "CORE011-FUZZ-001/RUN-20261230-302-47b27ab-linux-x64",
+        "CORE011-FUZZ-002/RUN-20261230-302-47b27ab-linux-x64"
+      ],
+      "tfm": "net10.0",
+      "avx2": true,
+      "start": "2026-12-30T09:39:59.4778567+00:00",
+      "finish": "2026-12-30T09:40:16.1428998+00:00",
+      "passed": 11,
+      "cases": 11994,
+      "trx": "heavy/net10.0-default-vnbllgp5/scanner.trx",
+      "trxSha256": "725d7759db0806af331aa4b73df9e3db0af387efefbcaa1d393878ef5d1cf179",
+      "jitSha256": "11b8841b22c0f3e1680e6dd1f62e64e7d7d550fad4e43c1dd2e17d74071e0d8e",
+      "hit": true,
+      "heavy64MiB": 12
+    },
+    {
+      "runIds": [
+        "CORE011-FUZZ-001/RUN-20261230-303-47b27ab-linux-x64",
+        "CORE011-FUZZ-002/RUN-20261230-303-47b27ab-linux-x64"
+      ],
+      "tfm": "net8.0",
+      "avx2": false,
+      "start": "2026-12-30T09:39:29.7441021+00:00",
+      "finish": "2026-12-30T09:39:57.9676161+00:00",
+      "passed": 11,
+      "cases": 11994,
+      "trx": "heavy/net8.0-avx2-off-dqp67q7f/scanner.trx",
+      "trxSha256": "e1ea8ac1938449d892c7f59d431bf1a4085267d6c19cc106b1881534c89709ed",
+      "jitSha256": "f69a3d63ba6e1789cd39c819aecbdc924d44c6e110dc0766f374f8aa5aa578a0",
+      "hit": false,
+      "heavy64MiB": 12
+    },
+    {
+      "runIds": [
+        "CORE011-FUZZ-001/RUN-20261230-304-47b27ab-linux-x64",
+        "CORE011-FUZZ-002/RUN-20261230-304-47b27ab-linux-x64"
+      ],
+      "tfm": "net8.0",
+      "avx2": true,
+      "start": "2026-12-30T09:39:10.0609908+00:00",
+      "finish": "2026-12-30T09:39:28.8058892+00:00",
+      "passed": 11,
+      "cases": 11994,
+      "trx": "heavy/net8.0-default-f_sdo8yq/scanner.trx",
+      "trxSha256": "8fdc6995276598672604e5f699b9527356c1fcb0ffd1a6563eb0def2984508c7",
+      "jitSha256": "50b54756bc017915852a4a2b7dd072d08ab85601e75564d91245920b7e7fe190",
+      "hit": true,
+      "heavy64MiB": 12
+    }
+  ],
+  "no-filter-match": "<trx>: expected a nonempty all-passing scanner suite",
+  "ordinary-tier": "<trx>: missing scanner cases [('heavy', 20261227)]",
+  "sdk": "10.0.204",
+  "runtime": {
+    "net8.0": "8.0.34",
+    "net10.0": "10.0.8"
+  },
+  "platform": "Debian 13, linux-x64, AMD EPYC 9V74, 4 CPU quota, 16 GiB cgroup",
+  "package": "Blake3/3.1.0, lib/net8.0/Blake3.dll",
+  "blake3DllSha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+  "sha256sums": [
+    "a7f53c055966a721e6f3409fbe55d6015a1c740d618a7918d88e6eb951e0d3d9  tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs",
+    "9f90324e30482d339fecd644829a86613bccf6b6fcaf90f827b3a23751559d1f  tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialOracle.cs",
+    "124cd77dc43bba515917fb8e260fbe28962502fc66d07273e25fc259867c919e  tests/ChunkShift.Tests/Fuzzing/FastCdcCandidateSynthesizer.cs",
+    "8fb674f434dfc255e8321d2bb9382d5ca2356f8ec03038637b6e8fe9fef30196  tools/reference/run_scanner_fuzz.py",
+    "83162a37961a431fc52906f0e69cf78ea5d91f9f90650136ecdf1b701a9f4835  src/ChunkShift/Chunking/ChunkBoundaryState.cs",
+    "2a6d38cd8bc05f1a243255be594be11457aa70cf0274c7ab91e2aa4b902f6b5d  src/ChunkShift/Chunking/ChunkKernelChunk.cs",
+    "fbbc95417becbf34d52c5cf189da466be88ccda3526c06849d2bdb6eb8b6f928  src/ChunkShift/Chunking/ChunkScanConfiguration.cs",
+    "4f1e66a3fef59d4d2a52f52dcc79c747940ac81323727f1ab495db1505f1c391  src/ChunkShift/Chunking/ChunkingKernel.cs",
+    "1bad9d6e8559a974c18872c12fb0d3d126c4049c737215b61251679ccde2127c  src/ChunkShift/Chunking/ChunkingKernelProfile.cs",
+    "eddb6188e9f97ea74744ed6913a90fa70b8281c58bc10f08d8297b7b1d082afb  src/ChunkShift/Chunking/ChunkingReference.cs",
+    "a7dcc42e9a9c8d12cde78d7867c110652e5a36b0af1c592e3b178b0426812d88  src/ChunkShift/Chunking/FastCdcAvx2.cs",
+    "bb53989a41048d6a435d51353b2efc3dd14867df41142489ab7ab5b70211fbaf  src/ChunkShift/Chunking/FastCdcGearTable.cs",
+    "ec1ee9d94edc6f645cc1329552d61db538e9f7c2919b65bed22876cac9d9791f  src/ChunkShift/Chunking/FastCdcMasks.cs",
+    "af20163081d5b920713c8dbc049f360216e2f9e51d516f633f0c6e14b256be2d  src/ChunkShift/Chunking/FastCdcProfile.cs",
+    "36fc0e2155b7f865652a9322809a50a3c0e7824bfcaa1e968bb3847307380347  src/ChunkShift/Chunking/FastCdcScalar.cs"
+  ],
+  "smoke": {
+    "net10.0/ChunkShift.Cli.Tests.dll": {
+      "passed": 194,
+      "sha256": "b3b158e44f7a553d40806df7067bd2a8169ae5daccaac1280078951f8794d190"
+    },
+    "net10.0/ChunkShift.Repository.Tests.dll": {
+      "passed": 486,
+      "sha256": "09579f2b3ffcfdedc4e8571c59b05a5b91ad5a0fc4fac7f782fa4b7ccf062072"
+    },
+    "net8.0/ChunkShift.Tests.dll": {
+      "passed": 878,
+      "sha256": "1e5570c3af70687dc5fb5c7354e86b1c1495cb6f1ec14fb664525caa6a19c963",
+      "scannerSmokeCases": 1274,
+      "seeds": [
+        20261227,
+        20261228
+      ]
+    },
+    "net10.0/ChunkShift.Patching.Tests.dll": {
+      "passed": 1659,
+      "sha256": "770f8ed0fcc42794456fd98b72b083591258f6008dcc7b5194008d909a8ae328"
+    },
+    "net10.0/ChunkShift.Tests.dll": {
+      "passed": 878,
+      "sha256": "29e6136877bd03d54e8f1debd01cfd6698e287f89c516e283ad9ad1f948800ad",
+      "scannerSmokeCases": 1274,
+      "seeds": [
+        20261227,
+        20261228
+      ]
+    }
+  },
+  "mutatedVector-default": {
+    "runId": "CORE011-FUZZ-001/RUN-20261230-305-47b27ab-linux-x64",
+    "expectedFailures": 2,
+    "passed": 0,
+    "start": "2026-12-30T09:51:25.5832710+00:00",
+    "sha256": "152bb21fde29c23fa37698076702a335d8e8691b4f3dcdf09df97446e8b5aa4d",
+    "mutationSha256": "65b95021dcf07b327427ff27a3fafbc6010e141f2a61b1fd66cb5e341d25f5e9",
+    "failedInputs": [
+      [
+        "262145",
+        "8e182202d9eddee9448d50ca8ca13d4300922fd353ea5ce542a52bd88007dd1c"
+      ],
+      [
+        "262656",
+        "5db5e164ab8f3870ed5cce3518be92820cddfaa3cf3f410cb9015f91f8afa5bd"
+      ]
+    ]
+  },
+  "mutatedVector-avx2-off": {
+    "runId": "CORE011-FUZZ-001/RUN-20261230-306-47b27ab-linux-x64",
+    "expectedFailures": 0,
+    "passed": 2,
+    "start": "2026-12-30T09:51:28.9684634+00:00",
+    "sha256": "576101fab00136d58634a4bcde2ae7ecc39ca4ac4918de7cefd92016fe3251ae",
+    "mutationSha256": "65b95021dcf07b327427ff27a3fafbc6010e141f2a61b1fd66cb5e341d25f5e9"
+  },
+  "setupFailures": [
+    "Early isolated vector mutation checkout omitted tests/.editorconfig and failed CA1707. Restored committed configuration, rebuilt without diagnostic suppressions."
+  ]
+}

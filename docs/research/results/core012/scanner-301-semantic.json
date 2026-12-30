@@ -1,0 +1,152 @@
+[
+  {
+    "blake3": 1,
+    "group": "borrow",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "BCAA5031564F36892424EE4FF453F8F3AEDDC6CF75BE41B5B7EBB2C1C8E4DC9D",
+    "sha256": 1
+  },
+  {
+    "blake3": 360,
+    "group": "edits",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 2196,
+    "sequence": "797ADB4A09E9A0ED67053E9FE16276D741D10533CE48A355E3F5A30EDB06505B",
+    "sha256": 360
+  },
+  {
+    "blake3": 360,
+    "group": "edits",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 2197,
+    "sequence": "03C1D3A9889AD176F52E309ADFCF61E7C96977C618DA82BF2ABB49ADA5F074FA",
+    "sha256": 360
+  },
+  {
+    "blake3": 360,
+    "group": "edits",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "7F7394CF75871E4287097425D5D75F502297881313887DF67FF19B475B54A96A",
+    "sha256": 360
+  },
+  {
+    "blake3": 360,
+    "group": "edits",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261228,
+    "sequence": "C5C598863C10B59C1D9F1C8F22A26A29D57685EBCB4B5FB995D87677A97300D4",
+    "sha256": 360
+  },
+  {
+    "blake3": 360,
+    "group": "edits",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261230,
+    "sequence": "91B71CD635E3D2D5C1E17F6EF2BE686600071CCA3759B2DEE93A6F1614FDBA2B",
+    "sha256": 360
+  },
+  {
+    "blake3": 5,
+    "group": "first",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "67EB977666466779570ADC88A9BDA4EE1EB4BA3180974DF57B9AE85CC61B2D8E",
+    "sha256": 5
+  },
+  {
+    "blake3": 6,
+    "group": "heavy",
+    "heavyBytes": 67108864,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "32FC114CCC36939FD5D04A11E1FC0BCECAEABC1343593C90AD9D39DEC6B38EA6",
+    "sha256": 6
+  },
+  {
+    "blake3": 937,
+    "group": "patterns",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "8AE32F6350C3A92D38C2A4179DCD10B0C8DBB9C8623517498BF6AD952B27F5E3",
+    "sha256": 937
+  },
+  {
+    "blake3": 649,
+    "group": "seeded",
+    "heavyBytes": 0,
+    "iterations": 160,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 2196,
+    "sequence": "0C53B64BB5C6EB2D68591CB996674EF7D79F59A93D4103E2EEEC714DCB73A357",
+    "sha256": 649
+  },
+  {
+    "blake3": 645,
+    "group": "seeded",
+    "heavyBytes": 0,
+    "iterations": 160,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 2197,
+    "sequence": "987F1C33A69BBE7CA7EC65C73EB0168ACFF843E0CF5BE1C5341E7438FEAD7CDA",
+    "sha256": 645
+  },
+  {
+    "blake3": 645,
+    "group": "seeded",
+    "heavyBytes": 0,
+    "iterations": 160,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": "01338927EFB85F3B4B12B86753BA370D81A4524E36B54C568B9733EAD08BA64A",
+    "sha256": 645
+  },
+  {
+    "blake3": 647,
+    "group": "seeded",
+    "heavyBytes": 0,
+    "iterations": 160,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261228,
+    "sequence": "D8F1BF292405899935768102B5A0AD87900C71FE744A38CB00EFCF4B4BA61255",
+    "sha256": 647
+  },
+  {
+    "blake3": 649,
+    "group": "seeded",
+    "heavyBytes": 0,
+    "iterations": 160,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261230,
+    "sequence": "E335A47465BD4F61D25E9EA412465D972BB82D77864E2D1C23E34836D8539DC9",
+    "sha256": 649
+  },
+  {
+    "blake3": 13,
+    "group": "terminal",
+    "heavyBytes": 0,
+    "iterations": 0,
+    "profile": "fastcdc.gear.chunkshift.v1.64k",
+    "seed": 20261227,
+    "sequence": null,
+    "sha256": 13
+  }
+]
