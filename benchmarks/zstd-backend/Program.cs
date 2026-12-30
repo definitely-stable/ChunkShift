@@ -46,6 +46,9 @@ foreach (string line in File.ReadLines(samplesPath))
 }
 
 var results = new List<Dictionary<string, object>>();
+int maximumLength = samples.Max(sample => sample.Length);
+var compressed = new byte[Compressor.GetCompressBound(maximumLength)];
+var output = new byte[maximumLength];
 
 foreach (int level in levels)
 {
@@ -69,14 +72,19 @@ foreach (int level in levels)
                     compressor.LoadDictionary(sample.Dictionary);
                 }
 
-                frames[index] = compressor.Wrap(sample.Data).ToArray();
+                int written = compressor.Wrap(sample.Data, compressed);
+                if (frames[index]?.Length != written)
+                {
+                    frames[index] = new byte[written];
+                }
+
+                compressed.AsSpan(0, written).CopyTo(frames[index]);
             }
 
             compressSeconds.Add(stopwatch.Elapsed.TotalSeconds);
         }
 
         var decodeSeconds = new List<double>();
-        var output = new byte[samples.Max(sample => sample.Length)];
 
         for (int run = 0; run < decodeRepeat; run++)
         {
@@ -122,6 +130,7 @@ foreach (int level in levels)
 var report = new Dictionary<string, object>
 {
     ["label"] = label,
+    ["zstdsharp_version"] = typeof(Compressor).Assembly.GetName().Version!.ToString(3),
     ["zstd_version"] = Methods.ZSTD_versionNumber(),
     ["runtime"] = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
     ["native_aot"] = !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported,

@@ -273,18 +273,20 @@ internal static class CsmIntegrityVerifier
                     }
 
                     readAnyContent = true;
-                    (bool mismatch, buffer) = await VerifySequentialRangeAsync(
+                    buffer = EnsureBuffer(buffer, completed);
+                    hasMismatch = await VerifySequentialRangeAsync(
                         content,
                         completed,
                         hashSuite,
                         buffer,
                         cancellationToken).ConfigureAwait(false);
 
-                    if (mismatch)
+                    if (hasMismatch)
                     {
-                        hasMismatch = true;
                         break;
                     }
+
+                    ranges.Recycle(completed);
                 }
             }
 
@@ -296,7 +298,8 @@ internal static class CsmIntegrityVerifier
                 if (last is not null)
                 {
                     readAnyContent = true;
-                    (hasMismatch, buffer) = await VerifySequentialRangeAsync(
+                    buffer = EnsureBuffer(buffer, last);
+                    hasMismatch = await VerifySequentialRangeAsync(
                         content,
                         last,
                         hashSuite,
@@ -405,33 +408,36 @@ internal static class CsmIntegrityVerifier
         return reader.Result;
     }
 
-    private static byte[] EnsureBuffer(byte[]? current, int needed)
+    private static byte[] EnsureBuffer(byte[]? current, SliceRange range)
     {
-        int clamped = Math.Min(RangeBytes, Math.Max(InitialBufferBytes, needed));
-        if (current is not null && current.Length >= clamped)
+        int needed = range.Bytes > RangeBytes ? PieceBytes : (int)range.Bytes;
+        if (current is not null && current.Length >= needed)
         {
             return current;
         }
 
+        // The caller's finally must always own the current rental, including
+        // when a read throws after growth. Rent before releasing the old one
+        // and transfer ownership synchronously, before the next await.
+        byte[] replacement = ArrayPool<byte>.Shared.Rent(Math.Max(InitialBufferBytes, needed));
         if (current is not null)
         {
             ArrayPool<byte>.Shared.Return(current);
         }
 
-        return ArrayPool<byte>.Shared.Rent(clamped);
+        return replacement;
     }
 
-    private static async ValueTask<(bool Mismatch, byte[] Buffer)> VerifySequentialRangeAsync(
+    private static async ValueTask<bool> VerifySequentialRangeAsync(
         Stream content,
         SliceRange range,
         HashSuiteId hashSuite,
-        byte[]? buffer,
+        byte[] buffer,
         CancellationToken cancellationToken)
     {
         if (range.Bytes > RangeBytes)
         {
             CsmChunkEntry record = range.Records[0];
-            buffer = EnsureBuffer(buffer, PieceBytes);
             using HashSuiteIncrementalHasher hasher = HashSuiteIncrementalHasher.Create(hashSuite);
             long done = 0;
 
@@ -445,24 +451,23 @@ internal static class CsmIntegrityVerifier
 
                 if (got < want)
                 {
-                    return (true, buffer);
+                    return true;
                 }
 
                 hasher.Append(buffer.AsSpan(0, got));
                 done += got;
             }
 
-            return (hasher.FinalizeHash() != record.Id.Value, buffer);
+            return hasher.FinalizeHash() != record.Id.Value;
         }
 
         int rangeLength = checked((int)range.Bytes);
-        buffer = EnsureBuffer(buffer, rangeLength);
         int available = await ReadExactOrEofAsync(
             content,
             buffer.AsMemory(0, rangeLength),
             cancellationToken).ConfigureAwait(false);
 
-        return (HasRangeMismatch(range, hashSuite, buffer, available), buffer);
+        return HasRangeMismatch(range, hashSuite, buffer, available);
     }
 
     private static bool HasRangeMismatch(
@@ -543,9 +548,9 @@ internal static class CsmIntegrityVerifier
         }
     }
 
-    private sealed class SliceRange(ulong offset)
+    private sealed class SliceRange
     {
-        internal ulong Offset { get; } = offset;
+        internal ulong Offset => Records[0].Offset;
 
         internal List<CsmChunkEntry> Records { get; } = [];
 
@@ -559,25 +564,46 @@ internal static class CsmIntegrityVerifier
             Records.Add(entry);
             Bytes += entry.Length;
         }
+
+        internal void Clear()
+        {
+            Records.Clear();
+            Bytes = 0;
+        }
     }
 
     private sealed class RangeBuilder
     {
+        // One producer owns _current. Workers return a range only after its
+        // last read and hash. Storage stays local to this verification and is
+        // bounded by the workers, channel capacity and two producer ranges.
+        private readonly Stack<SliceRange> _available = new();
         private SliceRange? _current;
 
         internal SliceRange? Add(CsmChunkEntry entry)
         {
             SliceRange? completed = null;
 
-            if (_current is not null && !_current.CanTake(entry.Length))
+            if (_current is null || !_current.CanTake(entry.Length))
             {
                 completed = _current;
-                _current = null;
+                lock (_available)
+                {
+                    _current = _available.TryPop(out SliceRange? next) ? next : new SliceRange();
+                }
             }
 
-            _current ??= new SliceRange(entry.Offset);
             _current.Add(entry);
             return completed;
+        }
+
+        internal void Recycle(SliceRange range)
+        {
+            range.Clear();
+            lock (_available)
+            {
+                _available.Push(range);
+            }
         }
 
         internal SliceRange? Flush()
@@ -721,6 +747,10 @@ internal static class CsmIntegrityVerifier
                         if (mismatch)
                         {
                             Interlocked.Exchange(ref _hasMismatch, 1);
+                        }
+                        else
+                        {
+                            _ranges.Recycle(range);
                         }
                     }
                 }

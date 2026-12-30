@@ -5,7 +5,7 @@ using ChunkShift.Primitives;
 namespace ChunkShift.Repository;
 
 /// <summary>
-/// Repository-local incremental hash dispatch. Uses the same stable hash suite meanings as Core.
+/// Repository-local hash dispatch. Uses the same stable hash suite meanings as Core.
 /// Do not change providers or package versions without existing Core conformance evidence.
 /// </summary>
 internal sealed class ChunkDigest : IDisposable
@@ -13,6 +13,26 @@ internal sealed class ChunkDigest : IDisposable
     private readonly Hasher? _blake3;
     private readonly IncrementalHash? _sha256;
     private bool _finalized;
+
+    internal static ChunkId Hash(HashSuiteId hashSuite, ReadOnlySpan<byte> bytes)
+    {
+        ArgumentNullException.ThrowIfNull(hashSuite);
+
+        if (hashSuite == HashSuiteIds.Blake3256V1)
+        {
+            Blake3.Hash result = Hasher.Hash(bytes);
+            return new ChunkId(Hash256.FromBytes(result.AsSpan()));
+        }
+
+        if (hashSuite == HashSuiteIds.Sha256V1)
+        {
+            Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+            _ = SHA256.HashData(bytes, digest);
+            return new ChunkId(Hash256.FromBytes(digest));
+        }
+
+        throw new NotSupportedException($"Unsupported HashSuiteId '{hashSuite}'.");
+    }
 
     internal ChunkDigest(HashSuiteId hashSuite)
     {
@@ -71,6 +91,17 @@ internal sealed class ChunkDigest : IDisposable
         }
 
         return new ChunkId(Hash256.FromBytes(digest));
+    }
+
+    /// <summary>Starts the next independent frame on a single-owner pack.</summary>
+    internal ChunkId FinishAndReset()
+    {
+        ChunkId id = Finish();
+        // SHA-256 already reset in TryGetHashAndReset. BLAKE3 Finalize keeps
+        // the accumulated input until the caller explicitly resets it.
+        _blake3?.Reset();
+        _finalized = false;
+        return id;
     }
 
     public void Dispose()

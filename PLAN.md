@@ -311,6 +311,12 @@ CSP/Patching was not part of the publication gate.
 
 **Release checkpoint (2026-11-23):** `ChunkShift` and `ChunkShift.Patching` **0.1.1** have been published from the publication repository. Engineering #251 research, #140 CLI and #470 PublicAPI gates have completed; #7 remains open pending separate parent-issue reconciliation. The CLI is not published. The first-release instructions below document historical prerequisites, not current blockers to Repository R0.
 
+**0.1.2 development.** Core, Patching and Repository share `Blake3` 3.1.0.
+Patching and the zstd probes use `ZstdSharp.Port` 0.9.1. See
+[hash, codec and raw-pack compatibility](docs/research/results/SDK012-ALLOC-001-EVIDENCE-20261230-001.md)
+and [integrity verification allocations](docs/research/results/SDK012-ALLOC-002-EVIDENCE-20261230-001.md).
+The published Core 0.1.0 package remains the binary compatibility baseline.
+
 Started from the frozen Core source contract/evidence on `main` (#6, #8 and #17). Patching is developed here and ported to the publication repository only when its own evidence and compatibility fixtures are ready.
 
 Deliverables:

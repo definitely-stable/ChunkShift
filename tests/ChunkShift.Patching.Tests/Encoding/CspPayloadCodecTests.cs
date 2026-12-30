@@ -171,6 +171,31 @@ public sealed class CspPayloadCodecTests
     }
 
     [Fact]
+    public void ReusedDecoder_BorrowsOnlyTheCurrentDictionarySliceAndRecoversAfterAnError()
+    {
+        var backing = new byte[CspDictionary.MaximumBytes + 64];
+        using var encoder = new CspPayloadEncoder(3, CspDictionaryLoad.Prefix, 20, 20);
+        using var decoder = new CspPayloadDecoder();
+        var output = new byte[64 * 1024 + 2];
+        foreach (int length in new[] { CspDictionary.MaximumBytes, 96 * 1024, 128 * 1024 })
+        {
+            RandomBytes(length, (uint)length + 1).CopyTo(backing, 19);
+            Span<byte> dictionary = backing.AsSpan(19, length);
+            byte[] target = dictionary[^65536..].ToArray();
+            target[256] ^= 0x5A;
+            byte[] frame = encoder.EncodeZstd(target, dictionary).ToArray();
+            Assert.InRange(frame.Length, 1, 1024);
+
+            decoder.Decode(CspFormat.EncodingZstd, frame, dictionary, output.AsSpan(1, target.Length));
+            Assert.True(output.AsSpan(1, target.Length).SequenceEqual(target));
+            Assert.Throws<InvalidDataException>(() =>
+                decoder.Decode(CspFormat.EncodingZstd, frame, [], output.AsSpan(1, target.Length)));
+            Assert.Equal(0, output[0]);
+            Assert.Equal(0, output[^1]);
+        }
+    }
+
+    [Fact]
     public void RawEncoding_CopiesTheStoredBytes()
     {
         byte[] stored = RandomBytes(256, 0x5EEDu);

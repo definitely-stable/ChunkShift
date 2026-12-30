@@ -18,6 +18,15 @@ PROJECT = LAB / "ChunkShift.Repository.CompressionLab.csproj"
 DLL = LAB / "bin/Release/net10.0/ChunkShift.Repository.CompressionLab.dll"
 
 
+def build_lab() -> str:
+    """Build the measured executable and identify its resolved codec."""
+    subprocess.run(["dotnet", "build", str(PROJECT), "-c", "Release"], cwd=ROOT, check=True)
+    libraries = json.loads(DLL.with_suffix(".deps.json").read_text(encoding="utf-8"))["libraries"]
+    codecs = [key for key in libraries if key.startswith("ZstdSharp.Port/")]
+    require(len(codecs) == 1, "expected one resolved ZstdSharp.Port dependency")
+    return codecs[0].replace("/", " ")
+
+
 def validate(rows, spec, suite):
     require([r["lane"] for r in rows] == ["C0", "C1", "C2", "C3"], "lane coverage")
     base = rows[0]
@@ -82,17 +91,17 @@ def main():
                          INGEST / "prepare_holdout.py", LAB / "Program.cs", LAB / "test_compression_a0.py",
                          ROOT / "src/ChunkShift.Repository/ChunkShift.Repository.csproj", ROOT / "Directory.Packages.props", ROOT / "docs/benchmarks/REPO-COMP-001-A0-PROTOCOL.md",
                          ROOT / ".github/workflows/repository-compression-a0.yml"]
+    codec = build_lab()
     manifest = dict(experiment="REPO-COMP-001", phase="A0_CALIBRATION_ONLY", issues=[138, 144, 146],
                     run_id=run_id, commit=commit, dirty=False, started_utc=now.isoformat(),
                     runner=lane, image=os.getenv("ImageVersion"), host=platform.platform(), arch=arch,
-                    runtime=subprocess.check_output(["dotnet", "--info"], text=True), codec="ZstdSharp.Port 0.8.8",
+                    runtime=subprocess.check_output(["dotnet", "--info"], text=True), codec=codec,
                     fingerprints={p.relative_to(ROOT).as_posix(): digest(p) for p in fingerprint_paths},
                     sample_count=8, isolation="one fresh JIT process per family/suite; fixed lanes, no timing")
     (evidence / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     sources = output / "sources"
     prepare(sources, lock)
     (evidence / "replay.json").write_bytes((sources / "holdout-preflight.json").read_bytes())
-    subprocess.run(["dotnet", "build", str(PROJECT), "-c", "Release"], cwd=ROOT, check=True)
     total = 0
     with (evidence / "samples.jsonl").open("x", encoding="utf-8") as out:
         for family, spec in lock["corpora"].items():
