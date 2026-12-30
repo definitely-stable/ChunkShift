@@ -1,0 +1,679 @@
+{
+  "code": {
+    "Allocation.cs": "ce1ae94839d63b0c9e25fd434e58a10b97d3771ad4eb181a6420b6dc07e13cc9",
+    "run.py": "c3eaa6e48020ffcae3de9661e213261512b1b85f8a571d825cc275c1e91f69fc"
+  },
+  "commit": "3ee4a1ee0574c1cb331a8ffec440851006068a0e",
+  "h0": {
+    "archives": {
+      "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+      "ChunkShift.Patching/0.1.2-lab.gb81d16bd.qual01.h0": "1c6fb1bf1486221d170c119c61f72db85a8d076e89bd820ed827d76e9926878e",
+      "ChunkShift/0.1.2-lab.gb81d16bd.qual01.h0": "9ed25b70af3b1a966c2b70e8c7461bbf0c8dcbc03729c6cf6a1da6a7291fe82a",
+      "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+    },
+    "expected": {
+      "net10.0": {
+        "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift": "a6acbebec1b2ca854aac5841124851483e797a2547076a46e3c18aa44b326ebe",
+        "ChunkShift.Patching": "e3c44ae228781f6adf878c5a814f13c35888df7c7cd8c6e68331ef02c608c722",
+        "ZstdSharp": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c"
+      },
+      "net8.0": {
+        "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift": "72a108233318df5b2165c99045a3bdfc51d3fd1e0cb3f2b0deee1aff6b7e86fa"
+      }
+    }
+  },
+  "input": [
+    67108864,
+    "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef"
+  ],
+  "note": "Paths relative to the output directory. Original SHA-256 values refer to unmodified single-process stdout with absolute paths.",
+  "originalSha256": "ea639d561707bcc47f8db19303f612e6e3fbb18d2025b087c2885ef10e0f3de2",
+  "os": {
+    "archives": {
+      "Blake3/3.1.0": "1c112424135c4edf8bb77dea655ac65d60ab0d635b3fd056c778c57b5aafa0d5",
+      "ChunkShift.Patching/0.1.2-lab.gb81d16bd.qual01.os": "8f60d9607732e412361572dbc8045475f014c62fbe0383e9093e7e9deaa986fb",
+      "ChunkShift/0.1.2-lab.gb81d16bd.qual01.os": "12640b68cc70a412b36462a03f416ca28f1846738bc27d068d2ec3e9ff52d631",
+      "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+    },
+    "expected": {
+      "net10.0": {
+        "Blake3": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+        "ChunkShift": "f7d93d5eb3834f4c3d73fcc5dc66e2d46f2f6e961bb30e4024a7897cb0ac8671",
+        "ChunkShift.Patching": "1b7b4b9dff5f7c242cd942cb1e7f4e2560681837c1d563181341157e07548703",
+        "ZstdSharp": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c"
+      },
+      "net8.0": {
+        "Blake3": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+        "ChunkShift": "7fd1835878275cd70a2e00812ee5327b887eca4219cba9cf7cce5d277dd2bc7e"
+      }
+    }
+  },
+  "runs": [
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-211-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 0,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "72a108233318df5b2165c99045a3bdfc51d3fd1e0cb3f2b0deee1aff6b7e86fa",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "b2108e0c7dd2c0248877f968672cf4c2188aa5868e1d4fc6025f7a73d7e460a7",
+      "started": "2026-12-30T11:33:34.430833+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-212-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 0,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "7fd1835878275cd70a2e00812ee5327b887eca4219cba9cf7cce5d277dd2bc7e",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 258688,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "851bb966a41f115a21b470a64473eaec3d362f6a5eaf19400f8320b9c0103f01",
+      "started": "2026-12-30T11:33:41.069252+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-213-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 1,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "7fd1835878275cd70a2e00812ee5327b887eca4219cba9cf7cce5d277dd2bc7e",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 272000,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "dbfc0d92bc006a0c0ca20bb1a5a5efe85a7210a4f01edcd75b78c89effd1d212",
+      "started": "2026-12-30T11:33:47.121117+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-214-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 1,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "72a108233318df5b2165c99045a3bdfc51d3fd1e0cb3f2b0deee1aff6b7e86fa",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "b2108e0c7dd2c0248877f968672cf4c2188aa5868e1d4fc6025f7a73d7e460a7",
+      "started": "2026-12-30T11:33:52.034210+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-215-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 2,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "72a108233318df5b2165c99045a3bdfc51d3fd1e0cb3f2b0deee1aff6b7e86fa",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "b2108e0c7dd2c0248877f968672cf4c2188aa5868e1d4fc6025f7a73d7e460a7",
+      "started": "2026-12-30T11:33:56.776760+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-216-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 2,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net8.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net8.0/ChunkShift.dll",
+            "sha256": "7fd1835878275cd70a2e00812ee5327b887eca4219cba9cf7cce5d277dd2bc7e",
+            "version": "0.1.2.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 183168,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 8.0.34",
+        "tfm": ".NETCoreApp,Version=v8.0"
+      },
+      "sha256": "f8d01e8f0444272d145099a7105844c2bb1c95256a62bcfa18a6829ec7097ada",
+      "started": "2026-12-30T11:34:01.214482+00:00",
+      "tfm": "net8.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-217-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 0,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "a6acbebec1b2ca854aac5841124851483e797a2547076a46e3c18aa44b326ebe",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "e3c44ae228781f6adf878c5a814f13c35888df7c7cd8c6e68331ef02c608c722",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "h0/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "fc61a78b89f0c8a40c393e2192ab929dc90404950f59d0c46722ca9fccd20326",
+      "started": "2026-12-30T11:34:05.299225+00:00",
+      "tfm": "net10.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-218-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 0,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "f7d93d5eb3834f4c3d73fcc5dc66e2d46f2f6e961bb30e4024a7897cb0ac8671",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "1b7b4b9dff5f7c242cd942cb1e7f4e2560681837c1d563181341157e07548703",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "os/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "16f7527264cc90c8a18b9a38b6fef47d86b30bb79999e720653f6425d6b67002",
+      "started": "2026-12-30T11:34:09.214472+00:00",
+      "tfm": "net10.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-219-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 1,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "f7d93d5eb3834f4c3d73fcc5dc66e2d46f2f6e961bb30e4024a7897cb0ac8671",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "1b7b4b9dff5f7c242cd942cb1e7f4e2560681837c1d563181341157e07548703",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "os/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "16f7527264cc90c8a18b9a38b6fef47d86b30bb79999e720653f6425d6b67002",
+      "started": "2026-12-30T11:34:12.794844+00:00",
+      "tfm": "net10.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-220-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 1,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "a6acbebec1b2ca854aac5841124851483e797a2547076a46e3c18aa44b326ebe",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "e3c44ae228781f6adf878c5a814f13c35888df7c7cd8c6e68331ef02c608c722",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "h0/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "fc61a78b89f0c8a40c393e2192ab929dc90404950f59d0c46722ca9fccd20326",
+      "started": "2026-12-30T11:34:16.730263+00:00",
+      "tfm": "net10.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-221-3ee4a1e-linux-x64",
+      "lane": "h0",
+      "rep": 2,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "h0/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "a6acbebec1b2ca854aac5841124851483e797a2547076a46e3c18aa44b326ebe",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "h0/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "e3c44ae228781f6adf878c5a814f13c35888df7c7cd8c6e68331ef02c608c722",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "h0/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "fc61a78b89f0c8a40c393e2192ab929dc90404950f59d0c46722ca9fccd20326",
+      "started": "2026-12-30T11:34:21.228269+00:00",
+      "tfm": "net10.0"
+    },
+    {
+      "id": "CORE011-HASH-001/RUN-20261230-222-3ee4a1e-linux-x64",
+      "lane": "os",
+      "rep": 2,
+      "result": {
+        "assemblies": [
+          {
+            "name": "Blake3",
+            "path": "os/app/bin/Release/net10.0/Blake3.dll",
+            "sha256": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+            "version": "3.0.0.0"
+          },
+          {
+            "name": "ChunkShift",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.dll",
+            "sha256": "f7d93d5eb3834f4c3d73fcc5dc66e2d46f2f6e961bb30e4024a7897cb0ac8671",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ChunkShift.Patching",
+            "path": "os/app/bin/Release/net10.0/ChunkShift.Patching.dll",
+            "sha256": "1b7b4b9dff5f7c242cd942cb1e7f4e2560681837c1d563181341157e07548703",
+            "version": "0.1.2.0"
+          },
+          {
+            "name": "ZstdSharp",
+            "path": "os/app/bin/Release/net10.0/ZstdSharp.dll",
+            "sha256": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c",
+            "version": "0.8.8.0"
+          }
+        ],
+        "input": "7999548ffed49ae443c4e246e9b99d2c351e7dfc60334c174f7f57b503e115ef",
+        "rid": "linux-x64",
+        "rows": [
+          {
+            "batches": 8,
+            "blake": true,
+            "library": 0,
+            "ordered": "415dd17b47235925a9a2154beae66bdd79babf43fd265823682a6c053a103d2d",
+            "records": 842,
+            "scanner": 768
+          },
+          {
+            "batches": 8,
+            "blake": false,
+            "library": 0,
+            "ordered": "12d4fbb24722a13e866657c83e2122cb912d8bb3d33d8a6b7c2a2b9b673ceae3",
+            "records": 842,
+            "scanner": 768
+          }
+        ],
+        "runtime": ".NET 10.0.8",
+        "tfm": ".NETCoreApp,Version=v10.0"
+      },
+      "sha256": "16f7527264cc90c8a18b9a38b6fef47d86b30bb79999e720653f6425d6b67002",
+      "started": "2026-12-30T11:34:25.840593+00:00",
+      "tfm": "net10.0"
+    }
+  ]
+}
