@@ -17,7 +17,7 @@ BEFORE_IO = "4bdcad92384726c897e9f0140938ad94fa99d983"
 BEFORE_LAB = "5372678ae8451a71cc95eb24f30855cbbd7e0633"
 HARDENED = "da1ea6f1277ec420896241478841b79bf6d660f3"
 TREES = {
-    "src/ChunkShift": "fb3d570629a4e79ce9235e886243126882b639a4",
+    "src/ChunkShift": "fcc92e82ed857d5db24323fc5228295d63ba3b72",
     "src/ChunkShift.Patching": "57e2fb16a5e0e0d676415296daa6adf88b049100",
 }
 CORE = "src/ChunkShift/"

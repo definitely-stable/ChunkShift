@@ -9,7 +9,9 @@ packages for timing.
 
 ## Reproduce
 
-Run inside a fresh, disposable checkout containing the verification fixes.
+Run inside a disposable checkout of `41f1d26` for the original counter study.
+The later fix to error precedence during cancellation changed the verifier.
+Use the uninstrumented post-fix package for the separate consumer check.
 The verifier before instrumentation has LF SHA-256
 `57f33faae13e8f4112358aa95a53ed059e52a55098ab9333d42ee6af48dac190`.
 Use a fresh output directory and a new RunId per process. The project keeps

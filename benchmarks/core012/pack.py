@@ -116,7 +116,11 @@ def prepare(args, lane):
     pin_packages(root, blake)
     if lane in ("w1", "w2"):
         verifier = root / "src/ChunkShift/Manifest/CsmIntegrityVerifier.cs"
-        if sha(verifier) != "57f33faae13e8f4112358aa95a53ed059e52a55098ab9333d42ee6af48dac190":
+        if sha(verifier) not in {
+            # First resource study, then the linked-callback correction.
+            "57f33faae13e8f4112358aa95a53ed059e52a55098ab9333d42ee6af48dac190",
+            "56bdc639dd51bda9c9c9c432ab87677e15d974440e0bf2b11e52027873df883b",
+        }:
             raise ValueError("unrecognized integration path")
         code = variants.replace_once(verifier.read_text(encoding="utf-8"),
                                      "const int MaxParallelWorkers = 4;",
