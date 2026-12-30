@@ -73,7 +73,7 @@ internal static partial class Program
         {
             for (int i = 0; i < paths.Length; i++)
             {
-                manifests[i] = await ManifestAsync(paths[i], suite, indexed);
+                manifests[i] = await ManifestAsync(paths[i], suite, indexed, memory);
                 Check(input != "file384" || manifests[i].Info.ChunkBlockCount > 1, "not a multi-block manifest");
             }
         }

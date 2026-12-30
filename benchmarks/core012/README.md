@@ -121,6 +121,28 @@ and managed Blake3 3.1.0 except h0. Use the wrapper as a separate sequential
 control. A single positional worker still pays producer/queue overhead.
 Whole-process ISA overrides belong exclusively to correctness checks.
 
+### Raw buffer diagnostics
+
+Follow the [separate protocol](../../docs/benchmarks/CORE012-BUFFER-RETURN.md).
+Start with the three-arm experimental integrity scope in a new directory.
+Use the ordinary integrity contract check for `selected`, with the original
+I/O policy and Blake3 3.0.2. Add the two arms below using the same revision
+and corpus. Run the independent lease tests on disposable copies first.
+Measure on otherwise idle hardware only after the pilot and tests pass.
+
+```bash
+for entry in wipeall/full wipeprefix/touched; do
+  lane=${entry%/*}
+  python3.14 "$d/compose.py" --revision "$revision" --batch "$batch$lane" \
+    --integrity --buffer-return "${entry#*/}" --out "$work/packs/$lane" --feed "$work/feed"
+done
+python3.14 "$d/hosts.py" --hosts "$work/hosts" --packs "$work/packs" --feed "$work/feed" \
+  --corpus "$work/corpus" wipeall wipeprefix
+python3.14 "$d/collect.py" --hosts "$work/hosts" --corpus "$work/corpus" \
+  --out "$work/run" --number "$number" --group hygiene --tfm net10.0 --selected selected
+python3.14 "$d/evaluate.py" "$work/run"
+```
+
 For ready-record timing use the isolated source snapshots from the package
 builds. Add `--with-c` only with a checked C lane.
 

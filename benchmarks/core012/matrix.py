@@ -39,6 +39,13 @@ def definitions(group, tfm, selected):
     elif group == "clear":
         for work, count in (("scan-4k", 32768), ("scan-empty", 131072), ("scan-file64", 8)):
             yield same(work, count, ("na", "full", "touched"))
+    elif group == "hygiene":
+        lanes = (selected, "wipeall", "wipeprefix")
+        for op in ("direct", "strict", "scan"):
+            small, empty = (32768, 131072) if op == "scan" else (4096, 8192)
+            for source, count in (("4k", small), ("empty", empty), ("file64", 8)):
+                yield same(f"{op}-{source}", count, lanes)
+        yield same("wrapped-file64", 8, lanes)
     elif group in ("writer", "small"):
         lanes = ("na", "b") if group == "writer" else ("b", "c")
         for work, count in (("create-tree", 1), ("create-file256", 2), ("create-file384", 1),

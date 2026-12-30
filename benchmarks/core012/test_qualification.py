@@ -3,11 +3,28 @@ from copy import deepcopy
 from itertools import product
 import unittest
 
+import hygiene
+from hosts import REPO
 from qualify import check_archives, check_contract
 from smoke import report_isa
 
 
 class QualificationTests(unittest.TestCase):
+    def test_return_variants_reject_new_or_missing_lease_sites(self):
+        source = (REPO / hygiene.VERIFIER).read_text(encoding="utf-8")
+        full = hygiene.verifier(source, "full")
+        prefix = hygiene.verifier(source, "touched")
+        self.assertEqual(full.count("clearArray: true"), 4)
+        self.assertEqual(prefix.count("AsSpan(0, touched).Clear()"), 3)
+        self.assertIn("probe.AsSpan(0, 1).Clear()", prefix)
+        self.assertEqual(prefix.count("touched = Math.Max("), 3)
+        for altered in (source.replace("buffers.Return(previous);", ""), source + "    buffers.Return(buffer);\n"):
+            for value in ("full", "touched"):
+                with self.assertRaisesRegex(ValueError, "owners"):
+                    hygiene.verifier(altered, value)
+        with self.assertRaisesRegex(ValueError, "drift"):
+            hygiene.verifier(source.replace("if (range.Bytes > buffer.Length)", "if (true)"), "touched")
+
     def test_incomplete_coverage(self):
         results = {f"{p}-to-{c}/{tfm}": (
             dict(manifest=48, scan=24, plan=4, apply=112) if tfm == "net10.0" else dict(manifest=48, scan=24))

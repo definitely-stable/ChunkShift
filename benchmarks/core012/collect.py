@@ -20,6 +20,7 @@ EXPERIMENTS = {
     "verify": ["CORE-VERIFY-004"],
     "workers": ["CORE-VERIFY-004"],
     "clear": ["CORE011-SCAN-005"],
+    "hygiene": ["CORE011-SCAN-005"],
     "writer": ["CORE011-CSM-004"],
     "small": ["CORE011-CSM-004"],
     "pair": ["CORE012-PAIR-001"],
@@ -68,6 +69,13 @@ def collect(args):
                 and settings["blake"] == "3.0.2", "unisolated dispatch")
     if args.group == "workers":
         require(runtimes[0]["cpus"] >= 4, "worker caps need at least four available CPUs")
+    if args.group == "hygiene":
+        require(runtimes[0]["cpus"] >= 2, "verification needs the positional path")
+        for lane, policy in ((args.selected, "none"), ("wipeall", "full"), ("wipeprefix", "touched")):
+            pair = graphs[lane]["pair"]
+            require(pair["integrity"] and pair["cleanup"] and not pair["io"] and not pair["dispatch"] and
+                    pair["blake"] == "3.0.2" and pair["zstd"] == "0.8.8" and
+                    pair.get("clearing", "none") == policy, "unisolated buffer return")
     if args.group not in ("pair", "patch"):
         require(len({g["pair"].get("revision") for g in graphs.values()}) == 1, "different bases")
     begun = datetime.now(timezone.utc)
@@ -75,6 +83,10 @@ def collect(args):
     paths = [HERE / "hosts.py", HERE / "collect.py", HERE / "matrix.py", HERE / "pack.py",
              HERE / "evaluate.py", packages.SOURCE / "packages.py",
              REPO / "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"]
+    if args.group == "hygiene":
+        paths.extend([HERE / "hygiene.py", REPO / "docs/benchmarks/CORE012-BUFFER-RETURN.md"])
+    if args.group == "dispatch":
+        paths.extend([HERE / "compose.py", REPO / "docs/benchmarks/CORE012-SECONDARY-PROTOCOL.md"])
     spec.update(started=begun.isoformat(), commit=commit, runs=ids, rid=rid, graphs=graphs,
                 count=len(jobs), inputs=hosts.inputs(),
                 scripts={p.name: sha(p) for p in paths},

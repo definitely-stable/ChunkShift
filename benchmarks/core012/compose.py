@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 
+import hygiene
 from pack import REPO, archive, build, delta, pin_packages, snapshot, variants, write
 
 BEFORE_IO = "4bdcad92384726c897e9f0140938ad94fa99d983"
@@ -100,9 +101,16 @@ def compose(args):
     original = snapshot(root)
     reduce(root, args.integrity, keep_io=args.io, keep_dispatch=args.dispatch)
     pin_packages(root, args.blake3)
+    if args.buffer_return != "none":
+        prior = snapshot(root)
+        hygiene.apply(root, args.buffer_return)
+        changes = delta(prior, snapshot(root))
+        if set(changes) != {hygiene.VERIFIER.as_posix(), variants.KERNEL.as_posix()}:
+            raise ValueError("unexpected clearing scope")
+        write(args.out / "clearing.json", dict(changes=changes, policy=args.buffer_return))
     current = snapshot(root)
     settings = dict(integrity=args.integrity, io=args.io, dispatch=args.dispatch,
-                    blake=args.blake3, zstd="0.8.8", cleanup=True)
+                    blake=args.blake3, zstd="0.8.8", cleanup=True, clearing=args.buffer_return)
     write(args.out / "sources.json", {"base": base, "inputs": original, "settings": settings,
                                       "changes": delta(original, current), "outputs": current})
     if args.sources_only:
@@ -124,9 +132,13 @@ if __name__ == "__main__":
     parser.add_argument("--io", action="store_true")
     parser.add_argument("--dispatch", action="store_true")
     parser.add_argument("--blake3", choices=("3.0.2", "3.1.0"), default="3.0.2")
+    parser.add_argument("--buffer-return", choices=variants.CLEARS, default="none",
+                        help="raw buffer diagnostics, never selected by the qualification workflow")
     parser.add_argument("--sources-only", action="store_true")
     args = parser.parse_args()
     args.out, args.feed = args.out.resolve(), args.feed.resolve(strict=True)
     if not re.fullmatch("[a-z][a-z0-9]{0,20}", args.batch):
         parser.error("invalid batch")
+    if args.buffer_return != "none" and (not args.integrity or args.io or args.dispatch or args.blake3 != "3.0.2"):
+        parser.error("clearing needs the integrity API, original scalar scanner and Blake3 3.0.2")
     compose(args)

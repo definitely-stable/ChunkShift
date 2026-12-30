@@ -210,9 +210,9 @@ internal static partial class Program
     }
 
     private static async Task<(byte[] Bytes, ManifestInfo Info)> ManifestAsync(
-        string path, HashSuiteId suite, bool index)
+        string path, HashSuiteId suite, bool index, byte[]? memory = null)
     {
-        using var source = File.OpenRead(path);
+        using Stream source = memory == null ? File.OpenRead(path) : new MemoryStream(memory, writable: false);
         using var output = new MemoryStream();
         var info = await ChunkManifest.CreateAsync(source, output,
             new ManifestCreationOptions { HashSuite = suite, IncludeBlockIndex = index });
