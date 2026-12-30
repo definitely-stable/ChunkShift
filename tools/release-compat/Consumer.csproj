@@ -11,6 +11,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="p6/**/*.cs" />
     <PackageReference Include="ChunkShift" Version="[$(PairVersion)]" />
     <PackageReference Include="ChunkShift.Patching" Version="[$(PairVersion)]"
                       Condition="'$(TargetFramework)' == 'net10.0'" />
