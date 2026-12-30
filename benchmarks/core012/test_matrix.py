@@ -28,7 +28,7 @@ def trial():
 class MatrixTests(unittest.TestCase):
     def test_schedule(self):
         for group in ("hash", "scanner", "dispatch", "clear", "hygiene", "verify", "workers", "writer",
-                      "small", "pair", "patch"):
+                      "small", "encoder", "pair", "patch"):
             jobs = list(matrix.schedule(dict(group=group, tfm="net10.0", selected="na", n=10)))
             for key in {(j["case"], j["suite"]) for j in jobs}:
                 blocks = [[j["arm"] for j in jobs if (j["case"], j["suite"]) == key and j["block"] == i]
@@ -38,6 +38,17 @@ class MatrixTests(unittest.TestCase):
                 self.assertEqual([blocks[0], blocks[0][::-1]]*5, blocks)
         with self.assertRaises(ValueError):
             list(matrix.definitions("patch", "net8.0", "na"))
+
+    def test_encoder_keeps_the_full_create_schedule_and_direct_comparisons(self):
+        for tfm in ("net8.0", "net10.0"):
+            controls = list(matrix.definitions("writer", tfm, "na"))
+            projections = list(matrix.definitions("encoder", tfm, "selected"))
+            for a, b in zip(controls, projections, strict=True):
+                self.assertEqual((a.name, a.suites, a.repeat), (b.name, b.suites, b.repeat))
+                self.assertEqual((("selected", "b"), ("b", "c"), ("selected", "c")), b.comparisons)
+                self.assertEqual(["selected", "b", "c"], [arm[1] for arm in b.arms])
+            self.assertEqual(210, len(list(matrix.schedule(
+                dict(group="encoder", tfm=tfm, n=10, selected="selected")))))
 
     def test_rate_directions(self):
         spec, rows = trial()

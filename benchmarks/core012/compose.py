@@ -11,7 +11,7 @@ import re
 import subprocess
 
 import hygiene
-from pack import REPO, archive, build, delta, pin_packages, snapshot, variants, write
+from pack import REPO, apply_writer, archive, build, delta, pin_packages, snapshot, variants, write
 
 BEFORE_IO = "4bdcad92384726c897e9f0140938ad94fa99d983"
 BEFORE_LAB = "5372678ae8451a71cc95eb24f30855cbbd7e0633"
@@ -133,9 +133,13 @@ def compose(args):
         if set(changes) != {hygiene.VERIFIER.as_posix(), variants.KERNEL.as_posix()}:
             raise ValueError("unexpected clearing scope")
         write(args.out / "clearing.json", dict(changes=changes, policy=args.buffer_return))
-    current = snapshot(root)
     settings = dict(integrity=args.integrity, io=args.io, dispatch=args.dispatch,
                     blake=args.blake3, zstd="0.8.8", cleanup=True, clearing=args.buffer_return)
+    if args.writer != "a":
+        patch = REPO / "benchmarks/experiments/core012-writer" / (args.writer.upper() + ".patch")
+        write(args.out / "writer.json", apply_writer(root, patch, args.writer))
+        settings["writer"] = args.writer
+    current = snapshot(root)
     write(args.out / "sources.json", {"base": base, "inputs": original, "settings": settings,
                                       "changes": delta(original, current), "outputs": current})
     if args.sources_only:
@@ -159,6 +163,8 @@ if __name__ == "__main__":
     parser.add_argument("--blake3", choices=("3.0.2", "3.1.0"), default="3.0.2")
     parser.add_argument("--buffer-return", choices=variants.CLEARS, default="none",
                         help="raw buffer diagnostics, never selected by the qualification workflow")
+    parser.add_argument("--writer", choices=("a", "b", "c"), default="a",
+                        help="B/C are isolated comparison arms, never a production selection")
     parser.add_argument("--sources-only", action="store_true")
     args = parser.parse_args()
     args.out, args.feed = args.out.resolve(), args.feed.resolve(strict=True)
@@ -166,4 +172,6 @@ if __name__ == "__main__":
         parser.error("invalid batch")
     if args.buffer_return != "none" and (not args.integrity or args.io or args.dispatch or args.blake3 != "3.0.2"):
         parser.error("clearing needs the integrity API, original scalar scanner and Blake3 3.0.2")
+    if args.writer != "a" and (args.integrity or args.io or args.dispatch or args.blake3 != "3.0.2"):
+        parser.error("writer comparisons require the cleanup-only package")
     compose(args)

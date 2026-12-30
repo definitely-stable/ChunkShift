@@ -12,7 +12,7 @@ on:
       mode:
         description: Contract checks or one pre-qualified comparison
         type: choice
-        options: [contract, pair, verify, patch, dispatch]
+        options: [contract, pair, verify, patch, dispatch, encoder]
         default: contract
       tfm:
         description: Measurement TFM (contract checks both)

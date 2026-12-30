@@ -35,6 +35,16 @@ LANES = {
 PRODUCT = ["src/ChunkShift", "src/ChunkShift.Patching"]
 ROOTS = [*PRODUCT, ".editorconfig", "Directory.Build.props", "Directory.Packages.props",
          "global.json", "README.md", "LICENSE"]
+WRITER = "src/ChunkShift/Manifest/CsmEncoderSession.cs"
+ENCODERS = {
+    "a": "3e6788ceb25996ada8f1a123bbdd7d677d97423ef668884b4527f0db5bff3c6b",
+    "b": "93033c8ace71bec311c3c3fdaf8e2d5945bf1deca367c5f5f8acaa0aa2157880",
+    "c": "fa681c173dcafd88987f4b3ecd84cb88920d833973c52c88433dbe94579cc8dd",
+}
+PATCHES = {
+    "b": "9949ae004418e29351de59e371100de27b9ef96ee6db0545712114be997edbc5",
+    "c": "406663ec6eb68620b63bb423da4bb3e17ccd0ee0b1ca658ad2584feacb11ae9c",
+}
 
 
 def sha(path):
@@ -68,6 +78,20 @@ def snapshot(root):
 def delta(first, last):
     return {name: [first.get(name), last.get(name)]
             for name in sorted(set(first) | set(last)) if first.get(name) != last.get(name)}
+
+
+def apply_writer(root, patch, lane):
+    """Apply one reviewed diff in a fresh source copy and verify its entire footprint."""
+    data = patch.read_bytes()
+    fingerprint = hashlib.sha256(data).hexdigest()
+    if lane not in PATCHES or PATCHES[lane] != fingerprint or sha(root / WRITER) != ENCODERS["a"]:
+        raise ValueError("unrecognized writer input or patch")
+    before = snapshot(root)
+    subprocess.run(["git", "apply", "--whitespace=error", "-"], cwd=root, input=data, check=True)
+    changed = delta(before, snapshot(root))
+    if changed != {WRITER: [ENCODERS["a"], ENCODERS[lane]]}:
+        raise ValueError(f"unapproved writer scope: {list(changed)}")
+    return {"patch": fingerprint, "changes": changed}
 
 
 def build(work, feed, version, base, blake, source):
@@ -135,13 +159,7 @@ def prepare(args, lane):
         verifier.write_bytes(code.encode("utf-8"))
     if lane in ("b", "c"):
         patch = args.writer_patches / (lane.upper() + ".patch")
-        before = snapshot(root)
-        subprocess.run(["git", "apply", "--whitespace=error", patch], cwd=root, check=True)
-        changed = delta(before, snapshot(root))
-        if not changed or not all(p.startswith("src/ChunkShift/Manifest/") and p.endswith(".cs")
-                                  for p in changed):
-            raise ValueError(f"unapproved writer scope: {list(changed)}")
-        write(out / "writer.json", {"patch": sha(patch), "changes": changed})
+        write(out / "writer.json", apply_writer(root, patch, lane))
     final = snapshot(root)
     write(out / "sources.json", {"base": base, "variant": lane, "inputs": first,
                                   "changes": delta(first, final), "outputs": final})

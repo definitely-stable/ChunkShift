@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from hosts import HERE, REPO, require, sha, write
-from pack import delta
+from pack import ENCODERS, WRITER, delta
 
 
 def read(path):
@@ -30,11 +30,15 @@ def check_archives(graph, pair):
         require(graph[name + "/" + version] == pair["packages"][name]["sha256"], "package substitution")
 
 
-def check_scope(pair, source, commit, scope):
+def check_scope(pair, source, commit, scope, writer="a"):
     settings = dict(blake="3.0.2", zstd="0.8.8", cleanup=True, clearing="none",
                     io=False, dispatch="dispatch" in scope, integrity="integrity" in scope)
+    if writer != "a":
+        require(scope == "cleanup" and writer in ("b", "c"), "unexpected writer comparison")
+        settings["writer"] = writer
     require(pair["revision"] == source["base"] == commit, "wrong package revision")
-    require(settings == source["settings"] and settings.items() <= pair.items(),
+    require(settings == source["settings"] and settings.items() <= pair.items()
+            and pair.get("writer", "a") == writer,
             "unexpected reduction for requested scope")
 
 
@@ -91,6 +95,17 @@ def run(args):
                 "unexpected source difference in scanner confirmation")
         write(evidence / "dispatch.json", changed)
         lanes.append("scalar")
+    if args.mode == "encoder":
+        control = read(pack / "sources.json")["outputs"]
+        for lane in ("b", "c"):
+            variant = pack.parent / lane
+            invoke(HERE / "compose.py", "--out", variant, "--feed", feed, "--revision", commit,
+                   "--batch", args.batch + lane, "--writer", lane)
+            source = read(variant / "sources.json")
+            check_scope(read(variant / "pair.json"), source, commit, args.scope, lane)
+            require(delta(control, source["outputs"]) == {WRITER: [ENCODERS["a"], ENCODERS[lane]]},
+                    "unisolated writer change")
+            lanes.append(lane)
     invoke(HERE / "hosts.py", "--hosts", hosts, "--packs", pack.parent, "--feed", feed,
            "--corpus", corpus, *lanes)
     native = ["--compiler-feed", args.compiler_feed] if args.compiler_feed else ["--online-compiler"]
@@ -134,7 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("--rid", required=True, choices=["linux-x64", "linux-arm64", "win-x64"])
     parser.add_argument("--scope", required=True,
                         choices=["cleanup", "dispatch", "integrity", "dispatch-integrity"])
-    parser.add_argument("--mode", required=True, choices=["contract", "pair", "patch", "verify", "dispatch"])
+    parser.add_argument("--mode", required=True, choices=["contract", "pair", "patch", "verify", "dispatch", "encoder"])
     parser.add_argument("--tfm", choices=["net8.0", "net10.0"], default="net10.0")
     parser.add_argument("--batch", required=True)
     parser.add_argument("--number", type=int)
@@ -143,10 +158,12 @@ if __name__ == "__main__":
         parser.error("verification needs the extra API")
     if args.mode == "dispatch" and args.scope != "dispatch":
         parser.error("dispatch confirmation isolates the scanner change in Core")
+    if args.mode == "encoder" and args.scope != "cleanup":
+        parser.error("the encoder comparison needs the cleanup-only pair")
     if args.mode == "patch" and args.tfm != "net10.0":
         parser.error("Patching requires net10.0")
     if args.mode != "contract" and (args.number is None or not 1 <= args.number <= 999):
         parser.error("choose a new run number")
-    if args.mode == "dispatch" and len(args.batch) > 20:
-        parser.error("reserve the final character for the scalar batch")
+    if args.mode in ("dispatch", "encoder") and len(args.batch) > 20:
+        parser.error("reserve the final batch character for the alternate lanes")
     run(args)

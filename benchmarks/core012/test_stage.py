@@ -106,7 +106,8 @@ class StageTests(unittest.TestCase):
         for bad in (dict(revision="def"), dict(dispatch=True), dict(io=True)):
             with self.assertRaisesRegex(ValueError, "wrong package"):
                 selected_pair(pair | bad, product)
-        for bad in (dict(io=True), dict(blake="3.1.0"), dict(clearing="full"), dict(cleanup=False)):
+        for bad in (dict(io=True), dict(blake="3.1.0"), dict(clearing="full"), dict(cleanup=False),
+                    dict(writer="c")):
             with self.assertRaisesRegex(ValueError, "unexpected package"):
                 selected_pair(pair | bad, product | dict(settings=settings | bad))
 

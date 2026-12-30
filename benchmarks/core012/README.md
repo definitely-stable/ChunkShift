@@ -85,13 +85,20 @@ on the old implementation and requires zero residual temporary files
 after the same 56 failures on the local pair.
 
 To measure a single comparison on a dedicated host set `--mode` to `pair`,
-`patch`, `dispatch` or `verify` and supply a fresh `--number` (1–999) and
+`patch`, `dispatch`, `encoder` or `verify` and supply a fresh `--number` (1–999) and
 `--tfm net8.0` or `--tfm net10.0`. Use a new output and batch. Patching
 requires net10.0. Verification requires a scope containing integrity.
 Dispatch confirmation requires exactly `dispatch` and prepares a second
-scalar build of the same revision. The driver validates the entire local
-contract before measuring. Only a complete successful workflow including
+scalar build of the same revision. The driver runs the consumer contracts
+before measuring. Only a complete successful workflow including
 the cross-host comparison can count toward hosted confirmation.
+
+The [encoder comparison](../../docs/benchmarks/CORE012-WRITER-PACKAGES.md)
+requires `--scope cleanup`. A is `selected`, B and C are experiment-only
+packages. All three are built from the same commit and must pass the
+36-case pilot against the published pair. Only A runs through the full
+smoke, producer/consumer and staged source checks in this comparison.
+Any transfer of B or C requires separate full qualification.
 
 ## Exercising the same source as the packages
 

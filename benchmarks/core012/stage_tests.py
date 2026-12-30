@@ -32,7 +32,7 @@ def selected_pair(pair, product):
     require(all(pair[k] == v for k, v in settings.items()), "wrong package settings")
     require(settings["blake"] == "3.0.2" and settings["zstd"] == "0.8.8"
             and not settings["io"] and settings["clearing"] == "none"
-            and settings["cleanup"], "unexpected package reduction")
+            and settings["cleanup"] and "writer" not in settings, "unexpected package reduction")
     return settings
 
 
@@ -52,7 +52,7 @@ def prepare(pack, out):
         fresh = Path(temp) / "stage"
         compose(argparse.Namespace(revision=base, out=fresh, sources_only=True,
                                    dispatch=options["dispatch"], integrity=options["integrity"],
-                                   io=False, blake3="3.0.2", buffer_return="none"))
+                                   io=False, blake3="3.0.2", buffer_return="none", writer="a"))
         require(json.loads((fresh / "sources.json").read_bytes()) == product, "source manifest mismatch")
         for path, digest in product["outputs"].items():
             require(sha(pack / "source" / path) == digest, f"source changed since pack: {path}")

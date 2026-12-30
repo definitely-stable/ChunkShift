@@ -46,11 +46,12 @@ def definitions(group, tfm, selected):
             for source, count in (("4k", small), ("empty", empty), ("file64", 8)):
                 yield same(f"{op}-{source}", count, lanes)
         yield same("wrapped-file64", 8, lanes)
-    elif group in ("writer", "small"):
-        lanes = ("na", "b") if group == "writer" else ("b", "c")
+    elif group in ("writer", "small", "encoder"):
+        lanes = {"writer": ("na", "b"), "small": ("b", "c"), "encoder": (selected, "b", "c")}[group]
+        pairs = ((selected, "b"), ("b", "c"), (selected, "c")) if group == "encoder" else None
         for work, count in (("create-tree", 1), ("create-file256", 2), ("create-file384", 1),
                             ("create-file256-plain", 2), ("create-empty", 2048)):
-            yield same(work, count, lanes, sha=work in ("create-tree", "create-file256"))
+            yield same(work, count, lanes, comparisons=pairs, sha=work in ("create-tree", "create-file256"))
     elif group == "verify":
         for size in ("file256", "eight"):
             yield Case(size, 2,

@@ -23,6 +23,7 @@ EXPERIMENTS = {
     "hygiene": ["CORE011-SCAN-005"],
     "writer": ["CORE011-CSM-004"],
     "small": ["CORE011-CSM-004"],
+    "encoder": ["CORE011-CSM-004"],
     "pair": ["CORE012-PAIR-001"],
     "patch": ["CORE012-PAIR-001"],
 }
@@ -45,6 +46,18 @@ def check_processors(group, cpus):
         require(cpus >= 4, "worker caps need at least four available CPUs")
     if group in ("verify", "hygiene"):
         require(cpus >= 2, "verification needs the positional path")
+
+
+def check_encoders(graphs, commit):
+    require(set(graphs) == {"selected", "b", "c"}, "wrong encoder arms")
+    versions = set()
+    for lane, writer in (("selected", "a"), ("b", "b"), ("c", "c")):
+        pair = graphs[lane]["pair"]
+        require(pair.get("writer", "a") == writer and pair["revision"] == commit and pair["cleanup"]
+                and not (pair["io"] or pair["dispatch"] or pair["integrity"]) and pair["clearing"] == "none"
+                and pair["blake"] == "3.0.2" and pair["zstd"] == "0.8.8", "unisolated encoder comparison")
+        versions.add(pair["version"])
+    require(len(versions) == 3, "reused encoder package version")
 
 
 def collect(args):
@@ -75,6 +88,8 @@ def collect(args):
                 and not control["dispatch"] and settings["dispatch"] and not settings["io"] and not settings["integrity"]
                 and settings["blake"] == "3.0.2", "unisolated dispatch")
     check_processors(args.group, runtimes[0]["cpus"])
+    if args.group == "encoder":
+        check_encoders(graphs, commit)
     if args.group == "hygiene":
         for lane, policy in ((args.selected, "none"), ("wipeall", "full"), ("wipeprefix", "touched")):
             pair = graphs[lane]["pair"]
@@ -92,6 +107,9 @@ def collect(args):
         paths.extend([HERE / "hygiene.py", REPO / "docs/benchmarks/CORE012-BUFFER-RETURN.md"])
     if args.group == "dispatch":
         paths.extend([HERE / "compose.py", REPO / "docs/benchmarks/CORE012-SECONDARY-PROTOCOL.md"])
+    if args.group == "encoder":
+        paths.extend([HERE / "compose.py", HERE / "qualify.py", REPO / "docs/benchmarks/CORE012-WRITER-PACKAGES.md"])
+        paths.extend(REPO / "benchmarks/experiments/core012-writer" / f"{arm}.patch" for arm in "BC")
     spec.update(started=begun.isoformat(), commit=commit, runs=ids, rid=rid, graphs=graphs,
                 count=len(jobs), inputs=hosts.inputs(),
                 scripts={p.name: sha(p) for p in paths},

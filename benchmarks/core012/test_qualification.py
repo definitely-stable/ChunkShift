@@ -1,16 +1,59 @@
 """Reject partial package observations before considering a measurement."""
 from copy import deepcopy
 from itertools import product
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import hygiene
-from collect import check_processors
+from collect import check_encoders, check_processors
 from hosts import REPO
+from pack import ENCODERS, WRITER, apply_writer, sha
 from qualify import check_archives, check_contract, check_scope
 from smoke import report_isa
 
 
 class QualificationTests(unittest.TestCase):
+    def test_writer_uses_exact_reviewed_diff(self):
+        patches = REPO / "benchmarks/experiments/core012-writer"
+        for lane in ("b", "c"):
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source = root / WRITER
+                source.parent.mkdir(parents=True)
+                original = (REPO / WRITER).read_bytes()
+                source.write_bytes(original)
+                diff = patches / (lane.upper() + ".patch")
+                with self.assertRaisesRegex(ValueError, "unrecognized"):
+                    apply_writer(root, diff, "c" if lane == "b" else "b")
+                self.assertEqual(original, source.read_bytes())
+                change = apply_writer(root, diff, lane)
+                self.assertEqual({WRITER: [ENCODERS["a"], ENCODERS[lane]]}, change["changes"])
+                self.assertEqual(ENCODERS[lane], sha(source))
+                with self.assertRaisesRegex(ValueError, "unrecognized"):
+                    apply_writer(root, diff, lane)
+
+    def test_writer_cannot_change_a_second_factor_or_reuse_a_version(self):
+        settings = dict(blake="3.0.2", zstd="0.8.8", cleanup=True, clearing="none",
+                        io=False, dispatch=False, integrity=False)
+        graphs = {}
+        for name in ("selected", "b", "c"):
+            variant = settings if name == "selected" else settings | dict(writer=name)
+            pair = dict(revision="abc", version=name, **variant)
+            graphs[name] = dict(pair=pair)
+            source = dict(base="abc", settings=variant)
+            check_scope(pair, source, "abc", "cleanup", variant.get("writer", "a"))
+            if name != "selected":
+                with self.assertRaisesRegex(ValueError, "requested scope"):
+                    check_scope(pair, source, "abc", "cleanup")
+        check_encoders(graphs, "abc")
+        for change in (dict(version="selected"), dict(revision="def"), dict(writer="c"), dict(io=True),
+                       dict(blake="3.1.0"), dict(zstd="0.9.1"), dict(integrity=True), dict(dispatch=True)):
+            altered = deepcopy(graphs)
+            altered["b"]["pair"].update(change)
+            with self.assertRaises(ValueError):
+                check_encoders(altered, "abc")
+
     def test_sequential_fallback_is_not_a_positional_observation(self):
         for group, minimum in (("workers", 4), ("hygiene", 2), ("verify", 2)):
             with self.assertRaises(ValueError):
