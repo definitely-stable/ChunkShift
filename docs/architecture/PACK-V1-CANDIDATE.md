@@ -161,6 +161,9 @@ payload, with no backpatch.
   of the strict wording in RFC 8878 §3.1.1.4. Enforcing only the window
   field and the output size can miss references beyond a small declared
   window when a codec keeps a larger history buffer.
+* Each nonempty Sequence Section MUST have both low bits of its
+  Symbol_Compression_Modes byte clear (RFC 8878 §3.1.1.3.2.1). Pack
+  readers reject nonzero reserved bits even for codecs that ignore them.
 * Parse three-byte block headers up to and including the last block (bit 0).
   Bits 2..1 select raw, RLE, compressed or invalid (3). Upper 21 bits are
   size. Enforce the RFC block bound min(window, 131072) on stored block

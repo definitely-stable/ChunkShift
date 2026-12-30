@@ -97,10 +97,19 @@ internal static partial class Program
             return Task.CompletedTask;
         });
 
+        history[^2]--;
+        history[5] = 8; // Whole frame fits. Reserved mode bits still must be zero.
+        history[21] |= 1;
+        await ExpectAsync<InvalidDataException>(() =>
+        {
+            _ = ImportHistory();
+            return Task.CompletedTask;
+        });
+
         PackInput ImportHistory() => PackInput.ImportZstd(repeatedKey, repeated.Length, history,
             ~RawPackCrc32C.Append(uint.MaxValue, history, accelerated), limits);
 
         Console.WriteLine($"{name}; crc={crc}; physical-sha256={physical}; copy-sha256={Hex(copied)}");
-        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=5";
+        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=6";
     }
 }

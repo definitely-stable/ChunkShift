@@ -139,6 +139,27 @@ public sealed class PackCodecTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, 2)]
+    [InlineData(8, 1)]
+    [InlineData(8, 2)]
+    public void ReservedSequenceBitsFailRegardlessOfWindow(byte descriptor, byte flag)
+    {
+        byte[] frame = Convert.FromHexString("28B52FFD4000400302200041EA010041450000000154000A000304");
+        frame[5] = descriptor;
+        var key = Key(Enumerable.Repeat((byte)'A', 1088).ToArray());
+        PackInput Import() => PackInput.ImportZstd(key, 1088, frame, ~RawPackCrc32C.Append(uint.MaxValue, frame), Limits);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, Import().Encoding);
+        frame[21] |= flag;
+        Assert.Throws<InvalidDataException>(() => Import());
+        // The current codec may reject first. Exercise our metadata rule independently.
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            _ = ZstdWindowGuard.ReadSequences(frame.AsSpan(19), 3, out _);
+        });
+    }
+
+    [Theory]
     [InlineData(1023)]
     [InlineData(1024)]
     [InlineData(1025)]

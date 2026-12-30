@@ -5,10 +5,10 @@ using static ChunkShift.Repository.Packs.PackIO;
 namespace ChunkShift.Repository.Packs;
 
 /// <summary>
-/// Metadata check for RFC 8878 §3.1.1.4 when output can exceed Window_Size.
-/// A streaming backend can retain more history than the advertised window.
-/// Inspect offset codes only. The codec owns literals, matches, checksums and
-/// all output. No extra pass is needed when the entire frame fits the window.
+/// Validate sequence headers and, when output can exceed Window_Size,
+/// offset codes (RFC 8878 §§3.1.1.3.2.1, 3.1.1.4). A streaming backend
+/// can retain more history than advertised. The codec owns literals,
+/// matches, checksums and all output. Frames that fit need no offset scan.
 /// </summary>
 internal sealed class ZstdWindowGuard
 {
@@ -35,14 +35,14 @@ internal sealed class ZstdWindowGuard
         _match.Reset();
     }
 
-    internal void CheckBlock(ReadOnlySpan<byte> block, int produced, int window)
+    internal static ReadOnlySpan<byte> ReadSequences(ReadOnlySpan<byte> block, int produced, out int count)
     {
         int start = SkipLiterals(block);
         Require(start < block.Length, "Missing zstd sequence count.");
         int lead = block[start++];
         int extra = lead < 128 ? 0 : lead == 255 ? 2 : 1;
         Require(extra <= block.Length - start, "Truncated zstd sequence count.");
-        int count = extra switch
+        count = extra switch
         {
             0 => lead,
             1 => ((lead - 128) << 8) + block[start],
@@ -52,14 +52,20 @@ internal sealed class ZstdWindowGuard
         if (count == 0)
         {
             Require(start == block.Length, "Extra zstd sequence data.");
-            return;
+            return default;
         }
 
         // Every match emits at least three bytes. Even RLE tables that
         // consume zero state bits cannot induce unbounded work.
         Require(count <= produced / 3 && start < block.Length, "Invalid zstd sequence count.");
-        int modes = block[start++];
-        var sequences = block[start..];
+        Require((block[start] & 3) == 0, "Reserved zstd sequence mode bits.");
+        return block[start..];
+    }
+
+    internal void CheckDistances(ReadOnlySpan<byte> sequences, int count, int window)
+    {
+        int modes = sequences[0];
+        sequences = sequences[1..];
         _literal.Load(ref sequences, modes >> 6, LiteralCounts);
         _offset.Load(ref sequences, (modes >> 4) & 3, OffsetCounts);
         _match.Load(ref sequences, (modes >> 2) & 3, MatchCounts);
@@ -72,7 +78,7 @@ internal sealed class ZstdWindowGuard
         {
             // Values 1..3 reuse or decrement a previous distance. Initial
             // distances 1,4,8 fit every explicit window (at least 1024).
-            uint value = (1u << offset.Symbol) + Bits(sequences, end -= offset.Symbol, offset.Symbol);
+            uint value = (1u << offset.Symbol) + Take(sequences, ref end, offset.Symbol);
             Require(value <= window + 3u, "Zstd match exceeds the declared window.");
             end -= MatchExtra(match.Symbol) + LiteralExtra(literal.Symbol);
             Require(end >= 0, "Truncated zstd sequence bits.");
@@ -111,6 +117,12 @@ internal sealed class ZstdWindowGuard
         < 32 => 0, < 36 => 1, < 38 => 2, < 40 => 3, < 42 => 4, 42 => 5, _ => code - 36
     };
 
+    private static uint Take(ReadOnlySpan<byte> data, ref int end, int width)
+    {
+        end -= width;
+        return Bits(data, end, width);
+    }
+
     // The caller supplies a single bounded block (at most 128 KiB).
     private static uint Bits(ReadOnlySpan<byte> data, int first, int width)
     {
@@ -137,10 +149,10 @@ internal sealed class ZstdWindowGuard
         private int _log = -1;
 
         internal void Reset() => _log = -1;
-        internal State Start(ReadOnlySpan<byte> data, ref int end) => _states[Bits(data, end -= _log, _log)];
+        internal State Start(ReadOnlySpan<byte> data, ref int end) => _states[Take(data, ref end, _log)];
 
         internal State Next(State state, ReadOnlySpan<byte> data, ref int end) =>
-            _states[state.Baseline + Bits(data, end -= state.Width, state.Width)];
+            _states[state.Baseline + Take(data, ref end, state.Width)];
 
         internal void Load(ref ReadOnlySpan<byte> data, int mode, ReadOnlySpan<sbyte> predefined)
         {

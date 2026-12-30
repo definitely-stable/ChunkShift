@@ -98,7 +98,7 @@ def _distribution(data, alphabet):
     return _states(precision, weights), (bits.position + 7) // 8
 
 
-def _sequences(block):
+def sequence_header(block, decoded_size):
     """Skip the literals section by its stored extent, including any Huffman tables."""
     if not block:
         raise SequenceError("Missing literals header")
@@ -121,7 +121,15 @@ def _sequences(block):
         n = (n - 128) * 256 + data[1]
     elif width == 3:
         n = 0x7f00 + int.from_bytes(data[1:3], "little")
-    return n, data[width:]
+    data = data[width:]
+    if n == 0:
+        if data:
+            raise SequenceError("Trailing bytes after zero sequence count")
+    elif not data or n > decoded_size // 3:  # every match emits at least 3 bytes
+        raise SequenceError("Impossible sequence count")
+    elif data[0] & 3:
+        raise SequenceError("Reserved sequence mode bits")
+    return n, data
 
 
 class SequenceTables:
@@ -131,13 +139,9 @@ class SequenceTables:
         self.tables = [None] * 3
 
     def max_distance(self, block: memoryview, decoded_size: int) -> int:
-        count, data = _sequences(block)
+        count, data = sequence_header(block, decoded_size)
         if not count:
-            if data:
-                raise SequenceError("Trailing bytes after zero sequence count")
             return 0
-        if not data or count > decoded_size // 3:  # every match emits at least 3 bytes
-            raise SequenceError("Impossible sequence count")
         modes = data[0]
         data = data[1:]
         for alphabet in range(3):

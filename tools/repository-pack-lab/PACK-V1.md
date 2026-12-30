@@ -61,6 +61,7 @@ snapshot and uses a separate cap of 256 packs, 4 GiB physical, 16 MiB index,
 262,144 locations and 4 GiB total raw. The Python `Limits` and
 `RebuildLimits` parameters allow smaller operating budgets.
 
+Every compressed block is checked for reserved sequence mode bits.
 For `Frame_Content_Size > Window_Size`, `v1_zstd_window.py` also checks
 match distances. A successful decode alone can miss an out-of-window
 reference to an earlier block. The check reads sequence metadata, skips

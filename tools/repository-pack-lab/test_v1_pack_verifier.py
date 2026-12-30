@@ -201,6 +201,18 @@ class PackOracleTests(unittest.TestCase):
             with self.subTest(case=label):
                 self.assertEqual(diff.check_case(image, verdict)["fullVerify"], verdict)
 
+    def test_sequence_mode_fields_even_when_window_covers_whole_frame(self):
+        for descriptor in (0, 8):
+            for flag in (1, 2, 3):
+                with self.subTest(descriptor=descriptor, flag=flag):
+                    stored = bytearray.fromhex("28b52ffd4000400302200041ea010041450000000154000a000304")
+                    stored[5] = descriptor
+                    raw = b"A" * 1088
+                    v._zstd(memoryview(stored), memoryview(bytearray(len(raw))), v.MIB)
+                    stored[21] |= flag
+                    with self.assertRaises(v.InvalidPack):
+                        v._zstd(memoryview(stored), memoryview(bytearray(len(raw))), v.MIB)
+
     def test_sequence_metadata_rejects_bad_extents_and_tables(self):
         # Empty literal section. Test both encodings of zero sequences
         # directly because the library may reject them before inspection.
@@ -210,6 +222,8 @@ class PackOracleTests(unittest.TestCase):
                 SequenceTables().max_distance(memoryview(zero + b"\x01"), 0)
         for block, reason in (
             ("00 ff 01", "Missing sequence count"),
+            ("00 01 01 01", "Reserved sequence mode bits"),
+            ("00 01 02 01", "Reserved sequence mode bits"),
             ("00 01 c0 01", "Missing prior sequence table"),
             ("00 01 40 24 01", "Invalid repeated symbol"),
             ("00 01 80 f0 03 01", "two or more symbols"),  # LL table, precision 5, one weight 32

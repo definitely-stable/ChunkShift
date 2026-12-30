@@ -12,7 +12,7 @@ import sys
 import tempfile
 from typing import BinaryIO, Iterable
 
-from v1_zstd_window import SequenceError, SequenceTables
+from v1_zstd_window import SequenceError, SequenceTables, sequence_header
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "csm-fixtures"))
 from blake3_reference import blake3
@@ -258,13 +258,15 @@ def _zstd(data: memoryview, output: memoryview, window_cap: int) -> None:
             raise InvalidPack("Zstandard block length or frame boundary")
         if not last and not decoder.needs_input:
             raise InvalidPack("Unconsumed Zstandard block")
-        if kind == 2 and tables is not None:
+        if kind == 2:
+            compressed = data[block_start:block_start + content]
             try:
-                distance = tables.max_distance(data[block_start:block_start + content], len(block))
+                if tables is None:
+                    sequence_header(compressed, len(block))
+                elif tables.max_distance(compressed, len(block)) > window:
+                    raise InvalidPack("Zstandard match beyond declared window")
             except SequenceError as error:
                 raise InvalidPack("Invalid Zstandard sequence metadata") from error
-            if distance > window:
-                raise InvalidPack("Zstandard match beyond declared window")
         output[written:written + len(block)] = block
         written += len(block)
         consumed = pos

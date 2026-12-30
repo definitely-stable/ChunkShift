@@ -88,10 +88,14 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
             Require(read == input.Length && (uint)produced <= (uint)remaining.Length && produced <= blockLimit &&
                 status == (last ? OperationStatus.Done : OperationStatus.NeedMoreData),
                 "Invalid zstd block output, checksum or stream boundary.");
-            if (type == 2 && output.Length > window)
+            if (type == 2)
             {
-                _distances ??= new ZstdWindowGuard();
-                _distances.CheckBlock(stored.Slice(blockStart, content), produced, window);
+                var sequences = ZstdWindowGuard.ReadSequences(stored.Slice(blockStart, content), produced, out int count);
+                if (count != 0 && output.Length > window)
+                {
+                    _distances ??= new ZstdWindowGuard();
+                    _distances.CheckDistances(sequences, count, window);
+                }
             }
             consumed = position;
             written += produced;

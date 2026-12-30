@@ -126,6 +126,22 @@ def distance_matrix(command):
     return {name: result["fullVerify"] for name, _, result in batch}
 
 
+def reserved_modes(command):
+    batch = []
+    for descriptor in (0, 8):
+        for flag in (1, 2):
+            label = f"mode-{descriptor}-{flag}"
+            stored = bytearray.fromhex("28b52ffd4000400302200041ea010041450000000154000a000304")
+            stored[5] = descriptor
+            stored[21] |= flag
+            # Recompute the physical checksums around the malformed frame.
+            row = encode(label, 2, hashlib.sha256(label.encode()).digest(), [(b"A" * 1088, bytes(stored))])
+            image = bytes.fromhex(row["packHex"])
+            batch.append((label, image, check_case(image, "REJECT")))
+    compare(command + ["v1-verify-lines"], batch)
+    return {name: result["fullVerify"] for name, _, result in batch}
+
+
 def check_emitted(command: list[str], work: Path) -> dict:
     manifest = work / "emitted.json"
     subprocess.run(command + ["v1-emit", manifest], check=True, stdout=subprocess.DEVNULL, timeout=120)
@@ -175,7 +191,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         print(json.dumps(dict(zstd=zstd.zstd_version_info, matrix=codec_matrix(command, work),
-                              distances=distance_matrix(command), emitted=check_emitted(command, work))))
+                              distances=distance_matrix(command), reserved=reserved_modes(command),
+                              emitted=check_emitted(command, work))))
 
 
 if __name__ == "__main__":
