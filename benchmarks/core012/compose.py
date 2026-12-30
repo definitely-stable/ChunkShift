@@ -79,7 +79,20 @@ def reduce(root, integrity, *, keep_io=False, keep_dispatch=False):
         (root / (CREATE + name)).unlink()
     for name in ENCODER:
         data = historical_pipeline() if name.endswith(".Pipeline.cs") else blob(BEFORE_LAB, CREATE + name)
-        (root / (CREATE + name)).write_bytes(data)
+        path = root / (CREATE + name)
+        if name == "CspPatchBuilder.cs":
+            # The pre-probe file also predates the three internal test seams
+            # present in both 0.1.1 and the current builder. Retain their
+            # visibility without pulling in the research selector or tracing.
+            reviewed = path.read_bytes()
+            for declaration in (b"static bool TryMeasureCandidate(",
+                                b"static List<int> FindCandidateStarts(",
+                                b"readonly record struct BaseRecord("):
+                old, current = b"private " + declaration, b"internal " + declaration
+                if data.count(old) != 1 or reviewed.count(current) != 1:
+                    raise ValueError(f"unrecognized candidate helper: {declaration!r}")
+                data = data.replace(old, current)
+        path.write_bytes(data)
     # Keep the published limit diagnostics, including the specification name.
     for name, count in (("ChunkPatch.cs", 2), ("Application/CspApplier.cs", 2),
                         ("Creation/CspPatchBuilder.cs", 3)):
