@@ -13,6 +13,7 @@ on:
       - "src/ChunkShift/Primitives/Hash256.cs"
       - "docs/architecture/PROFILE-FINGERPRINT-V1.md"
       - "tools/reference/fastcdc_reference.py"
+      - "tools/release-compat/**"
       - "tools/reference/fastcdc-rs-probe/**"
       - "Directory.Packages.props"
       - ".github/workflows/benchmark-lab.yml"
@@ -27,6 +28,7 @@ on:
       - "src/ChunkShift/Chunking/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
       - "tools/reference/fastcdc_reference.py"
+      - "tools/release-compat/**"
       - "tools/reference/fastcdc-rs-probe/**"
       - "Directory.Packages.props"
       - ".github/workflows/benchmark-lab.yml"
@@ -112,6 +114,10 @@ jobs:
             benchmarks/scripts/verify_patch_tree_001_f1.py \
             benchmarks/scripts/test_verify_patch_tree_001_f1.py
           python3 -m unittest benchmarks/scripts/test_core011_csm_g1*.py
+          # Check portable schedules and replay contracts here. Exact source
+          # overlays run on their own pinned ref in core012-consumers.yml.
+          PYTHONPATH=benchmarks/core012 python3 -B -m unittest test_evidence test_matrix test_matched
+          python3 -B -m unittest discover -s tools/release-compat -p 'test_*.py'
           python3 -m unittest \
             benchmarks/scripts/test_summarize_apply_check.py \
             benchmarks/scripts/test_compare_patch_batch_create.py \
