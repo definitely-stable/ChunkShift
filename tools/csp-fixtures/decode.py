@@ -822,6 +822,10 @@ def _apply(patch: bytes, base_manifest: bytes | None, base_content: bytes | None
     resolved: dict[bytes, bytes] = {}
     for chunk_id, length in records:
         data = resolved.get(chunk_id)
+        # Rules 19 and 21 apply to every occurrence, even on a replay.
+        if data is not None and len(data) != length:
+            failure = "PayloadChunk" if chunk_id in payload else "BaseChunk"
+            raise Verification({failure}, "replayed bytes do not match the target record length")
         if data is None:
             entry = payload.get(chunk_id)
             if entry is not None:
