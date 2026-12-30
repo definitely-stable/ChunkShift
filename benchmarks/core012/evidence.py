@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 import evaluate
 from hosts import require, sha
+import matched
 import records
 
 FILES = ("spec.json", "samples.jsonl", "complete.json", "summary.json")
@@ -29,6 +30,12 @@ def inspect(files, repeat=False):
         require(seal["count"] == len(rows) == spec["count"], "missing observations")
         if repeat:
             require(evaluate.evaluate(spec, rows) == summary, "different comparison results")
+    elif spec.get("matched"):
+        ids = [spec["run"]]
+        require(seal["count"] == len(rows) == sum(1 for _ in matched.schedule(spec["pilot"])),
+                "incomplete matched writer experiment")
+        if repeat:
+            require(matched.analyze(spec, rows) == summary, "different matched writer results")
     else:
         ids = [spec["run"]]
         require(len(rows) == sum(1 for _ in records.schedule(spec["lanes"], spec["n"])),

@@ -125,9 +125,7 @@ def analyze(spec, samples):
         yield dict(count=count, suite=suite, bidx=bidx, n=n, pairs=pairs, lanes=metrics)
 
 
-def collect(args):
-    out, root = args.out, args.build
-    out.mkdir(parents=True)
+def checked_build(root):
     graphs = canonical(root / "builds.json")
     lanes = "".join(sorted(graphs))
     require(lanes in ("AB", "ABC"), "unrecognized arms")
@@ -137,6 +135,13 @@ def collect(args):
                 sha(base / "obj/project.assets.json") == graph["assets"], "stale encoder or assets")
         for path, digest in (graph["binaries"] | graph["harness"]).items():
             require(sha(base / path) == digest, f"stale writer: {path}")
+    return graphs, lanes
+
+
+def collect(args):
+    out, root = args.out, args.build
+    out.mkdir(parents=True)
+    graphs, lanes = checked_build(root)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO), "dirty source tree")
     now = datetime.now(timezone.utc)
