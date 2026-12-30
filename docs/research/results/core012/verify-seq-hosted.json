@@ -1,0 +1,824 @@
+{
+  "actions": "https://github.com/definitely-stable/ChunkShift/actions/runs/",
+  "description": "Activity and contract evidence by job for sequential-only VerifyContentIntegrityAsync (series 830/840, n=30). The paired archive has immutable timing inputs, exact runs and rows.",
+  "hash": "SHA-256",
+  "jobs": [
+    {
+      "incomplete": false,
+      "jobs": {
+        "compare": {
+          "conclusion": "success",
+          "first": "2026-12-30T15:26:50Z",
+          "job": 163368261874,
+          "last": "2026-12-30T15:26:56Z",
+          "name": "compare",
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c",
+              "success"
+            ],
+            [
+              "Match package results across all three hosts",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "linux-arm64": {
+          "archiveSha256": "e864326a7226cff368de3e08e1de7b4973a4a4ac169c187081314f6bd177692c",
+          "artifact": {
+            "created": "2026-12-30T15:26:40Z",
+            "digest": "sha256:bd731f8782975cd4b2b88be58fe3477e4f669e7151c63ce91d5a82c1119600b4",
+            "expires": "2027-01-29T15:26:38Z",
+            "id": 18253791777,
+            "name": "qualified-linux-arm64",
+            "run": 52772927022,
+            "size": 3969562
+          },
+          "conclusion": "success",
+          "first": "2026-12-30T14:44:21Z",
+          "job": 163342044593,
+          "last": "2026-12-30T15:26:47Z",
+          "name": "qualify (ubuntu-24.04-arm, linux-arm64)",
+          "orderedScanManifestPlanApply": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+          "run": {
+            "commit": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+            "corpus": "2f281a1402e46f5c0ac9f272387d4706b3eed9d560ea5ec0cd0c31436f00dc18",
+            "mode": "verify",
+            "pair": {
+              "blake": "3.0.2",
+              "cleanup": true,
+              "clearing": "none",
+              "dispatch": false,
+              "integrity": true,
+              "io": false,
+              "packages": {
+                "ChunkShift": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.dll": {
+                      "bytes": 133632,
+                      "sha256": "568a8233606889c4dc16eedf8fb71798191ea793d0360505e060f6b7c14f5191"
+                    },
+                    "lib/net8.0/ChunkShift.dll": {
+                      "bytes": 132608,
+                      "sha256": "076a717fdcd2ca1958f879dacb31c141166c99ffbfe69b3b21962aad1687e1f2"
+                    }
+                  },
+                  "bytes": 138703,
+                  "sha256": "0373f20b6fc76931fe98456d405861b14ffc4b7f35f7fd7089b779ef3cf5e921"
+                },
+                "ChunkShift.Patching": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.Patching.dll": {
+                      "bytes": 179712,
+                      "sha256": "7ddb0a3e838f7d4e74c4124321833c91207daacfe197c6d6b12d0393c904c47e"
+                    }
+                  },
+                  "bytes": 101955,
+                  "sha256": "7c9b3c75a10c1fb40d981e57a3964830e6ed4ee8b65e19e03310a6b76eea9f62"
+                }
+              },
+              "revision": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+              "sequential": true,
+              "version": "0.1.2-local.gadc62778.ci52772927022r1",
+              "zstd": "0.8.8"
+            },
+            "rid": "linux-arm64",
+            "scope": "sequential-integrity",
+            "sources": "6cb40bb9c628a1edb4d6564c31c1eef7059d9ec2f58a1fb27f57055eb935fc1e"
+          },
+          "runs": {
+            "net10.0": [
+              "CORE-VERIFY-004/RUN-20261230-830-adc6277-linux-arm64"
+            ],
+            "net8.0": [
+              "CORE-VERIFY-004/RUN-20261230-840-adc6277-linux-arm64"
+            ]
+          },
+          "staged": {
+            "core-net10.0": 914,
+            "core-net8.0": 914,
+            "create": 1,
+            "created": {
+              "compressible-text-blake3.csp": {
+                "patch": "419e9a873a75e2eea4d911981b3e9ec3c2265ed88c55c53be76ec14579f5ee53",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "compressible-text.csp": {
+                "patch": "ad04194205690e6d34c0a303e18d34ae830113eca146b88ae0efeee96f711c7b",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "different-blake3.csp": {
+                "patch": "b65512c87bc867c26d036eac075b48af9f12c345b1bf372731815aeb410f83f0",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "different.csp": {
+                "patch": "cd1426a78ef8f8838fffccd0fbc319879def2ae1d9b6f91c2589446a0df3245c",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "edited-chunks-blake3.csp": {
+                "patch": "2864e58cae2e7e182da80c2162a26b450981fd1e32e36682bb29f049d1526633",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "edited-chunks.csp": {
+                "patch": "91ffe80f1a93066eac1acbfabb08937717b815f74d8e91750e0ebb33bfa2e406",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "identical-blake3.csp": {
+                "patch": "18a6870a0f05bc33fd4f0516876ac3db8f3481e8dc3b87c697536b4ff7b06dab",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "identical.csp": {
+                "patch": "0d918c46f20e5714937a134fedce56354838ac118860febd8e4721b1108bf86b",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "inserted-blake3.csp": {
+                "patch": "152310bdea22b8bffb999e5a2aff3974e196972f92797218327a18f0a01f858f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "inserted.csp": {
+                "patch": "bb6c9fb4715a9b29c54369d3295a2e1bcabcedb302962b88728fee353bd0357f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "repeated-block-blake3.csp": {
+                "patch": "714257a9886c960d4759aa8c73bac5fce2509f35cd63cdcafd0a31da2a0a2c60",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "repeated-block.csp": {
+                "patch": "4fae404e855fafd4fea62a33082a6b1494987fd8a661b3aa71b0eeeeda606f6c",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "self-contained-inserted-blake3.csp": {
+                "patch": "4a570cd13a97e6a22aa6dd05b928db89afdd9d359da80ca4a93c0c84fd1cd2c7",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "self-contained-inserted.csp": {
+                "patch": "8bed715cb35efc16b62753e330aec14aed4d1db54b0bb1e15cef2ab0f322b29e",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "xor-region-blake3.csp": {
+                "patch": "55039c0cc4622f8d11c2ff1239b5e2d8f6c32f18049bbd1a629d5d926dd5ee9f",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              },
+              "xor-region.csp": {
+                "patch": "cbcc717a915eb19df179c3fd063ce07cdb490ad3bb4a910587940c4b916a9e82",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              }
+            },
+            "csm": {
+              "verdicts-90.jsonl": {
+                "rows": 3670,
+                "sha256": "1519bc0b9de4501c790b9c68705cb8d891fce472875335627b1eb6c0e585dbe0"
+              },
+              "verdicts-91.jsonl": {
+                "rows": 3705,
+                "sha256": "8754caefb80bca5169d1cc4e522687a9d3eec1ae909f18f753c1c847e599397f"
+              },
+              "verdicts-92.jsonl": {
+                "rows": 3680,
+                "sha256": "0885106add8e52c400fbf14f4492f631d631a8e9f8bb7eca1639eb9d4a278e17"
+              },
+              "verdicts-93.jsonl": {
+                "rows": 3700,
+                "sha256": "08a878772ff8a5d1a9d89d835410127236349b30b2d13b5a81ab602bd3d1b3df"
+              }
+            },
+            "csm-fuzz": 6,
+            "csp": {
+              "verdicts-562a.jsonl": {
+                "rows": 1688,
+                "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+              },
+              "verdicts-98.jsonl": {
+                "rows": 1670,
+                "sha256": "2c03b77aaa754b662d57c6967ad7d9454c111dca9a986f1f96b13c142c5392bc"
+              },
+              "verdicts-99.jsonl": {
+                "rows": 1700,
+                "sha256": "923ad60543f6252b1798977703448e97eb80a8208c43b61c4710b2728bc2ef50"
+              },
+              "verdicts-9a.jsonl": {
+                "rows": 1686,
+                "sha256": "16b51c9c3dd1a641479f44be95ee89a103a68d1829a1444850b9a4b991ca6fd5"
+              },
+              "verdicts-9b.jsonl": {
+                "rows": 1675,
+                "sha256": "f27c0f95d899cd6748169b271ef09431c77971630979ac7d0010561b8f63e5df"
+              }
+            },
+            "csp-fuzz": 16,
+            "frames": {
+              "frames-562a.jsonl": {
+                "rows": 10000,
+                "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+              },
+              "frames-98.jsonl": {
+                "rows": 10000,
+                "sha256": "91b98f505c8b39f4dd35c8c7ebf794e4732de8077a01ce799bdacb9345f25bc0"
+              },
+              "frames-99.jsonl": {
+                "rows": 10000,
+                "sha256": "ee18bcc46fadefa410de1f5a5fb35691649e79deeb868596a17c910ca77592b2"
+              },
+              "frames-9a.jsonl": {
+                "rows": 10000,
+                "sha256": "8928b7b6b3dadf8b92f0c97ee66ddc6ba45305624d0e5192597fe78913c44bfd"
+              },
+              "frames-9b.jsonl": {
+                "rows": 10000,
+                "sha256": "45a6659634260fef167771c2803e470afdf8c16a34b46355bfd24ae1f627b8d4"
+              }
+            },
+            "number": 9,
+            "patch": 1635,
+            "scanner": "fcc4fbd213967484d692ee256ce71d1928cf7d5d3c043b2e60cdccd460cc0a5b",
+            "stage": "4ab69fd2faa1c5bf641d69d26ad8c34055c87547a7a5b671b63272726bd944f3"
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "success"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "linux-x64": {
+          "archiveSha256": "e864326a7226cff368de3e08e1de7b4973a4a4ac169c187081314f6bd177692c",
+          "artifact": {
+            "created": "2026-12-30T15:19:48Z",
+            "digest": "sha256:b9714fa220d9e1b95f643f535ce7382ee7019717ab4d9f607927bf72beb8d1f3",
+            "expires": "2027-01-29T15:19:46Z",
+            "id": 18252902946,
+            "name": "qualified-linux-x64",
+            "run": 52772927022,
+            "size": 3990651
+          },
+          "conclusion": "success",
+          "first": "2026-12-30T14:44:19Z",
+          "job": 163342044099,
+          "last": "2026-12-30T15:19:50Z",
+          "name": "qualify (ubuntu-24.04, linux-x64)",
+          "orderedScanManifestPlanApply": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+          "run": {
+            "commit": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+            "corpus": "2f281a1402e46f5c0ac9f272387d4706b3eed9d560ea5ec0cd0c31436f00dc18",
+            "mode": "verify",
+            "pair": {
+              "blake": "3.0.2",
+              "cleanup": true,
+              "clearing": "none",
+              "dispatch": false,
+              "integrity": true,
+              "io": false,
+              "packages": {
+                "ChunkShift": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.dll": {
+                      "bytes": 133632,
+                      "sha256": "568a8233606889c4dc16eedf8fb71798191ea793d0360505e060f6b7c14f5191"
+                    },
+                    "lib/net8.0/ChunkShift.dll": {
+                      "bytes": 132608,
+                      "sha256": "076a717fdcd2ca1958f879dacb31c141166c99ffbfe69b3b21962aad1687e1f2"
+                    }
+                  },
+                  "bytes": 138703,
+                  "sha256": "dd06c74445a704cda6be5cb319d94f60639179232c3ef0aa6923a7437bf76059"
+                },
+                "ChunkShift.Patching": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.Patching.dll": {
+                      "bytes": 179712,
+                      "sha256": "7ddb0a3e838f7d4e74c4124321833c91207daacfe197c6d6b12d0393c904c47e"
+                    }
+                  },
+                  "bytes": 101955,
+                  "sha256": "558c5dd65d07e248cca78839a20c8b57472db8c6646c549854f94dddef44e2fc"
+                }
+              },
+              "revision": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+              "sequential": true,
+              "version": "0.1.2-local.gadc62778.ci52772927022r1",
+              "zstd": "0.8.8"
+            },
+            "rid": "linux-x64",
+            "scope": "sequential-integrity",
+            "sources": "6cb40bb9c628a1edb4d6564c31c1eef7059d9ec2f58a1fb27f57055eb935fc1e"
+          },
+          "runs": {
+            "net10.0": [
+              "CORE-VERIFY-004/RUN-20261230-830-adc6277-linux-x64"
+            ],
+            "net8.0": [
+              "CORE-VERIFY-004/RUN-20261230-840-adc6277-linux-x64"
+            ]
+          },
+          "staged": {
+            "core-net10.0": 914,
+            "core-net8.0": 914,
+            "create": 1,
+            "created": {
+              "compressible-text-blake3.csp": {
+                "patch": "419e9a873a75e2eea4d911981b3e9ec3c2265ed88c55c53be76ec14579f5ee53",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "compressible-text.csp": {
+                "patch": "ad04194205690e6d34c0a303e18d34ae830113eca146b88ae0efeee96f711c7b",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "different-blake3.csp": {
+                "patch": "b65512c87bc867c26d036eac075b48af9f12c345b1bf372731815aeb410f83f0",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "different.csp": {
+                "patch": "cd1426a78ef8f8838fffccd0fbc319879def2ae1d9b6f91c2589446a0df3245c",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "edited-chunks-blake3.csp": {
+                "patch": "2864e58cae2e7e182da80c2162a26b450981fd1e32e36682bb29f049d1526633",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "edited-chunks.csp": {
+                "patch": "91ffe80f1a93066eac1acbfabb08937717b815f74d8e91750e0ebb33bfa2e406",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "identical-blake3.csp": {
+                "patch": "18a6870a0f05bc33fd4f0516876ac3db8f3481e8dc3b87c697536b4ff7b06dab",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "identical.csp": {
+                "patch": "0d918c46f20e5714937a134fedce56354838ac118860febd8e4721b1108bf86b",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "inserted-blake3.csp": {
+                "patch": "152310bdea22b8bffb999e5a2aff3974e196972f92797218327a18f0a01f858f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "inserted.csp": {
+                "patch": "bb6c9fb4715a9b29c54369d3295a2e1bcabcedb302962b88728fee353bd0357f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "repeated-block-blake3.csp": {
+                "patch": "714257a9886c960d4759aa8c73bac5fce2509f35cd63cdcafd0a31da2a0a2c60",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "repeated-block.csp": {
+                "patch": "4fae404e855fafd4fea62a33082a6b1494987fd8a661b3aa71b0eeeeda606f6c",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "self-contained-inserted-blake3.csp": {
+                "patch": "4a570cd13a97e6a22aa6dd05b928db89afdd9d359da80ca4a93c0c84fd1cd2c7",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "self-contained-inserted.csp": {
+                "patch": "8bed715cb35efc16b62753e330aec14aed4d1db54b0bb1e15cef2ab0f322b29e",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "xor-region-blake3.csp": {
+                "patch": "55039c0cc4622f8d11c2ff1239b5e2d8f6c32f18049bbd1a629d5d926dd5ee9f",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              },
+              "xor-region.csp": {
+                "patch": "cbcc717a915eb19df179c3fd063ce07cdb490ad3bb4a910587940c4b916a9e82",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              }
+            },
+            "csm": {
+              "verdicts-90.jsonl": {
+                "rows": 3670,
+                "sha256": "1519bc0b9de4501c790b9c68705cb8d891fce472875335627b1eb6c0e585dbe0"
+              },
+              "verdicts-91.jsonl": {
+                "rows": 3705,
+                "sha256": "8754caefb80bca5169d1cc4e522687a9d3eec1ae909f18f753c1c847e599397f"
+              },
+              "verdicts-92.jsonl": {
+                "rows": 3680,
+                "sha256": "0885106add8e52c400fbf14f4492f631d631a8e9f8bb7eca1639eb9d4a278e17"
+              },
+              "verdicts-93.jsonl": {
+                "rows": 3700,
+                "sha256": "08a878772ff8a5d1a9d89d835410127236349b30b2d13b5a81ab602bd3d1b3df"
+              }
+            },
+            "csm-fuzz": 6,
+            "csp": {
+              "verdicts-562a.jsonl": {
+                "rows": 1688,
+                "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+              },
+              "verdicts-98.jsonl": {
+                "rows": 1670,
+                "sha256": "2c03b77aaa754b662d57c6967ad7d9454c111dca9a986f1f96b13c142c5392bc"
+              },
+              "verdicts-99.jsonl": {
+                "rows": 1700,
+                "sha256": "923ad60543f6252b1798977703448e97eb80a8208c43b61c4710b2728bc2ef50"
+              },
+              "verdicts-9a.jsonl": {
+                "rows": 1686,
+                "sha256": "16b51c9c3dd1a641479f44be95ee89a103a68d1829a1444850b9a4b991ca6fd5"
+              },
+              "verdicts-9b.jsonl": {
+                "rows": 1675,
+                "sha256": "f27c0f95d899cd6748169b271ef09431c77971630979ac7d0010561b8f63e5df"
+              }
+            },
+            "csp-fuzz": 16,
+            "frames": {
+              "frames-562a.jsonl": {
+                "rows": 10000,
+                "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+              },
+              "frames-98.jsonl": {
+                "rows": 10000,
+                "sha256": "91b98f505c8b39f4dd35c8c7ebf794e4732de8077a01ce799bdacb9345f25bc0"
+              },
+              "frames-99.jsonl": {
+                "rows": 10000,
+                "sha256": "ee18bcc46fadefa410de1f5a5fb35691649e79deeb868596a17c910ca77592b2"
+              },
+              "frames-9a.jsonl": {
+                "rows": 10000,
+                "sha256": "8928b7b6b3dadf8b92f0c97ee66ddc6ba45305624d0e5192597fe78913c44bfd"
+              },
+              "frames-9b.jsonl": {
+                "rows": 10000,
+                "sha256": "45a6659634260fef167771c2803e470afdf8c16a34b46355bfd24ae1f627b8d4"
+              }
+            },
+            "number": 9,
+            "patch": 1635,
+            "scanner": "fcc4fbd213967484d692ee256ce71d1928cf7d5d3c043b2e60cdccd460cc0a5b",
+            "stage": "4ab69fd2faa1c5bf641d69d26ad8c34055c87547a7a5b671b63272726bd944f3"
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "success"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "win-x64": {
+          "archiveSha256": "e864326a7226cff368de3e08e1de7b4973a4a4ac169c187081314f6bd177692c",
+          "artifact": {
+            "created": "2026-12-30T15:17:34Z",
+            "digest": "sha256:542fbd81aacbd5af722bcdd93c2766ea1a5cc28b9afdbc70a3cc5f2e83eddc18",
+            "expires": "2027-01-29T15:17:33Z",
+            "id": 18251434201,
+            "name": "qualified-win-x64",
+            "run": 52772927022,
+            "size": 3936940
+          },
+          "conclusion": "success",
+          "first": "2026-12-30T14:44:19Z",
+          "job": 163342044842,
+          "last": "2026-12-30T15:17:40Z",
+          "name": "qualify (windows-2025, win-x64)",
+          "orderedScanManifestPlanApply": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+          "run": {
+            "commit": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+            "corpus": "2f281a1402e46f5c0ac9f272387d4706b3eed9d560ea5ec0cd0c31436f00dc18",
+            "mode": "verify",
+            "pair": {
+              "blake": "3.0.2",
+              "cleanup": true,
+              "clearing": "none",
+              "dispatch": false,
+              "integrity": true,
+              "io": false,
+              "packages": {
+                "ChunkShift": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.dll": {
+                      "bytes": 133632,
+                      "sha256": "3551e22c42bf874c7b6ab890dc1e4456853bb9265d38596f16df0cc9e4ccc2f3"
+                    },
+                    "lib/net8.0/ChunkShift.dll": {
+                      "bytes": 132608,
+                      "sha256": "e3205336e517970213129f437c0e616df9f63e6631b2da4c083ce9898c38db79"
+                    }
+                  },
+                  "bytes": 138816,
+                  "sha256": "b030c123613f66f74c11e1bf3e247942a5243dd8629773cc385fbbc4790a89b5"
+                },
+                "ChunkShift.Patching": {
+                  "assemblies": {
+                    "lib/net10.0/ChunkShift.Patching.dll": {
+                      "bytes": 179712,
+                      "sha256": "2403f63b5bf9b3b6f8882705f113c6f0262c4abc6faa8a7cad70909724632596"
+                    }
+                  },
+                  "bytes": 102022,
+                  "sha256": "3a8849250116fd7accadb058e8b2b8eacf73413ea32ec62705eeb176537d4ff7"
+                }
+              },
+              "revision": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+              "sequential": true,
+              "version": "0.1.2-local.gadc62778.ci52772927022r1",
+              "zstd": "0.8.8"
+            },
+            "rid": "win-x64",
+            "scope": "sequential-integrity",
+            "sources": "6cb40bb9c628a1edb4d6564c31c1eef7059d9ec2f58a1fb27f57055eb935fc1e"
+          },
+          "runs": {
+            "net10.0": [
+              "CORE-VERIFY-004/RUN-20261230-830-adc6277-win-x64"
+            ],
+            "net8.0": [
+              "CORE-VERIFY-004/RUN-20261230-840-adc6277-win-x64"
+            ]
+          },
+          "staged": {
+            "core-net10.0": 914,
+            "core-net8.0": 914,
+            "create": 1,
+            "created": {
+              "compressible-text-blake3.csp": {
+                "patch": "419e9a873a75e2eea4d911981b3e9ec3c2265ed88c55c53be76ec14579f5ee53",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "compressible-text.csp": {
+                "patch": "ad04194205690e6d34c0a303e18d34ae830113eca146b88ae0efeee96f711c7b",
+                "target": "3f6d1bb330880871bc9ade8420625e62c6cc97a48dff501f5636aecce55fe06b"
+              },
+              "different-blake3.csp": {
+                "patch": "b65512c87bc867c26d036eac075b48af9f12c345b1bf372731815aeb410f83f0",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "different.csp": {
+                "patch": "cd1426a78ef8f8838fffccd0fbc319879def2ae1d9b6f91c2589446a0df3245c",
+                "target": "ac3fdf493f8e1e85ba21265dcb855968aaf78f0c8fdf10d467ee3d6104c588ee"
+              },
+              "edited-chunks-blake3.csp": {
+                "patch": "2864e58cae2e7e182da80c2162a26b450981fd1e32e36682bb29f049d1526633",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "edited-chunks.csp": {
+                "patch": "91ffe80f1a93066eac1acbfabb08937717b815f74d8e91750e0ebb33bfa2e406",
+                "target": "f5b32b4046833155af3ff3850a245eaafcef7f9991795905164e3ad10183fd28"
+              },
+              "identical-blake3.csp": {
+                "patch": "18a6870a0f05bc33fd4f0516876ac3db8f3481e8dc3b87c697536b4ff7b06dab",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "identical.csp": {
+                "patch": "0d918c46f20e5714937a134fedce56354838ac118860febd8e4721b1108bf86b",
+                "target": "2fc0cfcf17f647b83b387be41e80aad3c4bcb76e05c09d8c991fc30ac48415dd"
+              },
+              "inserted-blake3.csp": {
+                "patch": "152310bdea22b8bffb999e5a2aff3974e196972f92797218327a18f0a01f858f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "inserted.csp": {
+                "patch": "bb6c9fb4715a9b29c54369d3295a2e1bcabcedb302962b88728fee353bd0357f",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "repeated-block-blake3.csp": {
+                "patch": "714257a9886c960d4759aa8c73bac5fce2509f35cd63cdcafd0a31da2a0a2c60",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "repeated-block.csp": {
+                "patch": "4fae404e855fafd4fea62a33082a6b1494987fd8a661b3aa71b0eeeeda606f6c",
+                "target": "476a78534d69268923b4d7edce0c386031aec696f3beacd2f6eb944e80244d4f"
+              },
+              "self-contained-inserted-blake3.csp": {
+                "patch": "4a570cd13a97e6a22aa6dd05b928db89afdd9d359da80ca4a93c0c84fd1cd2c7",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "self-contained-inserted.csp": {
+                "patch": "8bed715cb35efc16b62753e330aec14aed4d1db54b0bb1e15cef2ab0f322b29e",
+                "target": "f8550414f73c3b402fe7f2f266d94027b31985a8d0069baf528e0f1a967cc057"
+              },
+              "xor-region-blake3.csp": {
+                "patch": "55039c0cc4622f8d11c2ff1239b5e2d8f6c32f18049bbd1a629d5d926dd5ee9f",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              },
+              "xor-region.csp": {
+                "patch": "cbcc717a915eb19df179c3fd063ce07cdb490ad3bb4a910587940c4b916a9e82",
+                "target": "a6d667b5852d846fd8055ea3158e2549f03793ccd15fcaf3887a962109a27049"
+              }
+            },
+            "csm": {
+              "verdicts-90.jsonl": {
+                "rows": 3670,
+                "sha256": "1519bc0b9de4501c790b9c68705cb8d891fce472875335627b1eb6c0e585dbe0"
+              },
+              "verdicts-91.jsonl": {
+                "rows": 3705,
+                "sha256": "8754caefb80bca5169d1cc4e522687a9d3eec1ae909f18f753c1c847e599397f"
+              },
+              "verdicts-92.jsonl": {
+                "rows": 3680,
+                "sha256": "0885106add8e52c400fbf14f4492f631d631a8e9f8bb7eca1639eb9d4a278e17"
+              },
+              "verdicts-93.jsonl": {
+                "rows": 3700,
+                "sha256": "08a878772ff8a5d1a9d89d835410127236349b30b2d13b5a81ab602bd3d1b3df"
+              }
+            },
+            "csm-fuzz": 6,
+            "csp": {
+              "verdicts-562a.jsonl": {
+                "rows": 1688,
+                "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+              },
+              "verdicts-98.jsonl": {
+                "rows": 1670,
+                "sha256": "2c03b77aaa754b662d57c6967ad7d9454c111dca9a986f1f96b13c142c5392bc"
+              },
+              "verdicts-99.jsonl": {
+                "rows": 1700,
+                "sha256": "923ad60543f6252b1798977703448e97eb80a8208c43b61c4710b2728bc2ef50"
+              },
+              "verdicts-9a.jsonl": {
+                "rows": 1686,
+                "sha256": "16b51c9c3dd1a641479f44be95ee89a103a68d1829a1444850b9a4b991ca6fd5"
+              },
+              "verdicts-9b.jsonl": {
+                "rows": 1675,
+                "sha256": "f27c0f95d899cd6748169b271ef09431c77971630979ac7d0010561b8f63e5df"
+              }
+            },
+            "csp-fuzz": 16,
+            "frames": {
+              "frames-562a.jsonl": {
+                "rows": 10000,
+                "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+              },
+              "frames-98.jsonl": {
+                "rows": 10000,
+                "sha256": "91b98f505c8b39f4dd35c8c7ebf794e4732de8077a01ce799bdacb9345f25bc0"
+              },
+              "frames-99.jsonl": {
+                "rows": 10000,
+                "sha256": "ee18bcc46fadefa410de1f5a5fb35691649e79deeb868596a17c910ca77592b2"
+              },
+              "frames-9a.jsonl": {
+                "rows": 10000,
+                "sha256": "8928b7b6b3dadf8b92f0c97ee66ddc6ba45305624d0e5192597fe78913c44bfd"
+              },
+              "frames-9b.jsonl": {
+                "rows": 10000,
+                "sha256": "45a6659634260fef167771c2803e470afdf8c16a34b46355bfd24ae1f627b8d4"
+              }
+            },
+            "number": 9,
+            "patch": 1635,
+            "scanner": "fcc4fbd213967484d692ee256ce71d1928cf7d5d3c043b2e60cdccd460cc0a5b",
+            "stage": "4ab69fd2faa1c5bf641d69d26ad8c34055c87547a7a5b671b63272726bd944f3"
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "skipped"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        }
+      },
+      "src": "adc62778b9b23ad865ef7c91c057a6a35a022d5b",
+      "workflow": 52772927022,
+      "wrapper": "5e467d955b8de4b864b21702d5f1b49c624c1eff"
+    }
+  ],
+  "schema": 1
+}
