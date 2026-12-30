@@ -1,10 +1,12 @@
 # CORE-VERIFY-004 — cancellation, faults and buffer ownership
 
-EvidenceId: `CORE-VERIFY-004/EVIDENCE-20261230-501`
-Status: `EVIDENCE_READY`
-Owning issues: #186 and #152
-Implementation: isolated changes to the existing engineering verifier
-Date: 2026-12-30
+| Field | Value |
+| --- | --- |
+| EvidenceId | `CORE-VERIFY-004/EVIDENCE-20261230-501` |
+| Status | EVIDENCE_READY |
+| Issues | #186 and #152 |
+| Implementation | Isolated changes to the existing engineering verifier |
+| Date | 2026-12-30 |
 
 ## Hypothesis and frozen decision rule
 
@@ -20,7 +22,11 @@ addresses throughput separately.
 ## Compared lanes and included runs
 
 The [run ledger](core012/verify-runs.csv) gives full RunIds, source SHAs,
-test overlays, commands, results and artifact SHA-256 values. Linux x64
+test overlays, commands, results and artifact SHA-256 values. TRX provides
+the test times. For diagnostic programs the timestamps bound the output
+capture (creation and last write of the original tee file). Each group
+of public probes shares one capture across both TFMs. These timestamps
+are for provenance only. Linux x64
 on AMD EPYC 9V74, SDK 10.0.204, four logical processors, .NET 8.0.34 and
 10.0.8 JIT. Each test group produced a separate result per TFM.
 
@@ -47,7 +53,7 @@ export DOTNET_PROCESSOR_COUNT=4
 dotnet restore ChunkShift.slnx -m:1
 dotnet build ChunkShift.slnx -c Release --no-restore -m:1
 dotnet test tests/ChunkShift.Tests -c Release --no-build --no-restore \
-  --filter 'FullyQualifiedName~Manifest'
+  --filter 'FullyQualifiedName~ChunkShift.Tests.Manifest'
 ```
 
 Replay the counter rows from the [harness instructions](../../../benchmarks/experiments/core012-verify/README.md)
