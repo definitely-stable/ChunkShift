@@ -111,8 +111,10 @@ internal sealed class PendingFile : IAsyncDisposable
             await FlushToDiskAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await stream.DisposeAsync().ConfigureAwait(false);
+        // A failed close still consumes this stream. The outer await using
+        // must only delete the pending path, never retry and mask that error.
         _stream = null;
+        await stream.DisposeAsync().ConfigureAwait(false);
 
         // The last point where the caller can still stop publication.
         cancellationToken.ThrowIfCancellationRequested();

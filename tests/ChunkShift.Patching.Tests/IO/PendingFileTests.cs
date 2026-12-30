@@ -72,6 +72,62 @@ public sealed class PendingFileTests : IDisposable
         Assert.Equal(1, stream.CloseCount);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CommitCloseFailure_DisposalPreservesFirstErrorAndCleansUp(bool existing)
+    {
+        string destination = Path.Combine(_directory, "target.bin");
+        string temporary = Path.Combine(_directory, ".target.partial.tmp");
+        if (existing)
+        {
+            File.WriteAllBytes(destination, [1, 2, 3]);
+        }
+
+        var error = new IOException("First close failed after flush.");
+        var stream = new FailingCloseStream(temporary, error);
+
+        var reported = await Assert.ThrowsAsync<IOException>(async () =>
+        {
+            await using var pending = new PendingFile(destination, temporary, stream);
+            await pending.Stream.WriteAsync(new byte[] { 9, 8 });
+            await pending.CommitAsync(CancellationToken.None);
+        });
+
+        Assert.Same(error, reported);
+        Assert.Equal(1, stream.CloseCount);
+        Assert.False(File.Exists(temporary));
+        Assert.Equal(existing, File.Exists(destination));
+        if (existing)
+        {
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(destination));
+        }
+    }
+
+    [Fact]
+    public async Task DisposeFailure_DeleteFailureCannotReplaceCloseError()
+    {
+        string destination = Path.Combine(_directory, "target.bin");
+        string temporary = Path.Combine(_directory, ".target.partial.tmp");
+        File.WriteAllBytes(destination, [1, 2, 3]);
+        var error = new IOException("Close failed.");
+        var stream = new FailingCloseStream(temporary, error, afterClose: () =>
+        {
+            // Deleting a directory with File.Delete fails independently of
+            // privileges on both Linux and Windows.
+            File.Delete(temporary);
+            Directory.CreateDirectory(temporary);
+        });
+        var pending = new PendingFile(destination, temporary, stream);
+
+        var reported = await Assert.ThrowsAsync<IOException>(() => pending.DisposeAsync().AsTask());
+
+        Assert.Same(error, reported);
+        Assert.Equal(1, stream.CloseCount);
+        Assert.True(Directory.Exists(temporary));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(destination));
+    }
+
     [Fact]
     public async Task FlushToDisk_PublishesNothingUntilCommit()
     {
@@ -141,7 +197,7 @@ public sealed class PendingFileTests : IDisposable
         Assert.True(File.Exists(destination));
     }
 
-    private sealed class FailingCloseStream(string path, IOException error)
+    private sealed class FailingCloseStream(string path, IOException error, Action? afterClose = null)
         : FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)
     {
         internal int CloseCount { get; private set; }
@@ -150,7 +206,8 @@ public sealed class PendingFileTests : IDisposable
         {
             CloseCount++;
             await base.DisposeAsync();
-            throw error;
+            afterClose?.Invoke();
+            throw CloseCount == 1 ? error : new IOException("A second close hid the first failure.");
         }
     }
 }
