@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-05",
+  "updated": "2026-12-30",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -11,6 +11,14 @@
     "SUPERSEDED"
   ],
   "experiments": [
+    {
+      "id": "SDK012-ALLOC-001",
+      "issues": [7, 127, 144],
+      "area": "sdk-0.1.2",
+      "status": "PLANNED",
+      "question": "Bounded CSP payload and raw-pack hashing allocations with Blake3 3.1.0 and ZstdSharp.Port 0.9.1",
+      "protocol": "docs/benchmarks/SDK012-ALLOC-001-PROTOCOL.md"
+    },
     {
       "id": "CORE011-HASH-001",
       "issues": [
