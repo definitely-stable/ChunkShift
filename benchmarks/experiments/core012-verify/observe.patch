@@ -1,0 +1,64 @@
+diff --git a/src/ChunkShift/Manifest/CsmIntegrityVerifier.cs b/src/ChunkShift/Manifest/CsmIntegrityVerifier.cs
+index 9cf4f93..692e0e0 100644
+--- a/src/ChunkShift/Manifest/CsmIntegrityVerifier.cs
++++ b/src/ChunkShift/Manifest/CsmIntegrityVerifier.cs
+@@ -9,6 +9,14 @@ using Microsoft.Win32.SafeHandles;
+
+ namespace ChunkShift.Manifest;
+
++// Measurement build only. Capture final descriptor capacities and sampled
++// queue depth. WorkerLimit is a diagnostic lane selected by the harness.
++internal interface IIntegrityProbe
++{
++    int WorkerLimit { get; }
++    void Observe(int records, int capacity, long bytes, int queued, int queueLimit);
++}
++
+ /// <summary>
+ /// Single-pass integrity-only CSM verifier that hashes content sliced at the
+ /// manifest's recorded chunk lengths instead of re-running FastCDC.
+@@ -157,7 +165,8 @@ internal static class CsmIntegrityVerifier
+         ArrayPool<byte> buffers,
+         CancellationToken cancellationToken)
+     {
+-        int maxWorkers = Math.Clamp(Environment.ProcessorCount, 1, MaxParallelWorkers);
++        int cap = (buffers as IIntegrityProbe)?.WorkerLimit ?? MaxParallelWorkers;
++        int maxWorkers = Math.Clamp(Environment.ProcessorCount, 1, Math.Min(cap, MaxParallelWorkers));
+         int workers = checked((int)Math.Min(maxWorkers, CountRanges(remainingLength)));
+         int workerBufferBytes = (int)Math.Min(RangeBytes, remainingLength);
+
+@@ -445,6 +454,8 @@ internal static class CsmIntegrityVerifier
+         SliceRange range,
+         ArrayPool<byte> buffers)
+     {
++        (buffers as IIntegrityProbe)?.Observe(
++            range.Records.Count, range.Records.Capacity, range.Bytes, 0, 0);
+         int needed = range.Bytes > RangeBytes
+             ? PieceBytes
+             : Math.Max(InitialBufferBytes, checked((int)range.Bytes));
+@@ -693,7 +704,7 @@ internal static class CsmIntegrityVerifier
+             SliceRange? completed = _ranges.Add(entry);
+             return completed is null
+                 ? ValueTask.CompletedTask
+-                : _queue.Writer.WriteAsync(completed, _cancellation.Token);
++                : Enqueue(completed);
+         }
+
+         internal ValueTask FlushAsync()
+@@ -706,7 +717,15 @@ internal static class CsmIntegrityVerifier
+             SliceRange? last = _ranges.Flush();
+             return last is null
+                 ? ValueTask.CompletedTask
+-                : _queue.Writer.WriteAsync(last, _cancellation.Token);
++                : Enqueue(last);
++        }
++
++        private ValueTask Enqueue(SliceRange range)
++        {
++            ValueTask write = _queue.Writer.WriteAsync(range, _cancellation.Token);
++            (_buffers as IIntegrityProbe)?.Observe(
++                range.Records.Count, range.Records.Capacity, range.Bytes, _queue.Reader.Count, 2 * _workers.Length);
++            return write;
+         }
+
+         internal void Abort() => _cancellation.Cancel();
