@@ -1,10 +1,11 @@
-"""Fast checks on the two small, retained datasets. No benchmark in CI."""
+"""Fast checks on the retained datasets. No benchmark in CI."""
 
 import copy
 import json
 from pathlib import Path
 import unittest
 
+import v1_cache
 import v1_locations
 import v1_scale
 
@@ -18,14 +19,49 @@ class StudyTests(unittest.TestCase):
         cls.scale_path = DATA / "REPO-PACK-001-20261230-004/results.json"
         cls.scale = json.loads(cls.scale_path.read_bytes())
         cls.locations = json.loads((DATA / "REPO-INDEX-003-20261230-001/results.json").read_bytes())
+        cls.cache = json.loads((DATA / "REPO-INDEX-003-20261230-002/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
         v1_locations.audit(self.locations)
-        self.assertEqual(self.locations["scaleSha256"], v1_scale.fingerprint(self.scale_path))
-        self.assertEqual(self.locations["scaleRun"], self.scale["runId"])
-        for name, profile in self.locations["profiles"].items():
-            self.assertEqual(profile["source"], self.scale["oracle"][name])
+        v1_cache.audit(self.cache)
+        for study in (self.locations, self.cache):
+            self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
+            self.assertEqual(study["scaleRun"], self.scale["runId"])
+            for name, profile in study["profiles"].items():
+                self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_exact_fit_and_oversize_do_not_disturb_a_resident(self):
+        steps = [{"groups": [[1, 1]]}, {"groups": [[2, 2]]}, {"groups": [[1, 1]]}]
+        cold = v1_cache.replay(steps, "lru", 231)[-1]
+        self.assertEqual((cold["hits"], cold["bypasses"], cold["peak"]), (0, 3, 0))
+        exact = v1_cache.replay(steps, "lru", 232)[-1]
+        self.assertEqual((exact["hits"], exact["bypasses"], exact["evictions"]), (1, 1, 0))
+        self.assertEqual((exact["peak"], exact["livePeak"], exact["oldestFirst"]), (232, 528, "1"))
+
+    def test_repeated_scan_uses_residents_before_admission(self):
+        steps = [{"groups": [[1, 1], [2, 1], [3, 1]]}] * 2
+        plain = v1_cache.replay(steps, "lru", 464)[-1]
+        first = v1_cache.replay(steps, "resident", 464)[-1]
+        self.assertEqual((plain["hits"], plain["opens"], plain["oldestFirst"]), (0, 6, "2,3"))
+        self.assertEqual((first["hits"], first["opens"], first["oldestFirst"]), (2, 4, "3,1"))
+
+    def test_reject_incomplete_cache_samples_and_changed_lru(self):
+        for field in ("order", "peak", "time", "answer"):
+            with self.subTest(field=field):
+                item = copy.deepcopy(self.cache["profiles"]["mixed"])
+                trace = item["measured"]["traces"]["wide"]
+                cell = trace["cells"][3]
+                if field == "order":
+                    cell["states"][-1]["oldestFirst"] = ""
+                elif field == "peak":
+                    cell["states"][1]["peak"] += 1
+                elif field == "time":
+                    cell["timesUs"][0].pop()
+                else:
+                    trace["answers"][2]["resultSha256"] = "00" * 32
+                with self.assertRaises(ValueError):
+                    v1_cache.audit_profile("mixed", item)
 
     def test_wrong_order_and_wrong_frame_map_are_rejected(self):
         scale = copy.deepcopy(self.scale)

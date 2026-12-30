@@ -557,7 +557,9 @@
       "question": "direct location vs PackOrdinal+FrameOrdinal",
       "protocol": "tools/repository-pack-lab/V1-LOCATIONS.md",
       "evidence": "docs/research/results/REPO-INDEX-003-EVIDENCE-20261230-001.md",
-      "decision": "DEFER layout selection. First local A/B study through 1M locations. Measure bounded caches, remote ranges and a disambiguated hybrid before selection."
+      "cacheProtocol": "tools/repository-pack-lab/V1-CACHE.md",
+      "cacheEvidence": "docs/research/results/REPO-INDEX-003-EVIDENCE-20261230-002.md",
+      "decision": "DEFER layout and cache policy selection. Keep direct A as baseline. Serving resident groups first reduced reopens for undersized caches in local study 002. Measure remote ranges, shared reader costs and a disambiguated hybrid before selection."
     },
     {
       "id": "REPO-INDEX-004",
