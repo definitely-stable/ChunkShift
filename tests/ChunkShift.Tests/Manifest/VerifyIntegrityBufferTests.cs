@@ -337,6 +337,78 @@ public sealed class VerifyIntegrityBufferTests
         }
     }
 
+    [ParallelFileFact]
+    public async Task Parallel_ThrowingAbortCallback_PreservesInvalidManifestError()
+    {
+        using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+        using var file = CreateFile(5 * Piece);
+        using var manifest = new CallbackAtEof([.. encoded.ToArray(), 0x7f], encoded.Length);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ChunkManifest.VerifyContentIntegrityAsync(file, manifest).WaitAsync(HangGuard));
+
+        Assert.Equal(1, manifest.Callbacks);
+        Assert.True(file.CanRead);
+        Assert.True(manifest.CanRead);
+    }
+
+    [ParallelFileFact]
+    public async Task Parallel_ThrowingAbortCallback_PreservesPositionedReadError()
+    {
+        using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+        using var file = CreateFile(5 * Piece);
+        // The only range is still buffered when the producer checks EOF.
+        // Inject the same file fault as Parallel_PositionedReadFailure, before
+        // FlushAsync can make this range available to exactly one worker.
+        using var manifest = new CallbackAtEof(encoded.ToArray(), encoded.Length, file.Dispose);
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            ChunkManifest.VerifyContentIntegrityAsync(file, manifest).WaitAsync(HangGuard));
+
+        Assert.Equal(1, manifest.Callbacks);
+        Assert.True(manifest.CanRead);
+    }
+
+    private sealed class CallbackAtEof(byte[] bytes, long boundary, Action? onEof = null)
+        : MemoryStream(bytes, writable: false)
+    {
+        private CancellationTokenRegistration _registration;
+        private int _callbacks;
+
+        internal int Callbacks => Volatile.Read(ref _callbacks);
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            long left = boundary - Position;
+            if (left > 0)
+            {
+                // Keep any trailing byte out of the reader's initial read-ahead.
+                return base.ReadAsync(buffer[..checked((int)Math.Min(left, buffer.Length))], cancellationToken);
+            }
+
+            // Keep the registration until stream disposal. In particular it
+            // must survive this read returning to EnsureEofAsync.
+            _registration = cancellationToken.Register(() =>
+            {
+                Interlocked.Increment(ref _callbacks);
+                throw new InvalidOperationException("Injected cancellation callback error.");
+            });
+            onEof?.Invoke();
+            return base.ReadAsync(buffer, cancellationToken);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _registration.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
     private sealed class FileStreamProbe(string path) :
         FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose)
     {

@@ -206,7 +206,15 @@ internal static class CsmIntegrityVerifier
         catch (Exception exception)
         {
             producerFailure = exception;
-            slices.Abort();
+            try
+            {
+                slices.Abort();
+            }
+            catch (AggregateException)
+            {
+                // A registration on the linked token can throw during abort.
+                // Keep the original faults for the priority check after Join.
+            }
         }
         finally
         {
@@ -783,7 +791,16 @@ internal static class CsmIntegrityVerifier
             }
             catch (Exception)
             {
-                await _cancellation.CancelAsync().ConfigureAwait(false);
+                try
+                {
+                    await _cancellation.CancelAsync().ConfigureAwait(false);
+                }
+                catch (AggregateException)
+                {
+                    // A manifest stream's cancellation callback must not
+                    // replace this worker's original read or hash failure.
+                }
+
                 throw;
             }
             finally
