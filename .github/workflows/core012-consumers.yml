@@ -113,6 +113,9 @@ jobs:
           retention-days: 30
           path: |
             ${{ runner.temp }}/check/evidence/
+            ${{ runner.temp }}/check/csm-fuzz/verdicts-*.jsonl
+            ${{ runner.temp }}/check/csp-fuzz/verdicts-*.jsonl
+            ${{ runner.temp }}/check/csp-fuzz/frames-*.jsonl
             ${{ runner.temp }}/check/feed/archives.json
             ${{ runner.temp }}/check/packs/*/*.json
             ${{ runner.temp }}/check/packs/*/*.log

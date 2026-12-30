@@ -3,13 +3,35 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from check_stage import check_dumps, counts
+from check_stage import check_coverage, check_dumps, counts
 from compose import remove_benchmark_access
 from hosts import REPO
 from stage_tests import SCANNER, scalar_probe, selected_pair
 
 
 class StageTests(unittest.TestCase):
+    def test_require_the_named_regressions_even_in_a_green_suite(self):
+        names = [f"Tests.{name}.Passed" for name in ("ApplyFailurePointTests", "ApplyInPlaceTests",
+                 "ApplyRepeatedChunkTests", "ApplyChunkingCheckTests", "ApplyVectorTests", "CspApplyFuzzTests")]
+        names += [f"Tests.PendingFileTests.{method}(existing: {exists})"
+                  for method in ("DisposeFailure_PropagatesErrorAndDeletesUncommittedFile",
+                                 "CommitCloseFailure_DisposalPreservesFirstErrorAndCleansUp")
+                  for exists in (True, False)]
+        names.append("Tests.PendingFileTests.DisposeFailure_DeleteFailureCannotReplaceCloseError")
+        check_coverage(names, "patch", {})
+        for i in range(len(names)):
+            with self.assertRaises(ValueError):
+                check_coverage(names[:i] + names[i + 1:], "patch", {})
+        with self.assertRaises(ValueError):
+            check_coverage(names + [names[-2]], "patch", {})
+
+    def test_wrong_core_test_scope(self):
+        names = ["Tests.ScannerDifferentialFuzzTests.Passed"]
+        check_coverage(names, "core-net8.0", dict(dispatch=False, integrity=False))
+        for option in ("dispatch", "integrity"):
+            with self.assertRaisesRegex(ValueError, "wrong scope"):
+                check_coverage(names, "core-net8.0", dict(dispatch=False, integrity=False) | {option: True})
+
     def test_only_the_benchmark_friend_is_removed(self):
         for name in ("ChunkShift", "ChunkShift.Patching"):
             project = (REPO / "src" / name / (name + ".csproj")).read_bytes().replace(b"\r\n", b"\n")
@@ -48,14 +70,23 @@ class StageTests(unittest.TestCase):
         with TemporaryDirectory() as work:
             folder = Path(work)
             first = folder / "frames-1a.jsonl"
-            first.write_bytes(b"{}\n{}\n")
-            self.assertEqual(2, check_dumps(folder, "frames", [26], 2)[first.name]["rows"])
+            lines = [b'{"file":"frame-1a-0.zst"}\n', b'{"file":"frame-1a-1.zst"}\n']
+            first.write_bytes(b"".join(lines))
+            for i in range(2):
+                (folder / f"frame-1a-{i}.zst").touch()
+            self.assertEqual(2, check_dumps(folder, "frames", [26], ".zst", 2)[first.name]["rows"])
             for seeds, count in (([26, 27], 2), ([27], 2), ([26], 3)):
                 with self.assertRaisesRegex(ValueError, "seeds|incomplete"):
-                    check_dumps(folder, "frames", seeds, count)
+                    check_dumps(folder, "frames", seeds, ".zst", count)
+            first.write_bytes(lines[0] * 2)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                check_dumps(folder, "frames", [26], ".zst")
+            first.write_bytes(lines[0])
+            with self.assertRaisesRegex(ValueError, "files and verdicts differ"):
+                check_dumps(folder, "frames", [26], ".zst")
             first.write_bytes(b"")
             with self.assertRaisesRegex(ValueError, "incomplete"):
-                check_dumps(folder, "frames", [26])
+                check_dumps(folder, "frames", [26], ".zst")
 
     def test_skipped_empty_or_duplicate_result(self):
         with TemporaryDirectory() as work:

@@ -40,6 +40,13 @@ def check_host(path, tfm, control):
     return graph
 
 
+def check_processors(group, cpus):
+    if group == "workers":
+        require(cpus >= 4, "worker caps need at least four available CPUs")
+    if group in ("verify", "hygiene"):
+        require(cpus >= 2, "verification needs the positional path")
+
+
 def collect(args):
     hosts.verify_inputs(args.corpus)
     root = args.out
@@ -67,10 +74,8 @@ def collect(args):
         require(all(control[k] == settings[k] for k in ("blake", "zstd", "io", "integrity", "cleanup"))
                 and not control["dispatch"] and settings["dispatch"] and not settings["io"] and not settings["integrity"]
                 and settings["blake"] == "3.0.2", "unisolated dispatch")
-    if args.group == "workers":
-        require(runtimes[0]["cpus"] >= 4, "worker caps need at least four available CPUs")
+    check_processors(args.group, runtimes[0]["cpus"])
     if args.group == "hygiene":
-        require(runtimes[0]["cpus"] >= 2, "verification needs the positional path")
         for lane, policy in ((args.selected, "none"), ("wipeall", "full"), ("wipeprefix", "touched")):
             pair = graphs[lane]["pair"]
             require(pair["integrity"] and pair["cleanup"] and not pair["io"] and not pair["dispatch"] and

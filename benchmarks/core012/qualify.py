@@ -30,6 +30,14 @@ def check_archives(graph, pair):
         require(graph[name + "/" + version] == pair["packages"][name]["sha256"], "package substitution")
 
 
+def check_scope(pair, source, commit, scope):
+    settings = dict(blake="3.0.2", zstd="0.8.8", cleanup=True, clearing="none",
+                    io=False, dispatch="dispatch" in scope, integrity="integrity" in scope)
+    require(pair["revision"] == source["base"] == commit, "wrong package revision")
+    require(settings == source["settings"] and settings.items() <= pair.items(),
+            "unexpected reduction for requested scope")
+
+
 def logical_digest(path):
     # Compare ordered full observations, excluding the host-specific runtime record.
     rows = [json.loads(row) for row in path.read_bytes().splitlines()]
@@ -67,6 +75,7 @@ def run(args):
     invoke(HERE / "compose.py", "--out", pack, "--feed", feed, "--revision", commit,
            "--batch", args.batch, *method)
     info = json.loads((pack / "pair.json").read_bytes())
+    check_scope(info, read(pack / "sources.json"), commit, args.scope)
     common = ["--feed", feed, "--candidate-feed", pack / "feed", "--candidate-version",
               info["version"], "--blake3", info["blake"], "--zstd", info["zstd"]]
     lanes = ["published", "selected"]
@@ -74,6 +83,7 @@ def run(args):
         scalar = pack.parent / "scalar"
         invoke(HERE / "compose.py", "--out", scalar, "--feed", feed, "--revision", commit,
                "--batch", args.batch + "s")
+        check_scope(read(scalar / "pair.json"), read(scalar / "sources.json"), commit, "cleanup")
         before, after = [json.loads((d / "sources.json").read_bytes())["outputs"] for d in (scalar, pack)]
         changed = delta(before, after)
         require(set(changed) == {f"src/ChunkShift/Chunking/{name}.cs"

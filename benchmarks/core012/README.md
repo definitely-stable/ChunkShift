@@ -111,9 +111,13 @@ It restores the earlier strict-only cases and scanner read-size assertions
 when the corresponding implementation is selected. A scalar-only package
 requires the JIT positive control and forbids any vector resolver hits.
 
-The driver requires nonempty passing TRX files, scanner agreement across
+The driver checks the requested scope against the source and package
+record. A passing TRX must include the applicable scanner and verification
+classes, all six Patching suites, both destination states for the close
+faults and the competing deletion fault. It checks scanner agreement across
 both TFMs and ISA settings, seeded CSM and CSP dumps, 16 created patches
-and 10,000 actual frame observations per seed. The two independent CSP
+and 10,000 actual frame observations per seed. Each dumped input needs a
+unique verdict in the same seed. The two independent CSP
 interpreters and the frame decoder all run even if an earlier CSP comparison
 fails. Keep the staged summary, TRX files, JIT records, SHA-256 values and
 commands in `evidence/staged`. Keep the fresh source and dumps for debugging

@@ -1,5 +1,6 @@
 """Test a staged reduction, its real fuzz dumps and the production scanner."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -11,23 +12,63 @@ from hosts import packages, require, sha, write
 from stage_tests import CORE, PATCH, SCANNER, prepare
 
 
-def counts(path):
+def check_coverage(names, suite, settings):
+    methods = [name.split("(", 1)[0].split(".") for name in names]
+    require(all(len(parts) >= 2 for parts in methods), "expected fully qualified test names")
+    classes = Counter(parts[-2] for parts in methods)
+    if suite == "patch":
+        for name in ("ApplyFailurePointTests", "ApplyInPlaceTests", "ApplyRepeatedChunkTests",
+                     "ApplyChunkingCheckTests", "ApplyVectorTests", "CspApplyFuzzTests"):
+            require(classes[name], f"missing {name}")
+        pending = [name.split("PendingFileTests.")[-1] for name in names if ".PendingFileTests." in name]
+        for method in ("DisposeFailure_PropagatesErrorAndDeletesUncommittedFile",
+                       "CommitCloseFailure_DisposalPreservesFirstErrorAndCleansUp"):
+            for existing in ("False", "True"):
+                require(pending.count(f"{method}(existing: {existing})") == 1, f"incomplete {method}")
+        require("DisposeFailure_DeleteFailureCannotReplaceCloseError" in pending, "missing deletion fault")
+    elif suite.startswith("core-"):
+        require(classes["ScannerDifferentialFuzzTests"], "missing scanner checks")
+        for name, flag in (("FastCdcAvx2Tests", "dispatch"), ("VerifyContentIntegrityTests", "integrity"),
+                           ("VerifyIntegrityBufferTests", "integrity")):
+            require(bool(classes[name]) == settings[flag], f"wrong scope for {name}")
+        if settings["integrity"]:
+            for method in ("DeclaredDifferenceD1_FixedSliceManifest_AcceptedOnlyByIntegrityOnly",
+                           "Parallel_CancellationAfterProducerCompletion_CannotValidateUnreadContent",
+                           "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+                           "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"):
+                require(any(parts[-1] == method for parts in methods), f"missing {method}")
+
+
+def counts(path, suite=None, settings=None):
     report = ET.parse(path)
     totals = report.find(".//{*}Counters").attrib
     rows = report.findall("./{*}Results/{*}UnitTestResult")
     require(rows and all(len(rows) == int(totals[key]) for key in ("total", "executed", "passed"))
             and all(row.get("outcome") == "Passed" for row in rows), f"missing or failed tests in {path}")
+    if suite is not None:
+        check_coverage([r.attrib["testName"] for r in rows], suite, settings)
     return len(rows)
 
 
-def check_dumps(directory, key, seeds, cases=None):
+def check_dumps(directory, key, seeds, suffix, cases=None):
     files = sorted(directory.glob(key + "-*.jsonl"))
     require({p.stem for p in files} == {f"{key}-{s:x}" for s in seeds}, f"unexpected {key} seeds")
     result = {}
+    seen = set()
+    prefix = "frame-" if key == "frames" else "case-"
     for p in files:
-        length = len(p.read_bytes().splitlines())
+        rows = p.read_bytes().splitlines()
+        length = len(rows)
         require(length and (cases is None or length == cases), f"missing or incomplete dump {p}")
+        start = prefix + p.stem.split("-")[1] + "-"
+        for line in rows:
+            name = json.loads(line)["file"]
+            require(name not in seen and name.startswith(start) and name.endswith(suffix)
+                    and name[len(start):-len(suffix)].isdecimal(), f"duplicate or misplaced case in {p}")
+            seen.add(name)
         result[p.name] = {"sha256": sha(p), "rows": length}
+    require(seen == {f.name for f in directory.glob(prefix + "*" + suffix) if f.is_file()},
+            f"dump files and verdicts differ for {suffix}")
     return result
 
 
@@ -37,6 +78,7 @@ def check(work, number, feed):
     pack = work / "packs/selected"
     prepare(pack, root)
     staging = root / "staging.json"
+    settings = json.loads(staging.read_bytes())["settings"]
     (evidence / "staging.json").write_bytes(staging.read_bytes())
     summary = {"number": number, "stage": sha(staging)}
 
@@ -54,7 +96,7 @@ def check(work, number, feed):
         invoke("dotnet", "test", project, "-f", tfm, "-c", "Release", "--no-restore", "--no-build",
                "--logger", "trx;LogFileName=" + target.name, "--results-directory", evidence,
                *match, env=settings)
-        summary[name] = counts(target)
+        summary[name] = counts(target, name, settings)
 
     sources = ["--source", feed.resolve() if feed else "https://api.nuget.org/v3/index.json",
                "--configfile", packages.CONFIG, "--packages", work / "test-packages"]
@@ -91,7 +133,7 @@ def check(work, number, feed):
          "FullyQualifiedName~ChunkShift.Tests.Fuzzing&FullyQualifiedName!~ScannerDifferentialFuzzTests",
          CHUNKSHIFT_FUZZ_SEEDS=",".join(map(str, seeds)), CHUNKSHIFT_FUZZ_ITERATIONS="5000",
          CHUNKSHIFT_FUZZ_DUMP=str(csm))
-    summary["csm"] = check_dumps(csm, "verdicts", seeds)
+    summary["csm"] = check_dumps(csm, "verdicts", seeds, ".csm")
     invoke(*py, "tools/csm-fixtures/decode.py", "--compare", csm)
 
     output = work / "created"
@@ -115,8 +157,8 @@ def check(work, number, feed):
     test("csp-fuzz", PATCH, "net10.0", "FullyQualifiedName~ChunkShift.Patching.Tests.Fuzzing",
          CHUNKSHIFT_FUZZ_SEEDS=",".join(map(str, seeds)), CHUNKSHIFT_FUZZ_ITERATIONS="2000",
          CHUNKSHIFT_FRAME_FUZZ_ITERATIONS="10000", CHUNKSHIFT_FUZZ_DUMP=str(csp))
-    summary["csp"] = check_dumps(csp, "verdicts", seeds)
-    summary["frames"] = check_dumps(csp, "frames", seeds, 10000)
+    summary["csp"] = check_dumps(csp, "verdicts", seeds, ".csp")
+    summary["frames"] = check_dumps(csp, "frames", seeds, ".zst", 10000)
     failures = []
     for script, action in (("decode", "--compare"), ("forward_apply", "--compare"),
                            ("decode", "--compare-frames")):
