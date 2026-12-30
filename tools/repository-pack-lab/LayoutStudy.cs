@@ -5,7 +5,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace ChunkShift.Repository.PackLab;
 
-// REPO-INDEX-005, run 010. The object numbers, requested keys and hit
+// REPO-INDEX-005, runs 010–011. In 010 the object numbers, requested keys and hit
 // masks are independent of the partition. Only physical addresses change.
 internal static class LayoutStudy
 {
@@ -19,19 +19,35 @@ internal static class LayoutStudy
     internal static async Task<object> RunAsync(V1Scale spec, PackRebuild source, int[] starts, string[] paths,
         LocationColumns columns)
     {
-        if (spec.Locations != 131_072 || columns.Copies != 0 || spec.Locations % spec.Packs != 0)
-            throw new InvalidDataException("Expected equal partitions of the layout corpus.");
+        bool replay = spec == V1Scale.Profile("ceiling");
+        if (!replay && (spec.Locations != 131_072 || columns.Copies != 0 || spec.Locations % spec.Packs != 0))
+            throw new InvalidDataException("Expected equal partitions or the original 1M corpus.");
         int checks = BatchChecks.Validate(BatchPlan.Gap32);
         foreach (var layout in new[] { GroupLayout.Positions, GroupLayout.Frame32, GroupLayout.Frame16 })
             await BatchChecks.ValidateGroupingAsync(source, columns, paths, layout);
         await BatchChecks.ValidateCompactAsync(source, columns, paths, spec, starts);
 
         var cases = new Dictionary<string, object>();
-        foreach (var label in new[] { "spread32", "stripes32", "spread48" })
+        if (replay)
         {
-            var keys = Select(source, spec, starts, label);
-            bool partial = (spec.Packs, label) is (512, "spread32") or (1024, "stripes32") or (64, "spread48");
-            cases.Add(label, await CompareAsync(columns, paths, keys, partial));
+            // Recover the exact two regressions and the repeated stripes win,
+            // including the untouched rows of the original 1M segment.
+            foreach (var (count, start, end, origin) in FanoutStudy.Windows)
+            {
+                var requests = StageStudy.Requests(source, spec, starts, count, start, end, origin);
+                foreach (var work in requests)
+                    if ((count, work.Name) is (32_000, "p512" or "stripes") or (48_000, "p64"))
+                        cases.Add(work.Name, await CompareAsync(columns, paths, work.Keys, work.Packs, false));
+            }
+        }
+        else
+        {
+            foreach (var label in new[] { "spread32", "stripes32", "spread48" })
+            {
+                var keys = Select(source, spec, starts, label);
+                bool partial = (spec.Packs, label) is (512, "spread32") or (1024, "stripes32") or (64, "spread48");
+                cases.Add(label, await CompareAsync(columns, paths, keys, spec.Packs, partial));
+            }
         }
         return new
         {
@@ -64,7 +80,7 @@ internal static class LayoutStudy
     }
 
     private static async Task<object> CompareAsync(LocationColumns columns, string[] paths,
-        ChunkObjectKey[] keys, bool partial)
+        ChunkObjectKey[] keys, int touched, bool partial)
     {
         var probes = new LocationProbe[Modes.Length];
         var memory = new Dictionary<string, object>();
@@ -81,12 +97,14 @@ internal static class LayoutStudy
 
         probes[0].Direct();
         var answer = probes[0].Project();
-        if (answer.Packs != paths.Length || answer.Hits != keys.Length * 3 / 4 || answer.Locations != answer.Hits)
+        if (answer.Packs != touched || answer.Hits != keys.Length * 3 / 4 || answer.Locations != answer.Hits)
             throw new InvalidDataException("Unexpected batch footprint.");
         int[] ends = new int[paths.Length];
         var projection = Project(keys, columns, probes[0].Matches, answer, ends);
         var traces = new Dictionary<string, object>();
-        using (var warm = new Trace("warm", columns, paths, answer.CacheBytes))
+        var packs = Enumerable.Range(0, paths.Length);
+        int[] warmOrder = packs.OrderBy(p => ends[p] > (p == 0 ? 0 : ends[p - 1])).ToArray();
+        using (var warm = new Trace("warm", columns, paths, columns.Table.Sum(BoundedIndexCache.Charge), warmOrder))
         {
             await warm.PrimeAsync();
             for (int block = -1; block < Orders.Length; ++block)
@@ -131,7 +149,7 @@ internal static class LayoutStudy
             if (hit) ++ends[columns.Pack(matches[at++].Row)];
         }
         if (at != matches.Length) throw new InvalidDataException("Expected one match per hit.");
-        int minRows = ends.Min(), maxRows = ends.Max();
+        int minRows = ends.Where(value => value > 0).Min(), maxRows = ends.Max();
         var counts = new byte[ends.Length * sizeof(int)];
         for (int p = 0; p < ends.Length; ++p)
         {
@@ -147,7 +165,8 @@ internal static class LayoutStudy
         };
     }
 
-    private sealed class Trace(string policy, LocationColumns columns, string[] paths, long budget) : IDisposable
+    private sealed class Trace(string policy, LocationColumns columns, string[] paths, long budget,
+        int[]? warmOrder = null) : IDisposable
     {
         // Each indirect resolver has its own persistent cache. A touches none.
         private readonly BoundedIndexCache[] _caches = Enumerable.Range(1, Modes.Length - 1)
@@ -183,9 +202,11 @@ internal static class LayoutStudy
                 if (cache != null)
                 {
                     var s = cache.Snapshot();
-                    // Encode only an exact, complete contiguous LRU interval.
-                    int oldest = policy == "warm" || policy == "resident" && block % 2 == 0 ? 0 : _capacity;
-                    if (s.OldestFirst != Range(oldest)) throw new InvalidDataException("LRU order changed.");
+                    // A warm subset moves to the back in ascending PackOrdinal
+                    // order. Half-budget traces always visit every pack.
+                    int oldest = warmOrder?[0] ?? (policy == "resident" && block % 2 == 0 ? 0 : _capacity);
+                    string order = warmOrder == null ? Range(oldest) : string.Join(',', warmOrder);
+                    if (s.OldestFirst != order) throw new InvalidDataException("LRU order changed.");
                     state = new
                     {
                         s.Hits, s.Opens, s.Evictions, s.Bypasses, s.IndexBytes, s.Resident,

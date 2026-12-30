@@ -51,8 +51,8 @@ def states(packs, policy):
     return budget, history
 
 
-def check_trace(packs, policy, trace):
-    budget, history = states(packs, policy)
+def check_trace(packs, policy, trace, replayed=None):
+    budget, history = replayed if replayed is not None else states(packs, policy)
     require(trace["budget"] == budget and trace["pendingBytes"] == (4 * packs if policy == "resident" else 0),
             "cache budget or pending list")
     samples = trace["samples"]

@@ -15,7 +15,7 @@ internal static class StageStudy
 
     private readonly record struct Sample(long Total, long Search, long Group, long Resolve,
         long Gather, long Scatter, long Allocated);
-    private sealed record Work(string Name, ChunkObjectKey[] Keys, int Packs);
+    internal sealed record Work(string Name, ChunkObjectKey[] Keys, int Packs);
     private sealed record Result(LocationProbe.Answer Answer, int[] Counts)
     {
         internal readonly Sample[][] Times = [new Sample[6], new Sample[6], new Sample[6]];
@@ -194,7 +194,7 @@ internal static class StageStudy
             stages?.GatherTicks ?? 0, stages?.ScatterTicks ?? 0, allocated);
     }
 
-    private static Work[] Requests(PackRebuild source, V1Scale spec, int[] starts,
+    internal static Work[] Requests(PackRebuild source, V1Scale spec, int[] starts,
         int count, int first, int end, int origin)
     {
         if (spec.Copies)

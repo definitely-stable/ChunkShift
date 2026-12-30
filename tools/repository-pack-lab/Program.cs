@@ -26,7 +26,7 @@ internal static class Program
                 "  v1-batch <profile> <directory>\n" +
                 "  v1-threshold|v1-gaps|v1-fanout ceiling <directory>\n" +
                 "  v1-stages|v1-ordinals|v1-compact <ceiling|mixed> <directory>\n" +
-                "  v1-layouts layout<64|128|256|512|1024> <directory>\n" +
+                "  v1-layouts <layout64|layout128|layout256|layout512|layout1024|ceiling> <directory>\n" +
                 "  v1-emit <outJson>\n" +
                 "  v1-reproduce <fixturesJson> <outJson>\n" +
                 "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
