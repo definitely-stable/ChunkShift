@@ -270,5 +270,9 @@ internal static class FastCdcGearTable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static ulong Get(byte value) => Table[value];
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal static ref readonly ulong GetTableReference() =>
+        ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(Table);
+
     internal static ReadOnlySpan<ulong> Values => Table;
 }

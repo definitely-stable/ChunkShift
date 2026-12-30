@@ -144,6 +144,11 @@ internal static class Program
             return ScannerIoBaselineHarness.Run(args[1..]);
         }
 
+        if (string.Equals(mode, "core011-scan002", StringComparison.OrdinalIgnoreCase))
+        {
+            return Scan002BenchmarkHarness.Run(args[1..]);
+        }
+
         if (string.Equals(mode, "amdahl", StringComparison.OrdinalIgnoreCase))
         {
             return AmdahlHarness.Run(args[1..]);

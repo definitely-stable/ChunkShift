@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics.X86;
+
 namespace ChunkShift.Chunking;
 
 internal readonly record struct ChunkBoundaryScanResult(
@@ -93,21 +95,85 @@ internal struct ChunkBoundaryState
             index = skipped;
         }
 
+        if (Avx2.IsSupported && index < source.Length)
+        {
+            // Keep exact zero-started scalar recurrence on [Minimum, Minimum + 63) before
+            // dispatching to the multi-lane 64-byte window-hash AVX2 kernel.
+            int windowReady = Math.Min(fastCdc.Minimum + FastCdcAvx2.WindowWarmupBytes, fastCdc.Maximum);
+            if (chunkLength < windowReady)
+            {
+                int prefixEnd = index + Math.Min(windowReady - chunkLength, source.Length - index);
+
+                if (chunkLength < fastCdc.Target)
+                {
+                    int strictPrefixEnd = index + Math.Min(fastCdc.Target - chunkLength, prefixEnd - index);
+                    ulong strictMask = fastCdc.StrictMask;
+
+                    for (int i = index; i < strictPrefixEnd; i++)
+                    {
+                        gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
+
+                        if ((gearHash & strictMask) == 0)
+                        {
+                            return CompleteAt(i, chunkLength + (i - index));
+                        }
+                    }
+
+                    chunkLength += strictPrefixEnd - index;
+                    index = strictPrefixEnd;
+                }
+
+                if (chunkLength >= fastCdc.Target && index < prefixEnd)
+                {
+                    ulong relaxedMask = fastCdc.RelaxedMask;
+
+                    for (int i = index; i < prefixEnd; i++)
+                    {
+                        gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
+
+                        if ((gearHash & relaxedMask) == 0)
+                        {
+                            return CompleteAt(i, chunkLength + (i - index));
+                        }
+                    }
+
+                    chunkLength += prefixEnd - index;
+                    index = prefixEnd;
+
+                    if (chunkLength == fastCdc.Maximum)
+                    {
+                        return CompleteAt(index, chunkLength);
+                    }
+                }
+            }
+        }
+
         if (chunkLength < fastCdc.Target)
         {
             // Bytes at chunk-relative positions [chunkLength, Target) use the strict mask.
             int end = index + Math.Min(fastCdc.Target - chunkLength, source.Length - index);
             ulong strictMask = fastCdc.StrictMask;
 
-            for (int i = index; i < end; i++)
+            if (Avx2.IsSupported && end - index >= FastCdcAvx2.MinRegionBytes)
             {
-                gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
-
-                if ((gearHash & strictMask) == 0)
+                int hit = FastCdcAvx2.ScanRegion(source, index, end, strictMask, ref gearHash);
+                if (hit >= 0)
                 {
-                    // The candidate participates in the predicate for the previous
-                    // chunk but belongs to the next chunk by the v1 cut convention.
-                    return CompleteAt(i, chunkLength + (i - index));
+                    return CompleteAt(hit, chunkLength + (hit - index));
+                }
+            }
+            else
+            {
+                for (int i = index; i < end; i++)
+                {
+                    gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
+
+                    if ((gearHash & strictMask) == 0)
+                    {
+                        // The candidate participates in the predicate for the previous
+                        // chunk but belongs to the next chunk by the v1 cut convention.
+                        return CompleteAt(i, chunkLength + (i - index));
+                    }
                 }
             }
 
@@ -122,13 +188,24 @@ internal struct ChunkBoundaryState
             int end = index + Math.Min(fastCdc.Maximum - chunkLength, source.Length - index);
             ulong relaxedMask = fastCdc.RelaxedMask;
 
-            for (int i = index; i < end; i++)
+            if (Avx2.IsSupported && end - index >= FastCdcAvx2.MinRegionBytes)
             {
-                gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
-
-                if ((gearHash & relaxedMask) == 0)
+                int hit = FastCdcAvx2.ScanRegion(source, index, end, relaxedMask, ref gearHash);
+                if (hit >= 0)
                 {
-                    return CompleteAt(i, chunkLength + (i - index));
+                    return CompleteAt(hit, chunkLength + (hit - index));
+                }
+            }
+            else
+            {
+                for (int i = index; i < end; i++)
+                {
+                    gearHash = unchecked((gearHash << 1) + FastCdcGearTable.Get(source[i]));
+
+                    if ((gearHash & relaxedMask) == 0)
+                    {
+                        return CompleteAt(i, chunkLength + (i - index));
+                    }
                 }
             }
 
