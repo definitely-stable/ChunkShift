@@ -23,10 +23,10 @@ $expected = @(
     'same-byte-replacement|reconciliation|distinct-object'
     'cancel-before-parent-flush|reconciliation|retained'
     'native-open-missing|rejected|no-ownership'
-    "v1-sha256-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
-    "v1-blake3-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
-    "v1-sha256-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
-    "v1-blake3-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
+    "v1-sha256-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=5"
+    "v1-blake3-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=5"
+    "v1-sha256-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=5"
+    "v1-blake3-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=5"
 )
 foreach ($mode in @('jit', 'aot')) {
     $actual = @(Get-Content -LiteralPath (Join-Path $Evidence "$mode.txt"))

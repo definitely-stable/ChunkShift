@@ -155,6 +155,12 @@ payload, with no backpatch.
   bytes, including dedicated packs. This matches the bounded standard
   workload and permits larger multi-segment content. Enforce any lower
   operational limit independently of output length.
+* Each match distance MUST be at most Window_Size and refer only to
+  earlier output of this frame. Equality is legal. We follow the
+  [upstream Zstandard 0.4.6 clarification](https://github.com/facebook/zstd/commit/2758952e767889fe04600b7e9a3daf157f41cf7a)
+  of the strict wording in RFC 8878 §3.1.1.4. Enforcing only the window
+  field and the output size can miss references beyond a small declared
+  window when a codec keeps a larger history buffer.
 * Parse three-byte block headers up to and including the last block (bit 0).
   Bits 2..1 select raw, RLE, compressed or invalid (3). Upper 21 bits are
   size. Enforce the RFC block bound min(window, 131072) on stored block
@@ -262,3 +268,122 @@ Readers reject the other namespace. Do not infer the format by stride.
 Historical P0 and CSCLAB03 remain separate experimental paths. To migrate,
 fully verify old objects with the old reader, check new limits and write
 fresh v1 packs, then verify and rebuild before any catalog transition.
+
+## 7. Implementation profile (informative)
+
+The [internal .NET implementation](../../src/ChunkShift.Repository/Packs/)
+is a separate vertical path. Call `PackIngest.ScanAsync` for standard CDC,
+or `AppendAsync` with an explicitly keyed logical object. Each callback
+finishes before its borrowed memory can be recycled. The caller supplies
+an exclusive directory and serializes calls. `CompleteAsync` returns the
+logical occurrence sequence, unique locations, descriptors and installed
+paths only after all installs succeed. Occurrence order and repeated keys
+are external to the pack. Rebuilding the physical multiset cannot recover a
+lost manifest or infer which immutable objects are live.
+
+1. Charge occurrences and logical bytes including repeats. For a known key,
+   read the owner's exact stored interval below either the active written
+   end or the sealed directory offset. After CRC, compare verified logical
+   bytes with the candidate. A positional read leaves the writer's cursor
+   untouched. Conflicts terminate the session.
+2. For a new key verify its logical bytes before compression. Level zero
+   disables compression. Levels 1 and 3 opt in with a configurable threshold
+   of 500 basis points initially. For lengths R and S, require S < R and
+   `10000 × (R − S) ≥ minimumBps × (R + 60)` using wide integers. S includes
+   the complete frame. Both forms have identical per-entry cost and the
+   168 shared bytes are charged separately on opening each pack. Enforce
+   the codec scratch ceiling separately from the actual written length.
+   A failed size or savings test falls back to Raw subject to its own limits.
+3. Reserve actual stored bytes, 60 bytes per new frame and 168 per new
+   pack. Check a single frame before sealing another pack. Retain the same
+   candidate across rotation. The low-level `PackWriter.AppendRawAsync`
+   additionally accepts an exact declared length from a private stream,
+   checking EOF, CRC and digest in one pass. Its output stays private until
+   readback. A non-seekable sink must be empty and accept complete writes.
+4. Reconcile all provisional records against the independently parsed,
+   verified, closed files. Before installing, recheck file identity, length
+   and the full expected descriptor. Linux uses `renameat2(RENAME_NOREPLACE)`
+   and Windows uses `MoveFileExW` with flags zero. These require a supported
+   local filesystem and stable parent namespace. Only competing final-name
+   installs may race. This does not protect against a hostile directory
+   owner. A later failure may leave complete orphans. Retain uncertain
+   reservations and never roll back a possibly installed file.
+5. For repack, `VerifyAsync(..., expected, prepareCopy: true)` retains
+   operation-local SHA-256 bindings of exact stored intervals under the
+   matched descriptor. `CopyFrameAsync` checks CRC and that binding on the
+   same scratch bytes passed to the destination writer. It serializes
+   access to that scratch, requires the same suite and a fresh ID, and
+   calls no codec. Verify the destination afresh before use. An ordinary
+   structural open or unbound verify cannot grant this capability.
+6. Pass the selected finalized `.pack` paths to `PackRebuilder.RebuildAsync`.
+   Listings and temporary files convey no authority. The result is sorted
+   by PackId then ordinal for reproducibility, with no preferred copy.
+
+### 7.1 Accounting and complexity
+
+These are configurable limits on the reference path. They do not narrow
+the interoperable wire ranges.
+
+| Scope | Initial ceiling or cost |
+|---|---|
+| One pack | 256 MiB physical, 65,536 frames, 8 MiB wire index, 16 MiB metadata budget, 1 GiB sum of RawLength |
+| One frame | 16 MiB each for raw, stored and returned lengths, independently checked. Window at most 1 MiB. Up to 17 MiB candidate scratch |
+| Writer | One 64 KiB batch. One row array, at most 64 bytes per slot. Capacity accounts for two arrays during growth, with 168 bytes spare. Sort in place after writing the directory |
+| Structural open | Exact wire bytes plus an initialized inverse Int32 per ordinal, `168 + 64N` bytes of array data. No payload reads |
+| Whole verification | Open plus maximum actual stored length and maximum compressed-frame raw length, reused across frames. Optional copy adds `32N` bytes and retains the stored buffer |
+| Isolated verified read | One stored array plus a raw result for zstd. Raw returns its checked stored array. Each concurrent operation owns its buffers |
+| Ingest | Target 32 MiB for this internal configuration. At most 1,000,000 occurrences and 32 GiB logical including repeats, in addition to the set ceilings |
+| Ingest or rebuild set | 1,024 packs, 1,000,000 physical locations, 16 GiB physical, 128 MiB of wire index and 32 GiB sum of unique-in-pack raw lengths across all packs |
+
+For FCS larger than the declared window, inspect the distance codes of
+compressed blocks. The .NET guard uses three reusable state tables of
+512, 256 and 512 four-byte slots, plus at most 53 stack integers for the
+distribution. It skips literal bytes and length extra bits. Repeats can
+only reuse or reduce a previous distance, starting at 1, 4 and 8, all
+within every explicit window. Tables persist across blocks and reset at
+frame boundaries. ZstdSharp.Port performs all content decoding. This
+additional check runs in linear bounded work per frame. When FCS fits
+the window, independent dictionary-free decoding bounds every reference
+by the start of the frame.
+
+Growth is geometric and capped. Count old and new backing arrays while
+resizing. Candidate and duplicate comparison scratch may coexist with a
+readback. Duplicate comparison retains at most one stored and one decoded
+buffer. Each private pack is fully verified at sealing and immediately
+before promotion. Thus ingest's logical verification work is bounded by
+occurrence bytes plus twice the unique raw total, in addition to CDC,
+codec and physical hashing. Rebuild charges each copy, constraining the
+next open by the remaining budgets. A materialization cap applies to
+returned logical arrays. A caller permitting larger full verification
+must also budget its private stored and output scratch.
+
+The table counts array contents. Account separately for array and object
+headers, file paths and handles, the Core scanner's pooled buffer, hash
+and bounded codec contexts, streams, task state and runtime overhead.
+Ingest holds a key dictionary, per-pack file and descriptor lists, an
+occurrence list and the returned occurrence and location snapshots.
+Rebuild retains descriptors, IDs, key lengths and every returned location.
+These are bounded by the independent set and occurrence counts including
+collection growth. Neither the metadata budget nor the configured per-frame
+limits are a process working-set limit. Concurrent sessions require separate
+budgets. Callers must bound their own retention of results.
+
+For one pack, validation is linear in N plus processed bytes. The writer
+sorts N keys in O(N log N) time with logarithmic stack depth. Lookup is
+O(log N) by key or O(1) by ordinal. Full verification walks physical order
+using the inverse map. Rebuild adds O(L log L) for deterministic ordering
+of L locations. Deduplication and cross-pack length checks use hash tables.
+
+### 7.2 Errors and verification
+
+Malformed structure, CRC, envelope, length or logical identity raises
+`InvalidDataException`. Unsupported formats and representation limits use
+`NotSupportedException`. `PackLimitException` denotes a configured budget,
+`PackDescriptorMismatchException` a mismatch to a trusted expectation.
+Invalid API arguments, I/O errors and cancellation remain distinguishable.
+`PackCollisionException` denotes an occupied final name, while
+`PackInstallUncertainException` requires inspection. Neither is success.
+
+See [independent verification and process-loss commands](../../tools/repository-pack-lab/PACK-V1.md)
+and [the measurement protocol](../research/REPO-PACK-001-FIXED24-PROTOCOL.md)
+for reproducibility.

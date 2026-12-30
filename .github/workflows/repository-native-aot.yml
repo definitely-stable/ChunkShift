@@ -80,7 +80,7 @@ jobs:
           $project = 'tools/repository-native-aot-probe/ChunkShift.Repository.NativeAotProbe.csproj'
           $output = Join-Path $env:RUNNER_TEMP 'repository-native-aot-publish'
           $evidence = Join-Path $env:RUNNER_TEMP 'repository-native-aot-evidence'
-          dotnet publish $project -c Release -r $env:PROBE_RID --self-contained true -p:PublishAot=true -p:PublishTrimmed=true -p:TreatWarningsAsErrors=true -p:ILLinkTreatWarningsAsErrors=true -o $output 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'publish.log')
+          dotnet publish $project -c Release -r $env:PROBE_RID --self-contained true -p:PublishAot=true -p:PublishTrimmed=true -p:TreatWarningsAsErrors=true -p:ILLinkTreatWarningsAsErrors=true -p:IlcTreatWarningsAsErrors=true -o $output 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'publish.log')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Execute native binary and verify both evidence sets
         shell: pwsh

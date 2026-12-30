@@ -10,6 +10,7 @@ namespace ChunkShift.Repository.Packs;
 internal sealed class PackDecoder(PackLimits limits) : IDisposable
 {
     private Decompressor? _decoder;
+    private ZstdWindowGuard? _distances;
 
     internal void Verify(PackLocation frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
     {
@@ -41,7 +42,9 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
 
     private void Decode(ReadOnlySpan<byte> stored, Span<byte> output)
     {
-        int position = ReadHeader(stored, output.Length, limits.MaxWindowBytes, out int blockLimit);
+        int position = ReadHeader(stored, output.Length, limits.MaxWindowBytes, out int window);
+        int blockLimit = Math.Min(window, 128 * 1024);
+        _distances?.Reset();
         if (_decoder == null)
         {
             _decoder = new Decompressor();
@@ -66,6 +69,7 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
             int content = type == 1 ? 1 : size;
             Require(type != 3 && size <= blockLimit && content <= blockLimit &&
                 content <= stored.Length - position, "Invalid zstd block type or size.");
+            int blockStart = position;
             position += content;
             bool last = (header & 1) != 0;
             if (last)
@@ -84,6 +88,11 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
             Require(read == input.Length && (uint)produced <= (uint)remaining.Length && produced <= blockLimit &&
                 status == (last ? OperationStatus.Done : OperationStatus.NeedMoreData),
                 "Invalid zstd block output, checksum or stream boundary.");
+            if (type == 2 && output.Length > window)
+            {
+                _distances ??= new ZstdWindowGuard();
+                _distances.CheckBlock(stored.Slice(blockStart, content), produced, window);
+            }
             consumed = position;
             written += produced;
             if (last)
@@ -94,7 +103,7 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
         }
     }
 
-    internal static int ReadHeader(ReadOnlySpan<byte> stored, int rawLength, int windowLimit, out int blockLimit)
+    internal static int ReadHeader(ReadOnlySpan<byte> stored, int rawLength, int windowLimit, out int windowBytes)
     {
         Require(stored.Length >= 6 && ReadUInt32LittleEndian(stored) == 0xfd2fb528, "Invalid zstd magic.");
         int flags = stored[4];
@@ -125,7 +134,7 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
         {
             throw new PackLimitException("Zstd window exceeds caller limit.");
         }
-        blockLimit = (int)Math.Min(window, 128 * 1024UL);
+        windowBytes = (int)window;
         return position + width;
     }
 

@@ -138,5 +138,52 @@ public sealed class PackCodecTests : IDisposable
         Assert.Throws<PackLimitException>(() => tooSmall.Prepare(raw, key));
     }
 
+    [Theory]
+    [InlineData(1023)]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    public void MatchDistanceMustFitTheDeclaredWindow(int distance)
+    {
+        // Explicit 1024-byte window, FCS 1088. Two RLE blocks emit 1024
+        // and 61 'A' bytes. One compressed block has a single 3-byte match
+        // and 10 offset extra bits. libzstd alone accepts all three inputs.
+        byte[] stored = Convert.FromHexString("28B52FFD4000400302200041EA010041450000000154000A000004");
+        stored[^2] = checked((byte)(distance + 3 - 1024));
+        byte[] raw = Enumerable.Repeat((byte)'A', 1088).ToArray();
+        uint crc = ~RawPackCrc32C.Append(uint.MaxValue, stored);
+        PackInput Import() => PackInput.ImportZstd(Key(raw), raw.Length, stored, crc, Limits);
+        if (distance > 1024)
+        {
+            Assert.Throws<InvalidDataException>(() => Import());
+        }
+        else
+        {
+            Assert.Equal(PackEncoding.ZstdSingleChunk, Import().Encoding);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task ReusedSequenceTablesDoNotCrossFrameBoundaries(int level)
+    {
+        var random = new Random(144);
+        var raw = new byte[(1 << 21) + 77];
+        random.NextBytes(raw);
+        for (int i = 0; i < raw.Length; ++i) raw[i] &= 7;
+        using var output = new MemoryStream();
+        using var writer = new PackWriter(output, Blake, Limits, 1 << 24);
+        using var encoder = new PackEncoder(Limits, level);
+        for (int size = raw.Length; size > raw.Length - 3; --size)
+        {
+            var bytes = raw.AsMemory(0, size);
+            var input = encoder.Prepare(bytes, Key(bytes.Span, Blake));
+            Assert.Equal(PackEncoding.ZstdSingleChunk, input.Encoding);
+            await writer.AppendAsync(input);
+        }
+        var result = await PackReader.VerifyAsync(output, Limits, await writer.CompleteAsync());
+        Assert.Equal(3, result.Index.FrameCount);
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

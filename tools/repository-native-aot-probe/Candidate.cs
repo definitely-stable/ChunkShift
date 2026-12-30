@@ -84,7 +84,23 @@ internal static partial class Program
                 ~RawPackCrc32C.Append(uint.MaxValue, concatenated, accelerated), limits);
             return Task.CompletedTask;
         });
+        // The backend can admit a distance greater than the advertised
+        // window. Check inclusive equality and the adjacent invalid value.
+        var repeated = Enumerable.Repeat((byte)'A', 1088).ToArray();
+        byte[] history = Convert.FromHexString("28B52FFD4000400302200041EA010041450000000154000A000304");
+        var repeatedKey = Key(repeated, suite);
+        _ = ImportHistory();
+        history[^2]++;
+        await ExpectAsync<InvalidDataException>(() =>
+        {
+            _ = ImportHistory();
+            return Task.CompletedTask;
+        });
+
+        PackInput ImportHistory() => PackInput.ImportZstd(repeatedKey, repeated.Length, history,
+            ~RawPackCrc32C.Append(uint.MaxValue, history, accelerated), limits);
+
         Console.WriteLine($"{name}; crc={crc}; physical-sha256={physical}; copy-sha256={Hex(copied)}");
-        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=4";
+        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=5";
     }
 }
