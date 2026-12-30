@@ -278,6 +278,78 @@ public sealed class VerifyContentIntegrityTests : IDisposable
     }
 
     [Fact]
+    public async Task DenseRanges_ReuseStorageAndVerifyTheShortFinalRange()
+    {
+        // More ranges than the producer, channel and four workers can hold.
+        // These legal fixed slices exercise the record-count cap before 4 MiB.
+        const int recordBytes = 64;
+        const int records = 17 * 4096 + 13;
+        byte[] content = CreateBytes(recordBytes * records, 0xC0FE_1868u);
+        byte[] manifest = await CreateFixedSliceManifestAsync(content, HashSuiteIds.Blake3256V1, recordBytes);
+
+        using var source = new MemoryStream(content, writable: false);
+        using var metadata = new MemoryStream(manifest, writable: false);
+        Assert.True((await ChunkManifest.VerifyContentIntegrityAsync(source, metadata)).IsValid);
+        source.Position = metadata.Position = 0;
+
+        // Both memory streams complete their reads synchronously. Two lists
+        // of up to 4096 records fit the range budget.
+        const long rangeBudget = 2L << 20;
+#if NET8_0 && DEBUG
+        // As in HashSuiteHasherTests, the unoptimized .NET 8 wrapper pays
+        // the backend's 64 bytes per early call until the JIT tiers up.
+        const long hashBudget = 64L * records;
+#else
+        const long hashBudget = 0;
+#endif
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        ManifestVerificationResult valid = await ChunkManifest.VerifyContentIntegrityAsync(source, metadata);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(valid.IsValid);
+        Assert.False(valid.ContentBoundariesVerified);
+        Assert.Equal(records, valid.Manifest.ChunkCount);
+        Assert.InRange(allocated, 0, rangeBudget + hashBudget);
+
+        string path = WriteTemp("dense.bin", content);
+        using (var file = File.OpenRead(path))
+        {
+            metadata.Position = 0;
+            ManifestVerificationResult parallel = await ChunkManifest.VerifyContentIntegrityAsync(file, metadata);
+            Assert.True(parallel.IsValid);
+            Assert.Equal(valid.Manifest.ManifestId, parallel.Manifest.ManifestId);
+            Assert.Equal(content.Length, file.Position);
+        }
+
+        content[^1] ^= 0x80;
+        File.WriteAllBytes(path, content);
+        using var changed = File.OpenRead(path);
+        foreach (Stream input in new Stream[] { source, changed })
+        {
+            input.Position = metadata.Position = 0;
+            ManifestVerificationResult invalid = await ChunkManifest.VerifyContentIntegrityAsync(input, metadata);
+            Assert.Equal(ManifestVerificationFailure.Content, invalid.Failures);
+        }
+    }
+
+    [Fact]
+    public async Task CancellationDuringBufferGrowth_LeavesStreamsOpen()
+    {
+        // The first record uses five 1 MiB pieces. The last 2 MiB record
+        // needs a larger buffer. Cancel during its first read.
+        byte[] content = CreateBytes(7 << 20, 0xC0FE_1869u);
+        byte[] manifest = await CreateFixedSliceManifestAsync(content, HashSuiteIds.Blake3256V1, 5 << 20);
+        using var cancellation = new CancellationTokenSource();
+        using var source = new ShortReadStream(content, [1 << 20], seekable: false,
+            cancelOnRead: 6, cts: cancellation);
+        using var metadata = new MemoryStream(manifest, writable: false);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ChunkManifest.VerifyContentIntegrityAsync(source, metadata, cancellation.Token));
+        Assert.False(source.Disposed);
+        Assert.True(metadata.CanRead);
+    }
+
+    [Fact]
     public async Task SingleRecordLargerThanRangeBytes_UsesIncrementalHashing()
     {
         // A valid CSM with one 5 MiB record (> 4 MiB RangeBytes).
