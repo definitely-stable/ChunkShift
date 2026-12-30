@@ -90,12 +90,12 @@ def check(work, number, feed):
         return subprocess.run(command, cwd=root, env=os.environ | (env or {}),
                               stdout=subprocess.PIPE if capture else None, check=True).stdout
 
-    def test(name, project, tfm, expression=None, **settings):
+    def test(name, project, tfm, expression=None, **environment):
         target = evidence / (name + ".trx")
         match = ["--filter", expression] if expression else []
         invoke("dotnet", "test", project, "-f", tfm, "-c", "Release", "--no-restore", "--no-build",
                "--logger", "trx;LogFileName=" + target.name, "--results-directory", evidence,
-               *match, env=settings)
+               *match, env=environment)
         summary[name] = counts(target, name, settings)
 
     sources = ["--source", feed.resolve() if feed else "https://api.nuget.org/v3/index.json",

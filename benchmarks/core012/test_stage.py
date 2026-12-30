@@ -2,14 +2,35 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from check_stage import check_coverage, check_dumps, counts
+from check_stage import CORE, PATCH, check, check_coverage, check_dumps, counts
 from compose import remove_benchmark_access
 from hosts import REPO
 from stage_tests import SCANNER, scalar_probe, selected_pair
 
 
 class StageTests(unittest.TestCase):
+    def test_package_settings_reach_the_report_checker(self):
+        with TemporaryDirectory() as work:
+            root = Path(work) / "staged"
+            for project in (CORE, PATCH):
+                obj = root / project / "obj"
+                obj.mkdir(parents=True)
+                (obj / "project.assets.json").write_text("{}", encoding="utf-8")
+            (root / "staging.json").write_text(
+                '{"settings":{"dispatch":false,"integrity":true}}', encoding="utf-8")
+            with (patch("check_stage.prepare"), patch("check_stage.packages.check_restore"),
+                  patch("check_stage.subprocess.run"),
+                  patch("check_stage.counts", side_effect=[1, 1, StopIteration]) as counter):
+                # Stop at the third suite, before generating a corpus.
+                with self.assertRaises(StopIteration):
+                    check(Path(work), 1, None)
+            self.assertEqual(["patch", "core-net8.0", "core-net10.0"],
+                             [call.args[1] for call in counter.call_args_list])
+            for call in counter.call_args_list:
+                self.assertEqual(dict(dispatch=False, integrity=True), call.args[2])
+
     def test_require_the_named_regressions_even_in_a_green_suite(self):
         names = [f"Tests.{name}.Passed" for name in ("ApplyFailurePointTests", "ApplyInPlaceTests",
                  "ApplyRepeatedChunkTests", "ApplyChunkingCheckTests", "ApplyVectorTests", "CspApplyFuzzTests")]
