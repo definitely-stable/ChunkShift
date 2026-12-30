@@ -15,17 +15,19 @@
       "id": "SDK012-ALLOC-002",
       "issues": [186, 127],
       "area": "sdk-0.1.2",
-      "status": "PLANNED",
+      "status": "ADOPT",
       "question": "Can integrity verification reuse range storage while keeping buffer ownership correct on failed reads?",
-      "protocol": "docs/benchmarks/SDK012-ALLOC-002-PROTOCOL.md"
+      "protocol": "docs/benchmarks/SDK012-ALLOC-002-PROTOCOL.md",
+      "evidence": "docs/research/results/SDK012-ALLOC-002-EVIDENCE-20261230-001.md"
     },
     {
       "id": "SDK012-ALLOC-001",
       "issues": [7, 127, 144],
       "area": "sdk-0.1.2",
-      "status": "PLANNED",
+      "status": "ADOPT",
       "question": "Bounded CSP payload and raw-pack hashing allocations with Blake3 3.1.0 and ZstdSharp.Port 0.9.1",
-      "protocol": "docs/benchmarks/SDK012-ALLOC-001-PROTOCOL.md"
+      "protocol": "docs/benchmarks/SDK012-ALLOC-001-PROTOCOL.md",
+      "evidence": "docs/research/results/SDK012-ALLOC-001-EVIDENCE-20261230-001.md"
     },
     {
       "id": "CORE011-HASH-001",
