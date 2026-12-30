@@ -159,6 +159,11 @@ internal static class Program
             return Scan007BenchmarkHarness.Run(args[1..]);
         }
 
+        if (string.Equals(mode, "core-boundary-source", StringComparison.OrdinalIgnoreCase))
+        {
+            return BoundarySourceBenchmarkHarness.Run(args[1..]);
+        }
+
         if (string.Equals(mode, "amdahl", StringComparison.OrdinalIgnoreCase))
         {
             return AmdahlHarness.Run(args[1..]);
@@ -224,6 +229,7 @@ internal static class Program
         Console.WriteLine("  amdahl [--target <bytes>]... [--rounds 3] [--seconds 2] [--warmup-seconds 2]");
         Console.WriteLine("  core011-scan --output <pilot.json> [--size-mib 16] [--rounds 3] [--run-id <id>]");
         Console.WriteLine("  core011-scan-advsimd [--rounds 20] [--warmup 48] [--output <result.json>] [--run-id <id>] [--no-e2e]");
+        Console.WriteLine("  core-boundary-source [--rounds 9] [--mem-rounds 11] [--large-rounds 7] [--output <json>] [--skip-mf]");
         Console.WriteLine("  core011-attribution --output <data.json> [--size-mib 16] [--warmups 4] [--rounds 5] [--run-id <id>]");
         Console.WriteLine("  core011-g1j2-plan-build --fixture-dir <pair> --run-id <id>");
         Console.WriteLine("  core011-g1j2-plan-consume --fixture-dir <pair> --run-id <id> --output <json>");
