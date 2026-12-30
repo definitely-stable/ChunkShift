@@ -518,7 +518,7 @@ public sealed class VerifyContentIntegrityTests : IDisposable
         return destination.ToArray();
     }
 
-    private static async Task<byte[]> CreateFixedSliceManifestAsync(
+    internal static async Task<byte[]> CreateFixedSliceManifestAsync(
         byte[] content,
         HashSuiteId suite,
         int recordBytes)
