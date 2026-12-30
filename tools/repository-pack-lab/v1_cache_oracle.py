@@ -1,4 +1,4 @@
-"""Independent query results and touched pack groups for the Pack v1 cache traces."""
+"""Independent query results and touched pack groups for Pack v1 cache and batch studies."""
 
 from itertools import accumulate
 from pathlib import Path
@@ -9,12 +9,12 @@ from v1_pack_verifier import HASH, verify
 from v1_scale import PROFILES
 
 
-def _batch(files, starts, suite, copies, prefix):
+def _batch(files, starts, suite, copies, prefix, size=1000, flip_every=4):
     # V1-SCALE.md places both copies at the same ordinal in adjacent
     # packs. All windows include whole pairs. Finish the last round so
-    # even a duplicate immediately after the 1000th key gets checked.
+    # even a duplicate immediately after the last requested key gets checked.
     distinct = {}
-    for i in range((2000 + len(files) - 1) // len(files)):
+    for i in range((2 * size + len(files) - 1) // len(files)):
         for p in files:
             if i >= starts[p + 1] - starts[p]:
                 continue
@@ -26,33 +26,59 @@ def _batch(files, starts, suite, copies, prefix):
                     raw += bytes(1016)
                 prefix[p].append(HASH[suite](raw).digest())
             distinct[prefix[p][i]] = None
-        if len(distinct) >= 1000:
+        if len(distinct) >= size:
             break
-    if len(distinct) < 1000:
+    if len(distinct) < size:
         raise ValueError("Insufficient distinct keys in the query window")
-    keys = sorted(list(distinct)[:1000])
-    for i in range(3, 1000, 4):
+    keys = sorted(list(distinct)[:size])
+    if not flip_every:
+        return keys
+    for i in range(flip_every - 1, size, flip_every):
         keys[i] = _flip(keys[i])
     return sorted(keys)
 
 
-def expected(root: Path, profile: str) -> dict[str, list[dict]]:
-    """Verify each numbered pack once, retaining only requested locations."""
+def _wide(profile):
     if profile not in ("mixed", "ceiling", "blake"):
         raise ValueError("Unknown cache profile")
+    start = 544 if profile == "ceiling" else 0
+    return range(start, start + min(64, PROFILES[profile][0]))
+
+
+def expected(root: Path, profile: str) -> dict[str, list[dict]]:
+    """Four steps per trace, with the original 1000-key mix."""
+    base = 572 if profile == "ceiling" else 0
+    traces = {
+        "repeat": [range(base, base + 8)] * 4,
+        "slide": [range(base + shift, base + shift + 8) for shift in (0, 2, 4, 0)],
+        "wide": [_wide(profile)] * 4,
+    }
+    requests = {(name, i): (files, 1000, 4) for name, trace in traces.items()
+                for i, files in enumerate(trace)}
+    answers = _answers(root, profile, requests)
+    return {name: [answers[name, i] for i in range(len(trace))] for name, trace in traces.items()}
+
+
+def expected_batches(root: Path, profile: str) -> dict[str, dict]:
+    """Vary the count and hit ratio over the same files as the wide trace."""
+    files = _wide(profile)
+    requests = {str(size): (files, size, 4) for size in (1, 2, 8, 32, 128, 1000)}
+    if profile != "blake":
+        requests["10000"] = (files, 10000, 4)
+    requests["hit128"] = (files, 128, 0)
+    requests["miss128"] = (files, 128, 1)
+    return _answers(root, profile, requests)
+
+
+def _answers(root, profile, requests):
+    """Verify each numbered pack once, retaining only requested locations."""
     packs, total, copies = PROFILES[profile]
     suite = 1 if profile == "blake" else 2
     count, extra = divmod(total, packs)
     starts = list(accumulate((count + (p < extra) for p in range(packs)), initial=0))
-    base, wide = (572, 544) if profile == "ceiling" else (0, 0)
-    traces = {
-        "repeat": [range(base, base + 8)] * 4,
-        "slide": [range(base + shift, base + shift + 8) for shift in (0, 2, 4, 0)],
-        "wide": [range(wide, wide + min(64, packs))] * 4,
-    }
     prefix = [[] for _ in range(packs)]
-    windows = dict.fromkeys(files for trace in traces.values() for files in trace)
-    batches = {files: _batch(files, starts, suite, copies, prefix) for files in windows}
+    batches = {name: _batch(files, starts, suite, copies, prefix, size, flip)
+               for name, (files, size, flip) in requests.items()}
     matches = {key: [] for keys in batches.values() for key in keys}
 
     counts = {}
@@ -90,4 +116,4 @@ def expected(root: Path, profile: str) -> dict[str, list[dict]]:
         groups = [[ordinals[pack_id], counts[pack_id]] for pack_id in sorted(touched)]
         return dict(answer=_project(keys, suite, matches, counts), groups=groups)
 
-    return {name: [result(batches[files]) for files in trace] for name, trace in traces.items()}
+    return {name: result(keys) for name, keys in batches.items()}

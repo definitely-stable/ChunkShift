@@ -6,7 +6,7 @@ namespace ChunkShift.Repository.PackLab;
 
 internal static class V1Locations
 {
-    internal static async Task<object> RunAsync(string name, string directory, bool repeated = false)
+    internal static async Task<object> RunAsync(string command, string name, string directory)
     {
         var spec = V1Scale.Profile(name);
         string[] paths = spec.Paths(directory);
@@ -38,11 +38,13 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
-        if (repeated)
+        if (command == "v1-batch")
+            return await BatchStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
+        if (command == "v1-cache")
             return await CacheStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         var probes = new Dictionary<string, object>();
         foreach (var (scenario, keys) in Queries(source, numbered, spec))
-            probes.Add(scenario, await new LocationProbe(columns, byOrdinal, keys).MeasureAsync());
+            probes.Add(scenario, await new LocationProbe(columns, byOrdinal, keys, mergeOnly: true).MeasureAsync());
 
         return new
         {
@@ -73,7 +75,8 @@ internal static class V1Locations
             if (count <= largest) yield return ($"batch{count}", Batch(source, starts, spec, count));
     }
 
-    internal static ChunkObjectKey[] Batch(PackRebuild source, int[] starts, V1Scale spec, int count)
+    internal static ChunkObjectKey[] Batch(PackRebuild source, int[] starts, V1Scale spec, int count,
+        int flipEvery = 4)
     {
         var seen = new HashSet<ChunkObjectKey>();
         var candidates = new List<ChunkObjectKey>(count);
@@ -89,7 +92,8 @@ internal static class V1Locations
         if (candidates.Count != count) throw new InvalidDataException("Insufficient keys in window.");
         var batch = candidates.ToArray();
         Array.Sort(batch, Compare);
-        for (int i = 3; i < count; i += 4) batch[i] = Flip(batch[i]);
+        if (flipEvery > 0)
+            for (int i = flipEvery - 1; i < count; i += flipEvery) batch[i] = Flip(batch[i]);
         Array.Sort(batch, Compare);
         for (int i = 1; i < count; ++i)
             if (Compare(batch[i - 1], batch[i]) >= 0) throw new InvalidDataException("Duplicate query.");

@@ -18,7 +18,12 @@ internal sealed class LocationColumns
     private readonly uint[] _frames;
     private readonly uint[] _parents;
     private readonly Coordinates[] _coordinates;
+    private readonly int _maxExtra;
     internal int Copies => _parents.Length;
+
+    // Both output bounds apply. Multiple physical rows can share one key.
+    internal int Capacity(int queries) =>
+        (int)Math.Min(_frames.Length, queries + Math.Min(Copies, (long)_maxExtra * queries));
 
     internal object Sizes => new
     {
@@ -50,9 +55,16 @@ internal sealed class LocationColumns
             int diff = Compare(ids[a], ids[b]);
             return diff != 0 ? diff : a.CompareTo(b);
         });
-        int unique = 0;
+        int unique = 0, groupStart = 0;
         for (int i = 0; i < count; ++i)
-            if (i == 0 || ids[order[i]] != ids[order[i - 1]]) ++unique;
+        {
+            if (i == 0 || ids[order[i]] != ids[order[i - 1]])
+            {
+                ++unique;
+                groupStart = i;
+            }
+            else _maxExtra = Math.Max(_maxExtra, i - groupStart);
+        }
 
         _keys = new Hash256[unique];
         _parents = new uint[count - unique];
@@ -93,9 +105,66 @@ internal sealed class LocationColumns
         return bytes[..32].SequenceCompareTo(bytes[32..]);
     }
 
-    // One point uses binary search. Longer input consists of strictly
-    // increasing, distinct queries and merges the sorted keys and sparse parents.
-    internal int Locate(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches)
+    // One point retains binary search. Dense sorted requests retain the
+    // streaming merge. Sparse requests skip gaps in both sorted columns.
+    internal bool IsSparse(int count) => count > 1 && count <= _keys.Length / 32;
+
+    internal int Locate(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches, bool mergeOnly = false)
+    {
+        if (mergeOnly || !IsSparse(queries.Length)) return Merge(queries, matches);
+
+        int entry = 0, alternate = 0, written = 0;
+        for (int q = 0; q < queries.Length; ++q)
+        {
+            if (queries[q].HashSuite != Table[0].HashSuite) continue;
+            var id = queries[q].ChunkId.Value;
+            entry = Advance(_keys, entry, new SearchKey(id));
+            if (entry == _keys.Length) break;
+            if (_keys[entry] != id) continue;
+            matches[written++] = new(q, entry);
+            if (alternate < Copies)
+            {
+                alternate = Advance(_parents, alternate, (uint)entry);
+                while (alternate < Copies && _parents[alternate] == entry)
+                    matches[written++] = new(q, _keys.Length + alternate++);
+            }
+            ++entry; // BatchLocate receives sorted, distinct keys.
+        }
+        return written;
+    }
+
+    private readonly struct SearchKey(Hash256 id) : IComparable<Hash256>
+    {
+        public int CompareTo(Hash256 other) => Compare(id, other);
+    }
+
+    // Gallop from the previous cursor, then find the first value >= target
+    // in the bracket. A parent can occur more than once. An arbitrary equal
+    // position would silently lose alternatives. Clamp before adding to low.
+    private static int Advance<T, TKey>(T[] data, int low, TKey target) where TKey : struct, IComparable<T>
+    {
+        int high = data.Length;
+        for (long step = 1; low < high; step *= 2)
+        {
+            int probe = low + (int)Math.Min(step, high - low) - 1;
+            if (target.CompareTo(data[probe]) <= 0)
+            {
+                high = probe;
+                break;
+            }
+            low = probe + 1;
+        }
+        while (low < high)
+        {
+            int mid = low + (high - low) / 2;
+            if (target.CompareTo(data[mid]) > 0) low = mid + 1;
+            else high = mid;
+        }
+        return low;
+    }
+
+    // The original implementation is also the paired measurement control.
+    private int Merge(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches)
     {
         int entry = 0, alternate = 0, written = 0;
         for (int q = 0; q < queries.Length; ++q)

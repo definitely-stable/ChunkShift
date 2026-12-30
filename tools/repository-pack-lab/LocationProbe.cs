@@ -8,13 +8,17 @@ namespace ChunkShift.Repository.PackLab;
 
 // Measure resolving the same sorted unique queries to all physical copies.
 // Scratch and the final result buffers are reused across candidates.
-internal sealed class LocationProbe(LocationColumns columns, string[] paths, ChunkObjectKey[] queries)
+internal sealed class LocationProbe(LocationColumns columns, string[] paths, ChunkObjectKey[] queries,
+    bool mergeOnly)
 {
-    private readonly LocationColumns.Match[] _matches = new LocationColumns.Match[queries.Length + columns.Copies];
-    private readonly RebuiltLocation[] _output = new RebuiltLocation[queries.Length + columns.Copies];
-    private readonly int[] _order = new int[queries.Length + columns.Copies];
-    private readonly int[] _starts = new int[paths.Length];
+    private readonly LocationColumns.Match[] _matches = new LocationColumns.Match[columns.Capacity(queries.Length)];
+    private readonly RebuiltLocation[] _output = new RebuiltLocation[columns.Capacity(queries.Length)];
+    private readonly int[] _order = new int[columns.Capacity(queries.Length)];
+    private readonly int[] _groups = new int[!mergeOnly && UsePairs(columns.Capacity(queries.Length), paths.Length)
+        ? columns.Capacity(queries.Length) : paths.Length];
     private int _count;
+
+    internal static bool UsePairs(int locations, int packs) => locations <= packs / 32;
 
     // A skipped write must not inherit the previous candidate's answer.
     internal void Reset()
@@ -48,21 +52,33 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         }
     }
 
-    // Counting sort by pack ordinal. _starts then holds the exclusive
-    // end of every pack group and _order scatters back to query order.
-    private void Group()
+    // Both paths visit packs in ordinal order and scatter back to query order.
+    // For few matches sort only (pack, position) pairs. Otherwise counting
+    // sort leaves the exclusive end of every pack in _groups.
+    private bool Group()
     {
-        _count = columns.Locate(queries, _matches);
-        Array.Clear(_starts);
-        for (int i = 0; i < _count; ++i) ++_starts[columns.Pack(_matches[i].Row)];
-        int sum = 0;
-        for (int i = 0; i < _starts.Length; ++i)
+        _count = columns.Locate(queries, _matches, mergeOnly);
+        if (!mergeOnly && UsePairs(_count, paths.Length))
         {
-            int n = _starts[i];
-            _starts[i] = sum;
+            for (int i = 0; i < _count; ++i)
+            {
+                _groups[i] = columns.Pack(_matches[i].Row);
+                _order[i] = i;
+            }
+            _groups.AsSpan(0, _count).Sort(_order.AsSpan(0, _count));
+            return true;
+        }
+        Array.Clear(_groups);
+        for (int i = 0; i < _count; ++i) ++_groups[columns.Pack(_matches[i].Row)];
+        int sum = 0;
+        for (int i = 0; i < _groups.Length; ++i)
+        {
+            int n = _groups[i];
+            _groups[i] = sum;
             sum += n;
         }
-        for (int i = 0; i < _count; ++i) _order[_starts[columns.Pack(_matches[i].Row)]++] = i;
+        for (int i = 0; i < _count; ++i) _order[_groups[columns.Pack(_matches[i].Row)]++] = i;
+        return false;
     }
 
     // The local filesystem is warm. Only the PackIndex cache starts empty.
@@ -81,12 +97,21 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     internal async ValueTask ResolveAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
     {
-        Group();
+        bool sparse = Group();
         int current = 0, queued = 0;
         Action<PackIndex> consume = index =>
         {
-            int begin = current == 0 ? 0 : _starts[current - 1];
-            for (int i = begin; i < _starts[current]; ++i)
+            int begin = current, end = current + 1;
+            if (sparse)
+            {
+                while (end < _count && _groups[end] == _groups[current]) ++end;
+            }
+            else
+            {
+                begin = current == 0 ? 0 : _groups[current - 1];
+                end = _groups[current];
+            }
+            for (int i = begin; i < end; ++i)
             {
                 int position = _order[i];
                 var (q, row) = _matches[position];
@@ -95,20 +120,25 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         };
         // In the resident-first control no miss is admitted until all
         // previously cached groups have been used. Each group visits once.
-        for (int p = 0; p < _starts.Length; ++p)
+        int length = sparse ? _count : _groups.Length;
+        for (int g = 0; g < length; ++g)
         {
-            if (_starts[p] == (p == 0 ? 0 : _starts[p - 1])) continue;
-            if (residentFirst && !cache.Contains(p)) pending[queued++] = p;
+            // In pair mode zero is a valid pack. In counting mode an
+            // exclusive end of zero denotes an empty first group.
+            if (g == 0 && !sparse && _groups[0] == 0) continue;
+            if (g > 0 && _groups[g] == _groups[g - 1]) continue;
+            int pack = sparse ? _groups[g] : g;
+            if (residentFirst && !cache.Contains(pack)) pending[queued++] = g;
             else
             {
-                current = p;
-                await cache.VisitAsync(p, consume);
+                current = g;
+                await cache.VisitAsync(pack, consume);
             }
         }
         for (int i = 0; i < queued; ++i)
         {
             current = pending[i];
-            await cache.VisitAsync(current, consume);
+            await cache.VisitAsync(sparse ? _groups[current] : current, consume);
         }
     }
 
@@ -116,7 +146,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     private void Resolve(Cache? cache)
     {
-        _count = columns.Locate(queries, _matches);
+        _count = columns.Locate(queries, _matches, mergeOnly);
         for (int i = 0; i < _count; ++i)
         {
             var (q, row) = _matches[i];

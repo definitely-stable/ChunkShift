@@ -228,3 +228,6 @@ to compare exact direct and indirect answers for #145.
 
 The [repeated batch study](V1-CACHE.md) adds byte-limited PackIndex
 reuse with direct coordinates as the baseline.
+
+The [sparse BatchLocate study](V1-BATCH.md) compares adaptive forward
+search with the original merge for direct and indirect locations.
