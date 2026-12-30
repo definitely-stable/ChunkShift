@@ -178,8 +178,8 @@ public static class ChunkManifest
     }
 
     /// <summary>
-    /// Verifies a CSM manifest and hashes the supplied content sliced by the
-    /// manifest's recorded chunk lengths without re-running the chunking profile.
+    /// Verifies a CSM manifest and checks content against its recorded chunk
+    /// lengths and IDs. A valid manifest allows the chunking step to be skipped.
     /// </summary>
     /// <param name="content">Readable source content owned by the caller.</param>
     /// <param name="manifest">Readable CSM stream owned by the caller.</param>
@@ -187,21 +187,27 @@ public static class ChunkManifest
     /// <returns>The manifest description, any integrity mismatches, and whether boundaries were verified.</returns>
     /// <remarks>
     /// <para>
-    /// Both streams remain owned by the caller. Integrity, profile, and content
-    /// mismatches are returned as flags on <see cref="ManifestVerificationResult"/>
-    /// rather than thrown as exceptions.
+    /// Use a trusted manifest. A successful check establishes agreement
+    /// with the supplied bytes. It cannot authenticate the manifest or its
+    /// publisher. The same bytes can have matching IDs at different boundaries.
+    /// Use <see cref="VerifyAsync"/> to require the declared chunking profile.
     /// </para>
     /// <para>
-    /// Unlike <see cref="VerifyAsync"/>, this method trusts the manifest's recorded
-    /// chunk boundaries when the manifest itself is valid and sets
+    /// With a valid manifest this method sets
     /// <see cref="ManifestVerificationResult.ContentBoundariesVerified"/> to
-    /// <see langword="false"/>. It proves that <paramref name="content"/> matches
-    /// the manifest's chunk sequence, not that the chunk lengths follow the
-    /// declared chunking profile. When the manifest fails integrity verification
-    /// and <paramref name="content"/> can be rewound (or has not yet been read),
-    /// verification falls back to <see cref="VerifyAsync"/> semantics with
-    /// <see cref="ManifestVerificationResult.ContentBoundariesVerified"/> set to
-    /// <see langword="true"/>.
+    /// <see langword="false"/>. If manifest integrity checks fail and the
+    /// profile is usable, it re-runs chunking when content can be rewound or
+    /// has yet to be read. In that case the flag is <see langword="true"/>
+    /// even though verification failed. After reading non-seekable content,
+    /// some failures prevent a second check. Inspect
+    /// <see cref="ManifestVerificationResult.Failures"/> for detected mismatches.
+    /// </para>
+    /// <para>
+    /// Both streams stay open and start at their current positions. Keep
+    /// them and the underlying data unchanged until the task completes.
+    /// On success content is consumed to its end. On failure its position
+    /// is unspecified. Read-only files may be read in parallel. Limit the
+    /// number of simultaneous calls when memory is constrained.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">
