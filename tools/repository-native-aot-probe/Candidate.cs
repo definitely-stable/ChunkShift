@@ -1,0 +1,90 @@
+using ChunkShift.Primitives;
+using ChunkShift.Repository.Packs;
+
+namespace ChunkShift.Repository.NativeAotProbe;
+
+internal static partial class Program
+{
+    private static async Task<string> CandidateAsync(string parent, string name, bool blake, bool accelerated)
+    {
+        var suite = blake ? HashSuiteIds.Blake3256V1 : HashSuiteIds.Sha256V1;
+        string crc = accelerated ? RawPackCrc32C.AcceleratedBackend : "portable";
+        Require(~RawPackCrc32C.Append(uint.MaxValue, "123456789"u8, accelerated) == 0xe3069283,
+            "CRC32C check vector failed.");
+        var activity = new PackCodecActivity();
+        var limits = new PackLimits { Activity = activity, AcceleratedCrc = accelerated };
+        byte[] first = Payload(), second = [1, 2, 3];
+        var a = Key(first, suite);
+        var b = Key(second, suite);
+        using var session = new PackIngest(parent, new() { Pack = limits, CompressionLevel = 3 });
+        await session.AppendAsync(first, a);
+        await session.AppendAsync(second, b);
+        await session.AppendAsync(first, a);
+        var written = await session.CompleteAsync();
+        Require(written.Packs.Count == 1 && written.Sequence.Count == 3 && written.Sequence.UniqueChunks == 2 &&
+            written.Locations.Count == 2 && session.ReservedBytes == 0 && activity.EncoderCalls == 2,
+            "Candidate admission or deduplication differs.");
+
+        string path = written.Paths[0];
+        var expected = written.Packs[0];
+        using var source = File.OpenRead(path);
+        var tail = await PackReader.DiscoverTailAsync(source, limits);
+        var index = await PackReader.OpenIndexAsync(source, limits);
+        Require(tail.IndexBytes == 120 && tail.HasZstd && index.HashSuite == suite &&
+            index.TryLocate(a, out var zstd) && zstd.Encoding == PackEncoding.ZstdSingleChunk &&
+            index.TryLocate(b, out var raw) && raw.Encoding == PackEncoding.Raw, "Mixed candidate index differs.");
+        byte[] restoredFirst = await index.ReadVerifiedFrameAsync(a, first.Length);
+        byte[] restoredSecond = await index.ReadVerifiedFrameAsync(b, second.Length);
+        Require(first.AsSpan().SequenceEqual(restoredFirst) && second.AsSpan().SequenceEqual(restoredSecond),
+            "Candidate decode differs.");
+
+        var verified = await PackReader.VerifyAsync(source, limits, expected, prepareCopy: true);
+        byte[] image = File.ReadAllBytes(path);
+        Require(verified.MatchedExpected && verified.Descriptor == expected && Digest(image) == expected.PackDigest.Value,
+            "Physical digest differs.");
+        var calls = (activity.EncoderCalls, activity.DecoderCalls);
+        string replacement = Path.Combine(parent, "copy.pack");
+        PackDescriptor fresh;
+        using (var output = File.Create(replacement))
+        using (var writer = new PackWriter(output, suite, limits, 1 << 20))
+        {
+            await verified.CopyFrameAsync(1, writer);
+            await verified.CopyFrameAsync(0, writer);
+            fresh = await writer.CompleteAsync();
+        }
+        byte[] copied = File.ReadAllBytes(replacement);
+        Require(calls == (activity.EncoderCalls, activity.DecoderCalls) && calls.DecoderCalls > 0 &&
+            verified.CopiedFrames == 2 && fresh.PackId != expected.PackId && fresh.PackDigest != expected.PackDigest &&
+            Digest(copied) == fresh.PackDigest.Value, "Encoded copy differed or called a codec.");
+        var rebuilt = await PackRebuilder.RebuildAsync([replacement, path], limits, new());
+        Require(rebuilt.Packs.Count == 2 && rebuilt.Packs.Contains(expected) && rebuilt.Packs.Contains(fresh) &&
+            rebuilt.Locations.Count == 4 && rebuilt.IndexBytes == 240, "Rebuild lost a candidate.");
+        foreach (var item in written.Locations)
+        {
+            Require(rebuilt.Locations.Contains(item), "Rebuild lost an original location.");
+            var moved = rebuilt.Locations.Single(x => x.PackId == fresh.PackId && x.Frame.Key == item.Frame.Key).Frame;
+            Require(moved.Ordinal == 1 - item.Frame.Ordinal &&
+                moved == item.Frame with { Ordinal = moved.Ordinal, Offset = moved.Offset } &&
+                image.AsSpan(checked((int)item.Frame.Offset), item.Frame.StoredLength)
+                    .SequenceEqual(copied.AsSpan(checked((int)moved.Offset), moved.StoredLength)), "Copy bytes differ.");
+        }
+
+        await ExpectAsync<PackDescriptorMismatchException>(() =>
+            PackReader.VerifyAsync(source, limits, expected with { PackDigest = default }));
+        await ExpectAsync<PackLimitException>(() =>
+            PackReader.VerifyAsync(source, limits with { MaxDecodedBytes = first.Length }));
+        using var bad = new MemoryStream(image, writable: false);
+        string physical = Hex(image);
+        image[64] ^= 1;
+        await ExpectAsync<InvalidDataException>(() => PackReader.VerifyAsync(bad, limits));
+        byte[] concatenated = Convert.FromHexString("28b52ffd200319000001020328b52ffd2000010000");
+        await ExpectAsync<InvalidDataException>(() =>
+        {
+            PackInput.ImportZstd(b, second.Length, concatenated,
+                ~RawPackCrc32C.Append(uint.MaxValue, concatenated, accelerated), limits);
+            return Task.CompletedTask;
+        });
+        Console.WriteLine($"{name}; crc={crc}; physical-sha256={physical}; copy-sha256={Hex(copied)}");
+        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=4";
+    }
+}

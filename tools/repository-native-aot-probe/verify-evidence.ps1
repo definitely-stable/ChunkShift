@@ -23,6 +23,10 @@ $expected = @(
     'same-byte-replacement|reconciliation|distinct-object'
     'cancel-before-parent-flush|reconciliation|retained'
     'native-open-missing|rejected|no-ownership'
+    "v1-sha256-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
+    "v1-blake3-portable|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
+    "v1-sha256-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
+    "v1-blake3-optin|raw+zstd|$first|$second|copy=2|locations=4|reject=4"
 )
 foreach ($mode in @('jit', 'aot')) {
     $actual = @(Get-Content -LiteralPath (Join-Path $Evidence "$mode.txt"))
@@ -38,6 +42,13 @@ foreach ($mode in @('jit', 'aot')) {
         if (@($log | Where-Object { $_ -cmatch "^pack-$suite; physical-sha256=[0-9A-F]{64}$" }).Count -ne 1) {
             throw "$mode physical digest witness missing for $suite"
         }
+        foreach ($selector in @('portable', 'optin')) {
+            $backend = if ($selector -eq 'portable') { 'portable' } elseif ($Architecture -eq 'X64') { '(portable|sse42-x64)' } else { '(portable|arm64-crc)' }
+            $pattern = "^v1-$suite-$selector; crc=$backend; physical-sha256=[0-9A-F]{64}; copy-sha256=[0-9A-F]{64}$"
+            if (@($log | Where-Object { $_ -cmatch $pattern }).Count -ne 1) {
+                throw "$mode v1 digest or CRC backend witness missing for $suite $selector"
+            }
+        }
     }
     if (@($log | Where-Object { $_ -cmatch '^native-open; operation=(open|CreateFileW); domain=(errno|Win32); error=[23]$' }).Count -ne 1) {
         throw "$mode native error witness missing"
@@ -47,4 +58,4 @@ if ((Get-FileHash -LiteralPath (Join-Path $Evidence 'jit.txt')).Hash -cne
     (Get-FileHash -LiteralPath (Join-Path $Evidence 'aot.txt')).Hash) {
     throw 'JIT/AOT normalized evidence bytes differ'
 }
-Write-Host "PASS: 8/8 exact expected cases in each runtime; identical normalized evidence on $Architecture."
+Write-Host "PASS: 12/12 exact expected cases in each runtime; identical normalized evidence on $Architecture."
