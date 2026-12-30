@@ -60,3 +60,38 @@ The script checks these areas.
 `app/packages.lock.json`, `app/obj/project.assets.json`, the producer and
 consumer JSONL logs and the CSM/CSP summaries. The data are compatibility
 observations only. This harness does not measure throughput.
+
+## Linux P6 buffered write failure
+
+Use a fresh private output directory per invocation. A failing run keeps
+the partial temporary files. Run the reproducer on the exact published
+pair, then check the candidate without the reproduction flag.
+
+```sh
+python3.14 -B tools/release-compat/p6.py --feed /path/to/nuget-mirror \
+  --expect-leak --out artifacts/p6-before
+python3.14 -B tools/release-compat/p6.py --feed /path/to/nuget-mirror \
+  --candidate-feed artifacts/packages --candidate-version 0.1.2-local.1 \
+  --blake3 3.1.0 --zstd 0.8.8 --out artifacts/p6-after
+```
+
+The packaged .NET 10 client first runs 14 controls on absent and existing
+destinations. It checks ordinary success, rejection of a repeated record
+with a different declared length, and D13 rejection of impossible cuts.
+The same process then repeats those cases under a file size limit set by
+the parent with Linux `prlimit`. Each limit (64 or 191 bytes) gets its own
+process. Both limits allow the pre-existing destination sentinel. Even
+the shortest output buffers 200 bytes before the final write.
+
+On .NET 10.0.8, a write beyond the limit raises
+`ArgumentOutOfRangeException` in `RandomAccess.WriteAtOffset`. The probe
+requires that exception from `PendingFile.DisposeAsync`, the original
+destination state, open caller-owned streams, and an independent directory
+check after the child exits. A different runtime mapping, inability to set
+the limit or incomplete coverage fails the probe.
+
+The default mode requires zero temporary files in all 56 cases.
+`--expect-leak` requires exactly one temporary file of the limited size
+in **every** case. Use it only to reproduce the original defect. Inspect
+`results.json`, `apply-*.jsonl`, `packages.json`, `launch.json` and the
+per-limit case directories together.
