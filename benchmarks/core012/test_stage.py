@@ -53,6 +53,29 @@ class StageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wrong scope"):
                 check_coverage(names, "core-net8.0", dict(dispatch=False, integrity=False) | {option: True})
 
+    def test_seeded_fuzz_requires_the_requested_cases_and_donor_regression(self):
+        seeds = [8, 22058]
+        csm = "Tests.CsmReaderFuzzTests.MutatedManifests_AreClassifiedWithinBoundsAndConsistently"
+        csp = "Tests.CspApplyFuzzTests.MutatedPatches_AreClassifiedWithinBoundsAndConsistently"
+        zstd = "Tests.ZstdFrameFuzzTests.MutatedFrames_AreMalformedOrDecodeWithinTheDestination"
+        donor = "Tests.CspApplyFuzzTests.ValidReplacementTarget_UsesItsOwnPinnedDigest"
+        for suite, methods, extra in (("csm-fuzz", [csm], []), ("csp-fuzz", [csp, zstd], [donor])):
+            names = [f"{method}(seed: {s})" for method in methods for s in seeds] + extra
+            check_coverage(names, suite, {}, seeds)
+            for i in range(len(names)):
+                with self.assertRaises(ValueError):
+                    check_coverage(names[:i] + names[i + 1:], suite, {}, seeds)
+            for wrong in (names + names[:1], [n.replace("22058", "22057") for n in names]):
+                with self.assertRaises(ValueError):
+                    check_coverage(wrong, suite, {}, seeds)
+
+    def test_patch_creation_must_run_the_dump_generator(self):
+        trial = "Tests.PatchCreationTests.ScenarioPatches_AreDumpedWhenTheEnvironmentVariableIsSet"
+        check_coverage([trial], "create", {})
+        for wrong in ([], [trial, trial], ["Tests.PatchCreationTests.Other"]):
+            with self.assertRaisesRegex(ValueError, "wrong patch generation test"):
+                check_coverage(wrong, "create", {})
+
     def test_only_the_benchmark_friend_is_removed(self):
         for name in ("ChunkShift", "ChunkShift.Patching"):
             project = (REPO / "src" / name / (name + ".csproj")).read_bytes().replace(b"\r\n", b"\n")
@@ -105,6 +128,10 @@ class StageTests(unittest.TestCase):
             first.write_bytes(lines[0])
             with self.assertRaisesRegex(ValueError, "files and verdicts differ"):
                 check_dumps(folder, "frames", [26], ".zst")
+            first.write_bytes(lines[0] + lines[1].replace(b"-1.zst", b"-2.zst"))
+            (folder / "frame-1a-1.zst").rename(folder / "frame-1a-2.zst")
+            with self.assertRaisesRegex(ValueError, "frame iteration"):
+                check_dumps(folder, "frames", [26], ".zst", 2)
             first.write_bytes(b"")
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 check_dumps(folder, "frames", [26], ".zst")

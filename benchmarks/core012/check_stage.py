@@ -12,7 +12,7 @@ from hosts import packages, require, sha, write
 from stage_tests import CORE, PATCH, SCANNER, prepare
 
 
-def check_coverage(names, suite, settings):
+def check_coverage(names, suite, settings, seeds=()):
     methods = [name.split("(", 1)[0].split(".") for name in names]
     require(all(len(parts) >= 2 for parts in methods), "expected fully qualified test names")
     classes = Counter(parts[-2] for parts in methods)
@@ -37,16 +37,30 @@ def check_coverage(names, suite, settings):
                            "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
                            "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"):
                 require(any(parts[-1] == method for parts in methods), f"missing {method}")
+    elif suite in ("csm-fuzz", "csp-fuzz"):
+        trials = ["CsmReaderFuzzTests.MutatedManifests_AreClassifiedWithinBoundsAndConsistently"]
+        if suite == "csp-fuzz":
+            trials = ["CspApplyFuzzTests.MutatedPatches_AreClassifiedWithinBoundsAndConsistently",
+                      "ZstdFrameFuzzTests.MutatedFrames_AreMalformedOrDecodeWithinTheDestination"]
+            require(any(n.endswith(".CspApplyFuzzTests.ValidReplacementTarget_UsesItsOwnPinnedDigest")
+                        for n in names), "missing replacement target check")
+        for trial in trials:
+            found = Counter(name.split(trial, 1)[1] for name in names if "." + trial in name)
+            require(seeds and found == Counter(f"(seed: {s})" for s in seeds), f"incomplete {trial}")
+    elif suite == "create":
+        require(len(names) == 1 and names[0].endswith(
+            ".PatchCreationTests.ScenarioPatches_AreDumpedWhenTheEnvironmentVariableIsSet"),
+            "wrong patch generation test")
 
 
-def counts(path, suite=None, settings=None):
+def counts(path, suite=None, settings=None, seeds=()):
     report = ET.parse(path)
     totals = report.find(".//{*}Counters").attrib
     rows = report.findall("./{*}Results/{*}UnitTestResult")
     require(rows and all(len(rows) == int(totals[key]) for key in ("total", "executed", "passed"))
             and all(row.get("outcome") == "Passed" for row in rows), f"missing or failed tests in {path}")
     if suite is not None:
-        check_coverage([r.attrib["testName"] for r in rows], suite, settings)
+        check_coverage([r.attrib["testName"] for r in rows], suite, settings, seeds)
     return len(rows)
 
 
@@ -61,10 +75,12 @@ def check_dumps(directory, key, seeds, suffix, cases=None):
         length = len(rows)
         require(length and (cases is None or length == cases), f"missing or incomplete dump {p}")
         start = prefix + p.stem.split("-")[1] + "-"
-        for line in rows:
+        for i, line in enumerate(rows):
             name = json.loads(line)["file"]
             require(name not in seen and name.startswith(start) and name.endswith(suffix)
                     and name[len(start):-len(suffix)].isdecimal(), f"duplicate or misplaced case in {p}")
+            if key == "frames":
+                require(name == f"{start}{i}{suffix}", f"wrong frame iteration in {p}")
             seen.add(name)
         result[p.name] = {"sha256": sha(p), "rows": length}
     require(seen == {f.name for f in directory.glob(prefix + "*" + suffix) if f.is_file()},
@@ -90,13 +106,15 @@ def check(work, number, feed):
         return subprocess.run(command, cwd=root, env=os.environ | (env or {}),
                               stdout=subprocess.PIPE if capture else None, check=True).stdout
 
-    def test(name, project, tfm, expression=None, **environment):
+    def test(name, project, tfm, expression=None, *, seeds=(), **environment):
         target = evidence / (name + ".trx")
         match = ["--filter", expression] if expression else []
+        if seeds:
+            environment["CHUNKSHIFT_FUZZ_SEEDS"] = ",".join(map(str, seeds))
         invoke("dotnet", "test", project, "-f", tfm, "-c", "Release", "--no-restore", "--no-build",
                "--logger", "trx;LogFileName=" + target.name, "--results-directory", evidence,
                *match, env=environment)
-        summary[name] = counts(target, name, settings)
+        summary[name] = counts(target, name, settings, seeds)
 
     sources = ["--source", feed.resolve() if feed else "https://api.nuget.org/v3/index.json",
                "--configfile", packages.CONFIG, "--packages", work / "test-packages"]
@@ -131,7 +149,7 @@ def check(work, number, feed):
     seeds = list(range(base, base + 4))
     test("csm-fuzz", CORE, "net10.0",
          "FullyQualifiedName~ChunkShift.Tests.Fuzzing&FullyQualifiedName!~ScannerDifferentialFuzzTests",
-         CHUNKSHIFT_FUZZ_SEEDS=",".join(map(str, seeds)), CHUNKSHIFT_FUZZ_ITERATIONS="5000",
+         seeds=seeds, CHUNKSHIFT_FUZZ_ITERATIONS="5000",
          CHUNKSHIFT_FUZZ_DUMP=str(csm))
     summary["csm"] = check_dumps(csm, "verdicts", seeds, ".csm")
     invoke(*py, "tools/csm-fixtures/decode.py", "--compare", csm)
@@ -155,7 +173,7 @@ def check(work, number, feed):
     if 22058 not in seeds:
         seeds.append(22058)
     test("csp-fuzz", PATCH, "net10.0", "FullyQualifiedName~ChunkShift.Patching.Tests.Fuzzing",
-         CHUNKSHIFT_FUZZ_SEEDS=",".join(map(str, seeds)), CHUNKSHIFT_FUZZ_ITERATIONS="2000",
+         seeds=seeds, CHUNKSHIFT_FUZZ_ITERATIONS="2000",
          CHUNKSHIFT_FRAME_FUZZ_ITERATIONS="10000", CHUNKSHIFT_FUZZ_DUMP=str(csp))
     summary["csp"] = check_dumps(csp, "verdicts", seeds, ".csp")
     summary["frames"] = check_dumps(csp, "frames", seeds, ".zst", 10000)
