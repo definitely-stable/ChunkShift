@@ -40,6 +40,38 @@ public sealed class PendingFileTests : IDisposable
         Assert.Equal([destination], Directory.GetFiles(_directory));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisposeFailure_PropagatesErrorAndDeletesUncommittedFile(bool existing)
+    {
+        string destination = Path.Combine(_directory, "target.bin");
+        string temporary = Path.Combine(_directory, ".target.partial.tmp");
+        if (existing)
+        {
+            File.WriteAllBytes(destination, [1, 2, 3]);
+        }
+
+        var error = new IOException("Delayed write failure during close.");
+        var stream = new FailingCloseStream(temporary, error);
+        var pending = new PendingFile(destination, temporary, stream);
+        await pending.Stream.WriteAsync(new byte[] { 9, 8 });
+        Assert.True(File.Exists(temporary));
+
+        var reported = await Assert.ThrowsAsync<IOException>(() => pending.DisposeAsync().AsTask());
+
+        Assert.Same(error, reported);
+        Assert.False(File.Exists(temporary));
+        Assert.Equal(existing, File.Exists(destination));
+        if (existing)
+        {
+            Assert.Equal([1, 2, 3], File.ReadAllBytes(destination));
+        }
+
+        await pending.DisposeAsync();
+        Assert.Equal(1, stream.CloseCount);
+    }
+
     [Fact]
     public async Task FlushToDisk_PublishesNothingUntilCommit()
     {
@@ -107,5 +139,18 @@ public sealed class PendingFileTests : IDisposable
         }
 
         Assert.True(File.Exists(destination));
+    }
+
+    private sealed class FailingCloseStream(string path, IOException error)
+        : FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)
+    {
+        internal int CloseCount { get; private set; }
+
+        public override async ValueTask DisposeAsync()
+        {
+            CloseCount++;
+            await base.DisposeAsync();
+            throw error;
+        }
     }
 }
