@@ -12,6 +12,14 @@
   ],
   "experiments": [
     {
+      "id": "SDK012-ALLOC-002",
+      "issues": [186, 127],
+      "area": "sdk-0.1.2",
+      "status": "PLANNED",
+      "question": "Can integrity verification reuse range storage while keeping buffer ownership correct on failed reads?",
+      "protocol": "docs/benchmarks/SDK012-ALLOC-002-PROTOCOL.md"
+    },
+    {
       "id": "SDK012-ALLOC-001",
       "issues": [7, 127, 144],
       "area": "sdk-0.1.2",

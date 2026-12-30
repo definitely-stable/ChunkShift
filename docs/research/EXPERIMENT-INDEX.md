@@ -7,6 +7,7 @@ This table is the human-readable research index. Machine-readable experiment def
 
 | ExperimentId | Area | Owner | Question | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
+| SDK012-ALLOC-002 | 0.1.2 development | #186, #127 | Can integrity verification reuse range storage while keeping buffer ownership correct on failed reads? | PLANNED | [Protocol](../benchmarks/SDK012-ALLOC-002-PROTOCOL.md) |
 | SDK012-ALLOC-001 | 0.1.2 development | #7, #127, #144 | Can CSP apply and raw packs reuse storage and hash state with Blake3 3.1.0 and ZstdSharp.Port 0.9.1? | PLANNED | [Protocol](../benchmarks/SDK012-ALLOC-001-PROTOCOL.md) |
 | CORE011-HASH-001 | Core 0.1.1 | #127, #152 | Managed/native/current BLAKE3 backend matrix and package/runtime cost | PLANNED | — |
 | CORE011-SCAN-001 | Core 0.1.1 | #153, #152 | Refresh .NET 10 production scanner/Amdahl baseline | RUNNING | [pilot #1](results/CORE011-SCAN-001-PILOT-20261011-001.md) + [copy/async attribution](results/CORE011-SCAN-001-ATTRIBUTION-20261011-001.md) (both non-decision); [protocol](../benchmarks/CORE011-SCAN-001-ATTRIBUTION-PROTOCOL.md) |
