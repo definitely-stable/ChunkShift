@@ -71,7 +71,7 @@ def run(args):
                 (source / path.name).write_bytes(report_isa(data) if probe else data)
                 files[rel] = {"revision": revision, "probe": probe, "sha256": sha(source / path.name)}
         options = [project, "-m:1", "--disable-build-servers", "-p:ChunkShiftPackageVersion=" + version]
-        sources = ["--source", args.pack / "feed", "--source", args.feed]
+        sources = ["--configfile", packages.CONFIG, "--source", args.pack / "feed", "--source", args.feed]
 
         def check_assets(mode, project_dir=source):
             assets = json.loads((project_dir / "obj/project.assets.json").read_bytes())
@@ -84,7 +84,7 @@ def run(args):
             require(resolved == {f"{name}/{v}" for name, v in (expected | compiler).items()}
                     and all(lib["type"] == "package" for lib in assets["libraries"].values()),
                     f"wrong {mode} dependencies: {resolved}")
-            require({Path(p) for p in assets["packageFolders"]} == {out / "nuget"}, "unexpected smoke cache")
+            packages.check_restore(assets, out / "nuget")
             write(out / f"{label}-{mode}-assets.json", assets)
             archives = {}
             for name, value in expected.items():

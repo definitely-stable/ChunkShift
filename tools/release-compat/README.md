@@ -10,7 +10,12 @@ in `packages.PINNED` for the tested versions. Use the original **signed** packag
 bytes. A repack with identical implementation DLLs fails the archive check.
 Also supply the lowercase .NET 8 reference pack nupkgs the SDK needs if those
 packs are missing locally. Include `Microsoft.WindowsDesktop.App.Ref` for
-Windows. These are build inputs only. The script stages an independent source and a fresh
+Windows. These are build inputs only. Restore uses `NuGet.Isolated.config`
+and explicit sources. The client must have one cache, no machine fallback
+folders and only this configuration in its assets. In particular Visual
+Studio may supply a second package root by default on hosted Windows.
+
+The script stages an independent source and a fresh
 NuGet cache for each pair and makes no service requests.
 
 For a control run with only the published pair, use

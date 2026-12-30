@@ -35,7 +35,7 @@ def verify_inputs(root):
 
 
 def inputs():
-    return {f.name: sha(f) for f in (*SOURCES, packages.SOURCE / "Consumer.csproj", INPUTS)}
+    return {f.name: sha(f) for f in (*SOURCES, packages.SOURCE / "Consumer.csproj", packages.CONFIG, INPUTS)}
 
 
 def binary(host, tfm):

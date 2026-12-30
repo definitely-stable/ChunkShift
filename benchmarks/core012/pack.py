@@ -81,7 +81,14 @@ def build(work, feed, version, base, blake, source):
              "-p:EnableSourceLink=false", "-p:EnableSourceControlManagerQueries=false",
              f"-p:SourceRevisionId={base}"]
     project = "src/ChunkShift.Patching/ChunkShift.Patching.csproj"
-    run("dotnet", "restore", project, "--source", feed, *props)
+    from hosts import packages as client
+    cache = work / "nuget"
+    run("dotnet", "restore", project, "--source", feed, "--configfile", client.CONFIG,
+        "--packages", cache, "--no-http-cache", *props)
+    for folder in PRODUCT:
+        assets = json.loads((source / folder / "obj/project.assets.json").read_bytes())
+        client.check_restore(assets, cache)
+        write(work / (Path(folder).name + "-restore.json"), assets)
     run("dotnet", "build", "src/ChunkShift/ChunkShift.csproj", "-c", "Release", "--no-restore", *props)
     run("dotnet", "build", project, "-c", "Release", "--no-restore", *props)
     packages = {}

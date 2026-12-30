@@ -8,6 +8,7 @@ import zipfile
 
 SOURCE = Path(__file__).resolve().parent
 REPO = SOURCE.parents[1]
+CONFIG = SOURCE / "NuGet.Isolated.config"
 TFMS = ("net8.0", "net10.0")
 # Exact nupkg archives, including signatures. Only the local build is variable.
 PINNED = {
@@ -32,6 +33,13 @@ def sha(path):
 
 def write(path, data):
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def check_restore(assets, cache):
+    restore = assets["project"]["restore"]
+    require({Path(p) for p in assets["packageFolders"]} == {cache}, "unexpected package cache")
+    require(not restore.get("fallbackFolders"), "unexpected fallback package folder")
+    require([Path(p) for p in restore["configFilePaths"]] == [CONFIG], "unexpected NuGet configuration")
 
 
 def dotnet(log, *args):
@@ -81,13 +89,13 @@ def build(root, feed, pair_feed, version, blake, zstd, *,
     common = [app / "Consumer.csproj", "-m:1", f"-p:PairVersion={version}",
               "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false",
               "-p:ImportDirectoryPackagesProps=false"]
-    dotnet(root / "restore.log", "restore", *common, "--packages", cache,
+    dotnet(root / "restore.log", "restore", *common, "--configfile", CONFIG, "--packages", cache,
            "--source", source, "--no-http-cache")
     dotnet(root / "build.log", "build", *common, "--no-restore", "-c", "Release",
            "-p:UseSharedCompilation=false")
     assets = json.loads((app / "obj/project.assets.json").read_bytes())
     lock = json.loads((app / "packages.lock.json").read_bytes())["dependencies"]
-    require({Path(p) for p in assets["packageFolders"]} == {cache}, "unexpected package cache")
+    check_restore(assets, cache)
     require(set(assets["libraries"]) == set(packages), "package graph differs")
     expected = {}
     for tfm in TFMS:
