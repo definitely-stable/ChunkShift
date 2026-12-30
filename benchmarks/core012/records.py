@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -73,9 +74,20 @@ def schedule(lanes, count):
 
 def analyze(spec, samples):
     n = spec["n"]
+    require(n == 10 and spec["lanes"] in ("AB", "ABC"), "unrecognized writer protocol")
+    require(spec["tfm"] in ("net8.0", "net10.0"), "unsupported runtime")
     groups = {}
+    environment = None
     for job, (observed, row) in zip(schedule(spec["lanes"], n), samples, strict=True):
         require(observed == job, "wrong order")
+        runtime = (row["Runtime"], row["Architecture"], row["ProcessorCount"])
+        if environment is None:
+            environment = runtime
+        require(runtime == environment and runtime[0].startswith(".NET " + spec["tfm"][3:] + ".")
+                and spec["run"].endswith("-" + runtime[1].lower()) and runtime[2] > 0,
+                "wrong runtime or processor settings")
+        require(all(re.fullmatch("[0-9a-f]{64}", row[k]) for k in ("ManifestId", "FileDigest")),
+                "missing digest")
         key = (job["records"], job["suite"], job["bidx"])
         require(row["RunId"] == spec["run"] and row["Count"] == job["records"] and
                 row["Sessions"] == job["sessions"] and row["Bidx"] == bool(job["bidx"]) and
@@ -83,14 +95,15 @@ def analyze(spec, samples):
                 and row["Warmup"] == min(job["sessions"], 8) and row["PairPeriod"] == 8193,
                 "changed work")
         require(all(math.isfinite(row[k]) and row[k] > 0 for k in
-                    ("AllocatedBytes", "CpuSeconds", "WallSeconds", "BytesPerSession", "CallsPerSession")),
+                    ("AllocatedBytes", "CpuSeconds", "WallSeconds", "BytesPerSession", "CallsPerSession",
+                     "ContentLength")) and row["Idle"]["Rss"] > 0,
                 "invalid observation")
         require(row["IdleMs"] == 1000 and row["ChunkBlockCount"] == (job["records"] + 4095) // 4096,
                 "idle or block count drift")
         arms = groups.setdefault(key, {arm: [] for arm in spec["lanes"]})
         arms[job["lane"]].append(row)
     checks = ("CallsPerSession", "BytesPerSession", "ContentLength", "ChunkBlockCount", "ManifestId",
-              "FileDigest", "Runtime", "Architecture", "ProcessorCount")
+              "FileDigest")
     for (count, suite, bidx), arms in groups.items():
         require(len({tuple(row[k] for k in checks) for arm in arms.values() for row in arm}) == 1,
                 "writer output or runtime mismatch")
@@ -120,6 +133,8 @@ def collect(args):
     require(lanes in ("AB", "ABC"), "unrecognized arms")
     for lane, graph in graphs.items():
         base = root / lane / PROJECT
+        require(sha(root / lane / ENCODER) == graph["encoder"] and
+                sha(base / "obj/project.assets.json") == graph["assets"], "stale encoder or assets")
         for path, digest in (graph["binaries"] | graph["harness"]).items():
             require(sha(base / path) == digest, f"stale writer: {path}")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
@@ -127,7 +142,7 @@ def collect(args):
     now = datetime.now(timezone.utc)
     rid = subprocess.check_output(["dotnet", "--info"], text=True).split("RID:")[1].split()[0]
     run = f"CORE011-CSM-004/RUN-{now:%Y%m%d}-{args.number:03d}-{commit[:7]}-{rid}"
-    spec = dict(run=run, commit=commit, started=now.isoformat(), machine=platform.platform(),
+    spec = dict(run=run, commit=commit, started=now.isoformat(), machine=platform.platform(), rid=rid,
                 graphs=graphs, lanes=lanes, n=10, tfm=args.tfm, command=sys.argv, python=sys.version,
                 sdk=subprocess.check_output(["dotnet", "--version"], text=True).strip(),
                 methods={name: sha(HERE / name) for name in ("records.py", "evaluate.py")})
