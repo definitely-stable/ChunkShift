@@ -246,8 +246,9 @@
         150
       ],
       "area": "core-api",
-      "status": "PLANNED",
-      "question": "hash-free boundary scanning"
+      "status": "DEFER",
+      "question": "hash-free boundary scanning",
+      "evidence": "docs/research/results/CORE-BOUNDARY-SOURCE-EVAL-20261230-001.md"
     },
     {
       "id": "CORE-SOURCE-001",
@@ -256,8 +257,9 @@
         153
       ],
       "area": "core-api",
-      "status": "PLANNED",
-      "question": "ReadOnlyMemory and file-handle scan sources"
+      "status": "DEFER",
+      "question": "ReadOnlyMemory and file-handle scan sources",
+      "evidence": "docs/research/results/CORE-BOUNDARY-SOURCE-EVAL-20261230-001.md"
     },
     {
       "id": "CDC-FUTURE-001",
