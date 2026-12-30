@@ -65,7 +65,8 @@ def build(root, feed, pair_feed, version, blake, zstd, *,
     for path in (SOURCE / "Consumer.csproj", *sources):
         shutil.copyfile(path, app / path.name)
     # The .NET 10 SDK can require 8.x targeting packs when restoring offline.
-    for pattern in ("microsoft.netcore.app.ref.8.*.nupkg", "microsoft.aspnetcore.app.ref.8.*.nupkg"):
+    for pattern in ("microsoft.netcore.app.ref.8.*.nupkg", "microsoft.aspnetcore.app.ref.8.*.nupkg",
+                    "microsoft.windowsdesktop.app.ref.8.*.nupkg"):
         for package in feed.glob(pattern):
             shutil.copyfile(package, source / package.name)
     versions = {"ChunkShift": version, "ChunkShift.Patching": version,

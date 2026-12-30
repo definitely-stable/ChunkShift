@@ -15,6 +15,7 @@ PINS = {
     "Microsoft.CodeAnalysis.PublicApiAnalyzers/5.6.0": "d3ea70f5682d7538e628e8bfff90632649e7702d9e4ebf365c643ed82ee1e510",
     "Microsoft.NETCore.App.Ref/8.0.27": "17f14bd29b65bb009fc4de12f77fd400ab387d1b722fe0f836848f739086c89a",
     "Microsoft.AspNetCore.App.Ref/8.0.27": "9f006b305013170a494b58aaf417febef590d5d0c67ab80cb98f34f6d52aa3ad",
+    "Microsoft.WindowsDesktop.App.Ref/8.0.27": "3e2d4386b8cbe82a3cda500652e15233931588cdc30c2ab31e1868197fb02b88",
     **{f"Microsoft.NETCore.App.Runtime.linux-x64/{v}": digest for v, digest, _ in RUNTIMES},
 }
 

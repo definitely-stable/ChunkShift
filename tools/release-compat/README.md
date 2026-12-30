@@ -9,7 +9,8 @@ The flat source passed to `--feed` holds the exact nuget.org archives listed
 in `packages.PINNED` for the tested versions. Use the original **signed** package
 bytes. A repack with identical implementation DLLs fails the archive check.
 Also supply the lowercase .NET 8 reference pack nupkgs the SDK needs if those
-packs are missing locally. The script stages an independent source and a fresh
+packs are missing locally. Include `Microsoft.WindowsDesktop.App.Ref` for
+Windows. These are build inputs only. The script stages an independent source and a fresh
 NuGet cache for each pair and makes no service requests.
 
 For a control run with only the published pair, use
