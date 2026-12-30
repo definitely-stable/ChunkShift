@@ -154,6 +154,11 @@ internal static class Program
             return AdvSimdBenchmarkHarness.Run(args[1..]);
         }
 
+        if (string.Equals(mode, "core011-scan006", StringComparison.OrdinalIgnoreCase))
+        {
+            return Scan006BenchmarkHarness.Run(args[1..]);
+        }
+
         if (string.Equals(mode, "core011-scan007", StringComparison.OrdinalIgnoreCase))
         {
             return Scan007BenchmarkHarness.Run(args[1..]);
