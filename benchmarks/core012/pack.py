@@ -87,7 +87,10 @@ def apply_writer(root, patch, lane):
     if lane not in PATCHES or PATCHES[lane] != fingerprint or sha(root / WRITER) != ENCODERS["a"]:
         raise ValueError("unrecognized writer input or patch")
     before = snapshot(root)
-    subprocess.run(["git", "apply", "--whitespace=error", "-"], cwd=root, input=data, check=True)
+    # This disposable git archive has no checkout attributes. Keep its LF bytes
+    # even with Git for Windows and a user-level core.autocrlf=true.
+    subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                    "apply", "--whitespace=error", "-"], cwd=root, input=data, check=True)
     changed = delta(before, snapshot(root))
     if changed != {WRITER: [ENCODERS["a"], ENCODERS[lane]]}:
         raise ValueError(f"unapproved writer scope: {list(changed)}")
