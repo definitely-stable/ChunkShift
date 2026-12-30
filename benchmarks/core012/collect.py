@@ -1,0 +1,107 @@
+"""Collect a single measurement group. No aggregation or background builds."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+
+import hosts
+from hosts import HERE, REPO, require, sha, write, packages
+import matrix
+
+EXPERIMENTS = {
+    "hash": ["CORE011-HASH-001"],
+    "scanner": ["CORE011-SCAN-002", "CORE011-SCAN-003"],
+    "verify": ["CORE-VERIFY-004"],
+    "workers": ["CORE-VERIFY-004"],
+    "clear": ["CORE011-SCAN-005"],
+    "writer": ["CORE011-CSM-004"],
+    "small": ["CORE011-CSM-004"],
+    "pair": ["CORE012-PAIR-001"],
+    "patch": ["CORE012-PAIR-001"],
+}
+
+
+def check_host(path, tfm, control):
+    graph = json.loads((path / "host.json").read_bytes())
+    require(graph["inputs"] == hosts.inputs(), f"stale pilot: {path.name}")
+    verified = json.loads((path / f"qualified-{tfm}.json").read_bytes())
+    require(len(verified["records"]) == 36 and verified["records"] == control,
+            f"missing matching pilot: {path.name}")
+    packages.check_runtime(tfm, hosts.binary(path, tfm), verified["runtime"], graph["expected"][tfm])
+    graph["pilotRuntime"] = verified["runtime"]
+    graph["archives"] = json.loads((path / "packages.json").read_bytes())
+    return graph
+
+
+def collect(args):
+    hosts.verify_inputs(args.corpus)
+    root = args.out
+    root.mkdir(parents=True)
+    require(args.n >= 10, "qualification requires ten complete pairs")
+    require(re.fullmatch("[a-z][a-z0-9-]*", args.selected) and args.selected != "published", "bad candidate")
+    require(1 <= args.number <= 999, "bad run number")
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO), "dirty source tree")
+    spec = dict(group=args.group, tfm=args.tfm, selected=args.selected, n=args.n)
+    jobs = list(matrix.schedule(spec))
+    control = json.loads((args.hosts / "published/qualified-net8.0.json").read_bytes())["records"]
+    graphs = {name: check_host(args.hosts / name, args.tfm, control)
+              for name in sorted({job["lane"] for job in jobs})}
+    runtimes = [graph["pilotRuntime"] for graph in graphs.values()]
+    rid = runtimes[0]["rid"]
+    require(all((r["rid"], r["cpus"], r["avx2"], r["runtime"]) ==
+                (rid, runtimes[0]["cpus"], runtimes[0]["avx2"], runtimes[0]["runtime"]) for r in runtimes),
+            "different environments")
+    if args.group == "scanner":
+        require(not rid.endswith("-x64") or runtimes[0]["avx2"], "factorial needs AVX2 on x64")
+    if args.group == "workers":
+        require(runtimes[0]["cpus"] >= 4, "worker caps need at least four available CPUs")
+    if args.group not in ("pair", "patch"):
+        require(len({g["pair"].get("revision") for g in graphs.values()}) == 1, "different bases")
+    begun = datetime.now(timezone.utc)
+    ids = [f"{e}/RUN-{begun:%Y%m%d}-{args.number:03d}-{commit[:7]}-{rid}" for e in EXPERIMENTS[args.group]]
+    paths = [HERE / "hosts.py", HERE / "collect.py", HERE / "matrix.py", HERE / "pack.py",
+             HERE / "evaluate.py", packages.SOURCE / "packages.py",
+             REPO / "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"]
+    spec.update(started=begun.isoformat(), commit=commit, runs=ids, rid=rid, graphs=graphs,
+                count=len(jobs), inputs=hosts.inputs(),
+                scripts={p.name: sha(p) for p in paths},
+                machine=platform.platform(), python=sys.version, command=sys.argv,
+                sdk=subprocess.check_output(["dotnet", "--version"], text=True).strip(),
+                env={k: v for k, v in os.environ.items()
+                     if k.upper().startswith(("DOTNET_PROCESSOR", "DOTNET_ENABLE", "DOTNET_TIERED", "COMPLUS_"))})
+    write(root / "spec.json", spec)
+    write(root / "schedule.json", jobs)
+    print(*ids, flush=True)
+    with (root / "samples.jsonl").open("x", encoding="utf-8") as samples:
+        for i, job in enumerate(jobs):
+            label = f"{i:04d}-{job['case']}-{job['suite']}-{job['arm']}"
+            print(datetime.now(timezone.utc).isoformat(), label, flush=True)
+            lane = job["lane"]
+            actual, result = hosts.execute(args.hosts / lane, args.tfm, args.corpus, job["work"],
+                                           root / label, suite=job["suite"], repeat=job["repeat"])
+            require(actual == graphs[lane]["pilotRuntime"], f"changed runtime in {label}")
+            print(json.dumps({"job": job, "data": result}, sort_keys=True, allow_nan=False),
+                  file=samples, flush=True)
+    write(root / "complete.json", {"sha256": sha(root / "samples.jsonl"),
+                                   "spec": sha(root / "spec.json"), "count": len(jobs),
+                                   "ended": datetime.now(timezone.utc).isoformat()})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("hosts", "corpus", "out"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--group", choices=EXPERIMENTS, required=True)
+    parser.add_argument("--tfm", required=True, choices=packages.TFMS)
+    parser.add_argument("--selected", default="na")
+    parser.add_argument("--number", required=True, type=int)
+    parser.add_argument("--n", type=int, default=10)
+    args = parser.parse_args()
+    args.hosts, args.corpus, args.out = args.hosts.resolve(), args.corpus.resolve(), args.out.resolve()
+    collect(args)
