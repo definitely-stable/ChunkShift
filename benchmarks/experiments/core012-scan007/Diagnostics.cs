@@ -68,7 +68,7 @@ internal static partial class Scan007Lab
             _meter.CheckReleased();
             long sumFilePeaks = _peaks.Sum();
             Require(_meter.PeakBytes >= _peaks.Max() && _meter.PeakBytes <= sumFilePeaks, "impossible physical peak");
-            Emit(new { kind = "aggregate", _meter.PeakBytes, _meter.PeakQueued, sumFilePeaks });
+            Emit(new { kind = "aggregate", _meter.PeakBytes, _meter.PeakLeases, _meter.PeakQueued, sumFilePeaks });
         }
     }
 }

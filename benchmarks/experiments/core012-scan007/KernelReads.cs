@@ -57,7 +57,7 @@ internal sealed class KernelPoolEvents : EventListener
                 }
                 else if (kind == 0)
                 {
-                    Require(outstanding.TryGetValue(key, out int rent) && marked.Add(rent),
+                    Require(outstanding.TryGetValue(key, out int started) && marked.Add(started),
                         "kernel read did not identify one new ArrayPool rental");
                 }
                 else if (outstanding.Remove(key, out int rent) && marked.Remove(rent))

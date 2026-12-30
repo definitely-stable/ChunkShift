@@ -14,6 +14,8 @@ internal sealed class BatchMeter
     private readonly object _sync = new();
     private long _active;
     private int _queued;
+    private int _leases;
+    internal int PeakLeases { get; private set; }
     internal long PeakBytes { get; private set; }
     internal int PeakQueued { get; private set; }
 
@@ -23,13 +25,34 @@ internal sealed class BatchMeter
         {
             _active += bytes;
             _queued += queued;
-            Require(_active >= 0 && _queued >= 0, "negative active resources");
+            _leases += Math.Sign(bytes);
+            Require(_active >= 0 && _queued >= 0 && _leases >= 0, "negative active resources");
+            PeakLeases = Math.Max(PeakLeases, _leases);
             PeakBytes = Math.Max(PeakBytes, _active);
             PeakQueued = Math.Max(PeakQueued, _queued);
         }
     }
 
-    internal void CheckReleased() => Require(_active == 0 && _queued == 0, "live resources after batch");
+    internal byte[] Rent(int minimumLength)
+    {
+        lock (_sync)
+        {
+            byte[] rented = ArrayPool<byte>.Shared.Rent(minimumLength);
+            Update(rented.Length, 0);
+            return rented;
+        }
+    }
+
+    internal void Return(byte[] array, bool clearArray)
+    {
+        lock (_sync)
+        {
+            ArrayPool<byte>.Shared.Return(array, clearArray);
+            Update(-array.Length, 0);
+        }
+    }
+
+    internal void CheckReleased() => Require(_active == 0 && _queued == 0 && _leases == 0, "live resources after batch");
 }
 
 internal readonly record struct Interval(long Start, int Length);
@@ -108,14 +131,13 @@ internal sealed class Scan007Probe(BatchMeter meter, int[]? splits = null) : Arr
         {
             throw Failure;
         }
-        byte[] array = ArrayPool<byte>.Shared.Rent(minimumLength);
+        byte[] array = meter.Rent(minimumLength);
         Require(array.Length >= minimumLength && _active.Add(array), "invalid or overlapping lease");
         Rentals++;
         RequestedBytes += minimumLength;
         LeasedLengths.Add(array.Length);
         _live += array.Length;
         PeakBytes = Math.Max(PeakBytes, _live);
-        meter.Update(array.Length, 0);
         return array;
     }
 
@@ -125,8 +147,7 @@ internal sealed class Scan007Probe(BatchMeter meter, int[]? splits = null) : Arr
         Require(_active.Remove(array), "unknown or duplicate return");
         Returns++;
         _live -= array.Length;
-        meter.Update(-array.Length, 0);
-        ArrayPool<byte>.Shared.Return(array, clearArray);
+        meter.Return(array, clearArray);
     }
 
     internal void CheckReleased()
@@ -196,6 +217,8 @@ internal sealed class Scan007Probe(BatchMeter meter, int[]? splits = null) : Arr
         Require(_received == length && _offered >= length && _dequeued == _tasks.Count, "incorrect input coverage");
         Require(PeakQueue <= workers && Rentals == workers + 2, "wrong worker or buffer count");
         Require(Telemetry.SegmentsTotal == ScheduledReads.Count, "wrong segment count");
+        Require(Telemetry.PeakPooledBytes == PeakBytes && Telemetry.SpeculativeHashSkippedBytes == Skipped,
+            "reported pool peak or skipped hash bytes disagrees with observation");
         Require(Telemetry.SegmentsConverged == AbsoluteConvergences.Count, "missing convergence witness");
         var canonical = result.Select(record => record.Offset).ToHashSet();
         Require(AbsoluteConvergences.All(canonical.Contains), "convergence did not reuse an absolute cut");
