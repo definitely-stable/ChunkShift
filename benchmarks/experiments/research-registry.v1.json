@@ -180,8 +180,10 @@
         137
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "exact speculative parallel cutting of a seekable source"
+      "status": "EVIDENCE_READY",
+      "question": "exact speculative parallel cutting of a seekable source",
+      "evidence": "docs/research/results/CORE011-SCAN-007-PARALLEL-EVIDENCE-20261227-001.md",
+      "note": "REJECT/DEFER as always-on default inside ChunkScanner.ScanAsync(Stream) (regresses saturated 8x32 MiB multi-file concurrency by -3% to -21% and inflates pooled memory 3x-16.5x). EVIDENCE_READY/DEFER for future explicit Class A single-large-file API (2.4x-4.9x speedup, <2.7% speculative waste, #137 oracle exact). Zero src/ changes."
     },
     {
       "id": "CORE011-JIT-001",
