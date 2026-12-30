@@ -1,0 +1,522 @@
+{
+  "evidence": "CORE011-CSM-001/EVIDENCE-20261230-110",
+  "experiment": "CORE011-CSM-001",
+  "hardware": "AMD EPYC 9V74, four CPU quota",
+  "hosted": [
+    {
+      "artifact": {
+        "created": "2026-12-30T11:16:33Z",
+        "digest": "sha256:bc1ec1f45d1237d43ffde84328cd523a3eb35b391949b5a71b76321135a9c370",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18235603995,
+        "name": "core011-csm-g1j2b-52738347724",
+        "run": 52738347724,
+        "size": 10584
+      },
+      "summary": {
+        "caseCount": 5,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "corpusQualification": "NO_GO_NO_MIXED_REUSE",
+        "roundCount": 10,
+        "runId": "CORE011-CSM-001/G1J2B-52738347724-1-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1j2b-dotnet-pair-summary.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4",
+          "lazy": "b9ba3af1196dfc436ef1f41744b82e7c9bad98b5d6b2853e155f1bc68f8e44e1"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "140d7dc453befdffa64217d9fb6ad7ec07e7c5569199d2aa762c19d620aded22"
+    },
+    {
+      "artifact": {
+        "created": "2026-12-30T11:17:38Z",
+        "digest": "sha256:3e891acd41c2f6f59cefb642b0a0ae43e9c31d1f01e90ad9197400ade89ad311",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18235063416,
+        "name": "core011-csm-g1j2-52738347766",
+        "run": 52738347766,
+        "size": 9883
+      },
+      "summary": {
+        "caseCount": 5,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "roundCount": 10,
+        "runId": "CORE011-CSM-001/G1J2-52738347766-1-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1j2-plan-isolation-summary.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4",
+          "lazy": "b9ba3af1196dfc436ef1f41744b82e7c9bad98b5d6b2853e155f1bc68f8e44e1"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "60737f3486f3ddf53a006ce8d17238cd6ff93fe5227e89d042c30cac5bbee72f"
+    },
+    {
+      "artifact": {
+        "created": "2026-12-30T11:17:02Z",
+        "digest": "sha256:ea4c633b73491f3b89ef979d47ad48bcf5483f273193d20f0e2e0871ded4d426",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18235955960,
+        "name": "core011-csm-g1j1-52738347787",
+        "run": 52738347787,
+        "size": 186079
+      },
+      "summary": {
+        "caseCount": 5,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "roundCount": 10,
+        "runId": "CORE011-CSM-001/G1J1-52738347787-1-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1j1-isolation-summary.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4",
+          "lazy": "b9ba3af1196dfc436ef1f41744b82e7c9bad98b5d6b2853e155f1bc68f8e44e1"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "f09db52b4238ae78bdb37a0d7133c098bc718da51e501f1a560ad703eb398195"
+    },
+    {
+      "artifact": {
+        "created": "2026-12-30T11:18:00Z",
+        "digest": "sha256:3d5bc4820d8458a7bb414dcedcbe8fe34298cdd1695312fe684fea60539a477e",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18236680401,
+        "name": "core011-csm-g1i-52738347808-r0",
+        "run": 52738347808,
+        "size": 40256
+      },
+      "summary": {
+        "bucketProbe": {
+          "buckets": [
+            {
+              "cap": 1,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 262144
+            },
+            {
+              "cap": 2,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 524288
+            },
+            {
+              "cap": 4,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 1048576
+            }
+          ],
+          "caveat": "Measured on separate pool instances, not private reader pools; cap is per bucket.",
+          "requestedBytes": 147500,
+          "runtime": ".NET 10.0.16",
+          "schema": "chunkshift.core011.g1i-bucket-probe.v1"
+        },
+        "caseCount": 24,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "roundCount": 120,
+        "runId": "CORE011-CSM-001/G1I-52738347808-1-r0-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1i-pool-capacity.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "102452d16031000ba8441451fa9e5d642df1797456f2a0e167be143ebe54fc00"
+    },
+    {
+      "artifact": {
+        "created": "2026-12-30T11:17:09Z",
+        "digest": "sha256:1097534a378461ec8bda7a5237779f3955c8e47c234a79e90e39d2fd0191d530",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18234403873,
+        "name": "core011-csm-g1i-52738347808-r1",
+        "run": 52738347808,
+        "size": 40177
+      },
+      "summary": {
+        "bucketProbe": {
+          "buckets": [
+            {
+              "cap": 1,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 262144
+            },
+            {
+              "cap": 2,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 524288
+            },
+            {
+              "cap": 4,
+              "returnedLength": 262144,
+              "theoreticalMaxCachedPayloadBytes": 1048576
+            }
+          ],
+          "caveat": "Measured on separate pool instances, not private reader pools; cap is per bucket.",
+          "requestedBytes": 147500,
+          "runtime": ".NET 10.0.16",
+          "schema": "chunkshift.core011.g1i-bucket-probe.v1"
+        },
+        "caseCount": 24,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "roundCount": 120,
+        "runId": "CORE011-CSM-001/G1I-52738347808-1-r1-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1i-pool-capacity.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "232b7f2041152c499398ee5cd1d32389573fc77a68b9e4f6115f1ea18a0fc3fc"
+    },
+    {
+      "artifact": {
+        "created": "2026-12-30T11:17:40Z",
+        "digest": "sha256:724c185916bea5211e498b3cceff550608d5b6773e028eab019329c7ae6bf62f",
+        "expires": "2027-03-30T11:14:40Z",
+        "id": 18235254533,
+        "name": "core011-csm-g1j2c-52738347926",
+        "run": 52738347926,
+        "size": 16183
+      },
+      "summary": {
+        "caseCount": 5,
+        "checkoutSha": "58894289fc58b501f159787f4158187741f4dc9c",
+        "corpusQualification": "NO_GO_NO_MIXED_REUSE",
+        "largeCblkQualification": "NO_GO_SINGLE_CBLK",
+        "roundCount": 10,
+        "runId": "CORE011-CSM-001/G1J2C-52738347926-1-58894289-linux-x64",
+        "schema": "chunkshift.core011.g1j2c-nuget-corpus.v1",
+        "sourceControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+        "variants": {
+          "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+          "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+          "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+          "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4",
+          "lazy": "b9ba3af1196dfc436ef1f41744b82e7c9bad98b5d6b2853e155f1bc68f8e44e1"
+        },
+        "verdict": "NO_VERDICT_EXPLORATORY"
+      },
+      "summarySha256": "147c435a8e65b3946b64faaf58516967d760395f739323c527cef0247be44c32"
+    }
+  ],
+  "issues": [
+    154,
+    152
+  ],
+  "launcher": "657bacb4f135ea198b136411d1026b5ebbf63c0574b2092472c13dcc044e2e5b",
+  "mode": "synthetic, one interpreter per process",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "records": [
+    {
+      "checkout": "dba8eaccc42762352e46636810fff41e436a3207",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1i_caps.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:09.511881+00:00",
+      "errors": 0,
+      "exit": 0,
+      "failures": 0,
+      "id": "CORE011-CSM-001/RUN-20261230-110-dba8eac-linux-x64",
+      "inputs": {
+        "experiments": "666bf3ff0893af05dae00ef672960d469e6dcde8",
+        "lfSha256": "a62772638c715005cb8a1a6ca58222349755a7e21a341ff80655a825910cebf2",
+        "readerBlob": "ff56ccddaa0efc9970fd0b019e20523d6c2933d6",
+        "scripts": "17e500b81b1f942059c6350b207f3cac3d7af494"
+      },
+      "log": "110.log",
+      "observed": [],
+      "scope": "G1-I original",
+      "sha256": "160cc6bdb2b950bf10e7cd996581f656564edb378b6c09687ffa7a1f42502cb0",
+      "started": "2026-12-30T11:23:09.276349+00:00",
+      "tests": 16,
+      "tree": "414397b8bfeeb0ea0079ae87232c4ae6357d0f3c"
+    },
+    {
+      "checkout": "ade97f1ae4e463ac4572a3c6f0eb2d47ad327b87",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1j_contract.py",
+        "benchmarks/scripts/test_core011_csm_g1j1_isolation.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:13.846449+00:00",
+      "errors": 0,
+      "exit": 0,
+      "failures": 0,
+      "id": "CORE011-CSM-001/RUN-20261230-111-ade97f1-linux-x64",
+      "inputs": {
+        "experiments": "6164eee237e64562e3b111911465e2902d2786e8",
+        "lfSha256": "a62772638c715005cb8a1a6ca58222349755a7e21a341ff80655a825910cebf2",
+        "readerBlob": "ff56ccddaa0efc9970fd0b019e20523d6c2933d6",
+        "scripts": "265d3139a3c89e74c136627931b532362cef5447"
+      },
+      "log": "111.log",
+      "observed": [],
+      "scope": "G1-J1 original",
+      "sha256": "55d4cd463cb421011272e5ec02d14f7f6a989476133069039f04503b9b17bd5f",
+      "started": "2026-12-30T11:23:13.620340+00:00",
+      "tests": 28,
+      "tree": "b3f5226e136c75b30fac44e5050266f18f14e818"
+    },
+    {
+      "checkout": "20db892228e6f4332a7af550d01b74e43716c8df",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1j_contract.py",
+        "benchmarks/scripts/test_core011_csm_g1j1_isolation.py",
+        "benchmarks/scripts/test_core011_csm_g1j2_plan.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:15.091082+00:00",
+      "errors": 0,
+      "exit": 0,
+      "failures": 0,
+      "id": "CORE011-CSM-001/RUN-20261230-112-20db892-linux-x64",
+      "inputs": {
+        "experiments": "9a5ee1b9e61ac8c291ba93dc31c32665e750d6d4",
+        "lfSha256": "a62772638c715005cb8a1a6ca58222349755a7e21a341ff80655a825910cebf2",
+        "readerBlob": "ff56ccddaa0efc9970fd0b019e20523d6c2933d6",
+        "scripts": "0efbf0fabbae092b121c4fd31100dfd1420e3db7"
+      },
+      "log": "112.log",
+      "observed": [],
+      "scope": "G1-J2 original",
+      "sha256": "557586d0c96fc6e4c0d2f879095154d2d8db349cffacf4ce289640418b38fc51",
+      "started": "2026-12-30T11:23:14.742027+00:00",
+      "tests": 40,
+      "tree": "4053fd867cde2a19ff67b770a75db0865b7325ed"
+    },
+    {
+      "checkout": "82ec0db0c54cf6badaa1918fa1b8024af67b9e97",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1i_caps.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:12.304976+00:00",
+      "errors": 1,
+      "exit": 1,
+      "failures": 14,
+      "id": "CORE011-CSM-001/RUN-20261230-113-82ec0db-linux-x64",
+      "inputs": {
+        "experiments": "663967ef0e562ddf7db9351debde7b5d20639b4c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "35b206dd920348cee1df30d83ca2f4a364b220f3"
+      },
+      "log": "113.log",
+      "observed": [
+        "ValueError: frozen reader source SHA drift"
+      ],
+      "scope": "G1-I after #619",
+      "sha256": "d1129db6455a7b9e9d30e9da99c93032977c1e81825857e0be0d52e76aad5941",
+      "started": "2026-12-30T11:23:12.107946+00:00",
+      "tests": 16,
+      "tree": "14bbe9be52f766108d0f3c53726f30e2ad715fa9"
+    },
+    {
+      "checkout": "82ec0db0c54cf6badaa1918fa1b8024af67b9e97",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1j_contract.py",
+        "benchmarks/scripts/test_core011_csm_g1j1_isolation.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:14.020336+00:00",
+      "errors": 9,
+      "exit": 1,
+      "failures": 1,
+      "id": "CORE011-CSM-001/RUN-20261230-114-82ec0db-linux-x64",
+      "inputs": {
+        "experiments": "663967ef0e562ddf7db9351debde7b5d20639b4c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "35b206dd920348cee1df30d83ca2f4a364b220f3"
+      },
+      "log": "114.log",
+      "observed": [
+        "ValueError: frozen CSM production reader SHA drift"
+      ],
+      "scope": "G1-J1 after #619",
+      "sha256": "0be487209f350f39c4635d45c424b5568a61f983381fd578e57afb46e4625935",
+      "started": "2026-12-30T11:23:13.870946+00:00",
+      "tests": 28,
+      "tree": "14bbe9be52f766108d0f3c53726f30e2ad715fa9"
+    },
+    {
+      "checkout": "82ec0db0c54cf6badaa1918fa1b8024af67b9e97",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1j_contract.py",
+        "benchmarks/scripts/test_core011_csm_g1j1_isolation.py",
+        "benchmarks/scripts/test_core011_csm_g1j2_plan.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:15.433171+00:00",
+      "errors": 9,
+      "exit": 1,
+      "failures": 1,
+      "id": "CORE011-CSM-001/RUN-20261230-115-82ec0db-linux-x64",
+      "inputs": {
+        "experiments": "663967ef0e562ddf7db9351debde7b5d20639b4c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "35b206dd920348cee1df30d83ca2f4a364b220f3"
+      },
+      "log": "115.log",
+      "observed": [
+        "ValueError: frozen CSM production reader SHA drift"
+      ],
+      "scope": "G1-J2 after #619",
+      "sha256": "c2cc77e38687bf69181d3605b6288e58017acc8f38d74a34e1bc611642ca1994",
+      "started": "2026-12-30T11:23:15.133372+00:00",
+      "tests": 40,
+      "tree": "14bbe9be52f766108d0f3c53726f30e2ad715fa9"
+    },
+    {
+      "checkout": "b7d97558d82ef5e645e8cbce2ebc72f094f725cf",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "benchmarks/scripts/test_core011_csm_g1g_ab.py",
+        "benchmarks/scripts/test_core011_csm_g1h_hybrid.py",
+        "benchmarks/scripts/test_core011_csm_g1i_caps.py",
+        "benchmarks/scripts/test_core011_csm_g1j1_isolation.py",
+        "benchmarks/scripts/test_core011_csm_g1j2_plan.py",
+        "benchmarks/scripts/test_core011_csm_g1j2b_binary.py",
+        "benchmarks/scripts/test_core011_csm_g1j2c_roslyn.py",
+        "benchmarks/scripts/test_core011_csm_g1j2d_forensic.py",
+        "benchmarks/scripts/test_core011_csm_g1j2e_boundary.py",
+        "benchmarks/scripts/test_core011_csm_g1j2f_profile_sensitivity.py",
+        "benchmarks/scripts/test_core011_csm_g1j2g_patch_cost.py",
+        "benchmarks/scripts/test_core011_csm_g1j2h0_holdout_freeze.py",
+        "benchmarks/scripts/test_core011_csm_g1j2h1_holdout_eval.py",
+        "benchmarks/scripts/test_core011_csm_g1j2i_physical_ab.py",
+        "benchmarks/scripts/test_core011_csm_g1j2j_wire_attribution.py",
+        "benchmarks/scripts/test_core011_csm_g1j_contract.py"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:17.786218+00:00",
+      "errors": 0,
+      "exit": 0,
+      "failures": 0,
+      "id": "CORE011-CSM-001/RUN-20261230-116-b7d9755-linux-x64",
+      "inputs": {
+        "experiments": "0718bae1e8714ac85d4f7f7cd0c7deba6b7ac70c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "45eee5d592848386c8fa1b329d1d22842fd8f808"
+      },
+      "log": "116.log",
+      "observed": [],
+      "scope": "post-#619 control suite",
+      "sha256": "0fb0d0cc8457e9060c0b5b10f38cab787aad9b8cd118a8545c4890da77ea1a7c",
+      "started": "2026-12-30T11:23:15.560910+00:00",
+      "tests": 156,
+      "tree": "f7cdf6ab47cf53e25d1cc62cbe38880bb274f2d3"
+    },
+    {
+      "checkout": "b7d97558d82ef5e645e8cbce2ebc72f094f725cf",
+      "command": [
+        "python3",
+        "-B",
+        "benchmarks/scripts/core011_csm_g1j_contract.py",
+        "--contract",
+        "benchmarks/experiments/core011-csm-g1j-contract.v1.json"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:18.002021+00:00",
+      "exit": 0,
+      "id": "CORE011-CSM-001/RUN-20261230-117-b7d9755-linux-x64",
+      "inputs": {
+        "experiments": "0718bae1e8714ac85d4f7f7cd0c7deba6b7ac70c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "45eee5d592848386c8fa1b329d1d22842fd8f808"
+      },
+      "log": "117.log",
+      "observed": "{\"decisionRunsAllowed\": false, \"schema\": \"chunkshift.core011.csm-g1j-contract.v1\", \"stage\": \"preregistration\", \"verdict\": \"NO_VERDICT_EXPLORATORY\"}",
+      "scope": "v1 contract",
+      "sha256": "608b87e8bf2cac0659a35c09d4e9ee330c47d9d00cdfb556bd080baac488894a",
+      "started": "2026-12-30T11:23:17.875020+00:00",
+      "tree": "f7cdf6ab47cf53e25d1cc62cbe38880bb274f2d3"
+    },
+    {
+      "checkout": "b7d97558d82ef5e645e8cbce2ebc72f094f725cf",
+      "command": [
+        "python3",
+        "-B",
+        "benchmarks/scripts/core011_csm_g1j_contract.py",
+        "--contract",
+        "benchmarks/experiments/core011-csm-g1j-contract.v1.json",
+        "--decision-ready"
+      ],
+      "dirty": false,
+      "ended": "2026-12-30T11:23:18.313451+00:00",
+      "exit": 1,
+      "id": "CORE011-CSM-001/RUN-20261230-118-b7d9755-linux-x64",
+      "inputs": {
+        "experiments": "0718bae1e8714ac85d4f7f7cd0c7deba6b7ac70c",
+        "lfSha256": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+        "readerBlob": "a3d6c3e3a0704b2a0e161404dea61cd63e24cf17",
+        "scripts": "45eee5d592848386c8fa1b329d1d22842fd8f808"
+      },
+      "log": "118.log",
+      "observed": "ValueError: G1-J decision runs forbidden before budget lock",
+      "scope": "v1 promotion guard",
+      "sha256": "e9ed3cfa2999e06a3c603f57415c9962ed51c16c64b5470a8e193d59af3cbfba",
+      "started": "2026-12-30T11:23:18.073614+00:00",
+      "tree": "f7cdf6ab47cf53e25d1cc62cbe38880bb274f2d3"
+    }
+  ]
+}
