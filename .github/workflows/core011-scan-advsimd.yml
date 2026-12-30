@@ -4,7 +4,6 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/ChunkShift/Chunking/FastCdcAdvSimd.cs"
       - "benchmarks/ChunkShift.Benchmarks/AdvSimdBenchmarkHarness.cs"
       - ".github/workflows/core011-scan-advsimd.yml"
   workflow_dispatch:
@@ -55,8 +54,10 @@ jobs:
           {
             echo ""
             echo "=== F08 Cross-Check (target=65536) ==="
-            dotnet run --project benchmarks/ChunkShift.Benchmarks/ChunkShift.Benchmarks.csproj -c Release --no-build -- \
-              f08 --target 65536 --seconds 4 --warmup-seconds 2
+            for variant in Scan ScalarLocals ChainFloor; do
+              dotnet run --project benchmarks/ChunkShift.Benchmarks/ChunkShift.Benchmarks.csproj -c Release --no-build -- \
+                f08 --variant "$variant" --target 65536 --seconds 4 --warmup-seconds 2
+            done
           } | tee -a "$RUNNER_TEMP/core011-scan-advsimd.log"
 
           python3 - "$RUNNER_TEMP/core011-scan-advsimd.json" <<'PY'

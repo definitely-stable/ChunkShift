@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics.Arm;
 using System.Security.Cryptography;
 using System.Text;
 using ChunkShift.Chunking;
@@ -538,117 +537,6 @@ internal static class ScannerDifferentialOracle
             byte[] random = rng.NextBytes(len);
             AssertMultiChunkMatchesReference(candidate, new ScanCandidateContext(backendName), profile, random, AllHashSuites, seed, $"scan002-random-{i}-len{len}");
         }
-    }
-
-    /// <summary>
-    /// Verifies <see cref="FastCdcAdvSimd"/> (<see cref="FastCdcAdvSimd.ScanRegion"/> and
-    /// <see cref="FastCdcAdvSimd.ScanRegionParameterized"/> across <c>k in {4, 8}</c> and
-    /// <c>B in {64, 256, 512, 1024, 4096}</c>) against the scalar reference when running on
-    /// an ARM64 host supporting <c>AdvSimd.Arm64</c>. Returns <c>false</c> on non-ARM64 hosts.
-    /// </summary>
-    internal static bool VerifyAdvSimdBoundaryFinderIfSupported(
-        FastCdcProfile profile,
-        int seed = 20261227,
-        int randomInputs = 12)
-    {
-        if (!AdvSimd.Arm64.IsSupported)
-        {
-            return false;
-        }
-
-        VerifyBoundaryFinder(
-            (source, p) => FindCutWithAdvSimd(source, p, lanes: 0, blockSize: 0),
-            "FastCdcAdvSimd.ScanRegion",
-            profile,
-            seed,
-            laneCounts: [4, 8],
-            blockSizes: [256, 512, 1024, 4096],
-            randomInputs: randomInputs);
-
-        foreach (int lanes in new[] { 4, 8 })
-        {
-            foreach (int blockSize in new[] { 64, 256, 512, 1024, 4096 })
-            {
-                if (blockSize >= profile.Maximum)
-                {
-                    continue;
-                }
-
-                int localLanes = lanes;
-                int localBlockSize = blockSize;
-                VerifyBoundaryFinder(
-                    (source, p) => FindCutWithAdvSimd(source, p, localLanes, localBlockSize),
-                    $"FastCdcAdvSimd.Parameterized(k={localLanes},B={localBlockSize})",
-                    profile,
-                    seed,
-                    laneCounts: [localLanes],
-                    blockSizes: [localBlockSize],
-                    randomInputs: Math.Min(4, randomInputs));
-            }
-        }
-
-        return true;
-    }
-
-    private static int FindCutWithAdvSimd(ReadOnlySpan<byte> source, FastCdcProfile profile, int lanes, int blockSize)
-    {
-        int remaining = Math.Min(source.Length, profile.Maximum);
-        if (remaining <= profile.Minimum)
-        {
-            return remaining;
-        }
-
-        int center = Math.Min(profile.Target, remaining);
-        int prefixEnd = Math.Min(remaining, profile.Minimum + FastCdcAdvSimd.WindowWarmupBytes);
-        ulong hash = 0;
-
-        for (int i = profile.Minimum; i < Math.Min(center, prefixEnd); i++)
-        {
-            hash = unchecked((hash << 1) + FastCdcGearTable.Get(source[i]));
-            if ((hash & profile.StrictMask) == 0)
-            {
-                return i;
-            }
-        }
-
-        if (center < prefixEnd)
-        {
-            for (int i = center; i < prefixEnd; i++)
-            {
-                hash = unchecked((hash << 1) + FastCdcGearTable.Get(source[i]));
-                if ((hash & profile.RelaxedMask) == 0)
-                {
-                    return i;
-                }
-            }
-        }
-
-        int pos = prefixEnd;
-        if (pos < center)
-        {
-            int hit = lanes == 0
-                ? FastCdcAdvSimd.ScanRegion(source, pos, center, profile.StrictMask, ref hash)
-                : FastCdcAdvSimd.ScanRegionParameterized(source, pos, center, profile.StrictMask, lanes, blockSize, ref hash);
-            if (hit >= 0)
-            {
-                return hit;
-            }
-
-            pos = center;
-        }
-
-        if (pos < remaining)
-        {
-            int hit = lanes == 0
-                ? FastCdcAdvSimd.ScanRegion(source, pos, remaining, profile.RelaxedMask, ref hash)
-                : FastCdcAdvSimd.ScanRegionParameterized(source, pos, remaining, profile.RelaxedMask, lanes, blockSize, ref hash);
-            if (hit >= 0)
-            {
-                return hit;
-            }
-        }
-
-        return remaining;
     }
 
     /// <summary>

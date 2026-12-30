@@ -153,6 +153,9 @@ internal static class AdvSimdBenchmarkHarness
         string bestSafeName = "ScalarLocals";
         double bestSafeP50 = double.MaxValue;
         FindCutFn? bestSafeFn = null;
+        FindCutFn? bestLd1Fn = null;
+        string bestLd1Name = string.Empty;
+        double bestLd1P50 = double.MaxValue;
 
         foreach (var v in allVariants)
         {
@@ -170,13 +173,21 @@ internal static class AdvSimdBenchmarkHarness
                 bestSafeName = v.Name;
                 bestSafeFn = ke.Fn;
             }
+
+            KernelEntry? ld1 = kernels.FirstOrDefault(x => x.Name == v.Name && x.Family == "diag-ld1");
+            if (ld1 is not null && stats.P50NsPerByte < bestLd1P50)
+            {
+                bestLd1P50 = stats.P50NsPerByte;
+                bestLd1Name = v.Name;
+                bestLd1Fn = ld1.Fn;
+            }
         }
 
         var e2eResults = new List<PairedEndToEndResult>();
         if (runEndToEnd)
         {
             Console.WriteLine($"\n=== Step 4: Paired Alternating Boundary + Cut/Hash A/B ({rounds} rounds, 16 MiB) ===");
-            // Streaming ChunkBoundaryState (production with AdvSimd vs pure scalar clone)
+            // Streaming ChunkBoundaryState (production vs pure scalar clone)
             e2eResults.Add(RunPairedScanOnly(
                 "boundary-256k-window",
                 "ScalarBoundaryScan",
@@ -186,6 +197,19 @@ internal static class AdvSimdBenchmarkHarness
                 refChecksum,
                 rounds,
                 warmupCalls));
+
+            if (AdvSimd.Arm64.IsSupported)
+            {
+                e2eResults.Add(RunPairedScanOnly(
+                    "find-cut-only",
+                    "ScalarLocals",
+                    () => BoundaryScanKernels.ScalarLocals(data, profile, null),
+                    "AdvSimd-8L4L-B1024",
+                    () => RunCutKernel(data, profile, FindCutAdvSimd8L4L),
+                    refChecksum,
+                    rounds,
+                    warmupCalls));
+            }
 
             foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha256V1 })
             {
@@ -212,6 +236,20 @@ internal static class AdvSimdBenchmarkHarness
                         () => RunE2E(data, profile, suite, FastCdcScalar.FindCut),
                         bestSafeName,
                         () => RunE2E(data, profile, suite, bestSafeFn),
+                        rounds,
+                        warmupCalls));
+                }
+
+                if (bestLd1Fn is not null)
+                {
+                    VerifyE2E(data, profile, suite, bestLd1Fn, expected);
+                    e2eResults.Add(RunPairedE2E(
+                        suite.Value,
+                        "find-cut-diag-ld1",
+                        "ScalarLocals",
+                        () => RunE2E(data, profile, suite, FastCdcScalar.FindCut),
+                        bestLd1Name,
+                        () => RunE2E(data, profile, suite, bestLd1Fn),
                         rounds,
                         warmupCalls));
                 }
@@ -301,7 +339,7 @@ internal static class AdvSimdBenchmarkHarness
             list.Add(new("AdvSimd-8L-AddSelf-B1024", "advsimd", (s, p) => FindCutAdvSimd8L(s, p, 1024, groupSize: 32, useCmtst: true, useAddSelf: true)));
             list.Add(new("AdvSimd-8L-G16-B1024", "advsimd", (s, p) => FindCutAdvSimd8L(s, p, 1024, groupSize: 16, useCmtst: true, useAddSelf: false)));
             list.Add(new("AdvSimd-8L-G64-B1024", "advsimd", (s, p) => FindCutAdvSimd8L(s, p, 1024, groupSize: 64, useCmtst: true, useAddSelf: false)));
-            list.Add(new("AdvSimd-8L4L-Prod-B1024", "advsimd", FindCutProdAdvSimd));
+            list.Add(new("AdvSimd-8L4L-B1024", "advsimd", FindCutAdvSimd8L4L));
             list.Add(new("AdvSimd-8L-U64Bytes-B1024", "advsimd", (s, p) => FindCutAdvSimd8LU64(s, p, 1024)));
 
             // Diagnostic unsafe direct-NEON LD1 load probes
@@ -1005,26 +1043,36 @@ internal static class AdvSimdBenchmarkHarness
     }
 
     // =========================================================================
-    // Production FastCdcAdvSimd wrapper & Scalar multi-lane references
+    // Standalone 8L+4L AdvSimd candidate & Scalar multi-lane references
     // =========================================================================
 
-    private static int FindCutProdAdvSimd(ReadOnlySpan<byte> source, FastCdcProfile profile)
+    private static int FindCutAdvSimd8L4L(ReadOnlySpan<byte> source, FastCdcProfile profile)
     {
         int remaining = Math.Min(source.Length, profile.Maximum);
         if (remaining <= profile.Minimum) return remaining;
         int center = Math.Min(profile.Target, remaining);
         if (ScanPrefix63(source, profile, remaining, center, out int pos, out ulong hash, out int cut)) return cut;
 
+        ref byte src = ref MemoryMarshal.GetReference(source);
+        ref ulong tbl = ref MemoryMarshal.GetArrayDataReference(GearTable);
         if (pos < center)
         {
-            int hit = FastCdcAdvSimd.ScanRegion(source, pos, center, profile.StrictMask, ref hash);
+            int hit = ScanAdvSimd8L(ref src, ref tbl, ref pos, center, profile.StrictMask, 1024, 32, useCmtst: true, useAddSelf: false, ref hash);
+            if (hit >= 0) return hit;
+            hit = ScanAdvSimd4L(ref src, ref tbl, ref pos, center, profile.StrictMask, 1024, 32, useCmtst: true, useAddSelf: false, ref hash);
+            if (hit >= 0) return hit;
+            hit = ScanTailScalar(ref src, ref tbl, pos, center, profile.StrictMask, ref hash);
             if (hit >= 0) return hit;
             pos = center;
         }
 
         if (pos < remaining)
         {
-            int hit = FastCdcAdvSimd.ScanRegion(source, pos, remaining, profile.RelaxedMask, ref hash);
+            int hit = ScanAdvSimd8L(ref src, ref tbl, ref pos, remaining, profile.RelaxedMask, 1024, 32, useCmtst: true, useAddSelf: false, ref hash);
+            if (hit >= 0) return hit;
+            hit = ScanAdvSimd4L(ref src, ref tbl, ref pos, remaining, profile.RelaxedMask, 1024, 32, useCmtst: true, useAddSelf: false, ref hash);
+            if (hit >= 0) return hit;
+            hit = ScanTailScalar(ref src, ref tbl, pos, remaining, profile.RelaxedMask, ref hash);
             if (hit >= 0) return hit;
         }
 

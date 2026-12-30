@@ -1,4 +1,3 @@
-using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 
 namespace ChunkShift.Chunking;
@@ -96,10 +95,10 @@ internal struct ChunkBoundaryState
             index = skipped;
         }
 
-        if ((Avx2.IsSupported || AdvSimd.Arm64.IsSupported) && index < source.Length)
+        if (Avx2.IsSupported && index < source.Length)
         {
             // Keep exact zero-started scalar recurrence on [Minimum, Minimum + 63) before
-            // dispatching to the multi-lane 64-byte window-hash SIMD kernel.
+            // dispatching to the multi-lane 64-byte window-hash AVX2 kernel.
             int windowReady = Math.Min(fastCdc.Minimum + FastCdcAvx2.WindowWarmupBytes, fastCdc.Maximum);
             if (chunkLength < windowReady)
             {
@@ -163,14 +162,6 @@ internal struct ChunkBoundaryState
                     return CompleteAt(hit, chunkLength + (hit - index));
                 }
             }
-            else if (AdvSimd.Arm64.IsSupported && end - index >= FastCdcAdvSimd.MinRegionBytes)
-            {
-                int hit = FastCdcAdvSimd.ScanRegion(source, index, end, strictMask, ref gearHash);
-                if (hit >= 0)
-                {
-                    return CompleteAt(hit, chunkLength + (hit - index));
-                }
-            }
             else
             {
                 for (int i = index; i < end; i++)
@@ -200,14 +191,6 @@ internal struct ChunkBoundaryState
             if (Avx2.IsSupported && end - index >= FastCdcAvx2.MinRegionBytes)
             {
                 int hit = FastCdcAvx2.ScanRegion(source, index, end, relaxedMask, ref gearHash);
-                if (hit >= 0)
-                {
-                    return CompleteAt(hit, chunkLength + (hit - index));
-                }
-            }
-            else if (AdvSimd.Arm64.IsSupported && end - index >= FastCdcAdvSimd.MinRegionBytes)
-            {
-                int hit = FastCdcAdvSimd.ScanRegion(source, index, end, relaxedMask, ref gearHash);
                 if (hit >= 0)
                 {
                     return CompleteAt(hit, chunkLength + (hit - index));
