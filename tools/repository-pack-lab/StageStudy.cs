@@ -7,36 +7,54 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace ChunkShift.Repository.PackLab;
 
-// REPO-INDEX-005, run 005. Keep the fused resolver as a control for the
-// per-pack diagnostic split. Scratch is shared by all cases of one size.
+// REPO-INDEX-005, runs 005–007. The third arm is either the diagnostic
+// split or a fused resolver with adjacent frame ordinals and positions.
 internal static class StageStudy
 {
-    private enum Mode { Direct, Fused, Staged }
+    private enum Mode { Direct, Fused, Candidate }
 
-    private readonly record struct Sample(long Total, long Search, long Group, long Resolve, long Gather, long Scatter);
+    private readonly record struct Sample(long Total, long Search, long Group, long Resolve,
+        long Gather, long Scatter, long Allocated);
     private sealed record Work(string Name, ChunkObjectKey[] Keys, int Packs);
     private sealed record Result(LocationProbe.Answer Answer, int[] Counts)
     {
         internal readonly Sample[][] Times = [new Sample[6], new Sample[6], new Sample[6]];
 
-        internal object Export()
+        internal object Export(bool ordinals)
         {
+            static object Timing(Sample s) => new { s.Total, s.Search, s.Group, s.Resolve, s.Allocated };
+            static object Split(Sample s) => new { s.Total, s.Search, s.Group, s.Resolve, s.Gather, s.Scatter };
             var bytes = new byte[Counts.Length * sizeof(int)];
             for (int i = 0; i < Counts.Length; ++i) WriteInt32LittleEndian(bytes.AsSpan(4 * i), Counts[i]);
+            string countsSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            int minRows = Counts.Where(n => n > 0).Min(), maxRows = Counts.Max();
+            if (ordinals)
+                return new
+                {
+                    Answer, countsSha256, minRows, maxRows, direct = Times[0].Select(Timing),
+                    fused = Times[1].Select(Timing), paired = Times[2].Select(Timing)
+                };
             return new
             {
-                Answer, countsSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                minRows = Counts.Where(n => n > 0).Min(), maxRows = Counts.Max(),
-                direct = Times[0], fused = Times[1], staged = Times[2]
+                Answer, countsSha256, minRows, maxRows, direct = Times[0].Select(Split),
+                fused = Times[1].Select(Split), staged = Times[2].Select(Split)
             };
         }
     }
 
     internal static async Task<object> RunAsync(string name, V1Scale spec, PackRebuild source, int[] starts,
-        string[] paths, LocationColumns columns)
+        string[] paths, LocationColumns columns, bool ordinals)
     {
         if (name is not ("ceiling" or "mixed") || spec.Copies != (columns.Copies > 0))
             throw new InvalidDataException("Unexpected stage profile.");
+        int checks = 0;
+        if (ordinals)
+        {
+            checks = BatchChecks.Validate(BatchPlan.Gap32);
+            await BatchChecks.ValidateGroupingAsync(source, columns, paths);
+            await BatchChecks.ValidateGroupingAsync(source, columns, paths, groupFrames: true);
+            await BatchChecks.ValidateFrameTargetsAsync(source, columns, paths);
+        }
         const int budget = 64 << 20;
         using var cache = new BoundedIndexCache(columns.Table, paths, budget);
         for (int p = 0; p < paths.Length; ++p) await cache.VisitAsync(p, static _ => { });
@@ -45,7 +63,8 @@ internal static class StageStudy
             throw new InvalidDataException("Incomplete cache priming.");
 
         int capacity = columns.Table.Max(p => p.FrameCount);
-        var buffer = new LocationProbe.StageBuffer(capacity);
+        var buffer = ordinals ? null : new LocationProbe.StageBuffer(capacity);
+        var memory = new Dictionary<string, object>();
         int[] order = Enumerable.Range(0, paths.Length).ToArray();
         int visits = 0;
         var orders = ThresholdStudy.Orders;
@@ -53,7 +72,23 @@ internal static class StageStudy
         foreach (var (count, start, end, origin) in FanoutStudy.Windows)
         {
             var batch = new ChunkObjectKey[count];
-            var probe = new LocationProbe(columns, paths, batch, BatchPlan.Gap32);
+            var direct = new LocationProbe(columns, paths, batch, BatchPlan.Gap32);
+            var fused = direct;
+            var candidate = direct;
+            if (ordinals)
+            {
+                // Both resolvers own their scratch. The direct control uses neither list.
+                long startBytes = GC.GetAllocatedBytesForCurrentThread();
+                fused = new LocationProbe(columns, paths, batch, BatchPlan.Gap32);
+                long middleBytes = GC.GetAllocatedBytesForCurrentThread();
+                candidate = new LocationProbe(columns, paths, batch, BatchPlan.Gap32, groupFrames: true);
+                long endBytes = GC.GetAllocatedBytesForCurrentThread();
+                memory.Add(count.ToString(CultureInfo.InvariantCulture), new
+                {
+                    fused = fused.Workspace(middleBytes - startBytes),
+                    paired = candidate.Workspace(endBytes - middleBytes)
+                });
+            }
             var requests = Requests(source, spec, starts, count, start, end, origin);
             var results = new Dictionary<string, Result>();
             for (int block = -1; block < orders.Length; ++block)
@@ -66,6 +101,7 @@ internal static class StageStudy
                     foreach (int side in orders[Math.Max(block, 0)])
                     {
                         var mode = (Mode)side;
+                        var probe = mode switch { Mode.Direct => direct, Mode.Fused => fused, _ => candidate };
                         var sample = await MeasureAsync(probe, mode, cache, buffer);
                         var answer = probe.Project();
                         if (!results.TryGetValue(work.Name, out var result))
@@ -79,7 +115,8 @@ internal static class StageStudy
                         if (answer != result.Answer) throw new InvalidDataException("Changed answer.");
                         if (block >= 0) result.Times[side][block] = sample;
                         if (mode == Mode.Direct) continue;
-                        if (mode == Mode.Staged && (buffer.Groups != answer.Packs || buffer.Rows != answer.Locations))
+                        if (mode == Mode.Candidate && buffer != null &&
+                            (buffer.Groups != answer.Packs || buffer.Rows != answer.Locations))
                             throw new InvalidDataException("Incomplete staged output.");
                         CheckGroups(probe, result, block < 0 && mode == Mode.Fused);
                         visits += answer.Packs;
@@ -92,8 +129,15 @@ internal static class StageStudy
                 }
             }
             cases.Add(count.ToString(CultureInfo.InvariantCulture),
-                results.ToDictionary(pair => pair.Key, pair => pair.Value.Export()));
+                results.ToDictionary(pair => pair.Key, pair => pair.Value.Export(ordinals)));
         }
+        if (ordinals)
+            return new
+            {
+                runtime = Environment.Version.ToString(), observed = V1Scale.Projection(source),
+                columns.Sizes, budget, initial, final = cache.Snapshot(), orders, cases,
+                frequency = Stopwatch.Frequency, memory, checks
+            };
         return new
         {
             runtime = Environment.Version.ToString(), observed = V1Scale.Projection(source),
@@ -119,11 +163,13 @@ internal static class StageStudy
     }
 
     private static async ValueTask<Sample> MeasureAsync(LocationProbe probe, Mode mode, BoundedIndexCache cache,
-        LocationProbe.StageBuffer buffer)
+        LocationProbe.StageBuffer? buffer)
     {
         probe.Reset();
-        var stages = mode == Mode.Staged ? buffer : null;
+        var stages = mode == Mode.Candidate ? buffer : null;
         stages?.Reset();
+        int thread = Environment.CurrentManagedThreadId;
+        long before = GC.GetAllocatedBytesForCurrentThread();
         long start = Stopwatch.GetTimestamp();
         probe.Search();
         long found = Stopwatch.GetTimestamp();
@@ -136,8 +182,11 @@ internal static class StageStudy
             await probe.ResolveGroupsAsync(cache, false, [], false, stages);
         }
         long finish = Stopwatch.GetTimestamp();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (thread != Environment.CurrentManagedThreadId || allocated < 0)
+            throw new InvalidDataException("Warm allocation sample crossed threads.");
         return new(finish - start, found - start, grouped - found, finish - grouped,
-            stages?.GatherTicks ?? 0, stages?.ScatterTicks ?? 0);
+            stages?.GatherTicks ?? 0, stages?.ScatterTicks ?? 0, allocated);
     }
 
     private static Work[] Requests(PackRebuild source, V1Scale spec, int[] starts,

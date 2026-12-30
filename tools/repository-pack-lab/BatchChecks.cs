@@ -10,12 +10,13 @@ internal static class BatchChecks
 {
     // Two rows from the first pack and one from a preloaded second pack.
     // These physical ordinals are unshared in all three measured fixtures.
-    internal static async Task ValidateGroupingAsync(PackRebuild source, LocationColumns columns, string[] paths)
+    internal static async Task ValidateGroupingAsync(PackRebuild source, LocationColumns columns, string[] paths,
+        bool groupFrames = false)
     {
         ChunkObjectKey[] keys = [source.Locations[1].Frame.Key, source.Locations[2].Frame.Key,
             source.Locations[columns.Table[0].FrameCount + 1].Frame.Key];
         Array.Sort(keys, static (a, b) => LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value));
-        var probe = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32);
+        var probe = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32, groupFrames);
         probe.Direct();
         var expected = probe.Project();
         using var cache = new BoundedIndexCache(columns.Table, paths, 4 << 20);
@@ -29,6 +30,61 @@ internal static class BatchChecks
         await probe.ResolveAsync(cache, false, []);
         if (probe.Project() != expected || cache.Snapshot() is not { Hits: 3, Opens: 2, OldestFirst: "0,1" })
             throw new InvalidDataException("Incorrect pack order or group boundaries.");
+    }
+
+    // In the mixed corpus both encodings of a key share the same ordinal.
+    // Also build two small real packs where a copy moves from ordinal 0 to 2.
+    internal static async Task ValidateFrameTargetsAsync(PackRebuild source, LocationColumns columns, string[] paths)
+    {
+        if (columns.Copies != 0)
+        {
+            await CheckAsync(columns, paths, source.Locations[0].Frame.Key, source.Locations[1].Frame.Key,
+                sparse: true);
+        }
+        var dir = Directory.CreateTempSubdirectory("chunkshift-ordinals-");
+        try
+        {
+            string[] files = [Path.Combine(dir.FullName, "a.pack"), Path.Combine(dir.FullName, "b.pack")];
+            byte[][] payloads = [[1], [2], [3], [4]];
+            var keys = payloads.Select(raw => new ChunkObjectKey(HashSuiteIds.Sha256V1,
+                new(Hash256.FromBytes(System.Security.Cryptography.SHA256.HashData(raw))))).ToArray();
+            int[][] layout = [[0, 1], [2, 3, 0]];
+            var limits = new PackLimits();
+            for (int p = 0; p < files.Length; ++p)
+            {
+                using var file = File.Create(files[p]);
+                using var writer = PackWriter.ForFixture(file, HashSuiteIds.Sha256V1, limits, 4096, new(Digest(p + 1)));
+                foreach (int i in layout[p])
+                    await writer.AppendAsync(PackInput.Raw(payloads[i], keys[i], limits));
+                await writer.CompleteAsync();
+            }
+            var rebuilt = await PackRebuilder.RebuildAsync(files, limits, new());
+            var fixture = new LocationColumns(rebuilt);
+            fixture.Validate(rebuilt);
+            await CheckAsync(fixture, files, keys[0], keys[1], sparse: false);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+
+        static async Task CheckAsync(LocationColumns data, string[] files, ChunkObjectKey shared,
+            ChunkObjectKey single, bool sparse)
+        {
+            ChunkObjectKey[] keys = [Key(0), shared, single];
+            Array.Sort(keys, static (a, b) => LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value));
+            var probe = new LocationProbe(data, files, keys, BatchPlan.Gap32, groupFrames: true);
+            probe.Direct();
+            var expected = probe.Project();
+            using var cache = new BoundedIndexCache(data.Table, files, 4 << 20);
+            probe.Reset();
+            probe.Search();
+            if (expected is not { Hits: 2, Locations: 3, Packs: 2 } || probe.Group() != sparse)
+                throw new InvalidDataException("Incorrect alternate location groups.");
+            await probe.ResolveGroupsAsync(cache, false, [], sparse);
+            if (probe.Project() != expected)
+                throw new InvalidDataException("Lost or reordered alternate location.");
+        }
     }
 
     internal static int Validate(BatchPlan plan = BatchPlan.Sparse32)

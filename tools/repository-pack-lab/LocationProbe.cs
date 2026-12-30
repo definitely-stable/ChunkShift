@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using ChunkShift.Repository.Packs;
 using static System.Buffers.Binary.BinaryPrimitives;
@@ -7,16 +8,31 @@ using static System.Buffers.Binary.BinaryPrimitives;
 namespace ChunkShift.Repository.PackLab;
 
 // Measure resolving the same sorted unique queries to all physical copies.
-// Scratch and the final result buffers are reused across candidates.
+// Scratch and the final result buffers are reused across batches.
 internal sealed class LocationProbe(LocationColumns columns, string[] paths, ChunkObjectKey[] queries,
-    BatchPlan plan)
+    BatchPlan plan, bool groupFrames = false)
 {
+    // One slot per returned location, including alternate copies. Position
+    // addresses the result and the match, not necessarily the query.
+    private readonly record struct FrameTarget(int Ordinal, int Position);
+
     private readonly LocationColumns.Match[] _matches = new LocationColumns.Match[columns.Capacity(queries.Length)];
     private readonly RebuiltLocation[] _output = new RebuiltLocation[columns.Capacity(queries.Length)];
-    private readonly int[] _order = new int[columns.Capacity(queries.Length)];
+    private readonly int[] _order = groupFrames ? [] : new int[columns.Capacity(queries.Length)];
+    private readonly FrameTarget[]? _targets = groupFrames ? new FrameTarget[columns.Capacity(queries.Length)] : null;
     private readonly int[] _groups = new int[plan != BatchPlan.Merge && UsePairs(columns.Capacity(queries.Length), paths.Length)
         ? columns.Capacity(queries.Length) : paths.Length];
     private int _count;
+
+    internal object Workspace(long allocated) => new
+    {
+        allocated, capacity = _matches.Length,
+        matchBytes = _matches.LongLength * Unsafe.SizeOf<LocationColumns.Match>(),
+        outputBytes = _output.LongLength * Unsafe.SizeOf<RebuiltLocation>(),
+        groupBytes = _groups.LongLength * sizeof(int),
+        positionBytes = _order.LongLength * sizeof(int),
+        targetBytes = (_targets?.LongLength ?? 0) * Unsafe.SizeOf<FrameTarget>()
+    };
 
     internal static bool UsePairs(int locations, int packs) => locations <= packs / 32;
 
@@ -61,10 +77,14 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         {
             for (int i = 0; i < _count; ++i)
             {
-                _groups[i] = columns.Pack(_matches[i].Row);
-                _order[i] = i;
+                int row = _matches[i].Row;
+                _groups[i] = columns.Pack(row);
+                if (_targets == null) _order[i] = i;
+                else _targets[i] = new(columns.FrameOrdinal(row), i);
             }
-            _groups.AsSpan(0, _count).Sort(_order.AsSpan(0, _count));
+            var packs = _groups.AsSpan(0, _count);
+            if (_targets == null) packs.Sort(_order.AsSpan(0, _count));
+            else packs.Sort(_targets.AsSpan(0, _count));
             return true;
         }
         Array.Clear(_groups);
@@ -76,7 +96,18 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             _groups[i] = sum;
             sum += n;
         }
-        for (int i = 0; i < _count; ++i) _order[_groups[columns.Pack(_matches[i].Row)]++] = i;
+        if (_targets == null)
+        {
+            for (int i = 0; i < _count; ++i) _order[_groups[columns.Pack(_matches[i].Row)]++] = i;
+        }
+        else
+        {
+            for (int i = 0; i < _count; ++i)
+            {
+                int row = _matches[i].Row;
+                _targets[_groups[columns.Pack(row)]++] = new(columns.FrameOrdinal(row), i);
+            }
+        }
         return false;
     }
 
@@ -87,11 +118,12 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         Group();
         for (int i = 0; i < _count; ++i)
         {
-            int position = _order[i];
+            int position = _targets == null ? _order[i] : _targets[i].Position;
             var (q, row) = _matches[position];
             int pack = columns.Pack(row);
             var index = cache.Entries[pack] ?? await cache.LoadAsync(pack, paths[pack], columns.Table[pack]);
-            _output[position] = columns.Indirect(row, queries[q], index);
+            _output[position] = _targets == null ? columns.Indirect(row, queries[q], index)
+                : columns.Indirect(row, _targets[i].Ordinal, queries[q], index);
         }
     }
 
@@ -106,7 +138,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     internal ValueTask ResolveMatchesAsync(BoundedIndexCache cache, bool residentFirst, int[] pending) =>
         ResolveGroupsAsync(cache, residentFirst, pending, Group());
 
-    // Only the staged diagnostic caller reads the counting-sort ends.
+    // The attribution and ordinal studies verify every counting-sort group.
     internal ReadOnlySpan<int> GroupEnds => _groups;
 
     internal async ValueTask ResolveGroupsAsync(BoundedIndexCache cache, bool residentFirst, int[] pending,
@@ -124,6 +156,16 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             {
                 begin = current == 0 ? 0 : _groups[current - 1];
                 end = _groups[current];
+            }
+            if (_targets != null)
+            {
+                for (int i = begin; i < end; ++i)
+                {
+                    var (ordinal, position) = _targets[i];
+                    var (q, row) = _matches[position];
+                    _output[position] = columns.Indirect(row, ordinal, queries[q], index);
+                }
+                return;
             }
             if (stages != null)
             {

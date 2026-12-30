@@ -281,6 +281,7 @@ internal sealed class LocationColumns
     }
 
     internal int Pack(int row) => (int)_packs[row];
+    internal int FrameOrdinal(int row) => (int)_frames[row];
 
     internal RebuiltLocation Direct(int row, ChunkObjectKey key)
     {
@@ -289,9 +290,12 @@ internal sealed class LocationColumns
             new(key, (int)_frames[row], c.Offset, c.Raw, c.Stored, c.Crc, c.Encoding));
     }
 
-    internal RebuiltLocation Indirect(int row, ChunkObjectKey key, PackIndex index)
+    internal RebuiltLocation Indirect(int row, ChunkObjectKey key, PackIndex index) =>
+        Indirect(row, FrameOrdinal(row), key, index);
+
+    internal RebuiltLocation Indirect(int row, int ordinal, ChunkObjectKey key, PackIndex index)
     {
-        var frame = index.At((int)_frames[row]);
+        var frame = index.At(ordinal);
         if (frame.Key != key || index.PackId != Table[Pack(row)].PackId)
             throw new InvalidDataException("Indirect location mismatch.");
         return new(index.PackId, frame);
