@@ -45,8 +45,8 @@ Use distinct run IDs for each invocation.
 set -euo pipefail
 d=benchmarks/experiments/core012-writer
 if [[ "$variant" != A ]]; then
-    git apply --check "$d/$variant.patch"
-    git apply "$d/$variant.patch"
+    git -c core.autocrlf=false -c core.eol=lf apply --check "$d/$variant.patch"
+    git -c core.autocrlf=false -c core.eol=lf apply "$d/$variant.patch"
 fi
 sha256sum src/ChunkShift/Manifest/CsmEncoderSession.cs
 cp "$d/WriterLab.csproj.in" "$d/WriterLab.csproj"
