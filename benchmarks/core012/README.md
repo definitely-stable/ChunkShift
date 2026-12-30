@@ -91,6 +91,32 @@ scalar build of the same revision. The driver validates the entire local
 contract before measuring. Only a complete successful workflow including
 the cross-host comparison can count toward hosted confirmation.
 
+## Exercising the same source as the packages
+
+After qualifying the pair, use the same clean checkout and its completed
+output directory. Run this outside all timing windows. The hosted check
+uses the workflow run number on every architecture.
+
+```bash
+python3.14 -B "$d/check_stage.py" --work "$work/check" --run-number 137
+```
+
+For an offline test dependency mirror add `--feed /flat/nupkg/directory`.
+The driver reconstructs the source, checks it against the package build,
+and creates a temporary solution for Core, Patching and their test suites.
+It records exactly which tests refer to absent experimental hooks or options.
+It restores the earlier strict-only cases and scanner read-size assertions
+when the corresponding implementation is selected. A scalar-only package
+requires the JIT positive control and forbids any vector resolver hits.
+
+The driver requires nonempty passing TRX files, scanner agreement across
+both TFMs and ISA settings, seeded CSM and CSP dumps, 16 created patches
+and 10,000 actual frame observations per seed. The two independent CSP
+interpreters and the frame decoder all run even if an earlier CSP comparison
+fails. Keep the staged summary, TRX files, JIT records, SHA-256 values and
+commands in `evidence/staged`. Keep the fresh source and dumps for debugging
+any failed local run.
+
 ## Component screens
 
 Use the exact base and harness from a run record. For example, the following
