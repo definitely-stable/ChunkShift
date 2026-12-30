@@ -1,0 +1,136 @@
+name: Core 0.1.2 paired consumers
+
+# No scheduled benchmark and no publication permissions. Run contract first.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Local package composition
+        type: choice
+        options: [cleanup, dispatch, integrity, dispatch-integrity]
+        default: cleanup
+      mode:
+        description: Contract checks or one pre-qualified comparison
+        type: choice
+        options: [contract, pair, verify, patch, dispatch]
+        default: contract
+      tfm:
+        description: Measurement TFM (contract checks both)
+        type: choice
+        options: [net10.0, net8.0]
+        default: net10.0
+      number:
+        description: Fresh three-digit RunId sequence for a measurement, 0 for contract
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core012-consumers-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_MULTILEVEL_LOOKUP: "0"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+          - os: windows-2025
+            rid: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/private-sdk
+        with:
+          global-json-file: global.json
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+      - name: Validate the paired package consumers
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          SCOPE: ${{ inputs.scope }}
+          TFM: ${{ inputs.tfm }}
+          NUMBER: ${{ inputs.number }}
+          RID: ${{ matrix.rid }}
+          WORK: ${{ runner.temp }}/check
+        run: |
+          set -euo pipefail
+          python -B -m unittest discover -s benchmarks/core012 -p 'test_*.py'
+          python -B benchmarks/core012/qualify.py --mode "$MODE" --scope "$SCOPE" \
+            --tfm "$TFM" --number "$NUMBER" --batch "ci${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}" \
+            --rid "$RID" --out "$WORK"
+      - name: Check the native consumer with 4 GiB under 128 MiB without swap
+        if: inputs.mode == 'contract' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/check"
+          smoke="$root/smoke/core-native/ChunkShift.PackageSmoke"
+          "$smoke" --generate "$root/large.bin" 4294967296
+          sudo systemd-run --scope --quiet -p MemoryMax=128M -p MemorySwapMax=0 \
+            --uid="$(id -u)" --gid="$(id -g)" \
+            "$smoke" --large-source "$root/large.bin" --manifest "$root/large.csm" \
+            --evidence "$root/evidence/large.txt"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: qualified-${{ matrix.rid }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/check/evidence/
+            ${{ runner.temp }}/check/feed/archives.json
+            ${{ runner.temp }}/check/packs/*/*.json
+            ${{ runner.temp }}/check/packs/*/*.log
+            ${{ runner.temp }}/check/hosts/*/*.json
+            ${{ runner.temp }}/check/hosts/*/*.log
+            ${{ runner.temp }}/check/hosts/*/pilot-*/*.log
+            ${{ runner.temp }}/check/hosts/*/app/packages.lock.json
+            ${{ runner.temp }}/check/smoke/*.log
+            ${{ runner.temp }}/check/smoke/*.txt
+            ${{ runner.temp }}/check/smoke/*.json
+            ${{ runner.temp }}/check/cross/*.json*
+            ${{ runner.temp }}/check/cross/*/*.json*
+            ${{ runner.temp }}/check/p6-*/*.json*
+            ${{ runner.temp }}/check/paired/*.json*
+            ${{ runner.temp }}/check/paired/*/stderr.log
+
+  compare:
+    needs: qualify
+    if: inputs.mode == 'contract'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: qualified-*
+          path: compare
+      - name: Match package results across all three hosts
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd compare
+          diff -u qualified-linux-{x64,arm64}/evidence/portable.json
+          diff -u qualified-{linux,win}-x64/evidence/portable.json
+          diff -u qualified-linux-{x64,arm64}/evidence/large.txt

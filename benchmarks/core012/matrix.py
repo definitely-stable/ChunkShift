@@ -32,6 +32,10 @@ def definitions(group, tfm, selected):
             yield same(work, count, ("os", "oa", "ns", "na"),
                        comparisons=(("os", "ns"), ("oa", "na"), ("os", "oa"), ("ns", "na")),
                        sha=work not in ("scan-file256", "create-file64", "scan-4k"))
+    elif group == "dispatch":
+        for work, count in (("scan-mem16", 32), ("scan-file64", 8), ("scan-eight", 2),
+                            ("create-file256", 2), ("scan-4k", 32768)):
+            yield same(work, count, ("scalar", selected), sha=True)
     elif group == "clear":
         for work, count in (("scan-4k", 32768), ("scan-empty", 131072), ("scan-file64", 8)):
             yield same(work, count, ("na", "full", "touched"))

@@ -86,7 +86,8 @@ def execute(host, tfm, corpus, case, directory, *, suite=None, repeat=None):
     rows = [json.loads(row) for row in (directory / "stdout.log").read_bytes().splitlines()[1:]]
     runtime = rows.pop(0)
     packages.check_runtime(tfm, app, runtime, spec["expected"][tfm])
-    require(runtime["integrity"] == (spec["pair"]["version"] != "0.1.1"), "unexpected API")
+    expected_api = spec["pair"].get("integrity", spec["pair"]["version"] != "0.1.1")
+    require(runtime["integrity"] == expected_api, "unexpected API")
     if case == "pilot":
         require(len(rows) == 36 and all(r["kind"] == "pilot" for r in rows), "incomplete pilot")
         return runtime, rows

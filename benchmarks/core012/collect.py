@@ -16,6 +16,7 @@ import matrix
 EXPERIMENTS = {
     "hash": ["CORE011-HASH-001"],
     "scanner": ["CORE011-SCAN-002", "CORE011-SCAN-003"],
+    "dispatch": ["CORE011-SCAN-002"],
     "verify": ["CORE-VERIFY-004"],
     "workers": ["CORE-VERIFY-004"],
     "clear": ["CORE011-SCAN-005"],
@@ -57,8 +58,14 @@ def collect(args):
     require(all((r["rid"], r["cpus"], r["avx2"], r["runtime"]) ==
                 (rid, runtimes[0]["cpus"], runtimes[0]["avx2"], runtimes[0]["runtime"]) for r in runtimes),
             "different environments")
-    if args.group == "scanner":
+    if args.group in ("scanner", "dispatch"):
         require(not rid.endswith("-x64") or runtimes[0]["avx2"], "factorial needs AVX2 on x64")
+    if args.group == "dispatch":
+        settings = graphs[args.selected]["pair"]
+        control = graphs["scalar"]["pair"]
+        require(all(control[k] == settings[k] for k in ("blake", "zstd", "io", "integrity", "cleanup"))
+                and not control["dispatch"] and settings["dispatch"] and not settings["io"] and not settings["integrity"]
+                and settings["blake"] == "3.0.2", "unisolated dispatch")
     if args.group == "workers":
         require(runtimes[0]["cpus"] >= 4, "worker caps need at least four available CPUs")
     if args.group not in ("pair", "patch"):

@@ -27,7 +27,7 @@ def trial():
 
 class MatrixTests(unittest.TestCase):
     def test_schedule(self):
-        for group in ("hash", "scanner", "clear", "verify", "workers", "writer", "small", "pair", "patch"):
+        for group in ("hash", "scanner", "dispatch", "clear", "verify", "workers", "writer", "small", "pair", "patch"):
             jobs = list(matrix.schedule(dict(group=group, tfm="net10.0", selected="na", n=10)))
             for key in {(j["case"], j["suite"]) for j in jobs}:
                 blocks = [[j["arm"] for j in jobs if (j["case"], j["suite"]) == key and j["block"] == i]
