@@ -567,7 +567,9 @@
       "status": "EVIDENCE_READY",
       "question": "bounded seekable compression groups",
       "protocol": "docs/benchmarks/REPO-COMP-001-A0-PROTOCOL.md",
-      "evidence": "docs/research/results/REPO-COMP-001-A0-EVIDENCE-20261201-001.md"
+      "evidence": "docs/research/results/REPO-COMP-001-A0-EVIDENCE-20261201-001.md",
+      "a24dEvidence": "docs/research/results/REPO-COMP-001-A2-4D-EVIDENCE-20261227-001.md",
+      "decision": "docs/research/results/REPO-COMP-138-DECISION-20261227-001.md"
     },
     {
       "id": "REPO-COMP-002",
@@ -575,8 +577,10 @@
         138
       ],
       "area": "repository-compression",
-      "status": "PLANNED",
-      "question": "dictionary aging/version holdout"
+      "status": "DEFER",
+      "question": "dictionary aging/version holdout",
+      "evidence": "docs/research/results/REPO-COMP-002-DICT-HOLDOUT-EVIDENCE-20261227-001.md",
+      "decision": "Explicit immutable-ID trained dictionaries DEFER from Pack v1 (<2% amortized net gain on held-out v4..v8); implicit pack-local dictionaries REJECT (-0.27% to -42.35% net physical bytes, breaks copy-through repack). See docs/research/results/REPO-COMP-138-DECISION-20261227-001.md."
     },
     {
       "id": "REPO-REMOTE-001",
