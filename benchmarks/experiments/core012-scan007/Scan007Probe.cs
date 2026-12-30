@@ -66,6 +66,7 @@ internal sealed class Scan007Probe(BatchMeter meter, int[]? splits = null) : Arr
     internal int Returns { get; private set; }
     internal int Rentals { get; private set; }
     internal long RequestedBytes { get; private set; }
+    internal List<int> LeasedLengths { get; } = [];
     internal long PeakBytes { get; private set; }
     internal long Skipped { get; private set; }
 
@@ -111,6 +112,7 @@ internal sealed class Scan007Probe(BatchMeter meter, int[]? splits = null) : Arr
         Require(array.Length >= minimumLength && _active.Add(array), "invalid or overlapping lease");
         Rentals++;
         RequestedBytes += minimumLength;
+        LeasedLengths.Add(array.Length);
         _live += array.Length;
         PeakBytes = Math.Max(PeakBytes, _live);
         meter.Update(array.Length, 0);

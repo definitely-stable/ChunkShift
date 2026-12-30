@@ -1294,7 +1294,7 @@ internal static class Scan007BenchmarkHarness
                 ? RandomAccess.Read(fileHandle, buf.AsSpan(filled, req), fileCursor)
                 : await source.ReadAsync(buf.AsMemory(filled, req), cancellationToken).ConfigureAwait(false);
 #if SCAN007_DIAGNOSTICS
-            Scan007Probe.Current?.Read(req, read);
+            Scan007Probe.Current?.Read(req, read, fileHandle is null ? null : fileCursor);
 #endif
             cancellationToken.ThrowIfCancellationRequested();
             ValidateRead(read, req);

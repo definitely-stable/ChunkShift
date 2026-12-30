@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ChunkShift.Chunking;
@@ -43,9 +43,15 @@ internal static partial class Scan007Lab
         {
             return await VerifyAsync().ConfigureAwait(false);
         }
+        const string mode = "profile";
 #else
-        await Task.CompletedTask.ConfigureAwait(false);
+        const string mode = "measure";
 #endif
-        throw new ArgumentException("Expected a diagnostics build and the verify command.", nameof(args));
+        if (args is [mode, var root, var topology, var suite, var k])
+        {
+            await WorkloadAsync(root, topology, suite, int.Parse(k, CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            return 0;
+        }
+        throw new ArgumentException($"Expected {mode} CORPUS one|eight blake|sha K.", nameof(args));
     }
 }
