@@ -1,0 +1,102 @@
+diff --git a/benchmarks/experiments/core012-verify/Program.cs b/benchmarks/experiments/core012-verify/Program.cs
+index b51b9e7..7f6a07d 100644
+--- a/benchmarks/experiments/core012-verify/Program.cs
++++ b/benchmarks/experiments/core012-verify/Program.cs
+@@ -46,7 +46,7 @@ if (!expected.IsValid || expected.Manifest.ContentLength != FileMiB * MiB)
+ using var input = File.OpenRead(contentPath);
+ string contentDigest = Convert.ToHexString(await SHA256.HashDataAsync(input));
+ string manifestDigest = Convert.ToHexString(SHA256.HashData(manifest));
+-var pool = new ObservedPool(workers);
++var pool = new ObservedPool(workers, files);
+ var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+ var tasks = Enumerable.Range(0, files).Select(_ => VerifyFileAsync()).ToArray();
+ GC.Collect();
+@@ -65,7 +65,7 @@ GC.Collect();
+ var collected = Snapshot.Take();
+ Console.WriteLine(JsonSerializer.Serialize(new
+ {
+-    RunId = args[4], Runtime = RuntimeInformation.FrameworkDescription,
++    RunId = args[4], SynchronizeLeases = true, Runtime = RuntimeInformation.FrameworkDescription,
+     Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+     Environment.ProcessorCount, Suite = expected.Manifest.HashSuite.Value,
+     ContentSha256 = contentDigest, ManifestSha256 = manifestDigest, Case = args[1],
+@@ -81,8 +81,12 @@ async Task VerifyFileAsync()
+     pool.Start();
+     try
+     {
+-        using FileStream content = workers == 0 ? new StreamPath(contentPath) : File.OpenRead(contentPath);
+-        using var encoded = new MemoryStream(manifest, writable: false);
++        using FileStream content = workers == 0
++            ? new StreamPath(contentPath, pool.AllLeased)
++            : File.OpenRead(contentPath);
++        using MemoryStream encoded = workers == 0
++            ? new MemoryStream(manifest, writable: false)
++            : new PausedManifest(manifest, pool.AllLeased);
+         var result = await CsmIntegrityVerifier.VerifyAsync(content, encoded, pool, CancellationToken.None);
+         if (!result.IsValid || result.ContentBoundariesVerified ||
+             result.Manifest.ManifestId != expected.Manifest.ManifestId ||
+@@ -155,11 +159,40 @@ static async Task PrepareAsync(string root)
+     }
+ }
+
+-internal sealed class StreamPath(string path)
+-    : FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
++// Positionally read files acquire worker leases after CORE opens. Hold
++// the first refill of the manifest so no worker can finish before its peers
++// have rented. Sequential streams wait at their first content read instead.
++internal sealed class PausedManifest(byte[] bytes, Task allLeased)
++    : MemoryStream(bytes, writable: false)
++{
++    public override async ValueTask<int> ReadAsync(
++        Memory<byte> buffer, CancellationToken cancellationToken = default)
++    {
++        if (Position > 0)
++        {
++            await allLeased.WaitAsync(TimeSpan.FromMinutes(1), cancellationToken);
++        }
++        return await base.ReadAsync(buffer, cancellationToken);
++    }
++}
+
+-internal sealed class ObservedPool(int workerLimit) : ArrayPool<byte>, IIntegrityProbe
++internal sealed class StreamPath(string path, Task allLeased)
++    : FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
+ {
++    public override async ValueTask<int> ReadAsync(
++        Memory<byte> buffer, CancellationToken cancellationToken = default)
++    {
++        await allLeased.WaitAsync(TimeSpan.FromMinutes(1), cancellationToken);
++        return await base.ReadAsync(buffer, cancellationToken);
++    }
++}
++
++internal sealed class ObservedPool(int workerLimit, int operations) : ArrayPool<byte>, IIntegrityProbe
++{
++    private readonly TaskCompletionSource _allLeased =
++        new(TaskCreationOptions.RunContinuationsAsynchronously);
++    private readonly int _target = operations * Math.Max(workerLimit, 1);
++    internal Task AllLeased => _allLeased.Task;
+     private readonly object _gate = new();
+     private readonly Dictionary<byte[], int> _leases = [];
+     private readonly List<WeakReference<byte[]>> _rented = [];
+@@ -198,6 +231,10 @@ internal sealed class ObservedPool(int workerLimit) : ArrayPool<byte>, IIntegrit
+             _activeBytes += buffer.Length;
+             _activeRequest += minimumLength;
+             _peakLeases = Math.Max(_peakLeases, _leases.Count);
++            if (_leases.Count == _target)
++            {
++                _allLeased.TrySetResult();
++            }
+             _peakBytes = Math.Max(_peakBytes, _activeBytes);
+             _peakRequest = Math.Max(_peakRequest, _activeRequest);
+         }
+@@ -243,7 +280,8 @@ internal sealed class ObservedPool(int workerLimit) : ArrayPool<byte>, IIntegrit
+
+     internal void Check(int files, ManifestInfo manifest)
+     {
+-        if (_operations != 0 || _leases.Count != 0 || _rented.Count != _returns ||
++        if (_peakOperations != files || _peakLeases < _target ||
++            _operations != 0 || _leases.Count != 0 || _rented.Count != _returns ||
+             _activeBytes != 0 || _activeRequest != 0 || _actual != _returned ||
+             _entries != files * manifest.ChunkCount || _content != files * manifest.ContentLength ||
+             _queueLimit != 2 * WorkerLimit || (WorkerLimit != 0 && _rented.Count != files * WorkerLimit))
