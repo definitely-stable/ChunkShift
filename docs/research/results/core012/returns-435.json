@@ -1,0 +1,494 @@
+{
+  "capturedObservations": {
+    "raw": "observations.json",
+    "sha256": "e41e45ee6a1cd20403b4244061fcd83d8e2daf10cafc6d6c987a3b4b64c75f94"
+  },
+  "command": "bash run.sh",
+  "description": {
+    "raw": "PLAN.md",
+    "sha256": "3160db7b41e100f1d5c029e0fff256be2a6e24c9909fe39dc213219622590e3d"
+  },
+  "evidenceId": "CORE011-SCAN-005/EVIDENCE-20261230-435",
+  "experiment": "CORE011-SCAN-005",
+  "os": "Debian 13, linux-x64",
+  "processors": 4,
+  "repeat": {
+    "command": "bash benchmarks/experiments/core012-verify/hygiene.sh ../feed405 ../return-replay",
+    "runs": [
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "780c763629671b95eeac6f02e23e7dccc7aaa91d6c7ce057803dfdea2dc47f25",
+          "ChunkShift.dll": "aa74dfcfdbfb185f6e93745aa3d566609de1f3c6dd10f28345ecc0bb40b98ee7"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:06:24.7961627+00:00",
+        "observationsMatched": 28,
+        "policy": "none",
+        "runId": "CORE011-SCAN-005/RUN-20261230-451-10fcd19-linux-x64",
+        "runtime": ".NET 8.0.34",
+        "start": "2026-12-30T12:06:20.1738131+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-435-10fcd19-linux-x64",
+        "tfm": "net8.0",
+        "trx": "732dcec30b7178b243132866c35f3dbae231d29dabef7d9a762d402e517cb992"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "0c354e8ca03e1f4c75c9da31cf2524b169e76a1d95b007583eac6d6f8b5905b5",
+          "ChunkShift.dll": "be52cd375b710cfccc73c52e4e6eafbe7431c4e0e61ac747f73b79be72ae2391"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:06:33.7330253+00:00",
+        "observationsMatched": 28,
+        "policy": "none",
+        "runId": "CORE011-SCAN-005/RUN-20261230-452-10fcd19-linux-x64",
+        "runtime": ".NET 10.0.16",
+        "start": "2026-12-30T12:06:26.2392860+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-436-10fcd19-linux-x64",
+        "tfm": "net10.0",
+        "trx": "5bcf847fa571898deab93cdd9dc5db2acdc82d51f899bc53dfc4a902776cd073"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "56286ec697dd27c839f33c038cd3f1f7eb056f2d953c03d59f0fd2884ffa2abc",
+          "ChunkShift.dll": "c4cf564cad365f6b6ede9660723152a9bc670cb946cc69ff8d03d864c0eafab6"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:07:32.3642160+00:00",
+        "observationsMatched": 28,
+        "policy": "full",
+        "runId": "CORE011-SCAN-005/RUN-20261230-453-10fcd19-linux-x64",
+        "runtime": ".NET 8.0.34",
+        "start": "2026-12-30T12:07:27.2338932+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-437-10fcd19-linux-x64",
+        "tfm": "net8.0",
+        "trx": "95ea310d7c88911d3bd6e79d1908a591be6248e1dae34315d12fdee40e35e73b"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "ea9835dbf8aa0906252b797acf56c3d243d4e5106296bede1aa65c3ff9c391d3",
+          "ChunkShift.dll": "8a88a1b35a1b5dafecf40df9cd6f2e985cc9dd4702b9bea619a02cd156a880d0"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:07:47.5303800+00:00",
+        "observationsMatched": 28,
+        "policy": "full",
+        "runId": "CORE011-SCAN-005/RUN-20261230-454-10fcd19-linux-x64",
+        "runtime": ".NET 10.0.16",
+        "start": "2026-12-30T12:07:36.4360839+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-438-10fcd19-linux-x64",
+        "tfm": "net10.0",
+        "trx": "b0694b84be8e35b3d80b395aed3d7e90ce53e3dcf09c5024e15afbd441adea5a"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "ad39278cae3fe03d295191f6b8f5836c026f612c5de3a21acf0d8c18e5a36e8c",
+          "ChunkShift.dll": "fd04f7dfd4bd15feef51f604a58c975afbfacd09e317420c2d0f839e9c35df90"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:08:41.4616770+00:00",
+        "observationsMatched": 28,
+        "policy": "prefix",
+        "runId": "CORE011-SCAN-005/RUN-20261230-455-10fcd19-linux-x64",
+        "runtime": ".NET 8.0.34",
+        "start": "2026-12-30T12:08:32.9273323+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-439-10fcd19-linux-x64",
+        "tfm": "net8.0",
+        "trx": "05c3b7044d9c3d05f72fe223501423f33f37405dafcd9585fb823decb5c7dc8b"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "bfa2ea88dfe6970dbb4e41175a96647e9c79b9dba20bd25c95b05ca51b407759",
+          "ChunkShift.dll": "5cfaa500a3762353e28366b3bfe6daeee9b21db37c7cd24fcf2054be31177f2f"
+        },
+        "expectedFailures": [],
+        "finish": "2026-12-30T12:08:49.4365054+00:00",
+        "observationsMatched": 28,
+        "policy": "prefix",
+        "runId": "CORE011-SCAN-005/RUN-20261230-456-10fcd19-linux-x64",
+        "runtime": ".NET 10.0.16",
+        "start": "2026-12-30T12:08:43.1302422+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-440-10fcd19-linux-x64",
+        "tfm": "net10.0",
+        "trx": "5767de45cb4f31fd540023d080a81ef65e701accfff8ee1e7d205763c662a78e"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "8767b3878951746458515d3c3d8593abe8b4bd58c0f5b8115322cf8c879d6540",
+          "ChunkShift.dll": "5539a2fce44d80866e53ce0f34e310ac36f345c7ef6f74f35538ed8d762464b0"
+        },
+        "expectedFailures": [
+          "empty",
+          "eof-cancel",
+          "eof-fault",
+          "eof-invalid",
+          "grow",
+          "long",
+          "reuse-shrink",
+          "short",
+          "tiny",
+          "trailing"
+        ],
+        "finish": "2026-12-30T12:09:43.4564833+00:00",
+        "observationsMatched": 28,
+        "policy": "mutant",
+        "runId": "CORE011-SCAN-005/RUN-20261230-457-10fcd19-linux-x64",
+        "runtime": ".NET 8.0.34",
+        "start": "2026-12-30T12:09:34.4080010+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-441-10fcd19-linux-x64",
+        "tfm": "net8.0",
+        "trx": "cebb97c80986ab9c26187b59ed5907fc8f3d6fde129b5111704dbedf1a39a325"
+      },
+      {
+        "binarySha256": {
+          "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+          "ChunkShift.Tests.dll": "a3b6c83cdd24c3f8631ab68f7f059f225c1b358ccf1e3f93af81aae22261163a",
+          "ChunkShift.dll": "dfa16eaaf6f184818d1c584b4c8f7eb537557039c8b2e2af664cf3a1e09ab789"
+        },
+        "expectedFailures": [
+          "empty",
+          "eof-cancel",
+          "eof-fault",
+          "eof-invalid",
+          "grow",
+          "long",
+          "reuse-shrink",
+          "short",
+          "tiny",
+          "trailing"
+        ],
+        "finish": "2026-12-30T12:09:51.2805797+00:00",
+        "observationsMatched": 28,
+        "policy": "mutant",
+        "runId": "CORE011-SCAN-005/RUN-20261230-458-10fcd19-linux-x64",
+        "runtime": ".NET 10.0.16",
+        "start": "2026-12-30T12:09:45.0941579+00:00",
+        "target": "CORE011-SCAN-005/RUN-20261230-442-10fcd19-linux-x64",
+        "tfm": "net10.0",
+        "trx": "c9abb62443d3fd98324e4d8b8235e91216a971b3dbd874711270d6e6ef379e4b"
+      }
+    ],
+    "script": "ba21d197362153b26230511e6ffa6dcde63605ce19113b8e66ee59b879123240",
+    "sdk": "10.0.405"
+  },
+  "revision": "10fcd1943385071b347a17b9b0734129f56fb0f3",
+  "runs": [
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "20a63c2b11fabda6eb86614bf89ae4af68f5c1cb1ef03e5bf0b1f75f7057eb3c",
+        "ChunkShift.dll": "a679f6e71192d5af18143ee2d2123fc40987bea3e131300eabc52a23592205d5"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:31:42.4628730+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "none",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-435-10fcd19-linux-x64",
+      "runtime": ".NET 8.0.34",
+      "sequential": 20,
+      "start": "2026-12-30T11:31:38.8385052+00:00",
+      "tfm": "net8.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/none/net8.0.trx",
+        "sha256": "7565ebda5975ccc0edced71a48ee20dd348ecfc6a5119c3331af21b7ebdb32ac"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "56bdc639dd51bda9c9c9c432ab87677e15d974440e0bf2b11e52027873df883b",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "4d96601adff06556b3b7cb94e1947f44f866faf5fa758e1deca98a679c61c498",
+        "ChunkShift.dll": "71715bec7511375959c2633af6991d81eda0f8ffc5164fdfa67e89c4d2598ea2"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:31:47.4117509+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "none",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-436-10fcd19-linux-x64",
+      "runtime": ".NET 10.0.8",
+      "sequential": 20,
+      "start": "2026-12-30T11:31:43.5863833+00:00",
+      "tfm": "net10.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/none/net10.0.trx",
+        "sha256": "29a5bbd8c4246f73fbada1ad64ac9ebc0e08f1b8f7c8e51fc2398bfeb8412b52"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "56bdc639dd51bda9c9c9c432ab87677e15d974440e0bf2b11e52027873df883b",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "0564712fe4792442ac4eac7125452e867c0cef8a508e41b639fc0097ab485672",
+        "ChunkShift.dll": "13d9ed2481b0ee755740d23c434045a135f764a62d7d8ad92a2860b8e0abcd37"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:32:19.6851811+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "full",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-437-10fcd19-linux-x64",
+      "runtime": ".NET 8.0.34",
+      "sequential": 20,
+      "start": "2026-12-30T11:32:16.1098205+00:00",
+      "tfm": "net8.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/full/net8.0.trx",
+        "sha256": "775b800fe45c7ce9bb13e0c6613bcbcaf40456f4c40bb4adc0ffbf77d7bb752d"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "d7a0fda2c07bdb5e2797d714baff60729d56230bb7598949d2a382cfd2f65b5a",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "867bfdcef706d81b4c84be691ab82cc0537c73def230f9bb21e460ca95b3c385",
+        "ChunkShift.dll": "cc01ae07f4994e64622a62a51d3bfa5ac67f5ef49aaeaccc48491f93af472a11"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:32:22.8778347+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "full",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-438-10fcd19-linux-x64",
+      "runtime": ".NET 10.0.8",
+      "sequential": 20,
+      "start": "2026-12-30T11:32:20.8539652+00:00",
+      "tfm": "net10.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/full/net10.0.trx",
+        "sha256": "7dad7dd675e3d4ba72c805800f841393f9904da20f1a40d7b2ec2ff969c71257"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "d7a0fda2c07bdb5e2797d714baff60729d56230bb7598949d2a382cfd2f65b5a",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "282db6b63172299ec2b81dddf9732ed8f4c33564d3b0d1e8021f393e5ff1e7a8",
+        "ChunkShift.dll": "b61d4b64ccde54d4969f6792c5154c22ba5e790827243e07110f1881e64a4162"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:32:53.8538822+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "prefix",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-439-10fcd19-linux-x64",
+      "runtime": ".NET 8.0.34",
+      "sequential": 20,
+      "start": "2026-12-30T11:32:51.0674602+00:00",
+      "tfm": "net8.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/prefix/net8.0.trx",
+        "sha256": "d551e5d5b9cdfdd8c485729b32b516f76eb28bb55efb84b9482f948c79ea9983"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "1b167d2e7bf61463ec391cba5c530c78516812034150129a50d74b9bec453048",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "ad49cd1415bbfe196cc27511efcd262a79aa65cc3b34a5b4337d1e7fda9cf5cd",
+        "ChunkShift.dll": "bb915a29da07afdd9f9b343a27f71c26d98d08e44ad0abc8e70d82816260856e"
+      },
+      "existingPassed": 40,
+      "exit": 0,
+      "finish": "2026-12-30T11:32:57.8072331+00:00",
+      "leases": 48,
+      "observedFailures": [],
+      "policy": "prefix",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-440-10fcd19-linux-x64",
+      "runtime": ".NET 10.0.8",
+      "sequential": 20,
+      "start": "2026-12-30T11:32:55.1707696+00:00",
+      "tfm": "net10.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/prefix/net10.0.trx",
+        "sha256": "912459b0051c60e09a82efdeb69f2b5e411e9050abe15a228317cb2aedba4e6b"
+      },
+      "verdict": "PASS",
+      "verifierSha256": "1b167d2e7bf61463ec391cba5c530c78516812034150129a50d74b9bec453048",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "5f638d55af8b328f53c30f97944247732aa49916192396eabe03f4c558b72ed6",
+        "ChunkShift.dll": "78291c7c7a9e23f3486d6864b3fb5cb9223855715ea70f76344a76f4ccc9a83d"
+      },
+      "existingPassed": 40,
+      "exit": 1,
+      "finish": "2026-12-30T11:33:40.7901743+00:00",
+      "leases": 48,
+      "observedFailures": [
+        "empty",
+        "eof-cancel",
+        "eof-fault",
+        "eof-invalid",
+        "grow",
+        "long",
+        "reuse-shrink",
+        "short",
+        "tiny",
+        "trailing"
+      ],
+      "policy": "mutant",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-441-10fcd19-linux-x64",
+      "runtime": ".NET 8.0.34",
+      "sequential": 20,
+      "start": "2026-12-30T11:33:35.3705246+00:00",
+      "tfm": "net8.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/mutant/net8.0.trx",
+        "sha256": "c6f40e7cc9ac9a6339fecf86805da2a269d419b50799a079bd9f852c3d948c2c"
+      },
+      "verdict": "EXPECTED_FAILURES",
+      "verifierSha256": "ed0deccaed558937519021d1b692d0bbf1e9af26d7bde3ac0a10ed07d4936fe7",
+      "witnesses": 28
+    },
+    {
+      "binarySha256": {
+        "Blake3.dll": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+        "ChunkShift.Tests.dll": "df96b9d262a5b77a7047065126c97312aa6fd70164a938c53362f0607e12e647",
+        "ChunkShift.dll": "3acdd1498138bb76db4c8bd677068a31ea3c9d4465e31eeca32d4ce7e2573d0e"
+      },
+      "existingPassed": 40,
+      "exit": 1,
+      "finish": "2026-12-30T11:33:49.4049243+00:00",
+      "leases": 48,
+      "observedFailures": [
+        "empty",
+        "eof-cancel",
+        "eof-fault",
+        "eof-invalid",
+        "grow",
+        "long",
+        "reuse-shrink",
+        "short",
+        "tiny",
+        "trailing"
+      ],
+      "policy": "mutant",
+      "positional": 8,
+      "runId": "CORE011-SCAN-005/RUN-20261230-442-10fcd19-linux-x64",
+      "runtime": ".NET 10.0.8",
+      "sequential": 20,
+      "start": "2026-12-30T11:33:42.1781477+00:00",
+      "tfm": "net10.0",
+      "throwingAbortCallbacks": [
+        "Parallel_ThrowingAbortCallback_PreservesInvalidManifestError",
+        "Parallel_ThrowingAbortCallback_PreservesPositionedReadError"
+      ],
+      "trx": {
+        "raw": "run.P80Qti6h/mutant/net10.0.trx",
+        "sha256": "878985521a010dd3be4db93faf812edf3db790d16c4edf0e9dcf787ed0ef17e3"
+      },
+      "verdict": "EXPECTED_FAILURES",
+      "verifierSha256": "ed0deccaed558937519021d1b692d0bbf1e9af26d7bde3ac0a10ed07d4936fe7",
+      "witnesses": 28
+    }
+  ],
+  "scope": "Correctness and cleanup requests only. No timing data or blanket erasure guarantee.",
+  "script": {
+    "raw": "run.sh",
+    "sha256": "14e57ad4a59fc87bd4ddfca1a4dc3a3336408e59f738bee1443b7b376f54bae1"
+  },
+  "sdk": "10.0.204",
+  "setup": [
+    {
+      "log": {
+        "raw": "run.shCaXGmv/none/build.log",
+        "sha256": "15fd221756b53da85230a6ff1eb8938b17a92b2d12d3467502f96e0a1b0085fa"
+      },
+      "note": "Build-only failure CA2016 on a deliberate token-ignoring test wait. Explicit CancellationToken.None fixed it without suppressions.",
+      "runId": "CORE011-SCAN-005/RUN-20261230-450-10fcd19-linux-x64"
+    }
+  ],
+  "source": "Archive with old 64 KiB I/O, scalar scanner, original writer, Blake3 3.0.2. Internal array-pool overload. Real positional FileStream.",
+  "test": {
+    "raw": "VerifyIntegrityHygieneTests.cs",
+    "sha256": "1c73d18104294b0e5d682c39439690dee83a0df1068b8407bd5887c45680154a"
+  },
+  "tools": "10fcd1943385071b347a17b9b0734129f56fb0f3",
+  "totalsPerProcess": {
+    "full": {
+      "clearRequested": 101582586,
+      "explicitlyCleared": 0,
+      "physical": 101582586,
+      "requests": 88997898
+    },
+    "mutant": {
+      "clearRequested": 0,
+      "explicitlyCleared": 44343340,
+      "physical": 101582586,
+      "requests": 88997898
+    },
+    "none": {
+      "clearRequested": 0,
+      "explicitlyCleared": 0,
+      "physical": 101582586,
+      "requests": 88997898
+    },
+    "prefix": {
+      "clearRequested": 0,
+      "explicitlyCleared": 44343350,
+      "physical": 101582586,
+      "requests": 88997898
+    }
+  },
+  "verifierInputSha256": "56bdc639dd51bda9c9c9c432ab87677e15d974440e0bf2b11e52027873df883b"
+}

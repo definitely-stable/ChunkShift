@@ -1,0 +1,491 @@
+// Laboratory-only supplemental tests for 10fcd19. Install alongside
+// VerifyIntegrityBufferTests in each disposable policy copy, never in Core.
+using System.Buffers;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using ChunkShift.Chunking;
+using ChunkShift.Hashing;
+using ChunkShift.Manifest;
+using ChunkShift.Primitives;
+using Xunit.Abstractions;
+
+namespace ChunkShift.Tests.Manifest;
+
+public sealed class VerifyIntegrityHygieneTests(ITestOutputHelper output)
+{
+    private const int Minimum = 64 * 1024;
+    private const int Piece = 1 << 20;
+    private const int Range = 4 << 20;
+    private const int Long = 5 * Piece + 17;
+    private const int Prefix = 137;
+    private const byte Data = 0x5C;
+    private const byte Unused = 0xA7;
+    private const byte Offered = 0xD5;
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    private static string Policy => Environment.GetEnvironmentVariable("CHUNKSHIFT_HYGIENE_POLICY") switch
+    {
+        "none" => "none",
+        "prefix" => "prefix",
+        "full" => "full",
+        _ => throw new InvalidOperationException("Set CHUNKSHIFT_HYGIENE_POLICY to none, prefix or full."),
+    };
+
+    // The logical clear bound is deliberately independent of the last .Read count.
+    // On an interrupted multi-piece range it can exceed every region actually issued.
+    private readonly record struct Want(int Request, int Bound, int Written)
+    {
+        public Want(int request, int bound) : this(request, bound, bound) { }
+    }
+
+    private sealed record Observation(
+        int Request, int Capacity, bool ClearArray, int ZeroPrefix, int ModifiedEnd,
+        int IssuedEnd, bool HadAnyZero, bool RetainedClear);
+
+    private sealed class Lease(int request)
+    {
+        internal int Request { get; } = request;
+        internal int IssuedEnd { get; set; }
+        internal bool Reading { get; set; }
+        internal Observation? Actual { get; set; }
+    }
+
+    private sealed class WitnessPool(int extra = 37) : ArrayPool<byte>
+    {
+        private readonly Dictionary<byte[], Lease> _active = [];
+        private readonly List<Lease> _issued = [];
+        private int _rentNumber;
+        internal Action<int>? BeforeRent { get; init; }
+        internal Action? AfterReturn { get; init; }
+
+        public override byte[] Rent(int minimumLength)
+        {
+            BeforeRent?.Invoke(Interlocked.Increment(ref _rentNumber));
+            byte[] array = new byte[checked(minimumLength + extra)];
+            array.AsSpan().Fill(Unused);
+            var lease = new Lease(minimumLength);
+            lock (_active)
+            {
+                _active.Add(array, lease);
+                _issued.Add(lease);
+            }
+            return array;
+        }
+
+        internal void EnterRead(ArraySegment<byte> destination)
+        {
+            lock (_active)
+            {
+                Lease lease = _active[destination.Array!];
+                Assert.False(lease.Reading);
+                lease.Reading = true;
+                lease.IssuedEnd = Math.Max(lease.IssuedEnd, destination.Offset + destination.Count);
+            }
+        }
+
+        internal void ExitRead(byte[] array)
+        {
+            lock (_active)
+            {
+                Lease lease = _active[array];
+                Assert.True(lease.Reading);
+                lease.Reading = false;
+            }
+        }
+
+        public override void Return(byte[] array, bool clearArray = false)
+        {
+            lock (_active)
+            {
+                Assert.True(_active.Remove(array, out Lease? lease), "Foreign array or duplicate return.");
+                Assert.False(lease!.Reading, "Returned during a pending read.");
+
+                // Observe the bytes while the pool owns them, before acting on the
+                // clearArray request. Every input and every untouched byte is nonzero.
+                int zeroPrefix = 0;
+                while (zeroPrefix < array.Length && array[zeroPrefix] == 0)
+                {
+                    zeroPrefix++;
+                }
+                int modifiedEnd = array.Length;
+                while (modifiedEnd > 0 && array[modifiedEnd - 1] == Unused)
+                {
+                    modifiedEnd--;
+                }
+                bool anyZero = array.AsSpan().Contains((byte)0);
+                if (clearArray)
+                {
+                    array.AsSpan().Clear();
+                }
+                lease.Actual = new Observation(lease.Request, array.Length, clearArray, zeroPrefix,
+                    modifiedEnd, lease.IssuedEnd, anyZero, !array.AsSpan().ContainsAnyExcept((byte)0));
+            }
+            AfterReturn?.Invoke();
+        }
+
+        internal Observation[] Complete()
+        {
+            lock (_active)
+            {
+                Assert.Empty(_active);
+                return _issued.Select(lease => lease.Actual ?? throw new InvalidDataException("Missing return."))
+                    .ToArray();
+            }
+        }
+    }
+
+    private void Check(string scenario, WitnessPool pool, bool positional, params Want[] expected)
+    {
+        Observation[] actual = pool.Complete();
+        output.WriteLine("HYGIENE " + JsonSerializer.Serialize(new
+        {
+            policy = Policy, scenario, positional, processors = Environment.ProcessorCount,
+            runtime = RuntimeInformation.FrameworkDescription, expected, actual,
+        }));
+        Assert.Equal(expected.Length, actual.Length);
+        // An idle worker may return before or after a worker which read data.
+        if (positional)
+        {
+            actual = actual.OrderByDescending(row => row.ModifiedEnd).ToArray();
+        }
+        for (int i = 0; i < actual.Length; i++)
+        {
+            Observation row = actual[i];
+            Want want = expected[i];
+            Assert.Equal(want.Request, row.Request);
+            Assert.True(row.Capacity > Math.Max(row.Request, want.Bound));
+            if (!positional)
+            {
+                Assert.Equal(want.Written, row.IssuedEnd);
+            }
+            Assert.Equal(Policy == "full", row.ClearArray);
+            Assert.Equal(Policy == "full", row.RetainedClear);
+            if (Policy == "prefix")
+            {
+                Assert.True(row.ZeroPrefix == want.Bound,
+                    $"HYGIENE_PREFIX {scenario} lease {i} expected {want.Bound}, got {row.ZeroPrefix}.");
+                Assert.Equal(want.Bound, row.ModifiedEnd);
+            }
+            else
+            {
+                Assert.False(row.HadAnyZero);
+                Assert.Equal(want.Written, row.ModifiedEnd);
+            }
+        }
+    }
+
+    private static async Task<MemoryStream> EncodeAsync(int[] lengths, HashSuiteId suite)
+    {
+        var profile = ChunkScanConfiguration.ResolveProfileRegistration(null);
+        var encoded = new MemoryStream();
+        using var encoder = await CsmEncoderSession.CreateAsync(encoded, suite, profile.Id, profile.Fingerprint,
+            includeBlockIndex: false, CancellationToken.None);
+        byte[] source = Filled(lengths.Length == 0 ? 0 : lengths.Max());
+        foreach (int length in lengths)
+        {
+            var id = new ChunkId(HashSuiteHasher.Hash(suite, source.AsSpan(0, length)));
+            await encoder.AppendAsync(id, checked((uint)length), CancellationToken.None);
+        }
+        _ = await encoder.CompleteAsync(CancellationToken.None);
+        encoded.Position = 0;
+        return encoded;
+    }
+
+    private static byte[] Filled(int count)
+    {
+        byte[] bytes = new byte[count];
+        bytes.AsSpan().Fill(Data);
+        return bytes;
+    }
+
+    private sealed class AdversarialReads(
+        byte[] source, WitnessPool pool, int stopAt, string mode, CancellationTokenSource owner)
+        : MemoryStream(source, writable: false)
+    {
+        internal TaskCompletionSource Blocked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal IOException Fault { get; } = new("A failing stream may modify the entire destination.");
+        internal int Reads { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Assert.Equal(owner.Token, cancellationToken);
+            Assert.False(owner.IsCancellationRequested);
+            Assert.True(MemoryMarshal.TryGetArray((ReadOnlyMemory<byte>)buffer, out var segment));
+            pool.EnterRead(segment);
+            try
+            {
+                int call = ++Reads;
+                // Fill even bytes beyond the count reported by a short read or EOF.
+                buffer.Span.Fill(Offered);
+                if (call == stopAt)
+                {
+                    Blocked.SetResult();
+                    await Resume.Task.WaitAsync(Limit, CancellationToken.None);
+                    if (mode == "fault")
+                    {
+                        throw Fault;
+                    }
+                    if (mode == "overreport")
+                    {
+                        return buffer.Length + 1;
+                    }
+                    Assert.Equal("cancel", mode);
+                    Assert.True(owner.IsCancellationRequested);
+                    // Deliberately ignore cancellation inside the stream.
+                }
+                int take = mode == "short" && call == 1 ? 7 : buffer.Length;
+                return base.Read(buffer.Span[..take]);
+            }
+            finally
+            {
+                pool.ExitRead(segment.Array!);
+            }
+        }
+    }
+
+    private sealed record SequentialCase(
+        int[] Lengths, Want[] Leases, string Mode = "ok", int StopAt = 0, int Delta = 0);
+
+    private static SequentialCase Describe(string scenario)
+    {
+        Want eof = new(1, 1);
+        Want tiny = new(Minimum, 4096);
+        Want small = new(Minimum, Minimum);
+        Want large = new(Range, Range);
+        Want piece = new(Piece, Piece);
+        return scenario switch
+        {
+            "empty" => new([], [eof]),
+            "tiny" => new([4096], [tiny, eof]),
+            "short" => new([4096], [tiny, eof], "short"),
+            "early-eof" => new([4096], [tiny], Delta: -1),
+            "trailing" => new([4096], [tiny, eof], Delta: 1),
+            "first-fault" => new([4096], [tiny], "fault", 1),
+            "first-cancel" => new([4096], [tiny], "cancel", 1),
+            "first-invalid" => new([4096], [tiny], "overreport", 1),
+            "eof-fault" => new([4096], [tiny, eof], "fault", 2),
+            "eof-cancel" => new([4096], [tiny, eof], "cancel", 2),
+            "eof-invalid" => new([4096], [tiny, eof], "overreport", 2),
+            "grow" => new([Minimum, Range], [small, large, eof]),
+            "grow-rent-fault" => new([Minimum, Range], [small], "rent"),
+            "grow-read-fault" => new([Minimum, Range], [small, new(Range, Range, Piece)], "fault", 2),
+            "grow-read-cancel" => new([Minimum, Range], [small, new(Range, Range, 2 * Piece)], "cancel", 3),
+            "reuse-shrink" => new([Range, Minimum], [large, eof]),
+            "long" => new([Long], [piece, eof]),
+            "long-fault" => new([Long], [piece], "fault", 6),
+            "long-cancel" => new([Long], [piece], "cancel", 2),
+            "long-early-eof" => new([Long], [piece], Delta: -1),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("tiny")]
+    [InlineData("short")]
+    [InlineData("early-eof")]
+    [InlineData("trailing")]
+    [InlineData("first-fault")]
+    [InlineData("first-cancel")]
+    [InlineData("first-invalid")]
+    [InlineData("eof-fault")]
+    [InlineData("eof-cancel")]
+    [InlineData("eof-invalid")]
+    [InlineData("grow")]
+    [InlineData("grow-rent-fault")]
+    [InlineData("grow-read-fault")]
+    [InlineData("grow-read-cancel")]
+    [InlineData("reuse-shrink")]
+    [InlineData("long")]
+    [InlineData("long-fault")]
+    [InlineData("long-cancel")]
+    [InlineData("long-early-eof")]
+    public async Task Sequential_InspectsEveryLeaseAtReturn(string scenario)
+    {
+        SequentialCase test = Describe(scenario);
+        using var manifest = await EncodeAsync(test.Lengths, HashSuiteIds.Blake3256V1);
+        using var owner = new CancellationTokenSource();
+        var rentFailure = new InvalidOperationException("Injected replacement failure.");
+        var pool = new WitnessPool
+        {
+            BeforeRent = n =>
+            {
+                if (n == 2 && test.Mode == "rent")
+                {
+                    throw rentFailure;
+                }
+            },
+        };
+        using var source = new AdversarialReads(
+            Filled(test.Lengths.Sum() + test.Delta), pool, test.StopAt, test.Mode, owner);
+        Task<ManifestVerificationResult> operation =
+            CsmIntegrityVerifier.VerifyAsync(source, manifest, pool, owner.Token);
+        if (test.StopAt > 0)
+        {
+            try
+            {
+                await source.Blocked.Task.WaitAsync(Limit);
+                Assert.False(operation.IsCompleted);
+                if (test.Mode == "cancel")
+                {
+                    owner.Cancel();
+                    Assert.False(operation.IsCompleted);
+                }
+            }
+            finally
+            {
+                source.Resume.TrySetResult();
+            }
+        }
+        switch (test.Mode)
+        {
+            case "fault":
+                Assert.Same(source.Fault,
+                    await Assert.ThrowsAsync<IOException>(() => operation.WaitAsync(Limit)));
+                break;
+            case "cancel":
+                var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(Limit));
+                Assert.Equal(owner.Token, canceled.CancellationToken);
+                break;
+            case "overreport":
+                await Assert.ThrowsAsync<InvalidOperationException>(() => operation.WaitAsync(Limit));
+                break;
+            case "rent":
+                Assert.Same(rentFailure,
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => operation.WaitAsync(Limit)));
+                break;
+            default:
+                var result = await operation.WaitAsync(Limit);
+                Assert.Equal(test.Delta == 0 ? ManifestVerificationFailure.None : ManifestVerificationFailure.Content,
+                    result.Failures);
+                Assert.False(result.ContentBoundariesVerified);
+                if (test.Delta == 0)
+                {
+                    Assert.True(result.IsValid);
+                    Assert.Equal(source.Length, source.Position);
+                }
+                break;
+        }
+        if (test.StopAt > 0)
+        {
+            Assert.Equal(test.StopAt, source.Reads);
+        }
+        if (test.Mode == "short")
+        {
+            Assert.Equal(3, source.Reads);
+        }
+        Assert.True(source.CanRead && manifest.CanRead);
+        Check(scenario, pool, false, test.Leases);
+    }
+
+    [Theory]
+    [InlineData("worker-piece")]
+    [InlineData("worker-oversize")]
+    [InlineData("worker-tail-short")]
+    [InlineData("worker-piece-short")]
+    [InlineData("worker-closed-piece")]
+    [InlineData("worker-closed-oversize")]
+    [InlineData("worker-cancel")]
+    [InlineData("worker-reuse")]
+    public async Task Positional_ObservesRealFileReadsAndIdleWorkers(string scenario)
+    {
+        Assert.True(Environment.ProcessorCount >= 2, "Two logical processors are required for positional verification.");
+        const int first = Range - 7;
+        bool reuse = scenario == "worker-reuse";
+        bool oversized = scenario is "worker-oversize" or "worker-tail-short" or "worker-closed-oversize";
+        bool closed = scenario is "worker-closed-piece" or "worker-closed-oversize";
+        bool cancel = scenario == "worker-cancel";
+        bool earlyEof = scenario is "worker-tail-short" or "worker-piece-short";
+        int[] lengths = reuse ? [first, Minimum] : [Long];
+        int length = lengths.Sum() - (earlyEof ? 1 : 0);
+        using var manifest = await EncodeAsync(lengths, HashSuiteIds.Sha256V1);
+        using var file = CreateFile(length);
+        using var owner = new CancellationTokenSource();
+        using var ready = new ManualResetEventSlim();
+        using var returned = new ManualResetEventSlim();
+        var pool = new WitnessPool(oversized ? 2 * Piece + 37 : 37)
+        {
+            BeforeRent = n =>
+            {
+                Assert.True(ready.Wait(Limit));
+                if (reuse && n > 1)
+                {
+                    // Hold the second worker so one array receives both ranges.
+                    Assert.True(returned.Wait(Limit));
+                }
+            },
+            AfterReturn = returned.Set,
+        };
+
+        // A MemoryStream producer completes synchronously for these one- and
+        // two-range workloads. Block workers until after path selection and EOF.
+        Task<ManifestVerificationResult> operation =
+            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, owner.Token);
+        try
+        {
+            Assert.False(operation.IsCompleted);
+            Assert.Equal(manifest.Length, manifest.Position);
+            if (closed)
+            {
+                file.Dispose();
+            }
+            if (cancel)
+            {
+                owner.Cancel();
+            }
+        }
+        finally
+        {
+            ready.Set();
+        }
+
+        if (closed)
+        {
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => operation.WaitAsync(Limit));
+        }
+        else if (cancel)
+        {
+            var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(Limit));
+            Assert.Equal(owner.Token, canceled.CancellationToken);
+        }
+        else
+        {
+            var result = await operation.WaitAsync(Limit);
+            Assert.Equal(earlyEof ? ManifestVerificationFailure.Content : ManifestVerificationFailure.None,
+                result.Failures);
+            Assert.False(result.ContentBoundariesVerified);
+            if (!earlyEof)
+            {
+                Assert.True(result.IsValid);
+                Assert.Equal(Prefix + length, file.Position);
+            }
+        }
+        Assert.True(manifest.CanRead);
+        if (!closed)
+        {
+            Assert.True(file.CanRead);
+        }
+
+        // A single record over 4 MiB goes through the incremental path only
+        // when it exceeds the actual rented capacity. One worker remains idle.
+        int bound = cancel ? 0 : reuse ? first : oversized ? Long : Piece;
+        int written = closed ? 0 : earlyEof && oversized ? length : bound;
+        Check(scenario, pool, true, new Want(Range, bound, written), new Want(Range, 0));
+    }
+
+    private static FileStream CreateFile(int length)
+    {
+        string path = Path.GetTempFileName();
+        using (var stream = File.Create(path))
+        {
+            stream.Position = Prefix;
+            stream.Write(Filled(length));
+        }
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        file.Position = Prefix;
+        return file;
+    }
+}
