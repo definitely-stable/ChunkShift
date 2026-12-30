@@ -1,4 +1,4 @@
-"""Short paired crossover study for REPO-INDEX-005, run 002."""
+"""Short paired crossover study for REPO-INDEX-005, runs 002 and 003."""
 
 import argparse
 from datetime import datetime, timezone

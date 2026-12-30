@@ -502,7 +502,9 @@
       "question": "cache-aware batch lookup and bounded I/O scheduling",
       "protocol": "tools/repository-pack-lab/V1-BATCH.md",
       "evidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-001.md",
-      "decision": "DEFER production selection. Retain adaptive sparse lookup in the lab with direct A as baseline. Study crossover, real range access and bounded scheduling."
+      "thresholdProtocol": "tools/repository-pack-lab/V1-THRESHOLD.md",
+      "thresholdEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-002.md",
+      "decision": "DEFER production selection. Keep the 1:32 lab control and direct A baseline. Gap32 missed the two-shape rule. Compare prefix-aware merge and bounded range scheduling."
     },
     {
       "id": "REPO-VERIFY-001",
@@ -538,7 +540,8 @@
       ],
       "area": "repository-index",
       "status": "PLANNED",
-      "question": "MPHF/PtrHash exact-key accelerator"
+      "question": "MPHF exact-key accelerator with PtrHash and PHastR",
+      "candidateReview": "docs/research/REPO-INDEX-001-STATIC-FUNCTIONS-20261230.md"
     },
     {
       "id": "REPO-INDEX-002",

@@ -7,6 +7,7 @@ import unittest
 
 import v1_batch
 import v1_cache
+import v1_index_space
 import v1_locations
 import v1_scale
 import v1_threshold
@@ -24,6 +25,7 @@ class StudyTests(unittest.TestCase):
         cls.cache = json.loads((DATA / "REPO-INDEX-003-20261230-002/results.json").read_bytes())
         cls.batch = json.loads((DATA / "REPO-INDEX-005-20261230-001/results.json").read_bytes())
         cls.threshold = json.loads((DATA / "REPO-INDEX-005-20261230-002/results.json").read_bytes())
+        cls.gaps = json.loads((DATA / "REPO-INDEX-005-20261230-003/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -31,11 +33,40 @@ class StudyTests(unittest.TestCase):
         v1_cache.audit(self.cache)
         v1_batch.audit(self.batch)
         v1_threshold.audit(self.threshold)
-        for study in (self.locations, self.cache, self.batch, self.threshold):
+        v1_threshold.audit(self.gaps)
+        for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_gap_reference_matches_complete_threshold_run(self):
+        path = DATA / "REPO-INDEX-005-20261230-002/results.json"
+        self.assertEqual(self.gaps["referenceSha256"], v1_scale.fingerprint(path))
+        oracle = self.threshold["profiles"]["ceiling"]["oracle"]
+        self.assertEqual(self.gaps["profiles"]["ceiling"]["oracle"], v1_threshold.subset(oracle))
+        broken = copy.deepcopy(self.gaps)
+        broken["profiles"]["ceiling"]["measured"]["cases"]["tail"]["64000"]["warm"].pop()
+        with self.assertRaises(ValueError):
+            v1_threshold.audit(broken)
+
+    def test_static_index_space_accounts_for_copies_and_slot_map(self):
+        primary, extra = v1_index_space.columns("ceiling")
+        self.assertFalse(extra)
+        n, compressed, pack, encoding, pair = v1_index_space.stats(primary)
+        self.assertEqual((n, compressed, encoding), (1_000_000, 0, 0))
+        self.assertAlmostEqual(pack, 9.99999981385)
+        self.assertEqual(pair, pack)
+        primary, extra = v1_index_space.columns("mixed")
+        self.assertEqual(v1_index_space.stats(primary)[:2], (57_600, 3100))
+        self.assertEqual(v1_index_space.stats(extra)[:2], (6400, 3300))
+        self.assertAlmostEqual(v1_index_space.stats(primary)[4], 7.18534490482)
+        a, b = dict(v1_index_space.projections(1_000_000_000)).values()
+        self.assertEqual(a[:2], [64, 59.25])
+        self.assertEqual(b[:2], [40, 37.25])
+        self.assertAlmostEqual(a[3], 63.49275)
+        self.assertAlmostEqual(b[2], 39.99275)
+        self.assertAlmostEqual(b[3], 41.49275)
 
     def test_threshold_rejects_mismatches(self):
         for fault in ("rule", "order", "projection", "cache", "samples", "manifest", "pack", "run"):
