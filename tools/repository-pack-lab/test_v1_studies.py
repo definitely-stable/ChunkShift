@@ -9,6 +9,7 @@ import v1_batch
 import v1_cache
 import v1_locations
 import v1_scale
+import v1_threshold
 
 
 DATA = Path(__file__).resolve().parents[2] / "docs/research/results/data"
@@ -22,17 +23,53 @@ class StudyTests(unittest.TestCase):
         cls.locations = json.loads((DATA / "REPO-INDEX-003-20261230-001/results.json").read_bytes())
         cls.cache = json.loads((DATA / "REPO-INDEX-003-20261230-002/results.json").read_bytes())
         cls.batch = json.loads((DATA / "REPO-INDEX-005-20261230-001/results.json").read_bytes())
+        cls.threshold = json.loads((DATA / "REPO-INDEX-005-20261230-002/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
         v1_locations.audit(self.locations)
         v1_cache.audit(self.cache)
         v1_batch.audit(self.batch)
-        for study in (self.locations, self.cache, self.batch):
+        v1_threshold.audit(self.threshold)
+        for study in (self.locations, self.cache, self.batch, self.threshold):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_threshold_rejects_mismatches(self):
+        for fault in ("rule", "order", "projection", "cache", "samples", "manifest", "pack", "run"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.threshold)
+                profile = data["profiles"]["ceiling"]
+                measured = profile["measured"]
+                case = measured["cases"]["bands"]["31251"]
+                if fault == "rule":
+                    case["sparse32"] = True
+                elif fault == "order":
+                    measured["orders"][0].reverse()
+                elif fault == "projection":
+                    case["answer"]["resultSha256"] = "00" * 32
+                elif fault == "cache":
+                    measured["final"]["hits"] -= 1
+                elif fault == "samples":
+                    case["warm"][2].pop()
+                elif fault == "manifest":
+                    data["definitionSha256"] = "00" * 32
+                elif fault == "pack":
+                    profile["oracle"]["bands"]["31251"]["skipped"].append(1024)
+                else:
+                    data["dirty"] = True
+                with self.assertRaises(ValueError):
+                    v1_threshold.audit(data)
+
+    def test_threshold_screens_both_directions_in_both_modes(self):
+        cell = {m: [[10] * 6, [8] * 5 + [15]] for m in ("direct", "warm")}
+        self.assertEqual(v1_threshold.screen(cell, 1, 0)[0], "+")
+        self.assertEqual(v1_threshold.screen(cell, 0, 1)[0], "-")
+        cell["warm"][1][0] = 15
+        self.assertEqual(v1_threshold.screen(cell, 1, 0)[0], "?")
+        self.assertEqual(v1_threshold.screen(cell, 0, 1)[0], "?")
 
     def test_batch_matches_earlier_wide_trace(self):
         for name, profile in self.batch["profiles"].items():

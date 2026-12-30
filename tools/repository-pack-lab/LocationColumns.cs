@@ -4,7 +4,7 @@ using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.PackLab;
 
-internal enum BatchPlan { Merge, Sparse32, Gallop, Gallop8 }
+internal enum BatchPlan { Merge, Sparse32, Gallop, Gallop8, Gap32 }
 
 // #145 E3. One suite partition, no persisted segment or authority decision.
 // Both controls share the exact same key, pack and ordinal columns. Only A
@@ -118,13 +118,14 @@ internal sealed class LocationColumns
 
         // A wider first bracket skips up to eight keys with one comparison.
         // Refine from the same low cursor even when the first probe overshoots.
+        bool denseGaps = plan == BatchPlan.Gap32 && !IsSparse(queries.Length);
         int firstStep = plan == BatchPlan.Gallop8 ? 8 : 1;
         int entry = 0, alternate = 0, written = 0;
         for (int q = 0; q < queries.Length; ++q)
         {
             if (queries[q].HashSuite != Table[0].HashSuite) continue;
             var id = queries[q].ChunkId.Value;
-            entry = Advance(_keys, entry, new SearchKey(id), firstStep);
+            entry = denseGaps ? ScanThenJump(entry, id) : Advance(_keys, entry, new SearchKey(id), firstStep);
             if (entry == _keys.Length) break;
             if (_keys[entry] != id) continue;
             matches[written++] = new(q, entry);
@@ -137,6 +138,15 @@ internal sealed class LocationColumns
             ++entry; // BatchLocate receives sorted, distinct keys.
         }
         return written;
+    }
+
+    // Dense batches may contain long empty intervals. Keep adjacent reads
+    // sequential, then resume at the first key the linear scan did not test.
+    private int ScanThenJump(int entry, Hash256 id)
+    {
+        int stop = entry + Math.Min(32, _keys.Length - entry);
+        while (entry < stop && Compare(_keys[entry], id) < 0) ++entry;
+        return entry < stop ? entry : Advance(_keys, entry, new SearchKey(id));
     }
 
     private readonly struct SearchKey(Hash256 id) : IComparable<Hash256>

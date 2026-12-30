@@ -13,16 +13,33 @@ from v1_threshold_oracle import SIZES, expected
 
 SHAPES = ("spread", "tail", "bands")
 ORDERS = [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1], [2, 0, 1], [1, 0, 2]]
-PLANS = ("merge", "gallop", "gallop8")
+GAP_SIZES = (31_251, 40_000, 64_000)
+GAP_ORDERS = [[0, 1], [1, 0], [1, 0], [0, 1], [0, 1], [1, 0]]
+
+
+def subset(reference):
+    return {shape: {str(q): reference[shape][str(q)] for q in GAP_SIZES} for shape in SHAPES}
 
 
 def audit(data):
+    gaps = "referenceSha256" in data
+    sequence = "003" if gaps else "002"
+    sizes, orders, checks = (GAP_SIZES, GAP_ORDERS, 213) if gaps else (SIZES, ORDERS, 420)
+    plans = len(orders[0])
+    if gaps:
+        require(len(bytes.fromhex(data["referenceSha256"])) == 32, "reference digest")
+    require(data["experiment"] == "REPO-INDEX-005" and data["issues"] == [145, 148]
+            and not data["dirty"] and len(bytes.fromhex(data["commit"])) == 20
+            and data["runId"] == f'REPO-INDEX-005/RUN-{datetime.fromisoformat(data["startedUtc"]):%Y%m%d}'
+                                 f'-{sequence}-{data["commit"][:7]}-linux-x64', "run metadata")
+    manifest = json.dumps(data["sourceSha256"], sort_keys=True).encode()
+    require(sha256(manifest).hexdigest() == data["definitionSha256"], "source manifest")
     item = data["profiles"]["ceiling"]
     measured = item["measured"]
     packs, n, _ = PROFILES["ceiling"]
     validate_projection("ceiling", measured["observed"])
     require(set(data["profiles"]) == {"ceiling"} and item["source"] == measured["observed"]
-            and measured["checks"] == 4 * 105 and measured["orders"] == ORDERS, "profile or controls")
+            and measured["checks"] == checks and measured["orders"] == orders, "profile or controls")
     require(measured["sizes"] == dict(keys=n, copies=0, packs=packs, keyBytes=32*n,
             referenceBytes=8*n, parentBytes=0, coordinateBytes=24*n, tableBytes=88*packs), "columns")
     table = sorted((sha256(f"scale-v1/ceiling/{i}".encode()).digest(), n // packs + (i < n % packs))
@@ -37,8 +54,8 @@ def audit(data):
     for shape in SHAPES:
         cases = measured["cases"][shape]
         oracle = item["oracle"][shape]
-        require(set(cases) == set(oracle) == set(map(str, SIZES)), "case sizes")
-        for q in SIZES:
+        require(set(cases) == set(oracle) == set(map(str, sizes)), "case sizes")
+        for q in sizes:
             key = f"{shape}/{q}"
             cell = cases[str(q)]
             expected_case = oracle[str(q)]
@@ -54,10 +71,10 @@ def audit(data):
             require(len(touched) == answer["packs"] and answer["indexBytes"] == len(touched)*168 + 60*frames
                     and answer["cacheBytes"] == len(touched)*168 + 64*frames, f"{key} touched packs")
             order = [p for p in order if p in skipped] + touched
-            state["hits"] += (1 + len(ORDERS)) * len(PLANS) * len(touched)
+            state["hits"] += (1 + len(orders)) * plans * len(touched)
             for mode in ("direct", "warm"):
                 times = cell[mode]
-                require(len(times) == len(PLANS) and all(len(row) == len(ORDERS) and
+                require(len(times) == plans and all(len(row) == len(orders) and
                         all(math.isfinite(x) and x > 0 for x in row) for row in times), f"{key} {mode} samples")
     state["oldestFirst"] = ",".join(map(str, order))
     require(measured["final"] == state, "final cache state")
@@ -71,32 +88,51 @@ def compare(cases, candidate, control):
     return win, [median(row) for row in ratios]
 
 
+def screen(cell, candidate, control):
+    win, ratios = compare(cell, candidate, control)
+    loss, _ = compare(cell, control, candidate)
+    return ("+" if win else "-" if loss else "?"), ratios
+
+
 def report(data):
-    print("shape Q  forced gallop/merge speedup A,B  gallop8/1:32-proxy speedup A,B  (*) screen passed")
+    print("Paired control/candidate speedups A,B  (+ win, - loss, ? unresolved)")
+    gaps = "referenceSha256" in data
+    print("shape Q  Gap32 vs Sparse32" if gaps else
+          "shape Q  gallop vs merge | gallop8 vs 1:32 proxy | gallop8 vs merge | gallop8 vs gallop")
     for shape in SHAPES:
-        for q in SIZES:
+        for q in (GAP_SIZES if gaps else SIZES):
             cell = data["profiles"]["ceiling"]["measured"]["cases"][shape][str(q)]
-            print(shape, q, end=" ")
-            for plan, base in ((1, 0), (2, int(cell["sparse32"]))):
-                win, (a, b) = compare(cell, plan, base)
-                print(f"{a:5.2f}/{b:5.2f}{'*' if win else ' '}", end=" ")
+            print(f"{shape:6} {q:5}", end=" ")
+            pairs = [(1, 0)] if gaps else [(1, 0), (2, int(cell["sparse32"])), (2, 0), (2, 1)]
+            for plan, base in pairs:
+                sign, (a, b) = screen(cell, plan, base)
+                print(f"{a:5.2f}/{b:5.2f} {sign}", end="   ")
             print()
 
 
-def run(root, scale):
+def run(root, scale, reference=None):
     root.mkdir(parents=True, exist_ok=False)
     source = scale / "results.json"
     baseline = json.loads(source.read_text())
     audit_scale(baseline)
-    data = metadata("REPO-INDEX-005", "002", [145, 148], [
+    data = metadata("REPO-INDEX-005", "003" if reference else "002", [145, 148], [
         "LocationColumns.cs", "LocationProbe.cs", "V1Locations.cs", "Program.cs", "V1Scale.cs",
         "BoundedIndexCache.cs", "BatchChecks.cs", "ThresholdStudy.cs", "V1-THRESHOLD.md",
         "v1_threshold.py", "v1_threshold_oracle.py", "v1_locations_oracle.py", "v1_scale.py",
         "v1_scale_oracle.py", "v1_pack_verifier.py", "v1_zstd_window.py", "../csm-fixtures/blake3_reference.py"])
     path = scale / "ceiling"
-    oracle = expected(path)
-    print("ceiling verified", flush=True)
-    measured = launch("v1-threshold", "ceiling", path)
+    if reference:
+        previous = reference / "results.json"
+        original = json.loads(previous.read_text())
+        audit(original)
+        require("referenceSha256" not in original and original["scaleSha256"] == fingerprint(source)
+                and original["profiles"]["ceiling"]["source"] == baseline["oracle"]["ceiling"], "reference")
+        oracle = subset(original["profiles"]["ceiling"]["oracle"])
+        data["referenceSha256"] = fingerprint(previous)
+    else:
+        oracle = expected(path)
+    print("ceiling oracle ready", flush=True)
+    measured = launch("v1-gaps" if reference else "v1-threshold", "ceiling", path)
     item = dict(source=baseline["oracle"]["ceiling"], oracle=oracle, measured=measured)
     data.update(scaleRun=baseline["runId"], scaleSha256=fingerprint(source), profiles={"ceiling": item})
     audit(data)
@@ -111,11 +147,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", action="store_true", help="check the retained results only")
     mode.add_argument("--scale", type=Path, help="directory generated by v1_scale.py")
+    parser.add_argument("--gaps", type=Path, help="run 003 using the verified run 002 directory")
     args = parser.parse_args()
+    if args.gaps and args.audit:
+        parser.error("--gaps needs --scale")
     if args.audit:
         data = json.loads((args.directory / "results.json").read_text())
         audit(data)
     else:
-        data = run(args.directory.resolve(), args.scale.resolve())
+        data = run(args.directory.resolve(), args.scale.resolve(), args.gaps)
     report(data)
     print("threshold checks passed")

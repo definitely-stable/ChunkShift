@@ -79,7 +79,8 @@ Reject any mismatched projection, order, cache accounting, edge check
 or incomplete block. Keep all timing observations including outliers.
 Screen gallop against merge and gallop8 against the 1:32 proxy. Inspect
 gallop8 against each forced kernel separately before recommending it.
-These are lab comparisons on nested queries in a shared VM. A single
+These are lab comparisons on nested candidate prefixes in a shared VM. Final queries
+can differ at many positions after sorting and flipping. A single
 series cannot qualify a production threshold, tails or performance on
 larger, compressed or file-backed segments.
 
@@ -96,4 +97,31 @@ root=$(mktemp -d)
 python3.14 -B "$lab/v1_scale.py" "$root/scale"
 python3.14 -B "$lab/v1_threshold.py" "$root/threshold" --scale "$root/scale"
 python3.14 -B "$lab/v1_threshold.py" "$root/threshold" --audit
+```
+
+## Follow-up with a bounded scan (run 003)
+
+Run 002 motivates a separate test of the dense fallback. Compare the
+actual 1:32 dispatcher (Sparse32, plan 0) to Gap32 (plan 1). Both use
+binary search for one key and the original gallop for sparse batches.
+Above the cutoff Gap32 walks up to 32 entries per query. When they all
+precede the target, gallop from the first unexamined entry. Resume after
+a match, with a separate lower bound on alternate parents. Use the same
+full-key comparisons and grouping. The limit reuses the 32 keys per
+query heuristic as a **local** bound on sequential work.
+
+Use all three shapes at 31,251, 40,000 and 64,000, covering the first
+dense size, an intermediate and the high end. Time the dispatcher too.
+Use orders 01, 10, 10, 01, 01, 10, one warmup per plan and the same
+ratio screen. Require a win in both modes at least twice per localized
+shape and no loss on spread to recommend Gap32 for the next lab stage.
+Preserve partial and negative results. This is exploratory reuse of
+the same keys after inspecting run 002. Recheck the source projection
+and bind every answer to run 002 by file digest. Run all 105 boundary
+checks for each plan plus three dense Gap32 checks with 31, 32 or 33
+skipped rows before the first hit. Retain all other conditions above.
+
+```bash
+python3.14 -B "$lab/v1_threshold.py" "$root/gaps" --scale "$root/scale" --gaps "$root/threshold"
+python3.14 -B "$lab/v1_threshold.py" "$root/gaps" --audit
 ```

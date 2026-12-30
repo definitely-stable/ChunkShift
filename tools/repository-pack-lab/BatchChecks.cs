@@ -64,6 +64,12 @@ internal static class BatchChecks
         Check([Key(0), Key(1), Key(2), Key(3), Key(4), Key(size * 2), Key(size * 2 + 1)]);
         Check([Key(1), new(HashSuiteIds.Blake3256V1, Key(2).ChunkId), Key(34), Key(35)]);
         Check([Key(0), Key(1), Key(size * 2 + 1), Key(size * 2 + 2)]);
+        if (plan == BatchPlan.Gap32)
+        {
+            // Dense requests with 31, 32 or 33 skipped rows before an exact hit.
+            foreach (int gap in new[] { 31, 32, 33 })
+                Check(Enumerable.Range(gap + 1, 129).Select(i => Key(2 * i)).ToArray());
+        }
         var random = new Random(145);
         foreach (int count in new[] { 2, 3, 8, 31, 32, 63, 64, 127, 128, 129, 1024 })
         {
