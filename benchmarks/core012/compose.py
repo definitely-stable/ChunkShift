@@ -40,6 +40,15 @@ def blob(rev, path):
     return git("show", rev + ":" + path)
 
 
+def remove_benchmark_access(project):
+    # The published assemblies grant internal access only to their own
+    # tests. A rehearsal must not depend on the benchmarking assembly.
+    line = b'    <InternalsVisibleTo Include="ChunkShift.Benchmarks" />\n'
+    if project.count(line) != 1 or project.count(b"ChunkShift.Benchmarks") != 1:
+        raise ValueError("unexpected benchmark access declaration")
+    return project.replace(line, b"")
+
+
 def historical_pipeline():
     # The pre-probe file defaults to two workers and has the old window
     # handoff. Retain the exact source of the later rent-before-release fix.
@@ -60,6 +69,9 @@ def historical_pipeline():
 
 
 def reduce(root, integrity, *, keep_io=False, keep_dispatch=False):
+    for folder in (CORE, PATCH):
+        project = root / folder / (Path(folder).name + ".csproj")
+        project.write_bytes(remove_benchmark_access(project.read_bytes()))
     if not keep_io:
         (root / variants.KERNEL).write_bytes(blob(BEFORE_IO, variants.KERNEL.as_posix()))
     if not keep_dispatch:

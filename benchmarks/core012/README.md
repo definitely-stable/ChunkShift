@@ -69,7 +69,9 @@ also run the trimmed NativeAOT clients and the real delayed write fault.
 All four use the 0.1.1 API validation baseline, Blake3 3.0.2 and
 ZstdSharp.Port 0.8.8. The composition selects reviewed blobs from the
 engineering history and records every changed, removed and retained source.
-The test-only encoder hooks are absent. The historical pipeline is accepted
+The test-only encoder hooks and the extra assembly-level internal access
+for benchmarks are absent. Each library keeps access for its test assembly.
+The historical pipeline is accepted
 only with the later ownership fix. Unreviewed product tree IDs stop the
 build. `pair.json` and `sources.json` identify what was built. A reduction
 is a rehearsal, never an instruction to copy an existing project.

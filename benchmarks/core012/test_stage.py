@@ -4,11 +4,23 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from check_stage import check_dumps, counts
+from compose import remove_benchmark_access
 from hosts import REPO
 from stage_tests import SCANNER, scalar_probe, selected_pair
 
 
 class StageTests(unittest.TestCase):
+    def test_only_the_benchmark_friend_is_removed(self):
+        for name in ("ChunkShift", "ChunkShift.Patching"):
+            project = (REPO / "src" / name / (name + ".csproj")).read_bytes().replace(b"\r\n", b"\n")
+            result = remove_benchmark_access(project)
+            self.assertNotIn(b"ChunkShift.Benchmarks", result)
+            self.assertIn(f'<InternalsVisibleTo Include="{name}.Tests" />'.encode(), result)
+            self.assertEqual(1, result.count(b"InternalsVisibleTo"))
+            for bad in (result, project + project, project + b"ChunkShift.Benchmarks"):
+                with self.assertRaisesRegex(ValueError, "benchmark access"):
+                    remove_benchmark_access(bad)
+
     def test_scalar_keeps_the_positive_control(self):
         before = (REPO / SCANNER).read_bytes()
         after = scalar_probe(before)
