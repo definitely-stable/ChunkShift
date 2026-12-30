@@ -189,18 +189,15 @@ internal sealed class PackIngest : IDisposable
         }
         long position = source.Position;
         long length = source.Length;
-        if (_storedScratch.Length < frame.StoredLength)
-        {
-            _storedScratch = new byte[frame.StoredLength];
-        }
+        PackLimits.Grow(ref _storedScratch, frame.StoredLength, _options.Pack.MaxStoredBytes);
         var stored = _storedScratch.AsMemory(0, frame.StoredLength);
         await PackIO.ReadAsync(source, frame.Offset, stored, ct).ConfigureAwait(false);
         PackIO.Require(source.Position == position && source.Length == length, "Duplicate source changed.");
         PackIO.Require(~RawPackCrc32C.Append(uint.MaxValue, stored.Span, _options.Pack.AcceleratedCrc) == frame.Crc32C,
             "Duplicate frame checksum mismatch.");
-        if (frame.Encoding != PackEncoding.Raw && _rawScratch.Length < frame.RawLength)
+        if (frame.Encoding != PackEncoding.Raw)
         {
-            _rawScratch = new byte[frame.RawLength];
+            PackLimits.Grow(ref _rawScratch, frame.RawLength, _options.Pack.MaxRawBytes);
         }
         var raw = frame.Encoding == PackEncoding.Raw ? stored : _rawScratch.AsMemory(0, frame.RawLength);
         _decoder.Verify(frame, stored.Span, raw.Span);
@@ -280,16 +277,26 @@ internal sealed class PackIngest : IDisposable
 
     private void Abort(Exception? failure)
     {
-        _encoder.Dispose();
-        _decoder.Dispose();
-        _writer?.Dispose();
-        _writer = null;
         List<Exception>? cleanup = null;
+        Close(_encoder);
+        Close(_decoder);
+        if (_writer != null)
+        {
+            Close(_writer);
+            _writer = null;
+        }
+        _storedScratch = [];
+        _rawScratch = [];
         foreach (var file in _files)
+        {
+            Close(file);
+        }
+
+        void Close(IDisposable item)
         {
             try
             {
-                file.Dispose();
+                item.Dispose();
             }
             catch (Exception error)
             {
@@ -309,7 +316,7 @@ internal sealed class PackIngest : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.CompareExchange(ref _state, Busy, Idle) == Busy)
+        if (Interlocked.Exchange(ref _state, Busy) == Busy)
         {
             throw new InvalidOperationException("Await active ingest before disposal.");
         }

@@ -124,10 +124,6 @@ internal static class PackReader
         }
 
         long payload = physical - 168 - index;
-        if (payload > (long)count * limits.MaxStoredBytes)
-        {
-            throw new PackLimitException("Payload exceeds combined stored byte limits.");
-        }
         long directory = 64 + payload;
         long directoryBytes = 24L * count;
         PackIO.Require((ulong)payload <= (ulong)count * uint.MaxValue &&
@@ -136,18 +132,26 @@ internal static class PackReader
             ReadUInt64LittleEndian(b[32..]) == (ulong)directoryBytes &&
             ReadUInt64LittleEndian(b[40..]) == (ulong)(directory + directoryBytes) &&
             ReadUInt64LittleEndian(b[48..]) == 36UL * count, "Noncanonical pack geometry.");
+        if (payload > (long)count * limits.MaxStoredBytes)
+        {
+            throw new PackLimitException("Payload exceeds combined stored byte limits.");
+        }
         return new(physical, (int)count, directory, (int)directoryBytes, (int)index,
             ReadUInt32LittleEndian(b[12..]), required == 1);
     }
 
     internal static Task<PackIndex> OpenIndexAsync(Stream source, PackLimits limits, CancellationToken ct = default) =>
-        OpenAsync(source, limits, null, ct);
+        OpenAsync(source, limits, null, false, ct);
 
-    private static async Task<PackIndex> OpenAsync(Stream source, PackLimits limits, PackDescriptor? expected,
-        CancellationToken ct)
+    internal static async Task<PackIndex> OpenAsync(Stream source, PackLimits limits, PackDescriptor? expected,
+        bool prepareCopy, CancellationToken ct)
     {
         byte[] tailBytes = new byte[104];
         var tail = await ReadTailAsync(source, limits, tailBytes, ct).ConfigureAwait(false);
+        if (prepareCopy && 168 + (long)tail.FrameCount * 96 > limits.MaxMetadataBytes)
+        {
+            throw new PackLimitException("Copy bindings exceed metadata budget.");
+        }
         byte[] header = new byte[64];
         await PackIO.ReadAsync(source, 0, header, ct).ConfigureAwait(false);
         var (id, suite) = ParseHeader(header);
@@ -184,10 +188,7 @@ internal static class PackReader
         return (new PackId(Hash256.FromBytes(b[16..48])), suite);
     }
 
-    internal static async Task<PackVerification> VerifyAsync(Stream source, PackLimits limits,
-        PackDescriptor? expected = null, CancellationToken ct = default)
-    {
-        var index = await OpenAsync(source, limits, expected, ct).ConfigureAwait(false);
-        return await index.VerifyPayloadAsync(expected, ct).ConfigureAwait(false);
-    }
+    internal static Task<PackVerification> VerifyAsync(Stream source, PackLimits limits,
+        PackDescriptor? expected = null, bool prepareCopy = false, CancellationToken ct = default) =>
+        PackVerification.VerifyAsync(source, limits, expected, prepareCopy, ct);
 }

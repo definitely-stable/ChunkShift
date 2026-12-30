@@ -43,6 +43,10 @@ internal sealed partial class PackFile : IDisposable
     internal void Create()
     {
         Ensure(State.New);
+        if (!NativeDirectoryBarrier.IsSupportedPlatform || !BitConverter.IsLittleEndian)
+        {
+            throw new PlatformNotSupportedException("No local pack file identity for this ABI.");
+        }
         _state = State.Creating;
         _checkpoint?.Invoke(PackBoundary.BeforeCreate, TemporaryPath);
         _file = new FileStream(TemporaryPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -63,11 +67,14 @@ internal sealed partial class PackFile : IDisposable
         _file = null;
         _checkpoint?.Invoke(PackBoundary.AfterClose, TemporaryPath);
         _descriptor = expected;
-        using var source = OpenOwned();
-        var result = await PackReader.VerifyAsync(source, limits, expected, ct: ct).ConfigureAwait(false);
-        PayloadEnd = result.Index.DirectoryOffset;
+        using (var source = OpenOwned())
+        {
+            var result = await PackReader.VerifyAsync(source, limits, expected, ct: ct).ConfigureAwait(false);
+            PayloadEnd = result.Index.DirectoryOffset;
+            reconcile?.Invoke(result.Index);
+        }
+        ct.ThrowIfCancellationRequested();
         _state = State.Sealed;
-        reconcile?.Invoke(result.Index);
     }
 
     internal FileStream OpenDuplicateSource()

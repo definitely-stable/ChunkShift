@@ -52,18 +52,20 @@ internal sealed class PackEncoder : IDisposable
 
         // Charge the complete frame including fixed per-entry metadata.
         // The pack-wide 168 bytes are common to both representations.
-        long max = Math.Min((long)raw.Length - 1, _limits.MaxPhysicalBytes - PackLayout.MinimumPackBytes);
-        int capacity = (int)Math.Min(max, _limits.MaxStoredBytes);
-        if (capacity <= 0)
+        // Zstd can need more destination space than the eventual frame.
+        // Limiting its scratch to the physical allowance loses exact fits.
+        int max = Math.Min(_limits.MaxCandidateBytes, Array.MaxLength);
+        int capacity = (int)Math.Min((ulong)max, Compressor.GetCompressBoundLong((ulong)raw.Length));
+        if (capacity == 0)
         {
             return default;
         }
-        if (_candidate.Length < capacity)
-        {
-            _candidate = new byte[capacity];
-        }
+        PackLimits.Grow(ref _candidate, capacity, max);
         Attempts++;
+        _limits.Activity?.Encode();
         if (!_compressor.TryWrap(raw, _candidate.AsSpan(0, capacity), out int written) ||
+            written >= raw.Length || written > _limits.MaxStoredBytes ||
+            written > _limits.MaxPhysicalBytes - PackLayout.MinimumPackBytes ||
             (raw.Length - (long)written) * 10_000 < (raw.Length + (long)PackLayout.IndexStride) * _minimumSavingsBps)
         {
             return default;
@@ -76,8 +78,12 @@ internal sealed class PackEncoder : IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
-        _compressor?.Dispose();
+        if (!_disposed)
+        {
+            _disposed = true;
+            _compressor?.Dispose();
+            _candidate = [];
+        }
     }
 }
 
@@ -107,7 +113,7 @@ internal readonly struct PackInput
 
     internal static PackInput Raw(ReadOnlyMemory<byte> raw, ChunkObjectKey key, PackLimits limits)
     {
-        PackLimits.CheckLength(raw.Length, limits.MaxRawBytes);
+        limits.CheckRaw(key, raw.Length);
         PackLimits.CheckLength(raw.Length, limits.MaxStoredBytes);
         VerifyKey(key, raw.Span);
         return new(key, raw.Length, PackEncoding.Raw, raw);
@@ -115,7 +121,7 @@ internal readonly struct PackInput
 
     internal static PackInput Encode(PackEncoder encoder, ChunkObjectKey key, ReadOnlyMemory<byte> raw, PackLimits limits)
     {
-        PackLimits.CheckLength(raw.Length, limits.MaxRawBytes);
+        limits.CheckRaw(key, raw.Length);
         VerifyKey(key, raw.Span);
         var compressed = encoder.TryCompress(raw.Span);
         if (!compressed.IsEmpty)
@@ -131,7 +137,7 @@ internal readonly struct PackInput
         uint expectedCrc, PackLimits limits)
     {
         limits.Validate();
-        PackLimits.CheckLength(rawLength, limits.MaxRawBytes);
+        limits.CheckRaw(key, rawLength);
         PackLimits.CheckLength(stored.Length, limits.MaxStoredBytes);
         PackIO.Require(~RawPackCrc32C.Append(uint.MaxValue, stored.Span, limits.AcceleratedCrc) == expectedCrc,
             "Imported frame checksum mismatch.");
@@ -139,6 +145,13 @@ internal readonly struct PackInput
         decoder.Verify(new(key, 0, 0, rawLength, stored.Length, expectedCrc, PackEncoding.ZstdSingleChunk),
             stored.Span, new byte[rawLength]);
         return new(key, rawLength, PackEncoding.ZstdSingleChunk, stored);
+    }
+
+    internal static PackInput Transfer(PackVerification verified, int ordinal, ReadOnlyMemory<byte> bytes)
+    {
+        var frame = verified.Index.At(ordinal);
+        verified.CheckBinding(frame, bytes.Span);
+        return new(frame.Key, frame.RawLength, frame.Encoding, bytes);
     }
 
     internal static void VerifyKey(ChunkObjectKey key, ReadOnlySpan<byte> raw)

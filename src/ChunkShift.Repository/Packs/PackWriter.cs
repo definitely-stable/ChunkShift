@@ -81,6 +81,10 @@ internal sealed class PackWriter : IDisposable
         try
         {
             await BeginFrameAsync(input.Key, input.RawLength, input.StoredLength, ct).ConfigureAwait(false);
+            if (input.Encoding == PackEncoding.ZstdSingleChunk)
+            {
+                _ = PackDecoder.ReadHeader(input.Stored.Span, input.RawLength, _limits.MaxWindowBytes, out _);
+            }
             uint crc = ~RawPackCrc32C.Append(uint.MaxValue, input.Stored.Span, _limits.AcceleratedCrc);
             await WriteAsync(input.Stored, ct).ConfigureAwait(false);
             return CommitFrame(input.Key, input.RawLength, input.StoredLength, crc, input.Encoding);

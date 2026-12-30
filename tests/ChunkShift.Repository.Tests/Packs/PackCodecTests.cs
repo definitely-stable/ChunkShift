@@ -101,7 +101,7 @@ public sealed class PackCodecTests : IDisposable
         var prior = encoder.Prepare(data, key);
         Assert.Equal(PackEncoding.ZstdSingleChunk, prior.Encoding);
         var next = encoder.Prepare(data, key);
-        Assert.Equal(encoder.ScratchBytes, data.Length - 1);
+        Assert.InRange(encoder.ScratchBytes, data.Length, Limits.MaxCandidateBytes);
         Assert.Equal(prior.StoredLength, next.StoredLength);
         using var output = new MemoryStream();
         using var writer = new PackWriter(output, Sha, Limits, 4096);
@@ -119,6 +119,23 @@ public sealed class PackCodecTests : IDisposable
             await session.AppendAsync(Enumerable.Repeat((byte)42, 4096).ToArray(), Key(data)));
         Assert.Empty(Directory.GetFiles(_root));
         Assert.Equal(0, session.ReservedBytes);
+    }
+
+    [Fact]
+    public void ExactCompressedFitChargesStoredLengthAndNotCompressorWorkspace()
+    {
+        byte[] raw = new byte[4096];
+        var key = Key(raw);
+        using var baseline = new PackEncoder(Limits, 3);
+        int size = baseline.Prepare(raw, key).StoredLength;
+        Assert.InRange(size, 1, raw.Length - 1);
+        var exact = Limits with { MaxStoredBytes = size, MaxPhysicalBytes = 228 + size };
+        using var constrained = new PackEncoder(exact, 3);
+        var input = constrained.Prepare(raw, key);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, input.Encoding);
+        Assert.Equal(size, input.StoredLength);
+        using var tooSmall = new PackEncoder(exact with { MaxStoredBytes = size - 1 }, 3);
+        Assert.Throws<PackLimitException>(() => tooSmall.Prepare(raw, key));
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

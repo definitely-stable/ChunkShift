@@ -73,18 +73,39 @@ internal sealed record PackLimits
     internal long MaxMetadataBytes { get; init; } = 16L << 20;
     internal int MaxRawBytes { get; init; } = 16 << 20;
     internal int MaxStoredBytes { get; init; } = 16 << 20;
+    internal int MaxCandidateBytes { get; init; } = 17 << 20;
     internal int MaxMaterializedBytes { get; init; } = 16 << 20;
     internal int MaxWindowBytes { get; init; } = PackLayout.WindowBytes;
     internal long MaxDecodedBytes { get; init; } = 1L << 30;
+    internal PackCodecActivity? Activity { get; init; }
     internal bool AcceleratedCrc { get; init; }
 
     internal void Validate()
     {
         if (MaxPhysicalBytes < 0 || MaxFrames < 0 || MaxIndexBytes < 0 || MaxMetadataBytes < 0 ||
-            MaxRawBytes < 0 || MaxStoredBytes < 0 || MaxMaterializedBytes < 0 ||
+            MaxRawBytes < 0 || MaxStoredBytes < 0 || MaxCandidateBytes < 0 || MaxMaterializedBytes < 0 ||
             MaxWindowBytes is < 0 or > PackLayout.WindowBytes || MaxDecodedBytes < 0)
         {
             throw new ArgumentException("Invalid pack resource limits.");
+        }
+    }
+
+    internal void CheckRaw(ChunkObjectKey key, int length)
+    {
+        _ = PackLayout.SuiteCode(key.HashSuite);
+        CheckLength(length, MaxRawBytes);
+        if (length > MaxDecodedBytes)
+        {
+            throw new PackLimitException("Single frame exceeds decoded pack work limit.");
+        }
+    }
+
+    internal static void Grow(ref byte[] buffer, int required, int ceiling)
+    {
+        if (buffer.Length < required)
+        {
+            int capacity = (int)Math.Min(Math.Min(Array.MaxLength, ceiling), Math.Max(required, 2L * buffer.Length));
+            buffer = new byte[capacity];
         }
     }
 
@@ -131,4 +152,14 @@ internal sealed record PackLimits
             : suite == incoming && count < WriterCapacity && rawLength <= MaxDecodedBytes - decoded &&
               PackLayout.IndexStride + storedLength <= Math.Min(target, MaxPhysicalBytes) - physical;
     }
+}
+
+/// <summary>Optional local instrumentation at the actual codec entry points.</summary>
+internal sealed class PackCodecActivity
+{
+    private long _encoded, _decoded;
+    internal long EncoderCalls => Interlocked.Read(ref _encoded);
+    internal long DecoderCalls => Interlocked.Read(ref _decoded);
+    internal void Encode() => Interlocked.Increment(ref _encoded);
+    internal void Decode() => Interlocked.Increment(ref _decoded);
 }

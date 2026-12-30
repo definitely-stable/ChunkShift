@@ -26,6 +26,7 @@ internal sealed class PackIndex
     internal int FrameCount => _tail.FrameCount;
     internal long PhysicalBytes => _tail.PhysicalBytes;
     internal long DirectoryOffset => _tail.DirectoryOffset;
+    internal int MaximumStoredLength => _maxStored;
     internal long DecodedBytes { get; }
     internal long MetadataBytes => 168 + (long)_index.Length + 4L * FrameCount;
 
@@ -159,8 +160,9 @@ internal sealed class PackIndex
         return raw;
     }
 
-    private async ValueTask ReadStoredAsync(PackLocation frame, Memory<byte> stored, CancellationToken ct)
+    internal async ValueTask ReadStoredAsync(PackLocation frame, Memory<byte> stored, CancellationToken ct)
     {
+        Require(stored.Length == frame.StoredLength, "Incorrect stored interval.");
         Require(_source.Length == PhysicalBytes, "Pack length changed.");
         await PackIO.ReadAsync(_source, frame.Offset, stored, ct).ConfigureAwait(false);
         Require(_source.Length == PhysicalBytes, "Pack length changed.");
@@ -168,11 +170,11 @@ internal sealed class PackIndex
             "Physical frame checksum mismatch.");
     }
 
-    internal async Task<PackVerification> VerifyPayloadAsync(PackDescriptor? expected, CancellationToken ct)
+    internal async Task<PackDigest> HashPayloadAsync(byte[] buffer,
+        Hash256[]? bindings, CancellationToken ct)
     {
         using var physical = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         physical.AppendData(_header);
-        byte[] buffer = new byte[_maxStored];
         byte[] output = new byte[_maxOutput];
         using var decoder = new PackDecoder(_limits);
         for (int i = 0; i < FrameCount; ++i)
@@ -183,18 +185,15 @@ internal sealed class PackIndex
             decoder.Verify(frame, stored.Span, frame.Encoding == PackEncoding.Raw
                 ? default : output.AsSpan(0, frame.RawLength));
             physical.AppendData(stored.Span);
+            if (bindings != null)
+            {
+                bindings[i] = PackVerification.Fingerprint(stored.Span);
+            }
         }
         physical.AppendData(_index);
         physical.AppendData(_tailBytes);
         var digest = new PackDigest(Hash256.FromBytes(physical.GetHashAndReset()));
-        var observed = new PackDescriptor(PackId, digest, HashSuite, PhysicalBytes, FrameCount);
-        if (expected is { } d && observed != d)
-        {
-            throw new PackDescriptorMismatchException();
-        }
         ct.ThrowIfCancellationRequested();
-        return new PackVerification(this, observed, expected.HasValue);
+        return digest;
     }
 }
-
-internal sealed record PackVerification(PackIndex Index, PackDescriptor Descriptor, bool MatchedExpected);

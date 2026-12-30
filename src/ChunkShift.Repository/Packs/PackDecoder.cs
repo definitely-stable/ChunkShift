@@ -10,7 +10,6 @@ namespace ChunkShift.Repository.Packs;
 internal sealed class PackDecoder(PackLimits limits) : IDisposable
 {
     private Decompressor? _decoder;
-    internal int DecodedFrames { get; private set; }
 
     internal void Verify(PackLocation frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
     {
@@ -27,7 +26,6 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
         {
             Decode(stored, decoded);
             PackInput.VerifyKey(frame.Key, decoded);
-            DecodedFrames++;
         }
         catch (ZstdException error)
         {
@@ -55,6 +53,7 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
             _decoder.ResetStream();
         }
 
+        limits.Activity?.Decode();
         int written = 0, consumed = 0;
         Span<byte> emptyGuard = stackalloc byte[1];
         while (true)
