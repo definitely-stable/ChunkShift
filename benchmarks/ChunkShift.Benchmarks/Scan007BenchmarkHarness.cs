@@ -767,7 +767,18 @@ internal static class Scan007BenchmarkHarness
         long startPos = source.Position;
         long endPos = source.Length;
         long totalRemaining = endPos - startPos;
-        if (totalRemaining <= segmentBytes)
+        bool singleSegment = totalRemaining <= segmentBytes;
+#if SCAN007_DIAGNOSTICS
+        // Explicit plans are diagnostic only. The rolling queue, workers and
+        // stitch/convergence code below are the same candidate in both builds.
+        var probe = Scan007Probe.Current;
+        if (probe?.HasPlan == true)
+        {
+            probe.ValidatePlan(totalRemaining, segmentBytes);
+            singleSegment = false;
+        }
+#endif
+        if (singleSegment)
         {
             if (telemetry is not null) telemetry.PeakPooledBytes = Math.Max(profile.Maximum, 4 * ChunkingKernel.IoBufferSize);
             await ChunkingKernel.ScanAsync(source, profile, hashSuite, sink, cancellationToken).ConfigureAwait(false);
@@ -792,15 +803,19 @@ internal static class Scan007BenchmarkHarness
         SafeFileHandle? fileHandle = exactFile is not null && !exactFile.SafeFileHandle.IsInvalid ? exactFile.SafeFileHandle : null;
         bool isAsyncFile = exactFile is not null && exactFile.IsAsync;
 
+        ArrayPool<byte> pool = ArrayPool<byte>.Shared;
+#if SCAN007_DIAGNOSTICS
+        pool = probe?.Pool ?? pool;
+#endif
         byte[][] segBuffers = new byte[workers][];
-        byte[] carryTail = ArrayPool<byte>.Shared.Rent(profile.Maximum);
-        byte[] stitchBuf = ArrayPool<byte>.Shared.Rent(profile.Maximum);
+        byte[] carryTail = pool.Rent(profile.Maximum);
+        byte[] stitchBuf = pool.Rent(profile.Maximum);
         long peakPooled = (long)workers * segmentBytes + profile.Maximum * 2L;
         if (telemetry is not null) telemetry.PeakPooledBytes = peakPooled;
 
         for (int j = 0; j < workers; j++)
         {
-            segBuffers[j] = ArrayPool<byte>.Shared.Rent(segmentBytes);
+            segBuffers[j] = pool.Rent(segmentBytes);
         }
 
         try
@@ -829,6 +844,12 @@ internal static class Scan007BenchmarkHarness
             {
                 int slot = tailSlot;
                 int len = (int)Math.Min(segmentBytes, endPos - fileCursor);
+#if SCAN007_DIAGNOSTICS
+                if (probe?.HasPlan == true)
+                {
+                    len = probe.NextLength(launchedCount, fileCursor - startPos, totalRemaining);
+                }
+#endif
                 long segOff = fileCursor;
                 fileCursor += len;
                 bool isEofSeg = fileCursor >= endPos;
@@ -844,6 +865,9 @@ internal static class Scan007BenchmarkHarness
                     segLengths[slot] = actual;
                     slotTasks[slot] = Task.Run(() =>
                     {
+#if SCAN007_DIAGNOSTICS
+                        probe?.BeforeWorker?.Invoke(slot);
+#endif
                         pipeToken.ThrowIfCancellationRequested();
                         var list = specLists[slot];
                         list.Clear();
@@ -862,6 +886,9 @@ internal static class Scan007BenchmarkHarness
                 {
                     slotTasks[slot] = Task.Run(async () =>
                     {
+#if SCAN007_DIAGNOSTICS
+                        probe?.BeforeWorker?.Invoke(slot);
+#endif
                         pipeToken.ThrowIfCancellationRequested();
                         int actual = isAsyncFile
                             ? await ReadFileExactAsync(fileHandle, segBuffers[slot].AsMemory(0, len), segOff, pipeToken).ConfigureAwait(false)
@@ -884,6 +911,9 @@ internal static class Scan007BenchmarkHarness
                 slotActive[slot] = true;
                 tailSlot = (tailSlot + 1) % workers;
                 inFlight++;
+#if SCAN007_DIAGNOSTICS
+                probe?.Scheduled(slotTasks[slot], segOff - startPos, len, inFlight);
+#endif
             }
 
             try
@@ -901,11 +931,17 @@ internal static class Scan007BenchmarkHarness
                     slotActive[slot] = false;
                     headSlot = (headSlot + 1) % workers;
                     inFlight--;
+#if SCAN007_DIAGNOSTICS
+                    probe?.Dequeued();
+#endif
 
                     byte[] segBuf = segBuffers[slot];
                     int segLen = segLengths[slot];
                     bool isEofSeg = segIsEof[slot];
                     var spec = specLists[slot];
+#if SCAN007_DIAGNOSTICS
+                    probe?.Completed(spec);
+#endif
                     if (telemetry is not null) telemetry.SegmentsTotal++;
 
                     if (segLen > 0)
@@ -981,6 +1017,9 @@ internal static class Scan007BenchmarkHarness
                                         telemetry.SegmentsConverged++;
                                         telemetry.WastedSpeculativeBytes += localPos;
                                         telemetry.ConvergenceDistances.Add(localPos);
+#if SCAN007_DIAGNOSTICS
+                                        probe?.Converged(nextChunkOffset, localPos);
+#endif
                                     }
                                     break;
                                 }
@@ -1059,6 +1098,9 @@ internal static class Scan007BenchmarkHarness
 
                 if (disableSpeculation && fileCursor < endPos)
                 {
+#if SCAN007_DIAGNOSTICS
+                    probe?.Draining(fileCursor - startPos, carryLen);
+#endif
                     if (fileHandle is null) source.Position = fileCursor;
                     await DrainSequentiallyAsync(
                         source, fileHandle, fileCursor, endPos,
@@ -1095,10 +1137,10 @@ internal static class Scan007BenchmarkHarness
         {
             for (int j = 0; j < workers; j++)
             {
-                ArrayPool<byte>.Shared.Return(segBuffers[j]);
+                pool.Return(segBuffers[j]);
             }
-            ArrayPool<byte>.Shared.Return(carryTail);
-            ArrayPool<byte>.Shared.Return(stitchBuf);
+            pool.Return(carryTail);
+            pool.Return(stitchBuf);
             budget?.Release(extraGranted);
         }
     }
@@ -1223,6 +1265,9 @@ internal static class Scan007BenchmarkHarness
             int read = fileHandle is not null
                 ? RandomAccess.Read(fileHandle, buf.AsSpan(filled, req), fileCursor)
                 : await source.ReadAsync(buf.AsMemory(filled, req), cancellationToken).ConfigureAwait(false);
+#if SCAN007_DIAGNOSTICS
+            Scan007Probe.Current?.Read(req, read);
+#endif
             if (read == 0) break;
             fileCursor += read;
             filled += read;
@@ -1258,6 +1303,9 @@ internal static class Scan007BenchmarkHarness
         {
             ct.ThrowIfCancellationRequested();
             int read = RandomAccess.Read(handle, dest[total..], offset + total);
+#if SCAN007_DIAGNOSTICS
+            Scan007Probe.Current?.Read(dest.Length - total, read, offset + total);
+#endif
             if (read == 0) break;
             total += read;
         }
@@ -1271,6 +1319,9 @@ internal static class Scan007BenchmarkHarness
         {
             ct.ThrowIfCancellationRequested();
             int read = await RandomAccess.ReadAsync(handle, dest[total..], offset + total, ct).ConfigureAwait(false);
+#if SCAN007_DIAGNOSTICS
+            Scan007Probe.Current?.Read(dest.Length - total, read, offset + total);
+#endif
             if (read == 0) break;
             total += read;
         }
@@ -1283,6 +1334,9 @@ internal static class Scan007BenchmarkHarness
         while (total < dest.Length)
         {
             int read = await source.ReadAsync(dest[total..], ct).ConfigureAwait(false);
+#if SCAN007_DIAGNOSTICS
+            Scan007Probe.Current?.Read(dest.Length - total, read);
+#endif
             if (read == 0) break;
             total += read;
         }

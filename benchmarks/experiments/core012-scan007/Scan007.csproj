@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- Existing Core friend identity. No reference from product tests to the lab. -->
+    <AssemblyName>ChunkShift.Benchmarks</AssemblyName>
+    <RootNamespace>ChunkShift.Benchmarks</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ScanDiagnostics Condition="'$(ScanDiagnostics)' == ''">true</ScanDiagnostics>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DefineConstants Condition="'$(ScanDiagnostics)' == 'true'">$(DefineConstants);SCAN007_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/ChunkShift/ChunkShift.csproj" />
+    <Compile Include="../../ChunkShift.Benchmarks/Scan007BenchmarkHarness.cs" Link="Scan007BenchmarkHarness.cs" />
+    <Compile Include="../../ChunkShift.Benchmarks/Lab/DeterministicPrng.cs" Link="DeterministicPrng.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ScanDiagnostics)' == 'true'">
+    <Compile Include="../../../tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialOracle.cs" Link="ScannerDifferentialOracle.cs" />
+    <Compile Include="../../../tests/ChunkShift.Tests/Fuzzing/FastCdcCandidateSynthesizer.cs" Link="FastCdcCandidateSynthesizer.cs" />
+  </ItemGroup>
+</Project>
