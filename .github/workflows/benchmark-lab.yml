@@ -7,6 +7,7 @@ on:
       - "benchmarks/**"
       - "docs/benchmarks/**"
       - "src/ChunkShift/Hashing/**"
+      - "src/ChunkShift/Manifest/CsmReader.cs"
       - "src/ChunkShift/Chunking/**"
       - "src/ChunkShift/Profiles/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
@@ -22,6 +23,7 @@ on:
       - "benchmarks/**"
       - "docs/benchmarks/**"
       - "src/ChunkShift/Hashing/**"
+      - "src/ChunkShift/Manifest/CsmReader.cs"
       - "src/ChunkShift/Chunking/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
       - "tools/reference/fastcdc_reference.py"
@@ -109,6 +111,7 @@ jobs:
             benchmarks/scripts/verify_zucchini_calibration_evidence.py \
             benchmarks/scripts/verify_patch_tree_001_f1.py \
             benchmarks/scripts/test_verify_patch_tree_001_f1.py
+          python3 -m unittest benchmarks/scripts/test_core011_csm_g1*.py
           python3 -m unittest \
             benchmarks/scripts/test_summarize_apply_check.py \
             benchmarks/scripts/test_compare_patch_batch_create.py \

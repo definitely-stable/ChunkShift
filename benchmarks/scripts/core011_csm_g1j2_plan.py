@@ -146,12 +146,7 @@ def validate(output, run_id, checkout, repo):
         sample = json.loads(raw)
         sourcehash = build.get("sourceSha256")
         pid = sample.get("consumerPid")
-        if (build.get("variant") != variant or
-                build.get("schema") != "chunkshift.core011.g1j1-build.v1" or
-                build.get("checkoutSha") != checkout or
-                build.get("originalReaderSha256") != j1.SOURCE_SHA or
-                build.get("sourceScope") != "uncommitted temporary detached Git worktree" or
-                type(sourcehash) is not str or len(sourcehash) != 64 or
+        if (not j1.matches_build(build, variant, checkout) or
                 sample.get("schema") != SAMPLE_SCHEMA or
                 sample.get("experimentId") != "CORE011-CSM-001" or
                 sample.get("runId") != run_id or
@@ -186,6 +181,7 @@ def validate(output, run_id, checkout, repo):
     if len(lanes) != 5 or len(consumers) != 5:
         raise ValueError("incomplete independent Plan CSM consumers")
     return {
+        "sourceControlSha256": j1.g1i.CONTROL_SHA,
         "schema": "chunkshift.core011.g1j2-plan-isolation-summary.v1",
         "runId": run_id, "checkoutSha": checkout,
         "fixtureSha256": sha(descriptor_file.read_bytes()),

@@ -14,13 +14,13 @@ RUN="CORE011-CSM-001/G1I-SYNTHETIC"
 
 def make_synthetic(root,replicate):
     src=Path("src/ChunkShift/Manifest/CsmReader.cs").read_text(encoding="utf-8")
-    assert m.g1g_sha_source(src) if hasattr(m,"g1g_sha_source") else m.h.g1g.sha(src.encode())==m.ORIGINAL_SOURCE_SHA
     for v in m.VARIANTS:
         out=root/v
         out.mkdir(parents=True)
         (out/"build.json").write_text(json.dumps({
             "schema":"chunkshift.core011.g1i-build.v1",
             "variant":v,"capacity":m.CAPACITY[v],
+            "sourceControlSha256": m.CONTROL_SHA,
             "originalSourceSha256":m.ORIGINAL_SOURCE_SHA,
             "variantSourceSha256":m.h.g1g.sha(m.source_variant(src,v).encode()),
             "headCommit":"synthetic-sha",
@@ -166,6 +166,15 @@ class G1iValidationTests(unittest.TestCase):
     def test_reader_source_drift(self):
         self.mutate("hybrid1/build.json",
                     lambda x:x.update(originalSourceSha256="0"*64),
+                    "invalid source provenance")
+
+    def test_swapped_variant_digest(self):
+        self.mutate("hybrid1/build.json",
+                    lambda x: x.update(variantSourceSha256=m.SOURCES["sha256"]["hybrid2"]),
+                    "wrong variant source fingerprint")
+
+    def test_missing_source_control(self):
+        self.mutate("eager/build.json", lambda x: x.pop("sourceControlSha256"),
                     "invalid source provenance")
 
     def test_forged_checkout(self):

@@ -37,7 +37,7 @@ def candidate_source(original, variant):
     if sha(original.encode()) != SOURCE_SHA:
         raise ValueError("frozen CSM production reader SHA drift")
     if variant == "lazy":
-        return g1i.h.g1g.variant_source(original, "lazy")
+        return g1i.checked_variant(g1i.h.g1g.variant_source(original, variant), variant)
     if variant in ("eager", "hybrid1", "hybrid2", "hybrid4"):
         return g1i.source_variant(original, variant)
     raise ValueError("unregistered G1-J1 candidate")
@@ -74,6 +74,7 @@ def build_variants(repo, worktree_root, output, checkout):
         (folder / "build.json").write_text(json.dumps({
             "schema": "chunkshift.core011.g1j1-build.v1",
             "variant": variant, "checkoutSha": checkout,
+            "sourceControlSha256": g1i.CONTROL_SHA,
             "originalReaderSha256": SOURCE_SHA,
             "sourceSha256": source_digest,
             "sourceScope": "uncommitted temporary detached Git worktree",
@@ -95,6 +96,19 @@ def command(worktree, mode, *args):
     return ["dotnet", "run", "--project",
             "benchmarks/ChunkShift.Benchmarks/ChunkShift.Benchmarks.csproj",
             "-c", "Release", "--no-build", "--", mode, *args]
+
+
+def matches_build(build, variant, checkout):
+    """J1 and all J2 consumers must bind a lane to the exact generated reader."""
+    return (
+        build.get("schema") == "chunkshift.core011.g1j1-build.v1"
+        and build.get("variant") == variant
+        and build.get("checkoutSha") == checkout
+        and build.get("sourceControlSha256") == g1i.CONTROL_SHA
+        and build.get("originalReaderSha256") == SOURCE_SHA
+        and build.get("sourceSha256") == g1i.SOURCES["sha256"][variant]
+        and build.get("sourceScope") == "uncommitted temporary detached Git worktree"
+    )
 
 
 def evaluate(output, run_id, checkout, expected_size, workers):
@@ -126,15 +140,9 @@ def evaluate(output, run_id, checkout, expected_size, workers):
     consumer_pids = set()
     for variant in VARIANTS:
         build = json.loads((output / variant / "build.json").read_text())
-        if (build.get("schema") != "chunkshift.core011.g1j1-build.v1" or
-                build.get("variant") != variant or
-                build.get("checkoutSha") != checkout or
-                build.get("originalReaderSha256") != SOURCE_SHA or
-                build.get("sourceScope") != "uncommitted temporary detached Git worktree"):
+        if not matches_build(build, variant, checkout):
             raise ValueError("wrong candidate source build")
-        digest = build.get("sourceSha256")
-        if not isinstance(digest, str) or len(digest) != 64:
-            raise ValueError("missing candidate source digest")
+        digest = build["sourceSha256"]
         signatures.add(digest)
         file = output / variant / "isolated.json"
         obj = json.loads(file.read_text())
@@ -179,6 +187,7 @@ def evaluate(output, run_id, checkout, expected_size, workers):
         raise ValueError("not five independently compiled/source-free consumers")
     return {
         "schema": "chunkshift.core011.g1j1-isolation-summary.v1",
+        "sourceControlSha256": g1i.CONTROL_SHA,
         "runId": run_id, "checkoutSha": checkout,
         "fixture": physical, "builderPid": descriptor["builderPid"],
         "variants": results, "caseCount": 5, "roundCount": 10,

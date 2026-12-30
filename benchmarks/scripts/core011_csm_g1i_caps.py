@@ -21,7 +21,15 @@ VARIANTS = ("eager", "hybrid1", "hybrid2", "hybrid4")
 CAPACITY = {"eager": 0, "hybrid1": 1, "hybrid2": 2, "hybrid4": 4}
 CASES = h.CASES
 ROUNDS = 5
-ORIGINAL_SOURCE_SHA = "a62772638c715005cb8a1a6ca58222349755a7e21a341ff80655a825910cebf2"
+# v1 remains the historical G1-J qualification contract. This input set
+# covers exploratory builds after the reader acquired three internal getters.
+CONTROL_FILE = Path(__file__).resolve().parents[1] / "experiments/core011-csm-g1-reader-sources.v2.json"
+CONTROL_SHA = "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e"
+CONTROL_BYTES = CONTROL_FILE.read_bytes()
+if h.g1g.sha(CONTROL_BYTES) != CONTROL_SHA:
+    raise ValueError("G1 reader source control drift")
+SOURCES = json.loads(CONTROL_BYTES)
+ORIGINAL_SOURCE_SHA = SOURCES["sha256"]["eager"]
 CAP_ANCHOR = "maxArraysPerBucket: 4);"
 
 
@@ -35,6 +43,12 @@ def ordered_variants(case_index: int, replicate: int):
     return seq
 
 
+def checked_variant(source: str, variant: str) -> str:
+    if h.g1g.sha(source.encode("utf-8")) != SOURCES["sha256"][variant]:
+        raise ValueError(f"derived reader source SHA drift: {variant}")
+    return source
+
+
 def source_variant(original: str, variant: str) -> str:
     if variant not in VARIANTS:
         raise ValueError("unknown G1-I strategy")
@@ -45,7 +59,8 @@ def source_variant(original: str, variant: str) -> str:
     modified = h.hybrid_source(original)
     if modified.count(CAP_ANCHOR) != 1:
         raise ValueError("hybrid pool capacity anchor drift")
-    return modified.replace(CAP_ANCHOR, f"maxArraysPerBucket: {CAPACITY[variant]});", 1)
+    modified = modified.replace(CAP_ANCHOR, f"maxArraysPerBucket: {CAPACITY[variant]});", 1)
+    return checked_variant(modified, variant)
 
 
 def build(repo: Path, root: Path, result: Path, variant: str) -> Path:
@@ -61,6 +76,7 @@ def build(repo: Path, root: Path, result: Path, variant: str) -> Path:
     result.mkdir(parents=True, exist_ok=True)
     info = {
         "schema": "chunkshift.core011.g1i-build.v1",
+        "sourceControlSha256": CONTROL_SHA,
         "variant": variant,
         "capacity": CAPACITY[variant],
         "originalSourceSha256": h.g1g.sha(original.encode()),
@@ -152,6 +168,7 @@ def evaluate(output: Path, run_id: str, replicate: int):
         if (obj.get("schema")!="chunkshift.core011.g1i-build.v1" or
                 obj.get("variant")!=v or
                 obj.get("capacity")!=CAPACITY[v] or
+                obj.get("sourceControlSha256") != CONTROL_SHA or
                 obj.get("originalSourceSha256")!=ORIGINAL_SOURCE_SHA or
                 obj.get("sourceScope")!="uncommitted disposable detached Git worktree" or
                 obj.get("smallBufferThresholdBytes")!=(80*1024 if v!="eager" else None) or
@@ -162,10 +179,8 @@ def evaluate(output: Path, run_id: str, replicate: int):
             raise ValueError("mixed source checkout")
         checkout=head
         sig=obj.get("variantSourceSha256")
-        if not isinstance(sig,str) or len(sig)!=64:
-            raise ValueError("malformed source fingerprint")
-        if (v=="eager") is not (sig==ORIGINAL_SOURCE_SHA):
-            raise ValueError("candidate source identical to eager")
+        if sig != SOURCES["sha256"][v]:
+            raise ValueError("wrong variant source fingerprint")
         sources.add(sig)
         for kind,size,workers in CASES:
             filename=(f"plan-{size}.json" if kind=="plan" else f"verify-{size}-w{workers}.json")
@@ -224,6 +239,7 @@ def evaluate(output: Path, run_id: str, replicate: int):
         "schema":"chunkshift.core011.g1i-pool-capacity.v1",
         "experimentId":"CORE011-CSM-001",
         "runId":run_id,"replicate":replicate,
+        "sourceControlSha256": CONTROL_SHA,
         "checkoutSha":checkout,"variants":list(VARIANTS),
         "caseCount":24,"roundCount":120,
         "verdict":"NO_VERDICT_EXPLORATORY",
