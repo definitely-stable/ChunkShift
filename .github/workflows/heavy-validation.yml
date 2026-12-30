@@ -102,6 +102,25 @@ jobs:
           python -c "import sys; from compression import zstd; print(sys.version, zstd.zstd_version_info)"
           python tools/csp-fixtures/generate.py --verify tests/ChunkShift.Patching.Tests/Fixtures/CspV1
 
+      - name: Verify the scanner on both TFMs and compare x64 dispatch paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/reference/run_scanner_fuzz.py \
+            --run-number "${{ github.run_number }}" --iterations 160 \
+            --results "$RUNNER_TEMP/scanner-fuzz"
+          mkdir -p artifacts/package-smoke
+          cp "$RUNNER_TEMP/scanner-fuzz/semantic.json" "artifacts/package-smoke/scanner-${{ matrix.rid }}.json"
+
+      - name: Preserve scanner case counts, replay seeds and JIT evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: scanner-fuzz-${{ matrix.rid }}
+          path: ${{ runner.temp }}/scanner-fuzz/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Extended CSM reader fuzz with differential decoder check
         shell: bash
         env:
@@ -115,7 +134,7 @@ jobs:
           export CHUNKSHIFT_FUZZ_SEEDS="$base,$((base + 1)),$((base + 2)),$((base + 3))"
           echo "fuzz seeds: $CHUNKSHIFT_FUZZ_SEEDS"
           dotnet test tests/ChunkShift.Tests -c Release --no-build --no-restore -f net10.0 \
-            --filter "FullyQualifiedName~ChunkShift.Tests.Fuzzing"
+            --filter "FullyQualifiedName~ChunkShift.Tests.Fuzzing&FullyQualifiedName!~ScannerDifferentialFuzzTests"
           python3 tools/csm-fixtures/decode.py --compare "$CHUNKSHIFT_FUZZ_DUMP"
 
       - name: Verify CSP differential reproducer retention (negative controls)
@@ -335,6 +354,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          diff -u \
+            artifacts/package-smoke/scanner-linux-x64.json \
+            artifacts/package-smoke/scanner-linux-arm64.json
           # NativeAOT x64 vs NativeAOT ARM64; JIT vs AOT was compared per architecture.
           diff -u \
             artifacts/package-smoke/aot-linux-x64.txt \
