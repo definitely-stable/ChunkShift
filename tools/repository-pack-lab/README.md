@@ -1,0 +1,45 @@
+# Repository Pack Lab (PROVISIONAL / PRE-FREEZE)
+
+> **Status: PRE-FREEZE RESEARCH & HARDENING ONLY — NOT Pack v1 (`#144`).**
+>
+> Everything in this directory targets the provisional P0 raw pack format
+> (`CSRAWPK0` / `CSRAWFT0` / `CSRAWTR0`, `RawPackWire` / `RawPackReader` in
+> `src/ChunkShift.Repository/`). It does **not** freeze Pack v1 wire constants,
+> does **not** add public Repository APIs, and must **not** be treated as a
+> production format or durability specification.
+
+## Components
+
+- `p0_pack_verifier.py` — Independent stdlib-only Python verifier and decoder
+  for the provisional P0 raw pack format (SHA-256 logical `ChunkId` verified
+  natively; BLAKE3 verified via optional `blake3` module or explicit C#
+  expected-digest manifest cross-check). Supports `verify`, `rebuild`, and
+  `verify-export`.
+- `test_p0_pack_verifier.py` — Unit tests covering CRC32C vector, section-wide
+  corruption, truncation/trailing bytes, hostile counts/lengths before payload
+  reads, unsorted/duplicate index entries, repaired-CRC logical digest failure,
+  and rebuild negative guards.
+- `ChunkShift.Repository.PackLab.csproj` — Non-packable .NET 10 lab runner:
+  - `export-cross-lang <outDir>` — Produces real C# P0 packs (SHA-256 & BLAKE3)
+    plus `manifest.json` for cross-language Python verification.
+  - `pack-size-matrix <outJson> [--total-mib N] [--samples N]` — `REPO-PACK-001`
+    pack target sensitivity matrix (`16 / 32 / 64 / 128 MiB`).
+  - `directory-encoding <outJson>` — `REPO-PACK-001` fixed vs compact/delta
+    monotone-offset FrameDirectory comparison and hostile-input checks.
+  - `delta-a0-oracle <outJson>` — `REPO-DELTA-001` A0 bounded exact finite
+    1-hop base oracle (`ZstdSharp.Port` raw-content dictionary delta vs raw and
+    per-chunk zstd L3/L9, with 40 B dependency metadata charged).
+  - `r1b4c-overlap <outJson> [--total-mib N] [--samples N]` — `R1-B4c` serial
+    vs bounded 1-build + 1-verify overlap measurement and fault-abort check.
+
+## Reproduction
+
+```powershell
+# Python independent verifier tests
+python -m unittest discover -s tools/repository-pack-lab -p "test_*.py" -v
+
+# C# lab build and runs
+dotnet build tools/repository-pack-lab/ChunkShift.Repository.PackLab.csproj -c Release
+dotnet run --project tools/repository-pack-lab/ChunkShift.Repository.PackLab.csproj -c Release --no-build -- export-cross-lang tools/repository-pack-lab/results/cross-lang
+python tools/repository-pack-lab/p0_pack_verifier.py verify-export tools/repository-pack-lab/results/cross-lang
+```
