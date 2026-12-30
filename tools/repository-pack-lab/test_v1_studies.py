@@ -11,6 +11,7 @@ import v1_fanout
 import v1_fanout_work
 import v1_index_space
 import v1_locations
+import v1_ordinals
 import v1_scale
 import v1_stages
 import v1_threshold
@@ -33,6 +34,7 @@ class StudyTests(unittest.TestCase):
         cls.fanout = json.loads(cls.fanout_path.read_bytes())
         cls.stages = json.loads((DATA / "REPO-INDEX-005-20261230-005/results.json").read_bytes())
         cls.mixed = json.loads((DATA / "REPO-INDEX-005-20261230-006/results.json").read_bytes())
+        cls.ordinals = json.loads((DATA / "REPO-INDEX-005-20261230-007/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -45,12 +47,64 @@ class StudyTests(unittest.TestCase):
         v1_stages.audit(self.stages, self.fanout)
         self.assertEqual(self.stages["fanoutSha256"], v1_scale.fingerprint(self.fanout_path))
         v1_stages.audit(self.mixed)
+        v1_ordinals.audit(self.ordinals)
         for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps,
-                      self.fanout, self.stages, self.mixed):
+                      self.fanout, self.stages, self.mixed, self.ordinals):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_ordinal_layout_storage_and_replay(self):
+        for fault in ("both", "partial", "capacity", "allocated", "cost", "projection", "counts",
+                      "visits", "order", "repeats", "reference", "clock", "timing"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.ordinals)
+                item = data["profiles"]["mixed"]
+                m = item["measured"]
+                case = m["cases"]["32000"]["p96"]
+                heap = m["memory"]["32000"]["paired"]
+                if fault == "both":
+                    heap["positionBytes"] = 4 * heap["capacity"]
+                elif fault == "partial":
+                    heap["targetBytes"] = 8 * case["answer"]["locations"]
+                elif fault == "capacity":
+                    heap["capacity"] = 32_000
+                elif fault == "allocated":
+                    heap["allocated"] += 8
+                elif fault == "cost":
+                    case["paired"][1]["allocated"] = -1
+                elif fault == "projection":
+                    case["answer"]["locations"] = case["answer"]["hits"]
+                elif fault == "counts":
+                    case["countsSha256"] = "00" * 32
+                elif fault == "visits":
+                    m["final"]["hits"] -= 1
+                elif fault == "order":
+                    m["orders"].reverse()
+                elif fault == "repeats":
+                    case["fused"].pop()
+                elif fault == "reference":
+                    item["reference"]["sha256"] = "00" * 32
+                elif fault == "clock":
+                    m["frequency"] = 0
+                else:
+                    case["paired"][2]["group"] += 1
+                with self.assertRaises(ValueError):
+                    v1_ordinals.audit(data)
+
+    def test_ordinal_screen_counts_block_wins_and_reverses_ratios(self):
+        def sample(t):
+            return dict(total=t, search=1)
+
+        control = [sample(11)] * 6
+        faster = [sample(10)] * 5 + [sample(18)]
+        case = dict(fused=control, paired=faster)
+        self.assertEqual(v1_ordinals.ratios(case, "post"), [10 / 9] * 5 + [10 / 17])
+        self.assertEqual(v1_ordinals.screen(case), "+")
+        self.assertEqual(v1_ordinals.screen(dict(fused=faster, paired=control)), "-")
+        faster[0] = sample(11)
+        self.assertEqual(v1_ordinals.screen(case), "?")
 
     def test_stage_alternate_locations_and_complete_groups(self):
         for fault in ("collapsed", "group", "profile"):
