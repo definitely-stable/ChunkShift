@@ -5,10 +5,10 @@ using static ChunkShift.Repository.Packs.PackIO;
 namespace ChunkShift.Repository.Packs;
 
 /// <summary>
-/// Validate sequence headers and, when output can exceed Window_Size,
-/// offset codes (RFC 8878 §§3.1.1.3.2.1, 3.1.1.4). A streaming backend
-/// can retain more history than advertised. The codec owns literals,
-/// matches, checksums and all output. Frames that fit need no offset scan.
+/// Validate Zstandard entropy table descriptions, the sequence bitstream
+/// extent and match distances (RFC 8878 §§3.1.1.3.2, 3.1.1.4, 4.1.1,
+/// 4.2.1.2). A decoder can retain extra history or accept degenerate
+/// distributions. The codec owns all literal and match output.
 /// </summary>
 internal sealed class ZstdWindowGuard
 {
@@ -62,15 +62,14 @@ internal sealed class ZstdWindowGuard
         return block[start..];
     }
 
-    internal void CheckDistances(ReadOnlySpan<byte> sequences, int count, int window)
+    internal void Validate(ReadOnlySpan<byte> sequences, int count, int window)
     {
         int modes = sequences[0];
         sequences = sequences[1..];
         _literal.Load(ref sequences, modes >> 6, LiteralCounts);
         _offset.Load(ref sequences, (modes >> 4) & 3, OffsetCounts);
         _match.Load(ref sequences, (modes >> 2) & 3, MatchCounts);
-        Require(!sequences.IsEmpty && sequences[^1] != 0, "Missing zstd sequence end bit.");
-        int end = 8 * (sequences.Length - 1) + BitOperations.Log2(sequences[^1]);
+        int end = EndBit(sequences);
         var literal = _literal.Start(sequences, ref end);
         var offset = _offset.Start(sequences, ref end);
         var match = _match.Start(sequences, ref end);
@@ -104,7 +103,34 @@ internal sealed class ZstdWindowGuard
             return header + (type == 1 ? 1 : (int)Bits(block, skip, 8 * header - skip));
         }
         int sizeBits = format switch { 2 => 14, 3 => 18, _ => 10 };
-        return (4 + 2 * sizeBits) / 8 + (int)Bits(block, 4 + sizeBits, sizeBits);
+        int start = (4 + 2 * sizeBits) / 8;
+        int length = (int)Bits(block, 4 + sizeBits, sizeBits);
+        Require(length <= block.Length - start, "Truncated zstd literals.");
+        if (type == 2) ValidateWeightTable(block.Slice(start, length));
+        return start + length;
+    }
+
+    private static void ValidateWeightTable(ReadOnlySpan<byte> literals)
+    {
+        Require(!literals.IsEmpty, "Missing zstd Huffman tree.");
+        int length = literals[0];
+        if (length >= 128) return; // Direct four-bit weights, no FSE table.
+
+        Require(length > 0 && length < literals.Length, "Invalid zstd Huffman weight extent.");
+        var data = literals.Slice(1, length);
+        int log = (data[0] & 15) + 5;
+        Require(log <= 6, "Oversized zstd Huffman weight table.");
+        // Weights 0..11. Even unused symbols must be in range. The two
+        // interleaved initial states must fit before the end marker.
+        Span<int> counts = stackalloc int[12];
+        int used = Table.ReadCounts(data, counts, 1 << log);
+        Require(EndBit(data[used..]) >= 2 * log, "Missing initial zstd Huffman weight states.");
+    }
+
+    private static int EndBit(ReadOnlySpan<byte> data)
+    {
+        Require(!data.IsEmpty && data[^1] != 0, "Missing zstd end bit.");
+        return 8 * (data.Length - 1) + BitOperations.Log2(data[^1]);
     }
 
     private static int LiteralExtra(int code) => code switch
@@ -189,7 +215,7 @@ internal sealed class ZstdWindowGuard
 
         // RFC 8878 §4.1.1. The description grows forward, independently
         // of the backwards sequence bitstream.
-        private static int ReadCounts(ReadOnlySpan<byte> data, Span<int> counts, int remaining)
+        internal static int ReadCounts(ReadOnlySpan<byte> data, Span<int> counts, int remaining)
         {
             int bit = 4, symbol = 0, present = 0;
             while (remaining > 0)

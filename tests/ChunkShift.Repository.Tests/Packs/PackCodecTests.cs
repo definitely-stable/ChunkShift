@@ -206,5 +206,98 @@ public sealed class PackCodecTests : IDisposable
         Assert.Equal(3, result.Index.FrameCount);
     }
 
+    [Theory]
+    [InlineData(0, "94", "0000")]
+    [InlineData(1, "94", "0000")]
+    [InlineData(0, "6400", "00")]
+    [InlineData(1, "6400", "00")]
+    [InlineData(0, "580000", "")]
+    [InlineData(1, "580000", "")]
+    public void FseDistributionsRequireTwoSymbolsForEachAlphabet(byte descriptor, string prefix, string suffix)
+    {
+        // A 1024-byte RLE block and one match. Only one symbol is consumed.
+        // Distribution [31, 1] is admissible, [32] is not. The other two
+        // alphabets use legal RLE. Exercise windows on both sides of FCS.
+        byte[] raw = Enumerable.Repeat((byte)'A', 1027).ToArray();
+        PackInput Import(string table)
+        {
+            byte[] stored = Convert.FromHexString("28B52FFD40000303022000414500000001" + prefix + table + suffix + "20");
+            stored[5] = descriptor;
+            uint crc = ~RawPackCrc32C.Append(uint.MaxValue, stored);
+            return PackInput.ImportZstd(Key(raw), raw.Length, stored, crc, Limits);
+        }
+
+        Assert.Equal(PackEncoding.ZstdSingleChunk, Import("E00F").Encoding);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, Import("E003").Encoding); // [31, -1]
+        Assert.Equal(PackEncoding.ZstdSingleChunk, Import("E0FF").Encoding); // unused bits
+        Assert.Throws<InvalidDataException>(() => Import("F003"));
+    }
+
+    [Fact]
+    public void SingleSegmentCannotHideInvalidFseBehindAValidLogicalDigest()
+    {
+        byte[] raw = "AAAAAAAAAAAAA"u8.ToArray();
+        byte[] stored = Convert.FromHexString("28B52FFD200D52000041450000000194F003020080");
+        uint crc = ~RawPackCrc32C.Append(uint.MaxValue, stored);
+        Assert.Throws<InvalidDataException>(() => PackInput.ImportZstd(Key(raw), raw.Length, stored, crc, Limits));
+    }
+
+    [Theory]
+    [InlineData("28B52FFD20207D000002C202811100000000000000000100", true)] // direct weights
+    [InlineData("28B52FFD20209500000282030411FECB1200000000000000000100", true)] // table log 6
+    [InlineData("28B52FFD20209D000002C20305107DEF630400000000000000000100", true)] // weight 11
+    [InlineData("28B52FFD2020A5000002020406107D3F03630400000000000000000100", false)] // weight 12
+    public void FseWeightsRequireAValidAlphabetEvenForUnusedSymbols(string hex, bool valid)
+    {
+        byte[] raw = new byte[32];
+        byte[] stored = Convert.FromHexString(hex);
+        uint crc = ~RawPackCrc32C.Append(uint.MaxValue, stored);
+        PackInput Import() => PackInput.ImportZstd(Key(raw), raw.Length, stored, crc, Limits);
+        if (valid)
+        {
+            Assert.Equal(PackEncoding.ZstdSingleChunk, Import().Encoding);
+        }
+        else
+        {
+            Assert.Throws<InvalidDataException>(() => Import());
+        }
+    }
+
+    [Theory]
+    [InlineData("04103F6302")] // 9 bits after the description instead of two 5-bit states
+    [InlineData("04103F6300")] // no end marker
+    [InlineData("04F0036304")] // one nonzero probability
+    [InlineData("04123F6304")] // table log above 6
+    [InlineData("06103F6304")] // size exceeds literals
+    public void FseWeightHeaderChecksDoNotDependOnBackendRejection(string prefix)
+    {
+        // Metadata-only test. A six-byte compressed literals section lies
+        // before a zero sequence count. The codec owns the literal stream.
+        byte[] block = Convert.FromHexString("028001" + prefix + "0100");
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            _ = ZstdWindowGuard.ReadSequences(block, 32, out _);
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    public void CandidateWorkspaceCanForceRawWithoutBypassingStoredLimit(int capacity, int attempts)
+    {
+        byte[] raw = new byte[4096];
+        var key = Key(raw);
+        var limits = Limits with { MaxCandidateBytes = capacity };
+        using var encoder = new PackEncoder(limits, 3);
+        Assert.Equal(PackEncoding.Raw, encoder.Prepare(raw, key).Encoding);
+        Assert.Equal(attempts, encoder.Attempts);
+        Assert.InRange(encoder.ScratchBytes, 0, capacity);
+
+        using var constrained = new PackEncoder(limits with { MaxStoredBytes = raw.Length - 1 }, 3);
+        Assert.Throws<PackLimitException>(() => constrained.Prepare(raw, key));
+        Assert.Equal(attempts, constrained.Attempts);
+        Assert.InRange(constrained.ScratchBytes, 0, capacity);
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

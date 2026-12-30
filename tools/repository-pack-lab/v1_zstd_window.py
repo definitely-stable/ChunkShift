@@ -1,12 +1,19 @@
-"""Bound Zstandard match distances in frames longer than their own window.
+"""Inspect Zstandard FSE tables, sequence extents and explicit match distances.
 
-RFC 8878 §§3.1.1.3.2 and 4.1. Only inspect the sequence metadata. Skip
-literal contents and length values. compression.zstd handles actual decode.
+RFC 8878 §§3.1.1.3, 4.1 and 4.2.1.2. Skip literal contents and length
+values. compression.zstd handles all content decoding.
 """
 
 
 class SequenceError(ValueError):
-    """The sequence metadata could not be inspected safely."""
+    """Malformed compressed block metadata."""
+
+
+def _stream_bits(data):
+    """Count useful bits before the end marker, or -1 if it is missing."""
+    if not data or not data[-1]:
+        return -1
+    return (len(data) - 1) * 8 + data[-1].bit_length() - 1
 
 
 class _Bits:
@@ -15,13 +22,13 @@ class _Bits:
     def __init__(self, data: memoryview, reverse=False):
         self.data = data
         self.reverse = reverse
-        self.position = 0
-        if reverse:
-            if not data or not data[-1]:
-                raise SequenceError("Missing sequence end marker")
-            self.position = (len(data) - 1) * 8 + data[-1].bit_length() - 1
+        self.position = _stream_bits(data) if reverse else 0
+        if self.position < 0:
+            raise SequenceError("Missing sequence end marker")
 
     def take(self, width):
+        if not width:
+            return 0
         start = self.position - width if self.reverse else self.position
         end = start + width
         if start < 0 or end > len(self.data) * 8:
@@ -67,16 +74,17 @@ _ML = (0,) * 32 + (1,) * 4 + (2, 2, 3, 3, 4, 4, 5) + tuple(range(7, 17))
 _SYMBOLS = (len(_LL), 32, len(_ML))
 
 
-def _distribution(data, alphabet):
+def _distribution(data, symbols, max_precision):
+    """Read one bounded probability description, leaving any trailing stream intact."""
     bits = _Bits(data)
     precision = 5 + bits.take(4)
-    if precision > (9, 8, 9)[alphabet]:
-        raise SequenceError("Invalid sequence table precision")
+    if precision > max_precision:
+        raise SequenceError("Invalid FSE table precision")
     weights = []
     remaining = 1 << precision
     while remaining:
-        if len(weights) >= _SYMBOLS[alphabet]:
-            raise SequenceError("Too many sequence symbols")
+        if len(weights) >= symbols:
+            raise SequenceError("Too many FSE symbols")
         # Values 0..remaining+1. The lowest 'short' values occupy one
         # fewer bit than the rest (RFC 8878 §4.1.1, Table 20).
         width = (remaining + 1).bit_length()
@@ -90,16 +98,36 @@ def _distribution(data, alphabet):
         if weight == 0:
             while True:
                 zeros = bits.take(2)
+                if len(weights) + zeros >= symbols:
+                    raise SequenceError("Too many FSE symbols")
                 weights.extend([0] * zeros)
-                if len(weights) >= _SYMBOLS[alphabet] or zeros != 3:
+                if zeros != 3:
                     break
     if sum(weight != 0 for weight in weights) < 2:
         raise SequenceError("FSE distribution needs two or more symbols")
-    return _states(precision, weights), (bits.position + 7) // 8
+    return precision, weights, data[(bits.position + 7) // 8:]
+
+
+def _huffman_header(literals):
+    """Bound the tree description to this literals section, never the sequences."""
+    if not literals:
+        raise SequenceError("Missing Huffman tree header")
+    header = literals[0]
+    # Direct weights use two nibbles per byte. Either representation
+    # must leave at least one byte for a Huffman-coded literal stream.
+    size = header if header < 128 else (header - 127 + 1) // 2
+    if 1 + size >= len(literals):
+        raise SequenceError("Short Huffman literals")
+    if header < 128:
+        # Weights are 0..11. Their FSE stream has two interleaved initial
+        # states, then its own overflow termination rule handled by libzstd.
+        precision, _, stream = _distribution(literals[1:1 + size], 12, 6)
+        if _stream_bits(stream) < 2 * precision:
+            raise SequenceError("Missing Huffman weight states")
 
 
 def sequence_header(block, decoded_size):
-    """Skip the literals section by its stored extent, including any Huffman tables."""
+    """Check the literals extent and locate the sequence metadata."""
     if not block:
         raise SequenceError("Missing literals header")
     kind = block[0] & 3
@@ -107,12 +135,17 @@ def sequence_header(block, decoded_size):
     size = ((1, 2, 1, 3) if kind < 2 else (3, 3, 4, 5))[form]
     header = int.from_bytes(block[:size], "little")
     if kind < 2:
-        content = 1 if kind else header >> (3 if size == 1 else 4)
+        regenerated = header >> (3 if size == 1 else 4)
+        content = 1 if kind else regenerated
     else:
-        content = header >> (4 + (size * 8 - 4) // 2)
+        width = (size * 8 - 4) // 2
+        regenerated = (header >> 4) & ((1 << width) - 1)
+        content = header >> (4 + width)
     data = block[size + content:]
     if not data:
         raise SequenceError("Missing sequence header")
+    if kind == 2:
+        _huffman_header(block[size:size + content])
     n = data[0]
     width = 1 if n < 128 else 2 if n < 255 else 3
     if len(data) < width:
@@ -125,7 +158,9 @@ def sequence_header(block, decoded_size):
     if n == 0:
         if data:
             raise SequenceError("Trailing bytes after zero sequence count")
-    elif not data or n > decoded_size // 3:  # every match emits at least 3 bytes
+        if decoded_size != regenerated:
+            raise SequenceError("Incorrect literals-only block length")
+    elif not data or 3 * n > decoded_size - regenerated:  # every match emits at least 3 bytes
         raise SequenceError("Impossible sequence count")
     elif data[0] & 3:
         raise SequenceError("Reserved sequence mode bits")
@@ -154,8 +189,8 @@ class SequenceTables:
                 self.tables[alphabet] = [(data[0], 0, 0)]
                 data = data[1:]
             elif mode == 2:
-                self.tables[alphabet], used = _distribution(data, alphabet)
-                data = data[used:]
+                precision, weights, data = _distribution(data, _SYMBOLS[alphabet], (9, 8, 9)[alphabet])
+                self.tables[alphabet] = _states(precision, weights)
             elif self.tables[alphabet] is None:
                 raise SequenceError("Missing prior sequence table")
 
@@ -170,6 +205,8 @@ class SequenceTables:
             # the maximum. All other distances equal Offset_Value - 3.
             maximum = max(maximum, value - 3)
             bits.position -= _ML[ml] + _LL[ll]
+            if bits.position < 0:
+                raise SequenceError("Short sequence bitstream")
             if i + 1 < count:
                 for slot in (0, 2, 1):
                     _, width, base = states[slot]

@@ -178,5 +178,31 @@ public sealed class PackIngestTests : IDisposable
         Assert.Equal(payload, await verified.Index.ReadVerifiedFrameAsync(key));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellingDuplicateOfCompressedFrameReleasesEveryReservation(bool sealedSource)
+    {
+        byte[] raw = new byte[4096];
+        var key = Key(raw, Sha);
+        using var session = new PackIngest(_root, new() { CompressionLevel = 3 });
+        await session.AppendAsync(raw, key);
+        Assert.InRange(session.ReservedBytes, 229, raw.Length);
+        if (sealedSource)
+        {
+            await session.AppendAsync(raw, Key(raw, Blake));
+        }
+        long reserved = session.ReservedBytes;
+        await session.AppendAsync(raw, key);
+        Assert.Equal(reserved, session.ReservedBytes);
+        Assert.Equal(sealedSource ? 2 : 1, session.CompressionAttempts);
+        var cancelled = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await session.AppendAsync(raw, key, cancelled));
+        Assert.Equal(0, session.ReservedBytes);
+        Assert.Empty(Directory.GetFiles(_root));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.CompleteAsync());
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

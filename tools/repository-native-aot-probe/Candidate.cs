@@ -109,7 +109,22 @@ internal static partial class Program
         PackInput ImportHistory() => PackInput.ImportZstd(repeatedKey, repeated.Length, history,
             ~RawPackCrc32C.Append(uint.MaxValue, history, accelerated), limits);
 
+        // Preserve the short-frame FSE checks in trimmed native code too.
+        await RejectTableAsync("AAAAAAAAAAAAA"u8.ToArray(), "28B52FFD200D52000041450000000194F003020080");
+        await RejectTableAsync(new byte[32], "28B52FFD2020A5000002020406107D3F03630400000000000000000100");
+
+        Task RejectTableAsync(byte[] rawBytes, string hex)
+        {
+            byte[] frame = Convert.FromHexString(hex);
+            return ExpectAsync<InvalidDataException>(() =>
+            {
+                _ = PackInput.ImportZstd(Key(rawBytes, suite), rawBytes.Length, frame,
+                    ~RawPackCrc32C.Append(uint.MaxValue, frame, accelerated), limits);
+                return Task.CompletedTask;
+            });
+        }
+
         Console.WriteLine($"{name}; crc={crc}; physical-sha256={physical}; copy-sha256={Hex(copied)}");
-        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=6";
+        return $"{name}|raw+zstd|{Hex(restoredFirst)}|{Hex(restoredSecond)}|copy={verified.CopiedFrames}|locations={rebuilt.Locations.Count}|reject=8";
     }
 }

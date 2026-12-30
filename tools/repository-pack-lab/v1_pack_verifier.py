@@ -12,7 +12,7 @@ import sys
 import tempfile
 from typing import BinaryIO, Iterable
 
-from v1_zstd_window import SequenceError, SequenceTables, sequence_header
+from v1_zstd_window import SequenceError, SequenceTables
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "csm-fixtures"))
 from blake3_reference import blake3
@@ -230,7 +230,7 @@ def _zstd(data: memoryview, output: memoryview, window_cap: int) -> None:
     # Limit each block separately. Bounding total output alone can miss an
     # oversized compressed block when Window_Size < Frame_Content_Size.
     maximum = min(window, 131072)
-    tables = SequenceTables() if fcs > window else None
+    tables = SequenceTables()
     decoder = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max: 20})
     pos += width
     consumed = written = 0
@@ -261,12 +261,12 @@ def _zstd(data: memoryview, output: memoryview, window_cap: int) -> None:
         if kind == 2:
             compressed = data[block_start:block_start + content]
             try:
-                if tables is None:
-                    sequence_header(compressed, len(block))
-                elif tables.max_distance(compressed, len(block)) > window:
+                # FSE distributions and exact bit consumption apply even
+                # when the entire frame fits inside the declared window.
+                if tables.max_distance(compressed, len(block)) > window:
                     raise InvalidPack("Zstandard match beyond declared window")
             except SequenceError as error:
-                raise InvalidPack("Invalid Zstandard sequence metadata") from error
+                raise InvalidPack("Invalid Zstandard compressed block metadata") from error
         output[written:written + len(block)] = block
         written += len(block)
         consumed = pos

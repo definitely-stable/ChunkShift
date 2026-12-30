@@ -10,7 +10,7 @@ namespace ChunkShift.Repository.Packs;
 internal sealed class PackDecoder(PackLimits limits) : IDisposable
 {
     private Decompressor? _decoder;
-    private ZstdWindowGuard? _distances;
+    private ZstdWindowGuard? _sequences;
 
     internal void Verify(PackLocation frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
     {
@@ -44,7 +44,7 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
     {
         int position = ReadHeader(stored, output.Length, limits.MaxWindowBytes, out int window);
         int blockLimit = Math.Min(window, 128 * 1024);
-        _distances?.Reset();
+        _sequences?.Reset();
         if (_decoder == null)
         {
             _decoder = new Decompressor();
@@ -91,10 +91,10 @@ internal sealed class PackDecoder(PackLimits limits) : IDisposable
             if (type == 2)
             {
                 var sequences = ZstdWindowGuard.ReadSequences(stored.Slice(blockStart, content), produced, out int count);
-                if (count != 0 && output.Length > window)
+                if (count != 0)
                 {
-                    _distances ??= new ZstdWindowGuard();
-                    _distances.CheckDistances(sequences, count, window);
+                    _sequences ??= new ZstdWindowGuard();
+                    _sequences.Validate(sequences, count, window);
                 }
             }
             consumed = position;

@@ -57,6 +57,15 @@ def representations(window_log):
             yield f"mantissa-{mantissa}", raw, frame[:5] + bytes([mantissa]) + frame[6:], 0
 
 
+def reproduce(command, work, rows, label):
+    source = work / "matrix.json"
+    destination = work / f"reproduced-{label}.json"
+    source.write_text(json.dumps({"cases": rows}), encoding="utf-8")
+    subprocess.run(command + ["v1-reproduce", source, destination], check=True,
+                   stdout=subprocess.DEVNULL, timeout=120)
+    check_reproduction(destination, rows)
+
+
 def codec_matrix(command: list[str], work: Path) -> dict:
     checked = reproduced = 0
     fingerprint = hashlib.sha256()
@@ -77,12 +86,7 @@ def codec_matrix(command: list[str], work: Path) -> dict:
             batch.append((name, image, result.report()))
 
         compare(command + ["v1-verify-lines"], batch)
-        source = work / "matrix.json"
-        destination = work / f"reproduced-{window}.json"
-        source.write_text(json.dumps({"cases": rows}), encoding="utf-8")
-        subprocess.run(command + ["v1-reproduce", source, destination], check=True,
-                       stdout=subprocess.DEVNULL, timeout=120)
-        check_reproduction(destination, rows)
+        reproduce(command, work, rows, window)
         checked += len(rows)
         reproduced += sum(row["optionalBits"] == 0 for row in rows)
     if set(widths) != {1, 2, 4, 8}:
@@ -142,6 +146,82 @@ def reserved_modes(command):
     return {name: result["fullVerify"] for name, _, result in batch}
 
 
+def _last_compressed(content):
+    return ((len(content) << 3) | 5).to_bytes(3, "little") + content
+
+
+def fse_frames():
+    """Fixed RFC 8878 cases. All expected verdicts are independent of either codec."""
+    # An RLE block provides the history. The final sequence copies three
+    # bytes. f003 gives [32], e00f gives [31, 1], both at precision 5.
+    prefix = bytes.fromhex("28b52ffd200d52000041")
+    for label, table, verdict in (("single", "f003", "REJECT"), ("pair", "e00f", "ACCEPT")):
+        for field, codes in (("explicit", f"94{table}020080"), ("ll", f"94{table}000020"),
+                             ("of", f"6400{table}0020"), ("ml", f"580000{table}20")):
+            block = _last_compressed(bytes.fromhex("0001" + codes))
+            if field == "explicit":
+                yield f"short-{label}", b"A" * 13, prefix + block, verdict
+            for descriptor, window in enumerate((1024, 1152)):
+                prior = bytes.fromhex(f"28b52ffd40{descriptor:02x}030302200041")
+                yield f"{field}-{window}-{label}", b"A" * 1027, prior + block, verdict
+
+    # Probability zero does not count as a symbol. A rare (-1) weight
+    # does. Unused bits in the last distribution byte are unconstrained.
+    for name, codes, verdict in (
+        ("of-leading-zero-single", "640010f8010040", "REJECT"),
+        ("of-leading-zero-pair", "640010f0070040", "ACCEPT"),
+        ("rare", "94e003020080", "ACCEPT"),
+        ("unused", "94e0ff020080", "ACCEPT"),
+        ("rle", "5400000001", "ACCEPT"),
+        ("repeat-without-table", "fc80", "REJECT"),
+        ("no-end-marker", "94e00f020000", "REJECT"),
+        ("one-bit-short", "94e00f020040", "REJECT"),
+        ("one-bit-extra", "94e00f02000001", "REJECT"),
+    ):
+        yield name, b"A" * 13, prefix + _last_compressed(bytes.fromhex("0001" + codes)), verdict
+    # The intervening compressed block has zero sequences and keeps all
+    # three tables, including the RLE tables, for Repeat_Mode.
+    repeat = bytes.fromhex("28b52ffd201052000041 440000000194e00f020080 1400000000 2500000001fc80")
+    yield "repeat-after-zero", b"A" * 16, repeat, "ACCEPT"
+
+    # One stream of 32 literals, each coded 00. The positive trees have
+    # two explicit weights [1, 1] and implied weight 2. In the boundary
+    # pair the last FSE symbol is unused but has nonzero probability.
+    for name, tree, verdict in (
+        ("direct", "8111", "ACCEPT"),
+        ("log5", "04103f6304", "ACCEPT"),
+        ("log6", "0411fecb12", "ACCEPT"),
+        ("log7", "0512fc038140", "REJECT"),
+        ("weight11", "05107def6304", "ACCEPT"),
+        ("weight12", "06107d3f036304", "REJECT"),
+        ("single", "04f0036304", "REJECT"),
+        ("short-states", "04103f3102", "REJECT"),
+    ):
+        literals = bytes.fromhex(tree) + bytes(8) + b"\x01"
+        header = ((len(literals) << 14) | (32 << 4) | 2).to_bytes(3, "little")
+        block = _last_compressed(header + literals + b"\x00")
+        yield f"huffman-{name}", bytes(32), bytes.fromhex("28b52ffd2020") + block, verdict
+
+
+def fse_matrix(command, work):
+    batch = []
+    positives = []
+    fingerprint = hashlib.sha256()
+    for label, raw, stored, verdict in fse_frames():
+        name = f"fse-{label}"
+        row = encode(name, 2, hashlib.sha256(name.encode()).digest(), [(raw, stored)])
+        image = bytes.fromhex(row["packHex"])
+        fingerprint.update(len(image).to_bytes(8, "little"))
+        fingerprint.update(image)
+        if verdict == "ACCEPT":
+            positives.append(row)
+        batch.append((name, image, check_case(image, verdict, row)))
+    compare(command + ["v1-verify-lines"], batch)
+    reproduce(command, work, positives, "fse")
+    return dict(checked=len(batch), accepted=len(positives), rejected=len(batch) - len(positives),
+                writerReproductions=len(positives), corpusSha256=fingerprint.hexdigest())
+
+
 def check_emitted(command: list[str], work: Path) -> dict:
     manifest = work / "emitted.json"
     subprocess.run(command + ["v1-emit", manifest], check=True, stdout=subprocess.DEVNULL, timeout=120)
@@ -192,6 +272,7 @@ def main() -> None:
         work = Path(directory)
         print(json.dumps(dict(zstd=zstd.zstd_version_info, matrix=codec_matrix(command, work),
                               distances=distance_matrix(command), reserved=reserved_modes(command),
+                              fse=fse_matrix(command, work),
                               emitted=check_emitted(command, work))))
 
 

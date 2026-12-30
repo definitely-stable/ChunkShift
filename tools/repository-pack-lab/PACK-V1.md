@@ -61,16 +61,27 @@ snapshot and uses a separate cap of 256 packs, 4 GiB physical, 16 MiB index,
 262,144 locations and 4 GiB total raw. The Python `Limits` and
 `RebuildLimits` parameters allow smaller operating budgets.
 
-Every compressed block is checked for reserved sequence mode bits.
-For `Frame_Content_Size > Window_Size`, `v1_zstd_window.py` also checks
-match distances. A successful decode alone can miss an out-of-window
-reference to an earlier block. The check reads sequence metadata, skips
-literal contents and length values, and retains at most 512, 256 and 512
-FSE states for literal lengths, offsets and match lengths respectively.
+`v1_zstd_window.py` checks every compressed block, including frames that
+fit entirely in their window. It checks reserved sequence mode bits, FSE
+table descriptions, repeat table availability and exact sequence bitstream
+consumption. RFC 8878 §4.1.1 requires two or more symbols with nonzero
+probability per transmitted FSE table. A rare weight of −1 counts as one.
+RLE mode can transmit a single symbol. A table with two symbols is legal
+even when the sequence actually uses only one of them.
+
+The checker skips literal contents and length values. It retains up to 512,
+256 and 512 states for literal lengths, offsets and match lengths respectively.
+For FSE-coded Huffman weights it bounds the table within the declared tree
+description, checks the alphabet (0–11), accuracy log (5–6) and space for
+both initial states. The weight stream has its own termination rule under
+RFC 8878 §4.2.1.2. `compression.zstd` handles that rule and all content decoding.
+
+A successful decode can miss an out-of-window reference to an earlier
+block. The checker compares explicit match distances with the window.
 Repeat offsets start at 1, 4 and 8 and can only reuse or decrement an
-earlier distance, so bounding explicit distances suffices. For shorter
-frames the start of the dictionary-free frame already bounds the distance.
-`compression.zstd` handles all decompression. The candidate accepts equality
+earlier distance. These defaults fit every explicit window. For short
+single-segment frames the dictionary-free decoder enforces the start of
+the frame as the history boundary. The candidate accepts equality
 at the window limit, following the [Zstandard format clarification](
 https://github.com/facebook/zstd/commit/2758952e767889fe04600b7e9a3daf157f41cf7a)
 and actual encoder output. RFC 8878 §3.1.1.4 uses stricter wording.
@@ -118,16 +129,32 @@ window sizes and reject 1025 and 1153 respectively. The tests change only
 the window descriptor when narrowing the window. Block lengths remain
 legal, and the original content checksum and logical hash still match.
 
-For a longer multiblock check, run the following command after the build.
+The separate `fse` result compares 36 transient packs with independently
+specified verdicts and matching physical CRCs. Both readers must accept 18
+and reject 18. The C# writer must reproduce all 18 positives byte for byte.
+The cases include a single-segment frame with 13 bytes of output, the three sequence
+alphabets at window sizes 1024 and 1152 for the same 1027-byte output,
+missing or excess sequence bits, RLE and Repeat modes, and direct and
+FSE-compressed Huffman trees. Two cases assign a
+nonzero probability to an unused weight of 11 (valid) or 12 (invalid).
+The matrix reports a separate corpus SHA-256 and leaves the checked-in
+fixtures and the codec matrix unchanged.
+
+For a longer check of both window modes, run the following command after the build.
 
 ```bash
 python3.14 -B "$lab/v1_windows.py" "$dll"
 ```
 
-The 315 profiles combine five compression levels, nine window logs and
-seven seeded inputs. Each profile checks exported bytes against the original
-and compares both readers' complete maps. These transient corpora leave the
-44 checked-in fixtures unchanged.
+The original 315 profiles combine five compression levels, nine explicit
+window logs and seven seeded inputs. Their output exceeds the window.
+A separate `singleSegment` result covers 455 frames with the same levels
+and input variants at 13 lengths from 10 bytes to 1 MiB. The compressor
+receives a window log of 20 for this group. The harness checks the actual
+single-segment bit of every frame. Each group starts at seed 144 and has
+its own pack corpus SHA-256. The harness compares each export with the
+original bytes and both readers' complete maps in batches of seven. These
+transient corpora leave the 44 checked-in fixtures unchanged.
 
 Each trusted JSON fixture file contains a nonempty `cases` array. Each case
 has a unique `name`, `packHex`, `sha256OfSuppliedImage` and `fullVerify`

@@ -164,6 +164,16 @@ payload, with no backpatch.
 * Each nonempty Sequence Section MUST have both low bits of its
   Symbol_Compression_Modes byte clear (RFC 8878 §3.1.1.3.2.1). Pack
   readers reject nonzero reserved bits even for codecs that ignore them.
+  In FSE_Compressed_Mode each declared probability distribution MUST
+  contain at least two nonzero weights (including low-probability −1),
+  even if only one symbol is consumed. RLE and Repeat are distinct modes.
+  Validate all three tables and the exact sequence bitstream end for
+  every nonempty section, independently of the FCS/window comparison.
+  FSE-compressed Huffman weights also require at least two nonzero
+  probabilities, an alphabet of weights 0..11, accuracy log at most 6
+  and two complete initial states. These conditions apply even to
+  unused symbols. The two interleaved weight streams share one table
+  and have their own termination rule (RFC 8878 §§4.1.1, 4.2.1.2).
 * Parse three-byte block headers up to and including the last block (bit 0).
   Bits 2..1 select raw, RLE, compressed or invalid (3). Upper 21 bits are
   size. Enforce the RFC block bound min(window, 131072) on stored block
@@ -338,16 +348,17 @@ the interoperable wire ranges.
 | Ingest | Target 32 MiB for this internal configuration. At most 1,000,000 occurrences and 32 GiB logical including repeats, in addition to the set ceilings |
 | Ingest or rebuild set | 1,024 packs, 1,000,000 physical locations, 16 GiB physical, 128 MiB of wire index and 32 GiB sum of unique-in-pack raw lengths across all packs |
 
-For FCS larger than the declared window, inspect the distance codes of
-compressed blocks. The .NET guard uses three reusable state tables of
+Every compressed block with sequences requires metadata inspection. The
+.NET guard uses three reusable state tables of
 512, 256 and 512 four-byte slots, plus at most 53 stack integers for the
-distribution. It skips literal bytes and length extra bits. Repeats can
+distribution. The separate Huffman weight header check uses 12 stack
+integers before sequence table construction. It skips literal contents
+and leaves weight decoding to the codec. Repeat distances can
 only reuse or reduce a previous distance, starting at 1, 4 and 8, all
 within every explicit window. Tables persist across blocks and reset at
 frame boundaries. ZstdSharp.Port performs all content decoding. This
-additional check runs in linear bounded work per frame. When FCS fits
-the window, independent dictionary-free decoding bounds every reference
-by the start of the frame.
+additional check runs in linear bounded work per frame. Even if FCS fits
+in the window, a valid output length cannot prove a valid distribution.
 
 Growth is geometric and capped. Count old and new backing arrays while
 resizing. Candidate and duplicate comparison scratch may coexist with a

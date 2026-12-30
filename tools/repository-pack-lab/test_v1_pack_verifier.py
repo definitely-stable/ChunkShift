@@ -15,7 +15,7 @@ import p0_pack_verifier as p0
 from test_p0_pack_verifier import build_raw_p0_pack
 import v1_differential as diff
 import v1_pack_verifier as v
-from v1_matrix import distance_cases
+from v1_matrix import distance_cases, fse_frames
 from v1_vectors import VECTORS, crc, encode, reseal, vectors
 from v1_zstd_window import SequenceError, SequenceTables
 
@@ -240,6 +240,80 @@ class PackOracleTests(unittest.TestCase):
             output = bytearray(len(raw))
             v._zstd(memoryview(stored), memoryview(output), v.MIB)
             self.assertEqual(raw, output)
+
+    def test_fse_pack_verdicts_and_private_export(self):
+        labels = set()
+        accepted = 0
+        for label, raw, stored, verdict in fse_frames():
+            with self.subTest(case=label):
+                self.assertNotIn(label, labels)
+                labels.add(label)
+                # The physical CRCs and logical digest match the intended
+                # output, even for streams that permissive codecs decode.
+                image = bytes.fromhex(encode(label, 2, bytes(32), [(raw, stored)])["packHex"])
+                sink = io.BytesIO()
+                if verdict == "ACCEPT":
+                    v.export(io.BytesIO(image), sink)
+                    self.assertEqual(raw, sink.getvalue())
+                    accepted += 1
+                else:
+                    self.assertEqual(verdict, "REJECT")
+                    with self.assertRaises(v.InvalidPack):
+                        v.export(io.BytesIO(image), sink)
+                    self.assertEqual(b"", sink.getvalue())
+        self.assertEqual((len(labels), accepted), (36, 18))
+
+    def test_fse_sequence_alphabet_and_precision_limits(self):
+        # A nonzero probability at the last legal code and one past it,
+        # then maximum precision and one past it. Only code 0 is used.
+        for valid, invalid, reason in (
+            ("94e0f7ffff33000020", "94e0f7ffff37000020", "symbols"),  # LL 35/36
+            ("6400e0f7ffbf030020", "6400e0f7ffff0c0020", "symbols"),  # OF 31/32
+            ("580000e0f7ffffffef20", "580000e0f7ffffff3f0320", "symbols"),  # ML 52/53
+            ("94e4ff00000002", "94e5ff0100000004", "precision"),  # LL 9/10
+            ("6400e37f000001", "6400e4ff000002", "precision"),  # OF 8/9
+            ("580000e4ff0002", "580000e5ff010004", "precision"),  # ML 9/10
+        ):
+            with self.subTest(valid=valid):
+                block = memoryview(bytes.fromhex("0001" + valid))
+                self.assertEqual(0, SequenceTables().max_distance(block, 3))
+                with self.assertRaisesRegex(SequenceError, reason):
+                    SequenceTables().max_distance(memoryview(bytes.fromhex("0001" + invalid)), 3)
+
+        # All 32 probabilities can be -1. Every slot is then reserved
+        # before the normal spread starts. State 31 gives symbol 0.
+        for codes in ("94{}0000", "6400{}00", "580000{}"):
+            block = bytes.fromhex("0001" + codes.format("00" * 15) + "3f")
+            with self.subTest(codes=codes):
+                self.assertEqual(0, SequenceTables().max_distance(memoryview(block), 3))
+
+    def test_exact_sequence_bit_extent_independent_of_decoder(self):
+        for codes, reason in (
+            ("94e00f020000", "Missing sequence end marker"),
+            ("94e00f020010", "Short sequence bitstream"),  # initial state
+            ("94e00f020040", "Short sequence bitstream"),  # extra offset bits
+            ("5400002001", "Short sequence bitstream"),  # extra length bit
+            ("94e00f02000001", "Incorrect sequence extent"),
+        ):
+            with self.subTest(codes=codes), self.assertRaisesRegex(SequenceError, reason):
+                SequenceTables().max_distance(memoryview(bytes.fromhex("0001" + codes)), 35)
+
+    def test_huffman_weight_tables_independent_of_decoder(self):
+        # The eight fixed Huffman cases have one block, a 1-byte FCS,
+        # and a 3-byte literals header. Inspect even codec-rejected cases.
+        blocks = {name: memoryview(stored)[9:] for name, _, stored, _ in fse_frames()
+                  if name.startswith("huffman-")}
+        for name, reason in (("log7", "precision"), ("single", "two or more symbols"),
+                             ("weight12", "symbols"), ("short-states", "weight states")):
+            with self.subTest(name=name), self.assertRaisesRegex(SequenceError, reason):
+                SequenceTables().max_distance(blocks["huffman-" + name], 32)
+        # Shortening just the tree must not let the FSE description or
+        # initial states borrow bytes from the following literal stream.
+        for size in (0, 1, 2, 3, 127):
+            block = bytearray(blocks["huffman-log5"])
+            block[3] = size
+            with self.subTest(size=size), self.assertRaises(SequenceError):
+                SequenceTables().max_distance(memoryview(block), 32)
 
     def test_large_multisegment_zstd_and_window_budget(self):
         raw = b"abc" * 400000
