@@ -136,3 +136,42 @@ GC LOH size is a snapshot from the latest collection. Divide allocations
 by timed sessions for B/op. These sessions share one process and constitute
 one observation. Compare with full CreateAsync separately before making a
 product decision.
+
+## Matching the ready records with full Create
+
+The `matched` command scans an actual memory input, creates a reference
+manifest and re-encodes the same ordered records. It verifies both complete
+byte streams, result fields, write counts and a read-back before either
+timed path. It uses the same fixed window and input on both paths. The
+input, scanned pairs and warm-up stay outside the measured interval.
+
+Generate the two inputs in a new scratch directory. Keep them out of Git.
+
+```bash
+python3 - "$out" <<'PY'
+import hashlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for size, expected in (
+    (1, "da67605061a0dff7bfd2342c15e539e65a2cf27e73285e5153217e6438939a9f"),
+    (384, "2a171e47c21e5a8c69a6b06e1079a2bf51579f81655123e1a2bf35a01857ad9e"),
+):
+    digest = hashlib.sha256()
+    with (root / f"seq-{size}.bin").open("xb") as file:
+        for i in range(size):
+            block = hashlib.shake_256(f"ChunkShift-core012/{i}".encode()).digest(1 << 20)
+            file.write(block)
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"input mismatch at {size} MiB")
+PY
+dotnet "$dll" matched "$out/seq-1.bin" ready blake3 1 0 "$pilot_id"
+dotnet "$dll" matched "$out/seq-384.bin" create sha256 0 0 "$large_pilot_id"
+```
+
+Zero sessions requests just the witness. Check A/B/C for each file, TFM,
+suite and index setting before collecting costs. For 1 MiB use 8,192
+sessions of `ready` or 512 of `create`. For 384 MiB use 512 or two
+respectively. Run a fresh process for every cell. Compare costs per
+session in ten blocks of ready A/B/C then Create A/B/C, reversing the
+entire order on odd blocks. The two paths have separate timings. Their
+difference does not measure a specific subroutine in Create.
