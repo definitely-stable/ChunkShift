@@ -579,7 +579,8 @@
       "fixed24PriorEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-001.md",
       "fixed24Evidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-002.md",
       "fixed24RebuildEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-003.md",
-      "fixed24Decision": "DEFER freeze and production defaults. Record 002 covers Linux x64 JIT and NativeAOT after FSE corrections. Short JIT check 003 shows faster dense rebuild. Repeat on remaining hosts and check peak memory. REPO-INDEX-003 stays open.",
+      "fixed24ScaleEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-004.md",
+      "fixed24Decision": "DEFER freeze and production defaults. Record 002 covers Linux x64 JIT and NativeAOT after FSE corrections. Short JIT check 003 shows faster dense rebuild. Short check 004 reached 1M locations and 1,024 packs at 344.11 MiB peak on Linux x64. Repeat on remaining hosts. REPO-INDEX-003 stays open.",
       "decision": "Provisional pre-freeze evidence ready (pack-size policy 32-64 MiB, PrefixSumCompact24 recommended, R1-B4c ADOPT_AFTER_HOSTED_CONFIRMATION, P0 hardening complete); Pack v1 #144 NOT frozen. See docs/architecture/REPOSITORY-PRE-144-READINESS-20261227.md."
     },
     {
