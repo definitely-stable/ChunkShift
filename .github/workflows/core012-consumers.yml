@@ -1,4 +1,4 @@
-name: Core 0.1.2 hosted dispatch · dispatch · 703
+name: Core 0.1.2 hosted dispatch · dispatch · 704
 
 # Run only from this repository's dedicated review branch against the
 # engineering draft. Pin the source under test, including all test tools.
@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: "d72e96e5fe54e9498b4606f8ff25a3ee18644281"
+          ref: "890d399aaef80c6ccf44a041321b86f594886b9a"
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -61,13 +61,13 @@ jobs:
           MODE: "dispatch"
           SCOPE: "dispatch"
           TFM: "net10.0"
-          NUMBER: "703"
+          NUMBER: "704"
           RID: ${{ matrix.rid }}
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
           test "$(dotnet --version)" = "10.0.405"
-          test "$(git rev-parse HEAD)" = "d72e96e5fe54e9498b4606f8ff25a3ee18644281"
+          test "$(git rev-parse HEAD)" = "890d399aaef80c6ccf44a041321b86f594886b9a"
           test -z "$(git status --porcelain)"
           echo "Source $(git rev-parse HEAD) for $RID"
           dotnet --info
@@ -88,6 +88,11 @@ jobs:
           python -B benchmarks/core012/evidence.py "$WORK/evidence/observations.zip" --repeat \
             --collect "$WORK/paired" "$WORK/paired8"
 
+      - name: Run source contracts and differential checks on the packed composition
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B benchmarks/core012/check_stage.py --work "$RUNNER_TEMP/check" --run-number "$GITHUB_RUN_NUMBER"
       - name: Check the native consumer with 4 GiB under 128 MiB without swap
         if: runner.os == 'Linux'
         shell: bash
@@ -153,4 +158,6 @@ jobs:
           cd compare
           diff -u qualified-linux-{x64,arm64}/evidence/portable.json
           diff -u qualified-{linux,win}-x64/evidence/portable.json
+          diff -u qualified-linux-{x64,arm64}/evidence/staged/scanner.json
+          diff -u qualified-{linux,win}-x64/evidence/staged/scanner.json
           diff -u qualified-linux-{x64,arm64}/evidence/large.txt
