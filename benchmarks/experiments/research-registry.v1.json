@@ -257,7 +257,9 @@
       "status": "RUNNING",
       "question": "Public integrity verification versus strict verification, worker lifecycle and multi-file guard",
       "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md",
-      "ownershipEvidence": "docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-501.md"
+      "ownershipEvidence": "docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-501.md",
+      "positionalEvidence": "docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-601.md",
+      "sequentialProtocol": "docs/benchmarks/CORE012-SEQUENTIAL-VERIFY.md"
     },
     {
       "id": "CORE012-PAIR-001",

@@ -64,6 +64,7 @@ also run the trimmed NativeAOT clients and the real delayed write fault.
 | `cleanup` | Pending-file cleanup only, old scanner and verification surface |
 | `dispatch` | Also enable automatic FastCDC dispatch, old I/O |
 | `integrity` | Also enable the integrity method and its boundary flag, scalar scanner |
+| `sequential-integrity` | The same additive API with the sequential implementation on all streams |
 | `dispatch-integrity` | Both options, old I/O |
 
 All four use the 0.1.1 API validation baseline, Blake3 3.0.2 and

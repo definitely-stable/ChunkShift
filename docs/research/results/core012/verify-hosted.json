@@ -1,0 +1,1135 @@
+{
+  "actions": "https://github.com/definitely-stable/ChunkShift/actions/runs/",
+  "description": "Activity and contract evidence by job. The paired archive has immutable timing inputs, exact runs and rows.",
+  "hash": "SHA-256",
+  "jobs": [
+    {
+      "incomplete": false,
+      "jobs": {
+        "compare": {
+          "conclusion": "success",
+          "first": "2026-12-30T13:13:07.9427605Z",
+          "job": 163288818541,
+          "last": "2026-12-30T13:13:13.8193010Z",
+          "name": "compare",
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c",
+              "success"
+            ],
+            [
+              "Match package results across all three hosts",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "linux-arm64": {
+          "artifact": {
+            "created": "2026-12-30T13:12:25Z",
+            "digest": "sha256:b89c83215d25665ccbc03a3078ec1bf26194d0411b3d974dff2dc5fd7fc6a5f4",
+            "expires": "2027-01-29T13:12:24Z",
+            "id": 18244101219,
+            "name": "qualified-linux-arm64",
+            "run": 52751421629,
+            "size": 3787173
+          },
+          "comparisons": [
+            "forward-only apply: 125 vectors, 0 differ from decode.py",
+            "compared 14661 fuzz cases: 0 mismatches",
+            "compared 8539 fuzz cases: 0 mismatches",
+            "forward-only apply: 8539 fuzz cases, 0 differ from decode.py",
+            "compared 50000 zstd frames: 0 mismatches",
+            "Staged source contracts passed f38fa1c8a58ccafbc3bfa26b85be4f9ff603867dc02de3178e5ec6c49870dd0c"
+          ],
+          "conclusion": "success",
+          "controls": {
+            "caseListing": {
+              "digest": "29b0989ef4b9712777d36e231b41f97fa248f40d574a8452abbdd2c92eae1cee",
+              "expectedBytes": 2108,
+              "historicalCRLF": false
+            },
+            "csm": "8dfcd7d3028c9ec7257f5ba488712f755546bc92c0662cb2997679131484dd4e",
+            "csp": "684a5c4682e648d81d3c411feb81d0f79af4b13c90d99320d460a8e6d22072a1",
+            "inputs": "4fa790fd220d264e19648dfb817f2b37a09d64258da3866ea24ea52e34f712b4",
+            "oldClient": {
+              "net10.0": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+              "net8.0": "5b8f15c9702fb0eac3adf3a41cc0f3f5dbb2fdf934aad358627211e43e47a368"
+            },
+            "outputs": "ef2f58fd482af1893292d098b9de29e887d26ff826b21d6f7e3a69a1ebc9c160",
+            "pilot": "0fc6f2351e8788b0d21c9d6f82c4e51ae58c18ef5dd26f1072dab86e9f927e17",
+            "portable": "33da12927f46bd23f4a370fd8a3e5b769d06f96f164abaa4524372a68e28937a",
+            "runtime": {
+              "net10.0": {
+                "avx2": false,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 10.0.16"
+              },
+              "net8.0": {
+                "avx2": false,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 8.0.34"
+              }
+            },
+            "smoke": {
+              "smoke/core-aot.txt": "d21039df6851477f1bebdcb1f82d3b452b93ed0c1c2950d5fa87d19bb88d2499",
+              "smoke/core-jit.txt": "d21039df6851477f1bebdcb1f82d3b452b93ed0c1c2950d5fa87d19bb88d2499",
+              "smoke/patching-aot.txt": "591cb9d1c81b55737b6217b69a07e9bf9e2ccfc021584c30a60aa1b75a08d211",
+              "smoke/patching-jit.txt": "591cb9d1c81b55737b6217b69a07e9bf9e2ccfc021584c30a60aa1b75a08d211"
+            }
+          },
+          "first": "2026-12-30T12:47:27.9151906Z",
+          "image": "ubuntu-24.04-arm",
+          "imageVersion": "20261213.212.1",
+          "job": 163274639960,
+          "large": "large-source bytes=4294967296 cgroup memory.max=134217728 memory.swap.max=0",
+          "largeEvidence": "large-source bytes=4294967296 manifest-id=187f449fd0d314f77ee954911dde0977b8977acbd589eb5682331f986dc0d525 file-digest=21c00c8a295b9300ce7ac3bc5fff1ce072d44eab6bbd8ce391b8a667023c8104 chunks=53911 physical-bytes=1942010",
+          "last": "2026-12-30T13:12:26.5582302Z",
+          "logSource": "Source c0e57ff9bc3bb2384a2c2672b090efe04fca20d1 for linux-arm64",
+          "mode": "verify",
+          "name": "qualify (ubuntu-24.04-arm, linux-arm64)",
+          "os": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39 aarch64 4",
+          "p6": {
+            "after": {
+              "expectLeak": false,
+              "limits": [
+                {
+                  "cap": 64,
+                  "cases": 28,
+                  "d13Leaks": 0,
+                  "duringDispose": 28,
+                  "leaks": 0,
+                  "sha256": "4b0079cff82a2d4d879c3feb241a499715da32cb125d73869efcffd5802554a8"
+                },
+                {
+                  "cap": 191,
+                  "cases": 28,
+                  "d13Leaks": 0,
+                  "duringDispose": 28,
+                  "leaks": 0,
+                  "sha256": "4b0079cff82a2d4d879c3feb241a499715da32cb125d73869efcffd5802554a8"
+                }
+              ],
+              "passed": true
+            },
+            "before": {
+              "expectLeak": true,
+              "limits": [
+                {
+                  "cap": 64,
+                  "cases": 28,
+                  "d13Leaks": 4,
+                  "duringDispose": 28,
+                  "leaks": 28,
+                  "sha256": "1ce70fac15d5aab31d7d0c4197041690262f69d117f27e1d51a6fb9cdd3d5e3a"
+                },
+                {
+                  "cap": 191,
+                  "cases": 28,
+                  "d13Leaks": 4,
+                  "duringDispose": 28,
+                  "leaks": 28,
+                  "sha256": "dcdb9dea150f61bb45db9302512b4f058cb78b8fe0cdd4339f27cdec2c9f173d"
+                }
+              ],
+              "passed": true
+            }
+          },
+          "packageVersion": "0.1.2-local.gc0e57ff9.ci52751421629r1",
+          "packages": {
+            "published": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.1": "4351f251a00602c9cf5c8f2b793e828ca850db86e61a7791b499817c777ef978",
+              "ChunkShift/0.1.1": "7075f2f58b88bfbe58517c26afd6a5cc195ec95849824ef156da54353264a00b",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            },
+            "selected": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.2-local.gc0e57ff9.ci52751421629r1": "b66c7025c9934d91518f9043122d9e1760a4eae951cf2356b40c2a45f723f7dc",
+              "ChunkShift/0.1.2-local.gc0e57ff9.ci52751421629r1": "6943f8a3277c37f59bfc82887243c219456d333e8275134c145d6f4514ae30e5",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            }
+          },
+          "peak": "large-source peak-rss=15073280 source/peak=284.9x",
+          "portableAssemblySha256": {
+            "net10.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "baf0c578a17935df8045387d36ebf615c2c96c6eeb7ca6e2820c2d7fa4cf45ea",
+              "ChunkShift.Patching": "ca3d3f2c1cc241e5afe9e580bb4e640d9fcf750fbe1dc8af2b6ccd49926e1563",
+              "ZstdSharp": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c"
+            },
+            "net8.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "72b98dea6c209601fba0a501580e54cec3c76fb036a6983fd22f99101996c168"
+            }
+          },
+          "processor": "Neoverse-N2",
+          "protocols": {
+            "paired": [
+              "CORE-VERIFY-004/RUN-20261230-732-c0e57ff-linux-arm64"
+            ],
+            "paired8": [
+              "CORE-VERIFY-004/RUN-20261230-742-c0e57ff-linux-arm64"
+            ]
+          },
+          "python": "Python 3.14.11 (main, Dec  9 2026, 00:32:52) [GCC 13.3.0]",
+          "scope": "integrity",
+          "sdk": "10.0.405",
+          "selectedBytes": {
+            "ChunkShift": {
+              "dll": {
+                "lib/net10.0/ChunkShift.dll": 143872,
+                "lib/net8.0/ChunkShift.dll": 143360
+              },
+              "package": 148401
+            },
+            "ChunkShift.Patching": {
+              "dll": {
+                "lib/net10.0/ChunkShift.Patching.dll": 179712
+              },
+              "package": 101962
+            }
+          },
+          "settings": {
+            "blake": "3.0.2",
+            "cleanup": true,
+            "clearing": "none",
+            "dispatch": false,
+            "integrity": true,
+            "io": false,
+            "zstd": "0.8.8"
+          },
+          "staged": {
+            "cases": {
+              "csm": 14661,
+              "csp": 8539,
+              "frames": 50000
+            },
+            "checks": [
+              {
+                "arch": "Arm64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "e14a4203c54d697afd2b629ac98b0438163f6edfa9768fdf43d6295b83b2ef68",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net8.0",
+                "trx": "7418fbb83bd1b2b7dfcec801c67e80050a264069242c73e395c2ab3942f606c9"
+              },
+              {
+                "arch": "Arm64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "9d4f364914593b4d45ad087ed7920e25710ff02beae5b978881e6de4e4f86ac2",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net10.0",
+                "trx": "f952aa2219939012c8da74d53720424790517e05ea723e5f7c4cef783b33f01f"
+              }
+            ],
+            "created": "6d8689527d2f60be734a1d12f3ea3e0ad64d2bc729f76186073a6769470430aa",
+            "createdCount": 16,
+            "ledgerHashes": {
+              "csm": {
+                "verdicts-60.jsonl": {
+                  "rows": 3641,
+                  "sha256": "c0a46262b25e0859f0e674908ff04c9ec3d7cba3f7995dc08536284a9e9ac3fd"
+                },
+                "verdicts-61.jsonl": {
+                  "rows": 3702,
+                  "sha256": "26eecd94a52d5f0e56be059a15875d90a77a6956c961bf4f5887fd0984686c76"
+                },
+                "verdicts-62.jsonl": {
+                  "rows": 3693,
+                  "sha256": "e91c17eabd3e3b92971602187bebb1a419ffd5fd6a505dfdc3d09bfbeb9e5317"
+                },
+                "verdicts-63.jsonl": {
+                  "rows": 3625,
+                  "sha256": "87fff802b2103e150b80e56f2007dca972bb3a1640c60b0ddd8b2100a91a03c4"
+                }
+              },
+              "csp": {
+                "verdicts-562a.jsonl": {
+                  "rows": 1688,
+                  "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+                },
+                "verdicts-68.jsonl": {
+                  "rows": 1712,
+                  "sha256": "3061422d5df8cea33d0f46a74ed9a9d0b518fc841fa220f7c766ae80263a281b"
+                },
+                "verdicts-69.jsonl": {
+                  "rows": 1717,
+                  "sha256": "a4112bdd88b71c4c9caa60a1a36f6deec09138889e4a57925db42bc3e5394927"
+                },
+                "verdicts-6a.jsonl": {
+                  "rows": 1733,
+                  "sha256": "e281fa72f07e6db9e77a90e7a1bfc3e29d4d572f5ce6171c4918f8018fb39181"
+                },
+                "verdicts-6b.jsonl": {
+                  "rows": 1689,
+                  "sha256": "b375e3cd700051115f9b3b03733fe8cac7a3741605c513ccaf9e42cf572df472"
+                }
+              },
+              "frames": {
+                "frames-562a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+                },
+                "frames-68.jsonl": {
+                  "rows": 10000,
+                  "sha256": "3cb1b2868d58f0339ddbe12679416857d729b945d63fd959613bfad087126b8d"
+                },
+                "frames-69.jsonl": {
+                  "rows": 10000,
+                  "sha256": "078535817291ec40a0612ef08aa014ad0fc41e9ff3e8635241765480a6c103b7"
+                },
+                "frames-6a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "be014f7eba255d057dd29b9ef0afa4919baf0bddbd91a3514444fb71f1f4b538"
+                },
+                "frames-6b.jsonl": {
+                  "rows": 10000,
+                  "sha256": "0ce661b0d36772513fbe97170bbf5afbbb289ad85c6181be474d7c6c069ee10d"
+                }
+              }
+            },
+            "older": [
+              "tests/ChunkShift.Tests/ChunkScannerTests.cs"
+            ],
+            "omitted": [
+              "tests/ChunkShift.Patching.Tests/Creation/PatchTreeF2SeamTests.cs",
+              "tests/ChunkShift.Patching.Tests/Creation/PatchEnc005PhaseATests.cs",
+              "tests/ChunkShift.Tests/Chunking/FastCdcAvx2Tests.cs"
+            ],
+            "seeds": [
+              20261227,
+              20261228,
+              20261230,
+              100,
+              101
+            ],
+            "summary": "f38fa1c8a58ccafbc3bfa26b85be4f9ff603867dc02de3178e5ec6c49870dd0c",
+            "tests": {
+              "core-net10.0": 910,
+              "core-net8.0": 910,
+              "create": 1,
+              "csm-fuzz": 6,
+              "csp-fuzz": 16,
+              "number": 6,
+              "patch": 1635,
+              "scanner": "e72fdab2840f196f8c0502d041d942cf18b93ae2329555be1a6c40a7d8a26a78",
+              "stage": "f1c28eaf4b3e0ac04782fe0fb5c3f46a759dc84b352b08a7e2dc79d6e810a238"
+            },
+            "verdicts": {
+              "csm": {
+                "count": 14661,
+                "sha256": "3f13222e4c8c1e68ce124724eea097c9100a40914c2e95f7cd2c270c8fbc3f06"
+              },
+              "csp": {
+                "count": 8539,
+                "sha256": "0369789e31ae83771afe6d594fb48b46cf32f1cebbff5262e96f49422e2e6085"
+              },
+              "frames": {
+                "count": 50000,
+                "sha256": "24f1a3925eb561e11e8fa5df8ddf4e36dc865eb7f04fe24f7789f46418f9581b"
+              }
+            }
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "success"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "linux-x64": {
+          "artifact": {
+            "created": "2026-12-30T13:12:55Z",
+            "digest": "sha256:95d36b858c38532f38dffa344455e0c454c48b7e5916f40f74867443dfc31da6",
+            "expires": "2027-01-29T13:12:53Z",
+            "id": 18243531538,
+            "name": "qualified-linux-x64",
+            "run": 52751421629,
+            "size": 3809663
+          },
+          "comparisons": [
+            "forward-only apply: 125 vectors, 0 differ from decode.py",
+            "compared 14661 fuzz cases: 0 mismatches",
+            "compared 8539 fuzz cases: 0 mismatches",
+            "forward-only apply: 8539 fuzz cases, 0 differ from decode.py",
+            "compared 50000 zstd frames: 0 mismatches",
+            "Staged source contracts passed f38fa1c8a58ccafbc3bfa26b85be4f9ff603867dc02de3178e5ec6c49870dd0c"
+          ],
+          "conclusion": "success",
+          "controls": {
+            "caseListing": {
+              "digest": "29b0989ef4b9712777d36e231b41f97fa248f40d574a8452abbdd2c92eae1cee",
+              "expectedBytes": 2108,
+              "historicalCRLF": false
+            },
+            "csm": "8dfcd7d3028c9ec7257f5ba488712f755546bc92c0662cb2997679131484dd4e",
+            "csp": "684a5c4682e648d81d3c411feb81d0f79af4b13c90d99320d460a8e6d22072a1",
+            "inputs": "4fa790fd220d264e19648dfb817f2b37a09d64258da3866ea24ea52e34f712b4",
+            "oldClient": {
+              "net10.0": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+              "net8.0": "5b8f15c9702fb0eac3adf3a41cc0f3f5dbb2fdf934aad358627211e43e47a368"
+            },
+            "outputs": "ef2f58fd482af1893292d098b9de29e887d26ff826b21d6f7e3a69a1ebc9c160",
+            "pilot": "0fc6f2351e8788b0d21c9d6f82c4e51ae58c18ef5dd26f1072dab86e9f927e17",
+            "portable": "33da12927f46bd23f4a370fd8a3e5b769d06f96f164abaa4524372a68e28937a",
+            "runtime": {
+              "net10.0": {
+                "avx2": true,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 10.0.16"
+              },
+              "net8.0": {
+                "avx2": true,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 8.0.34"
+              }
+            },
+            "smoke": {
+              "smoke/core-aot.txt": "d21039df6851477f1bebdcb1f82d3b452b93ed0c1c2950d5fa87d19bb88d2499",
+              "smoke/core-fallback.txt": "d21039df6851477f1bebdcb1f82d3b452b93ed0c1c2950d5fa87d19bb88d2499",
+              "smoke/core-jit.txt": "d21039df6851477f1bebdcb1f82d3b452b93ed0c1c2950d5fa87d19bb88d2499",
+              "smoke/patching-aot.txt": "591cb9d1c81b55737b6217b69a07e9bf9e2ccfc021584c30a60aa1b75a08d211",
+              "smoke/patching-fallback.txt": "591cb9d1c81b55737b6217b69a07e9bf9e2ccfc021584c30a60aa1b75a08d211",
+              "smoke/patching-jit.txt": "591cb9d1c81b55737b6217b69a07e9bf9e2ccfc021584c30a60aa1b75a08d211"
+            }
+          },
+          "first": "2026-12-30T12:47:26.1868846Z",
+          "image": "ubuntu-24.04",
+          "imageVersion": "20261129.29.1",
+          "job": 163274639809,
+          "large": "large-source bytes=4294967296 cgroup memory.max=134217728 memory.swap.max=0",
+          "largeEvidence": "large-source bytes=4294967296 manifest-id=187f449fd0d314f77ee954911dde0977b8977acbd589eb5682331f986dc0d525 file-digest=21c00c8a295b9300ce7ac3bc5fff1ce072d44eab6bbd8ce391b8a667023c8104 chunks=53911 physical-bytes=1942010",
+          "last": "2026-12-30T13:12:56.4942668Z",
+          "logSource": "Source c0e57ff9bc3bb2384a2c2672b090efe04fca20d1 for linux-x64",
+          "mode": "verify",
+          "name": "qualify (ubuntu-24.04, linux-x64)",
+          "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39 x86_64 4",
+          "p6": {
+            "after": {
+              "expectLeak": false,
+              "limits": [
+                {
+                  "cap": 64,
+                  "cases": 28,
+                  "d13Leaks": 0,
+                  "duringDispose": 28,
+                  "leaks": 0,
+                  "sha256": "4b0079cff82a2d4d879c3feb241a499715da32cb125d73869efcffd5802554a8"
+                },
+                {
+                  "cap": 191,
+                  "cases": 28,
+                  "d13Leaks": 0,
+                  "duringDispose": 28,
+                  "leaks": 0,
+                  "sha256": "4b0079cff82a2d4d879c3feb241a499715da32cb125d73869efcffd5802554a8"
+                }
+              ],
+              "passed": true
+            },
+            "before": {
+              "expectLeak": true,
+              "limits": [
+                {
+                  "cap": 64,
+                  "cases": 28,
+                  "d13Leaks": 4,
+                  "duringDispose": 28,
+                  "leaks": 28,
+                  "sha256": "099d6411770414d905ee1e1a05c356b0a34b11d059f7cd42f503090de8a95834"
+                },
+                {
+                  "cap": 191,
+                  "cases": 28,
+                  "d13Leaks": 4,
+                  "duringDispose": 28,
+                  "leaks": 28,
+                  "sha256": "2e3aca497e9d1a2e144bfb5e74009db579ddea840eb45ffc9a30ce32c6886eb0"
+                }
+              ],
+              "passed": true
+            }
+          },
+          "packageVersion": "0.1.2-local.gc0e57ff9.ci52751421629r1",
+          "packages": {
+            "published": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.1": "4351f251a00602c9cf5c8f2b793e828ca850db86e61a7791b499817c777ef978",
+              "ChunkShift/0.1.1": "7075f2f58b88bfbe58517c26afd6a5cc195ec95849824ef156da54353264a00b",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            },
+            "selected": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.2-local.gc0e57ff9.ci52751421629r1": "895cc36630ef4c03f77340dc50894811d6a258b94106b4cb3f34638adb172847",
+              "ChunkShift/0.1.2-local.gc0e57ff9.ci52751421629r1": "41b9c6c4b3ea132028bcbeb8f7338bfdd395100d0cb1a44717a313fdbbbe4879",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            }
+          },
+          "peak": "large-source peak-rss=16130048 source/peak=266.3x",
+          "portableAssemblySha256": {
+            "net10.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "baf0c578a17935df8045387d36ebf615c2c96c6eeb7ca6e2820c2d7fa4cf45ea",
+              "ChunkShift.Patching": "ca3d3f2c1cc241e5afe9e580bb4e640d9fcf750fbe1dc8af2b6ccd49926e1563",
+              "ZstdSharp": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c"
+            },
+            "net8.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "72b98dea6c209601fba0a501580e54cec3c76fb036a6983fd22f99101996c168"
+            }
+          },
+          "processor": "AMD EPYC 7763 64-Core Processor",
+          "protocols": {
+            "paired": [
+              "CORE-VERIFY-004/RUN-20261230-732-c0e57ff-linux-x64"
+            ],
+            "paired8": [
+              "CORE-VERIFY-004/RUN-20261230-742-c0e57ff-linux-x64"
+            ]
+          },
+          "python": "Python 3.14.10 (main, Oct 26 2026, 14:19:15) [GCC 13.3.0]",
+          "scope": "integrity",
+          "sdk": "10.0.405",
+          "selectedBytes": {
+            "ChunkShift": {
+              "dll": {
+                "lib/net10.0/ChunkShift.dll": 143872,
+                "lib/net8.0/ChunkShift.dll": 143360
+              },
+              "package": 148401
+            },
+            "ChunkShift.Patching": {
+              "dll": {
+                "lib/net10.0/ChunkShift.Patching.dll": 179712
+              },
+              "package": 101962
+            }
+          },
+          "settings": {
+            "blake": "3.0.2",
+            "cleanup": true,
+            "clearing": "none",
+            "dispatch": false,
+            "integrity": true,
+            "io": false,
+            "zstd": "0.8.8"
+          },
+          "staged": {
+            "cases": {
+              "csm": 14661,
+              "csp": 8539,
+              "frames": 50000
+            },
+            "checks": [
+              {
+                "arch": "X64",
+                "avx2": true,
+                "cases": 12010,
+                "jit": "329cedb07d003dbe1c8c5e769ebe5732f3cc73fea714da637b339a2c29e31a90",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net8.0",
+                "trx": "03e025c1aae3ac065a036f11366a05cdfc552c22422e31a784236d505f974002"
+              },
+              {
+                "arch": "X64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "23180d017ec2e48450a082b3b0d3d2ac1165ed887dc67440aa3d4a3a7cce693d",
+                "mode": "avx2-off",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net8.0",
+                "trx": "9548dbabd32d5b0df20fe977eba491cf9da214c9ac648d82e9c59b8f43c17645"
+              },
+              {
+                "arch": "X64",
+                "avx2": true,
+                "cases": 12010,
+                "jit": "a1b79b7ea3a58e37825e3966c919d94a55d2d572d3ddb6b02ce2ef520423e0c4",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net10.0",
+                "trx": "cd42649d3debcf874b8d3e32f34fcd6fd9a3ca2f7b4f6eb92d406d6e2edca2c7"
+              },
+              {
+                "arch": "X64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "5c619d93a5ceca5afe6127714f48f171d34596fbfca4af73aa6c13b0bb0a72d2",
+                "mode": "avx2-off",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net10.0",
+                "trx": "a26b4e25541c5c2d9de6d043e7118350dca7daa14311f19493bf466bd9716164"
+              }
+            ],
+            "created": "6d8689527d2f60be734a1d12f3ea3e0ad64d2bc729f76186073a6769470430aa",
+            "createdCount": 16,
+            "ledgerHashes": {
+              "csm": {
+                "verdicts-60.jsonl": {
+                  "rows": 3641,
+                  "sha256": "c0a46262b25e0859f0e674908ff04c9ec3d7cba3f7995dc08536284a9e9ac3fd"
+                },
+                "verdicts-61.jsonl": {
+                  "rows": 3702,
+                  "sha256": "26eecd94a52d5f0e56be059a15875d90a77a6956c961bf4f5887fd0984686c76"
+                },
+                "verdicts-62.jsonl": {
+                  "rows": 3693,
+                  "sha256": "e91c17eabd3e3b92971602187bebb1a419ffd5fd6a505dfdc3d09bfbeb9e5317"
+                },
+                "verdicts-63.jsonl": {
+                  "rows": 3625,
+                  "sha256": "87fff802b2103e150b80e56f2007dca972bb3a1640c60b0ddd8b2100a91a03c4"
+                }
+              },
+              "csp": {
+                "verdicts-562a.jsonl": {
+                  "rows": 1688,
+                  "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+                },
+                "verdicts-68.jsonl": {
+                  "rows": 1712,
+                  "sha256": "3061422d5df8cea33d0f46a74ed9a9d0b518fc841fa220f7c766ae80263a281b"
+                },
+                "verdicts-69.jsonl": {
+                  "rows": 1717,
+                  "sha256": "a4112bdd88b71c4c9caa60a1a36f6deec09138889e4a57925db42bc3e5394927"
+                },
+                "verdicts-6a.jsonl": {
+                  "rows": 1733,
+                  "sha256": "e281fa72f07e6db9e77a90e7a1bfc3e29d4d572f5ce6171c4918f8018fb39181"
+                },
+                "verdicts-6b.jsonl": {
+                  "rows": 1689,
+                  "sha256": "b375e3cd700051115f9b3b03733fe8cac7a3741605c513ccaf9e42cf572df472"
+                }
+              },
+              "frames": {
+                "frames-562a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+                },
+                "frames-68.jsonl": {
+                  "rows": 10000,
+                  "sha256": "3cb1b2868d58f0339ddbe12679416857d729b945d63fd959613bfad087126b8d"
+                },
+                "frames-69.jsonl": {
+                  "rows": 10000,
+                  "sha256": "078535817291ec40a0612ef08aa014ad0fc41e9ff3e8635241765480a6c103b7"
+                },
+                "frames-6a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "be014f7eba255d057dd29b9ef0afa4919baf0bddbd91a3514444fb71f1f4b538"
+                },
+                "frames-6b.jsonl": {
+                  "rows": 10000,
+                  "sha256": "0ce661b0d36772513fbe97170bbf5afbbb289ad85c6181be474d7c6c069ee10d"
+                }
+              }
+            },
+            "older": [
+              "tests/ChunkShift.Tests/ChunkScannerTests.cs"
+            ],
+            "omitted": [
+              "tests/ChunkShift.Patching.Tests/Creation/PatchTreeF2SeamTests.cs",
+              "tests/ChunkShift.Patching.Tests/Creation/PatchEnc005PhaseATests.cs",
+              "tests/ChunkShift.Tests/Chunking/FastCdcAvx2Tests.cs"
+            ],
+            "seeds": [
+              20261227,
+              20261228,
+              20261230,
+              100,
+              101
+            ],
+            "summary": "f38fa1c8a58ccafbc3bfa26b85be4f9ff603867dc02de3178e5ec6c49870dd0c",
+            "tests": {
+              "core-net10.0": 910,
+              "core-net8.0": 910,
+              "create": 1,
+              "csm-fuzz": 6,
+              "csp-fuzz": 16,
+              "number": 6,
+              "patch": 1635,
+              "scanner": "e72fdab2840f196f8c0502d041d942cf18b93ae2329555be1a6c40a7d8a26a78",
+              "stage": "f1c28eaf4b3e0ac04782fe0fb5c3f46a759dc84b352b08a7e2dc79d6e810a238"
+            },
+            "verdicts": {
+              "csm": {
+                "count": 14661,
+                "sha256": "3f13222e4c8c1e68ce124724eea097c9100a40914c2e95f7cd2c270c8fbc3f06"
+              },
+              "csp": {
+                "count": 8539,
+                "sha256": "0369789e31ae83771afe6d594fb48b46cf32f1cebbff5262e96f49422e2e6085"
+              },
+              "frames": {
+                "count": 50000,
+                "sha256": "24f1a3925eb561e11e8fa5df8ddf4e36dc865eb7f04fe24f7789f46418f9581b"
+              }
+            }
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "success"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        },
+        "win-x64": {
+          "artifact": {
+            "created": "2026-12-30T13:05:13Z",
+            "digest": "sha256:1e73ce1906f0bf9ea020b0ab174a297cf554a3eec6abf7625c472ee82c5b1176",
+            "expires": "2027-01-29T13:05:12Z",
+            "id": 18241759919,
+            "name": "qualified-win-x64",
+            "run": 52751421629,
+            "size": 3758427
+          },
+          "comparisons": [
+            "forward-only apply: 125 vectors, 0 differ from decode.py",
+            "compared 14661 fuzz cases: 0 mismatches",
+            "compared 8539 fuzz cases: 0 mismatches",
+            "forward-only apply: 8539 fuzz cases, 0 differ from decode.py",
+            "compared 50000 zstd frames: 0 mismatches",
+            "Staged source contracts passed f0e454067932f42217c7d248592783870431cd8dc6877c1d1720cf55cb5ba727"
+          ],
+          "conclusion": "success",
+          "controls": {
+            "caseListing": {
+              "digest": "34985d10990df8a92f4e9c8ec17f2c286a5365314683b5ac38014563eb1e0cda",
+              "expectedBytes": 2146,
+              "historicalCRLF": true
+            },
+            "csm": "8dfcd7d3028c9ec7257f5ba488712f755546bc92c0662cb2997679131484dd4e",
+            "csp": "684a5c4682e648d81d3c411feb81d0f79af4b13c90d99320d460a8e6d22072a1",
+            "inputs": "4fa790fd220d264e19648dfb817f2b37a09d64258da3866ea24ea52e34f712b4",
+            "oldClient": {
+              "net10.0": "a868251e19d54e7e29481e1b98136a42e18810811ce1e4c1fb640efae6bf981e",
+              "net8.0": "5b8f15c9702fb0eac3adf3a41cc0f3f5dbb2fdf934aad358627211e43e47a368"
+            },
+            "outputs": "ef2f58fd482af1893292d098b9de29e887d26ff826b21d6f7e3a69a1ebc9c160",
+            "pilot": "0fc6f2351e8788b0d21c9d6f82c4e51ae58c18ef5dd26f1072dab86e9f927e17",
+            "portable": "33da12927f46bd23f4a370fd8a3e5b769d06f96f164abaa4524372a68e28937a",
+            "runtime": {
+              "net10.0": {
+                "avx2": true,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 10.0.16"
+              },
+              "net8.0": {
+                "avx2": true,
+                "cpus": 4,
+                "integrity": true,
+                "runtime": ".NET 8.0.34"
+              }
+            },
+            "smoke": {
+              "smoke/core-fallback.txt": "e0d21e5c58fd07803383b930a09d545379c1371d6ac3cebce424b123b826e7b2",
+              "smoke/core-jit.txt": "e0d21e5c58fd07803383b930a09d545379c1371d6ac3cebce424b123b826e7b2",
+              "smoke/patching-fallback.txt": "708175fcb6196efd0bb00cdc9f7a10e73f6269442e5ff5f1bb4227f5ec1375d4",
+              "smoke/patching-jit.txt": "708175fcb6196efd0bb00cdc9f7a10e73f6269442e5ff5f1bb4227f5ec1375d4"
+            }
+          },
+          "first": "2026-12-30T12:47:25.2926094Z",
+          "image": "windows-2025-vs2026",
+          "imageVersion": "20261213.340.1",
+          "job": 163274639410,
+          "last": "2026-12-30T13:05:15.7664986Z",
+          "logSource": "Source c0e57ff9bc3bb2384a2c2672b090efe04fca20d1 for win-x64",
+          "mode": "verify",
+          "name": "qualify (windows-2025, win-x64)",
+          "os": "Windows-2025Server-10.0.26100-SP0 AMD64 Family 26 Model 2 Stepping 1, AuthenticAMD 4",
+          "packageVersion": "0.1.2-local.gc0e57ff9.ci52751421629r1",
+          "packages": {
+            "published": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.1": "4351f251a00602c9cf5c8f2b793e828ca850db86e61a7791b499817c777ef978",
+              "ChunkShift/0.1.1": "7075f2f58b88bfbe58517c26afd6a5cc195ec95849824ef156da54353264a00b",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            },
+            "selected": {
+              "Blake3/3.0.2": "64382975941d1639a3c9dd7b31474537b5b5c8bfd30a2ba535c8e79fe3d44b86",
+              "ChunkShift.Patching/0.1.2-local.gc0e57ff9.ci52751421629r1": "bb1000837835fbae1c8bccaed2b3d3fb33e4ec3e15b38095130e817e8377b284",
+              "ChunkShift/0.1.2-local.gc0e57ff9.ci52751421629r1": "4553a1ae45bb99e8ac5e7b08e0c3d94074fec2fdac14980e55a1273b301ad50e",
+              "ZstdSharp.Port/0.8.8": "f6797192deebf4535f0601c2273e750da0c02062e30a3e4a3c4011b9ac22403a"
+            }
+          },
+          "portableAssemblySha256": {
+            "net10.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "33ef9a215bb389aa1e31ca8b661263c53163ceece375a078da8baabff3aa882b",
+              "ChunkShift.Patching": "bfd66c9b5736020c6c5601a2bdb041736a14bc359412c4be301992e3a465d0dd",
+              "ZstdSharp": "b285bb9f59928becb8e048bf2a75e872f6555f8773d7b72386a9f77f447f425c"
+            },
+            "net8.0": {
+              "Blake3": "797ef7c1be7cd5c559e6558b47c94db5fe092deb778c878771cba51a3a6d33a3",
+              "ChunkShift": "d9f20fb8c7a720d6c301f41f4c14e152b75cd69b4f2c5ed5b3f65388134782bd"
+            }
+          },
+          "protocols": {
+            "paired": [
+              "CORE-VERIFY-004/RUN-20261230-732-c0e57ff-win-x64"
+            ],
+            "paired8": [
+              "CORE-VERIFY-004/RUN-20261230-742-c0e57ff-win-x64"
+            ]
+          },
+          "python": "Python 3.14.11 (tags/v3.14.11:28de0e3, Dec  8 2026, 12:52:58) [MSC v.1944 64 bit (AMD64)]",
+          "scope": "integrity",
+          "sdk": "10.0.405",
+          "selectedBytes": {
+            "ChunkShift": {
+              "dll": {
+                "lib/net10.0/ChunkShift.dll": 143872,
+                "lib/net8.0/ChunkShift.dll": 143360
+              },
+              "package": 148505
+            },
+            "ChunkShift.Patching": {
+              "dll": {
+                "lib/net10.0/ChunkShift.Patching.dll": 179712
+              },
+              "package": 102031
+            }
+          },
+          "settings": {
+            "blake": "3.0.2",
+            "cleanup": true,
+            "clearing": "none",
+            "dispatch": false,
+            "integrity": true,
+            "io": false,
+            "zstd": "0.8.8"
+          },
+          "staged": {
+            "cases": {
+              "csm": 14661,
+              "csp": 8539,
+              "frames": 50000
+            },
+            "checks": [
+              {
+                "arch": "X64",
+                "avx2": true,
+                "cases": 12010,
+                "jit": "663e2c4104ae957e444daed36ae5491ab133d9c1c8992c73ca7c1ce2ba6954e8",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net8.0",
+                "trx": "993ade3bcb4917ba0209a2929a777a3c3acb76db9f6d9f34e45a75606410631f"
+              },
+              {
+                "arch": "X64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "8330b94f3042e1d3206b76cc0f78af91c27f9f72424539e9095d62737c75305c",
+                "mode": "avx2-off",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net8.0",
+                "trx": "4d7eedc3b0a1b511742b56e47a2a86bf038f7185f0094c3a507e6e5fce225b59"
+              },
+              {
+                "arch": "X64",
+                "avx2": true,
+                "cases": 12010,
+                "jit": "25b36a41442ac9b2ddbb1c44ed00fcea4759e49f4532a05c2007507d92a8679f",
+                "mode": "default",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net10.0",
+                "trx": "326e5104122bcaeb801bbc6a15f33399be71a3192af9ef3504f19e11a1afacd0"
+              },
+              {
+                "arch": "X64",
+                "avx2": false,
+                "cases": 12010,
+                "jit": "fef715db47140dd0cfe656b7d9dc8d70d469d98181d56576e0e7a81ab57b7386",
+                "mode": "avx2-off",
+                "resolver": false,
+                "tests": 11,
+                "tfm": "net10.0",
+                "trx": "c4904226faf8602502a0f419eeb3fc0713c1e47f453e6f3fc6a6df8ae654b58a"
+              }
+            ],
+            "created": "6d8689527d2f60be734a1d12f3ea3e0ad64d2bc729f76186073a6769470430aa",
+            "createdCount": 16,
+            "ledgerHashes": {
+              "csm": {
+                "verdicts-60.jsonl": {
+                  "rows": 3641,
+                  "sha256": "c0a46262b25e0859f0e674908ff04c9ec3d7cba3f7995dc08536284a9e9ac3fd"
+                },
+                "verdicts-61.jsonl": {
+                  "rows": 3702,
+                  "sha256": "26eecd94a52d5f0e56be059a15875d90a77a6956c961bf4f5887fd0984686c76"
+                },
+                "verdicts-62.jsonl": {
+                  "rows": 3693,
+                  "sha256": "e91c17eabd3e3b92971602187bebb1a419ffd5fd6a505dfdc3d09bfbeb9e5317"
+                },
+                "verdicts-63.jsonl": {
+                  "rows": 3625,
+                  "sha256": "87fff802b2103e150b80e56f2007dca972bb3a1640c60b0ddd8b2100a91a03c4"
+                }
+              },
+              "csp": {
+                "verdicts-562a.jsonl": {
+                  "rows": 1688,
+                  "sha256": "91fcd5decb93814311edd46dfdb47cf80366c5ff6ea73d8203bd132e297479df"
+                },
+                "verdicts-68.jsonl": {
+                  "rows": 1712,
+                  "sha256": "3061422d5df8cea33d0f46a74ed9a9d0b518fc841fa220f7c766ae80263a281b"
+                },
+                "verdicts-69.jsonl": {
+                  "rows": 1717,
+                  "sha256": "a4112bdd88b71c4c9caa60a1a36f6deec09138889e4a57925db42bc3e5394927"
+                },
+                "verdicts-6a.jsonl": {
+                  "rows": 1733,
+                  "sha256": "e281fa72f07e6db9e77a90e7a1bfc3e29d4d572f5ce6171c4918f8018fb39181"
+                },
+                "verdicts-6b.jsonl": {
+                  "rows": 1689,
+                  "sha256": "b375e3cd700051115f9b3b03733fe8cac7a3741605c513ccaf9e42cf572df472"
+                }
+              },
+              "frames": {
+                "frames-562a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "a33ddf5a08e634ac577c3765fc013032dcd16f381342294aa04a6c96a3818f1a"
+                },
+                "frames-68.jsonl": {
+                  "rows": 10000,
+                  "sha256": "3cb1b2868d58f0339ddbe12679416857d729b945d63fd959613bfad087126b8d"
+                },
+                "frames-69.jsonl": {
+                  "rows": 10000,
+                  "sha256": "078535817291ec40a0612ef08aa014ad0fc41e9ff3e8635241765480a6c103b7"
+                },
+                "frames-6a.jsonl": {
+                  "rows": 10000,
+                  "sha256": "be014f7eba255d057dd29b9ef0afa4919baf0bddbd91a3514444fb71f1f4b538"
+                },
+                "frames-6b.jsonl": {
+                  "rows": 10000,
+                  "sha256": "0ce661b0d36772513fbe97170bbf5afbbb289ad85c6181be474d7c6c069ee10d"
+                }
+              }
+            },
+            "older": [
+              "tests/ChunkShift.Tests/ChunkScannerTests.cs"
+            ],
+            "omitted": [
+              "tests/ChunkShift.Patching.Tests/Creation/PatchTreeF2SeamTests.cs",
+              "tests/ChunkShift.Patching.Tests/Creation/PatchEnc005PhaseATests.cs",
+              "tests/ChunkShift.Tests/Chunking/FastCdcAvx2Tests.cs"
+            ],
+            "seeds": [
+              20261227,
+              20261228,
+              20261230,
+              100,
+              101
+            ],
+            "summary": "f0e454067932f42217c7d248592783870431cd8dc6877c1d1720cf55cb5ba727",
+            "tests": {
+              "core-net10.0": 910,
+              "core-net8.0": 910,
+              "create": 1,
+              "csm-fuzz": 6,
+              "csp-fuzz": 16,
+              "number": 6,
+              "patch": 1635,
+              "scanner": "e72fdab2840f196f8c0502d041d942cf18b93ae2329555be1a6c40a7d8a26a78",
+              "stage": "9be4e11c6a43960c0c771920b5e43223970761ee9a337ce896b7a4c5af8c3dcd"
+            },
+            "verdicts": {
+              "csm": {
+                "count": 14661,
+                "sha256": "3f13222e4c8c1e68ce124724eea097c9100a40914c2e95f7cd2c270c8fbc3f06"
+              },
+              "csp": {
+                "count": 8539,
+                "sha256": "0369789e31ae83771afe6d594fb48b46cf32f1cebbff5262e96f49422e2e6085"
+              },
+              "frames": {
+                "count": 50000,
+                "sha256": "24f1a3925eb561e11e8fa5df8ddf4e36dc865eb7f04fe24f7789f46418f9581b"
+              }
+            }
+          },
+          "steps": [
+            [
+              "Set up job",
+              "success"
+            ],
+            [
+              "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Validate the paired package consumers",
+              "success"
+            ],
+            [
+              "Run source contracts and differential checks on the packed composition",
+              "success"
+            ],
+            [
+              "Check the native consumer with 4 GiB under 128 MiB without swap",
+              "skipped"
+            ],
+            [
+              "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97",
+              "success"
+            ],
+            [
+              "Post Run actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68",
+              "success"
+            ],
+            [
+              "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "success"
+            ],
+            [
+              "Complete job",
+              "success"
+            ]
+          ]
+        }
+      },
+      "src": "c0e57ff9bc3bb2384a2c2672b090efe04fca20d1",
+      "workflow": 52751421629,
+      "wrapper": "dc5830aa764010e80631aacf32d003d93f994520"
+    }
+  ],
+  "schema": 1
+}
