@@ -6,7 +6,7 @@ namespace ChunkShift.Repository.PackLab;
 
 internal static class V1Locations
 {
-    internal static async Task<object> RunAsync(string name, string directory)
+    internal static async Task<object> RunAsync(string name, string directory, bool repeated = false)
     {
         var spec = V1Scale.Profile(name);
         string[] paths = spec.Paths(directory);
@@ -38,6 +38,8 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
+        if (repeated)
+            return await CacheStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         var probes = new Dictionary<string, object>();
         foreach (var (scenario, keys) in Queries(source, numbered, spec))
             probes.Add(scenario, await new LocationProbe(columns, byOrdinal, keys).MeasureAsync());
@@ -67,28 +69,31 @@ internal static class V1Locations
         if (spec.Copies) yield return ("copy", [source.Locations[starts[0]].Frame.Key]);
 
         int largest = spec.Locations >= 10_000 ? 10_000 : 1000;
+        foreach (int count in new[] { 1000, 10_000 })
+            if (count <= largest) yield return ($"batch{count}", Batch(source, starts, spec, count));
+    }
+
+    internal static ChunkObjectKey[] Batch(PackRebuild source, int[] starts, V1Scale spec, int count)
+    {
         var seen = new HashSet<ChunkObjectKey>();
-        var candidates = new List<ChunkObjectKey>(largest);
-        for (int ordinal = 0; ordinal < spec.Locations / spec.Packs && candidates.Count < largest; ++ordinal)
+        var candidates = new List<ChunkObjectKey>(count);
+        for (int ordinal = 0; ordinal < spec.Locations / spec.Packs && candidates.Count < count; ++ordinal)
         {
             foreach (int start in starts)
             {
                 var key = source.Locations[start + ordinal].Frame.Key;
                 if (seen.Add(key)) candidates.Add(key);
-                if (candidates.Count == largest) break;
+                if (candidates.Count == count) break;
             }
         }
-        foreach (int count in new[] { 1000, 10_000 })
-        {
-            if (count > largest) break;
-            var batch = candidates.GetRange(0, count).ToArray();
-            Array.Sort(batch, Compare);
-            for (int i = 3; i < count; i += 4) batch[i] = Flip(batch[i]);
-            Array.Sort(batch, Compare);
-            for (int i = 1; i < count; ++i)
-                if (Compare(batch[i - 1], batch[i]) >= 0) throw new InvalidDataException("Duplicate query.");
-            yield return ($"batch{count}", batch);
-        }
+        if (candidates.Count != count) throw new InvalidDataException("Insufficient keys in window.");
+        var batch = candidates.ToArray();
+        Array.Sort(batch, Compare);
+        for (int i = 3; i < count; i += 4) batch[i] = Flip(batch[i]);
+        Array.Sort(batch, Compare);
+        for (int i = 1; i < count; ++i)
+            if (Compare(batch[i - 1], batch[i]) >= 0) throw new InvalidDataException("Duplicate query.");
+        return batch;
 
         static int Compare(ChunkObjectKey a, ChunkObjectKey b) =>
             LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value);

@@ -16,6 +16,14 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     private readonly int[] _starts = new int[paths.Length];
     private int _count;
 
+    // A skipped write must not inherit the previous candidate's answer.
+    internal void Reset()
+    {
+        Array.Clear(_matches);
+        Array.Clear(_output);
+        _count = 0;
+    }
+
     private sealed class Cache(int capacity) : IDisposable
     {
         private readonly List<Stream> _views = new(capacity);
@@ -40,9 +48,9 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         }
     }
 
-    // Counting sort by pack ordinal, with a scatter back to query order.
-    // The local filesystem is warm. Only the PackIndex cache starts empty.
-    private async Task FillAsync(Cache cache)
+    // Counting sort by pack ordinal. _starts then holds the exclusive
+    // end of every pack group and _order scatters back to query order.
+    private void Group()
     {
         _count = columns.Locate(queries, _matches);
         Array.Clear(_starts);
@@ -55,6 +63,12 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             sum += n;
         }
         for (int i = 0; i < _count; ++i) _order[_starts[columns.Pack(_matches[i].Row)]++] = i;
+    }
+
+    // The local filesystem is warm. Only the PackIndex cache starts empty.
+    private async Task FillAsync(Cache cache)
+    {
+        Group();
         for (int i = 0; i < _count; ++i)
         {
             int position = _order[i];
@@ -65,27 +79,64 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         }
     }
 
+    internal async ValueTask ResolveAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
+    {
+        Group();
+        int current = 0, queued = 0;
+        Action<PackIndex> consume = index =>
+        {
+            int begin = current == 0 ? 0 : _starts[current - 1];
+            for (int i = begin; i < _starts[current]; ++i)
+            {
+                int position = _order[i];
+                var (q, row) = _matches[position];
+                _output[position] = columns.Indirect(row, queries[q], index);
+            }
+        };
+        // In the resident-first control no miss is admitted until all
+        // previously cached groups have been used. Each group visits once.
+        for (int p = 0; p < _starts.Length; ++p)
+        {
+            if (_starts[p] == (p == 0 ? 0 : _starts[p - 1])) continue;
+            if (residentFirst && !cache.Contains(p)) pending[queued++] = p;
+            else
+            {
+                current = p;
+                await cache.VisitAsync(p, consume);
+            }
+        }
+        for (int i = 0; i < queued; ++i)
+        {
+            current = pending[i];
+            await cache.VisitAsync(current, consume);
+        }
+    }
+
+    internal void Direct() => Resolve(null);
+
+    private void Resolve(Cache? cache)
+    {
+        _count = columns.Locate(queries, _matches);
+        for (int i = 0; i < _count; ++i)
+        {
+            var (q, row) = _matches[i];
+            _output[i] = cache is null
+                ? columns.Direct(row, queries[q])
+                : columns.Indirect(row, queries[q], cache.Entries[columns.Pack(row)]!);
+        }
+    }
+
     private double Hot(Cache? cache, int iterations)
     {
         long start = Stopwatch.GetTimestamp();
-        for (int pass = 0; pass < iterations; ++pass)
-        {
-            _count = columns.Locate(queries, _matches);
-            for (int i = 0; i < _count; ++i)
-            {
-                var (q, row) = _matches[i];
-                _output[i] = cache is null
-                    ? columns.Direct(row, queries[q])
-                    : columns.Indirect(row, queries[q], cache.Entries[columns.Pack(row)]!);
-            }
-        }
+        for (int pass = 0; pass < iterations; ++pass) Resolve(cache);
         return Stopwatch.GetElapsedTime(start).TotalMicroseconds / iterations;
     }
 
-    private sealed record Answer(int Queries, int Hits, int Locations, int Packs,
+    internal sealed record Answer(int Queries, int Hits, int Locations, int Packs,
         long IndexBytes, long CacheBytes, string ResultSha256);
 
-    private Answer Project()
+    internal Answer Project()
     {
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<byte> data = stackalloc byte[58];
@@ -130,6 +181,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         for (int pass = -1; pass < 4; ++pass)
         {
             using var cache = new Cache(paths.Length);
+            Reset();
             long start = Stopwatch.GetTimestamp();
             await FillAsync(cache);
             double fillUs = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
@@ -140,6 +192,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             bool directFirst = pass is 0 or 3;
             for (int step = 0; step < 2; ++step)
             {
+                Reset();
                 if ((step == 0) == directFirst) directUs = Hot(null, iterations);
                 else cachedUs = Hot(cache, iterations);
                 if (Project() != answer) throw new InvalidDataException("Hot answer changed.");

@@ -22,6 +22,7 @@ internal static class Program
                 "  v1-verify-lines\n" +
                 "  v1-scale <prepare|measure|limits> <profile> <directory>\n" +
                 "  v1-locations <profile> <directory>\n" +
+                "  v1-cache <profile> <directory>\n" +
                 "  v1-emit <outJson>\n" +
                 "  v1-reproduce <fixturesJson> <outJson>\n" +
                 "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
@@ -37,8 +38,8 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
-            case "v1-locations" when args.Length == 3:
-                var study = await V1Locations.RunAsync(args[1], args[2]).ConfigureAwait(false);
+            case "v1-cache" or "v1-locations" when args.Length == 3:
+                var study = await V1Locations.RunAsync(args[1], args[2], cmd == "v1-cache").ConfigureAwait(false);
                 Console.WriteLine(JsonSerializer.Serialize(study, JsonOptions));
                 return 0;
             case "v1-scale" when args.Length == 4:

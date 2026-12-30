@@ -225,3 +225,6 @@ controlled multi-pack runs and independent map comparisons.
 
 The [E3 laboratory protocol](V1-LOCATIONS.md) reuses the scale fixtures
 to compare exact direct and indirect answers for #145.
+
+The [repeated batch study](V1-CACHE.md) adds byte-limited PackIndex
+reuse with direct coordinates as the baseline.
