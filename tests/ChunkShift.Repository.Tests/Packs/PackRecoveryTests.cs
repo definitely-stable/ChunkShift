@@ -112,8 +112,9 @@ public sealed class PackRecoveryTests : IDisposable
         var reversed = await PackRebuilder.RebuildAsync(paths.Reverse(), Limits, new());
         Assert.Equal(rebuilt.Packs.ToArray(), reversed.Packs.ToArray());
         Assert.Equal(rebuilt.Locations.ToArray(), reversed.Locations.ToArray());
-        Assert.Equal(log.Length, rebuilt.Locations.Count);
-        foreach (var item in log) Assert.Contains(item, rebuilt.Locations);
+        var sorted = log.OrderBy(item => item.PackId.Value.ToHexLower(), StringComparer.Ordinal)
+            .ThenBy(item => item.Frame.Ordinal);
+        Assert.Equal(sorted, rebuilt.Locations);
         var copies = rebuilt.Locations.Where(l => l.Frame.Key == key).ToArray();
         Assert.Equal(2, copies.Length);
         Assert.NotEqual(copies[0].Frame.Encoding, copies[1].Frame.Encoding);

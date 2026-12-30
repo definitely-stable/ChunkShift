@@ -37,6 +37,66 @@ public sealed class PackRangeTests
     }
 
     [Fact]
+    public async Task RebuildCombinesWholeFramesAndReadsOversizedFramesAlone()
+    {
+        const int batch = 64 * 1024;
+        var (bytes, descriptor) = await BuildAsync(Sha, [1], [], new byte[batch - 1],
+            [3, 4], new byte[batch + 1], [5], [6]);
+        using var source = new Instrumented(bytes);
+        var verified = await PackVerification.VerifyForRebuildAsync(source, Limits, default);
+        Assert.Equal(descriptor, verified.Descriptor);
+        Assert.False(verified.MatchedExpected);
+        Assert.Equal([(64L, batch), (64L + batch, 2), (66L + batch, batch + 1),
+            (67L + 2 * batch, 2)], source.Reads.Skip(3));
+    }
+
+    [Fact]
+    public async Task RebuildRespectsSmallAndZeroStoredLimitsAndShortReads()
+    {
+        var (bytes, descriptor) = await BuildAsync(Blake, [1], [2, 3], [4], [5, 6, 7]);
+        var limited = Limits with { MaxStoredBytes = 3 };
+        using var source = new Instrumented(bytes);
+        Assert.Equal(descriptor, (await PackVerification.VerifyForRebuildAsync(source, limited, default)).Descriptor);
+        Assert.Equal([(64L, 3), (67L, 1), (68L, 3)], source.Reads.Skip(3));
+        using var fragmented = new Instrumented(bytes) { Fragment = 2 };
+        Assert.Equal(descriptor, (await PackVerification.VerifyForRebuildAsync(fragmented, limited, default)).Descriptor);
+
+        var (empty, expected) = await BuildAsync(Sha, Array.Empty<byte>());
+        using var zero = new Instrumented(empty);
+        var result = await PackVerification.VerifyForRebuildAsync(zero, Limits with { MaxStoredBytes = 0 }, default);
+        Assert.Equal(expected, result.Descriptor);
+        Assert.Equal(3, zero.Reads.Count);
+    }
+
+    [Fact]
+    public async Task RebuildValidatesEveryFrameInsideABatchAndRejectsLengthChanges()
+    {
+        var (image, _) = await BuildAsync(Sha, [1], [2], [3]);
+        using var changing = new Instrumented(image) { ChangeOn = 4, Change = -1 };
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            PackVerification.VerifyForRebuildAsync(changing, Limits, default));
+        Assert.Equal((64L, 3), changing.Reads[^1]);
+
+        // Change just the middle CRC, retaining correct payload and logical keys.
+        // Then change just the payload with a matching CRC but the old key.
+        WriteUInt32LittleEndian(image.AsSpan(67 + 24 + 16), ~Crc(uint.MaxValue, [4]));
+        var tail = image.AsSpan(^104);
+        WriteUInt32LittleEndian(tail[12..], ~Crc(Crc(uint.MaxValue, image.AsSpan(0, 64)), image.AsSpan(67, 180)));
+        WriteUInt32LittleEndian(tail[96..], ~Crc(uint.MaxValue, tail[..96]));
+        await RejectMiddleFrameAsync();
+        image[65] = 4;
+        await RejectMiddleFrameAsync();
+
+        async Task RejectMiddleFrameAsync()
+        {
+            using var invalid = new Instrumented(image);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                PackVerification.VerifyForRebuildAsync(invalid, Limits, default));
+            Assert.Equal((64L, 3), invalid.Reads[^1]);
+        }
+    }
+
+    [Fact]
     public async Task HardLimitsAreCheckedBeforePayloadOrIndexAllocation()
     {
         var (bytes, descriptor) = await BuildAsync(Sha, "abc"u8.ToArray());

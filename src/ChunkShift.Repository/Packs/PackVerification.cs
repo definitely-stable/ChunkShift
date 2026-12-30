@@ -30,8 +30,11 @@ internal sealed class PackVerification
         _scratch = scratch;
     }
 
+    internal static Task<PackVerification> VerifyForRebuildAsync(Stream source, PackLimits limits, CancellationToken ct) =>
+        VerifyAsync(source, limits, expected: null, prepareCopy: false, ct, batchReads: true);
+
     internal static async Task<PackVerification> VerifyAsync(Stream source, PackLimits limits,
-        PackDescriptor? expected, bool prepareCopy, CancellationToken ct)
+        PackDescriptor? expected, bool prepareCopy, CancellationToken ct, bool batchReads = false)
     {
         if (prepareCopy && expected == null)
         {
@@ -39,9 +42,15 @@ internal sealed class PackVerification
         }
         var index = await PackReader.OpenAsync(source, limits, expected, prepareCopy, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        var buffer = new byte[index.MaximumStoredLength];
+        // Rebuild can fill the same scratch with several whole frames. Never
+        // enlarge it past the stored-byte budget or the validated payload.
+        long payloadBytes = index.DirectoryOffset - PackLayout.HeaderBytes;
+        int batchBytes = batchReads
+            ? (int)Math.Min(payloadBytes, Math.Min(PackLayout.BatchBytes, limits.MaxStoredBytes))
+            : 0;
+        var buffer = new byte[Math.Max(index.MaximumStoredLength, batchBytes)];
         var bindings = prepareCopy ? new Hash256[index.FrameCount] : null;
-        var digest = await index.HashPayloadAsync(buffer, bindings, ct).ConfigureAwait(false);
+        var digest = await index.HashPayloadAsync(buffer, batchBytes, bindings, ct).ConfigureAwait(false);
         var observed = new PackDescriptor(index.PackId, digest, index.HashSuite, index.PhysicalBytes, index.FrameCount);
         if (expected is { } d && observed != d)
         {

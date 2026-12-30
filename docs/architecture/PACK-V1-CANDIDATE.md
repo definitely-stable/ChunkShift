@@ -331,6 +331,11 @@ lost manifest or infer which immutable objects are live.
 6. Pass the selected finalized `.pack` paths to `PackRebuilder.RebuildAsync`.
    Listings and temporary files convey no authority. The result is sorted
    by PackId then ordinal for reproducibility, with no preferred copy.
+   During rebuild only, read adjacent complete frames together up to
+   64 KiB, capped by the stored-byte limit. Read larger frames alone.
+   Check file length around each range, validate each frame independently
+   and hash the same private bytes in order. Never read past the directory
+   boundary or share a batch with a subsequent request.
 
 ### 7.1 Accounting and complexity
 
@@ -344,6 +349,7 @@ the interoperable wire ranges.
 | Writer | One 64 KiB batch. One row array, at most 64 bytes per slot. Capacity accounts for two arrays during growth, with 168 bytes spare. Sort in place after writing the directory |
 | Structural open | Exact wire bytes plus an initialized inverse Int32 per ordinal, `168 + 64N` bytes of array data. No payload reads |
 | Whole verification | Open plus maximum actual stored length and maximum compressed-frame raw length, reused across frames. Optional copy adds `32N` bytes and retains the stored buffer |
+| Rebuild verification | Same as whole verification, with one stored buffer sized to `max(largest stored frame, min(64 KiB, MaxStoredBytes, payload bytes))`. No copy bindings |
 | Isolated verified read | One stored array plus a raw result for zstd. Raw returns its checked stored array. Each concurrent operation owns its buffers |
 | Ingest | Target 32 MiB for this internal configuration. At most 1,000,000 occurrences and 32 GiB logical including repeats, in addition to the set ceilings |
 | Ingest or rebuild set | 1,024 packs, 1,000,000 physical locations, 16 GiB physical, 128 MiB of wire index and 32 GiB sum of unique-in-pack raw lengths across all packs |
@@ -377,6 +383,8 @@ and bounded codec contexts, streams, task state and runtime overhead.
 Ingest holds a key dictionary, per-pack file and descriptor lists, an
 occurrence list and the returned occurrence and location snapshots.
 Rebuild retains descriptors, IDs, key lengths and every returned location.
+During assembly the per-pack frame arrays and the flat result coexist,
+each with exactly L entries in total, bounded by the location quota.
 These are bounded by the independent set and occurrence counts including
 collection growth. Neither the metadata budget nor the configured per-frame
 limits are a process working-set limit. Concurrent sessions require separate
@@ -385,8 +393,9 @@ budgets. Callers must bound their own retention of results.
 For one pack, validation is linear in N plus processed bytes. The writer
 sorts N keys in O(N log N) time with logarithmic stack depth. Lookup is
 O(log N) by key or O(1) by ordinal. Full verification walks physical order
-using the inverse map. Rebuild adds O(L log L) for deterministic ordering
-of L locations. Deduplication and cross-pack length checks use hash tables.
+using the inverse map. Rebuild sorts P descriptors and emits L locations
+in existing ordinal order per pack, costing O(P log P + L) for ordering.
+Deduplication and cross-pack length checks use hash tables.
 
 ### 7.2 Errors and verification
 

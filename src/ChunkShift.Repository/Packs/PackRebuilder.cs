@@ -34,10 +34,10 @@ internal static class PackRebuilder
         limits.Validate();
         budget.Validate();
         ct.ThrowIfCancellationRequested();
-        var ids = new HashSet<PackId>();
+        var framesByPack = new Dictionary<PackId, PackLocation[]>();
         var lengths = new Dictionary<ChunkObjectKey, int>();
         var packs = new List<PackDescriptor>();
-        var locations = new List<RebuiltLocation>();
+        int locationCount = 0;
         long physical = 0, index = 0, decoded = 0;
         foreach (string path in paths)
         {
@@ -52,24 +52,29 @@ internal static class PackRebuilder
             }
             var remaining = limits with
             {
-                MaxFrames = Math.Min(limits.MaxFrames, budget.MaxLocations - locations.Count),
+                MaxFrames = Math.Min(limits.MaxFrames, budget.MaxLocations - locationCount),
                 MaxPhysicalBytes = Math.Min(limits.MaxPhysicalBytes, budget.MaxPhysicalBytes - physical),
                 MaxIndexBytes = (int)Math.Min(limits.MaxIndexBytes, budget.MaxIndexBytes - index),
                 MaxDecodedBytes = Math.Min(limits.MaxDecodedBytes, budget.MaxDecodedBytes - decoded)
             };
             using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                 bufferSize: 1, FileOptions.Asynchronous | FileOptions.RandomAccess);
-            var verified = await PackReader.VerifyAsync(source, remaining, ct: ct).ConfigureAwait(false);
+            var verified = await PackVerification.VerifyForRebuildAsync(source, remaining, ct).ConfigureAwait(false);
             var descriptor = verified.Descriptor;
-            if (!ids.Add(descriptor.PackId))
+            var frames = new PackLocation[descriptor.FrameCount];
+            if (!framesByPack.TryAdd(descriptor.PackId, frames))
             {
                 throw new InvalidDataException("PackId is repeated in the candidate set.");
             }
             packs.Add(descriptor);
+            locationCount += descriptor.FrameCount;
             physical += descriptor.PhysicalBytes;
             index += (long)descriptor.FrameCount * PackLayout.IndexStride;
             decoded += verified.Index.DecodedBytes;
-            for (int i = 0; i < descriptor.FrameCount; ++i)
+            // Keys are unique within each verified pack. This many slots
+            // are needed even if every key also occurs in other packs.
+            lengths.EnsureCapacity(descriptor.FrameCount);
+            for (int i = 0; i < frames.Length; ++i)
             {
                 ct.ThrowIfCancellationRequested();
                 var frame = verified.Index.At(i);
@@ -77,16 +82,27 @@ internal static class PackRebuilder
                 {
                     throw new InvalidDataException("Logical key has conflicting raw lengths.");
                 }
-                locations.Add(new(descriptor.PackId, frame));
+                frames[i] = frame;
             }
         }
 
-        // Stable enumeration only. No preferred location, no implicit adoption.
-        packs.Sort(static (a, b) => CompareIds(a.PackId, b.PackId));
-        locations.Sort(static (a, b) => a.PackId == b.PackId
-            ? a.Frame.Ordinal.CompareTo(b.Frame.Ordinal) : CompareIds(a.PackId, b.PackId));
+        // Each group is already in ordinal order. Sort only the descriptors,
+        // then emit every copy once, without selecting a preferred location.
         ct.ThrowIfCancellationRequested();
-        return new(packs.AsReadOnly(), locations.AsReadOnly(), physical, index, decoded);
+        packs.Sort(static (a, b) => CompareIds(a.PackId, b.PackId));
+        ct.ThrowIfCancellationRequested();
+        var locations = new RebuiltLocation[locationCount];
+        int next = 0;
+        foreach (var pack in packs)
+        {
+            foreach (var frame in framesByPack[pack.PackId])
+            {
+                ct.ThrowIfCancellationRequested();
+                locations[next++] = new(pack.PackId, frame);
+            }
+        }
+        ct.ThrowIfCancellationRequested();
+        return new(packs.AsReadOnly(), Array.AsReadOnly(locations), physical, index, decoded);
     }
 
     private static int CompareIds(PackId a, PackId b)

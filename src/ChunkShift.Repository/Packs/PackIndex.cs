@@ -163,32 +163,63 @@ internal sealed class PackIndex
     internal async ValueTask ReadStoredAsync(PackLocation frame, Memory<byte> stored, CancellationToken ct)
     {
         Require(stored.Length == frame.StoredLength, "Incorrect stored interval.");
+        await ReadRangeAsync(frame.Offset, stored, ct).ConfigureAwait(false);
+        VerifyCrc(frame, stored.Span);
+    }
+
+    private async ValueTask ReadRangeAsync(long offset, Memory<byte> stored, CancellationToken ct)
+    {
         Require(_source.Length == PhysicalBytes, "Pack length changed.");
-        await PackIO.ReadAsync(_source, frame.Offset, stored, ct).ConfigureAwait(false);
+        await PackIO.ReadAsync(_source, offset, stored, ct).ConfigureAwait(false);
         Require(_source.Length == PhysicalBytes, "Pack length changed.");
-        Require(~RawPackCrc32C.Append(uint.MaxValue, stored.Span, _limits.AcceleratedCrc) == frame.Crc32C,
+    }
+
+    private void VerifyCrc(PackLocation frame, ReadOnlySpan<byte> stored)
+    {
+        Require(~RawPackCrc32C.Append(uint.MaxValue, stored, _limits.AcceleratedCrc) == frame.Crc32C,
             "Physical frame checksum mismatch.");
     }
 
-    internal async Task<PackDigest> HashPayloadAsync(byte[] buffer,
+    internal async Task<PackDigest> HashPayloadAsync(byte[] buffer, int batchBytes,
         Hash256[]? bindings, CancellationToken ct)
     {
         using var physical = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         physical.AppendData(_header);
         byte[] output = new byte[_maxOutput];
         using var decoder = new PackDecoder(_limits);
-        for (int i = 0; i < FrameCount; ++i)
+        for (int i = 0; i < FrameCount;)
         {
-            var frame = At(i);
-            var stored = buffer.AsMemory(0, frame.StoredLength);
-            await ReadStoredAsync(frame, stored, ct).ConfigureAwait(false);
-            decoder.Verify(frame, stored.Span, frame.Encoding == PackEncoding.Raw
-                ? default : output.AsSpan(0, frame.RawLength));
-            physical.AppendData(stored.Span);
-            if (bindings != null)
+            // Directory extents were validated as contiguous at open. Always
+            // consume the first frame, even when empty or larger than a batch.
+            var first = DirectoryEntry(i);
+            long offset = (long)ReadUInt64LittleEndian(first);
+            int length = (int)ReadUInt32LittleEndian(first[12..]);
+            int end = i + 1;
+            while (end < FrameCount && length < batchBytes)
             {
-                bindings[i] = PackVerification.Fingerprint(stored.Span);
+                ct.ThrowIfCancellationRequested();
+                int next = (int)ReadUInt32LittleEndian(DirectoryEntry(end)[12..]);
+                if (next > batchBytes - length) break;
+                length += next;
+                ++end;
             }
+            await ReadRangeAsync(offset, buffer.AsMemory(0, length), ct).ConfigureAwait(false);
+            int start = 0;
+            for (; i < end; ++i)
+            {
+                ct.ThrowIfCancellationRequested();
+                var frame = At(i);
+                var stored = buffer.AsSpan(start, frame.StoredLength);
+                VerifyCrc(frame, stored);
+                decoder.Verify(frame, stored, frame.Encoding == PackEncoding.Raw
+                    ? default : output.AsSpan(0, frame.RawLength));
+                if (bindings != null)
+                {
+                    bindings[i] = PackVerification.Fingerprint(stored);
+                }
+                start += frame.StoredLength;
+            }
+            physical.AppendData(buffer.AsSpan(0, length));
         }
         physical.AppendData(_index);
         physical.AppendData(_tailBytes);
