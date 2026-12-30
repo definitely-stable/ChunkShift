@@ -1,4 +1,4 @@
-name: Core 0.1.2 hosted dispatch · dispatch · 704
+name: Core 0.1.2 hosted integrity · verify · 731
 
 # Run only from this repository's dedicated review branch against the
 # engineering draft. Pin the source under test, including all test tools.
@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: "890d399aaef80c6ccf44a041321b86f594886b9a"
+          ref: "5aaddfc6c623b9724680ed6f25ab2fde9a806ee3"
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -58,16 +58,16 @@ jobs:
       - name: Validate the paired package consumers
         shell: bash
         env:
-          MODE: "dispatch"
-          SCOPE: "dispatch"
+          MODE: "verify"
+          SCOPE: "integrity"
           TFM: "net10.0"
-          NUMBER: "704"
+          NUMBER: "731"
           RID: ${{ matrix.rid }}
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
           test "$(dotnet --version)" = "10.0.405"
-          test "$(git rev-parse HEAD)" = "890d399aaef80c6ccf44a041321b86f594886b9a"
+          test "$(git rev-parse HEAD)" = "5aaddfc6c623b9724680ed6f25ab2fde9a806ee3"
           test -z "$(git status --porcelain)"
           echo "Source $(git rev-parse HEAD) for $RID"
           dotnet --info
@@ -82,7 +82,7 @@ jobs:
             --tfm "$TFM" --number "$NUMBER" --batch "ci${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}" \
             --rid "$RID" --out "$WORK"
           python -B benchmarks/core012/collect.py --hosts "$WORK/hosts" --corpus "$WORK/corpus" \
-            --out "$WORK/paired8" --group dispatch --selected selected \
+            --out "$WORK/paired8" --group verify --selected selected \
             --number "$((NUMBER+10))" --tfm net8.0
           python -B benchmarks/core012/evaluate.py "$WORK/paired8"
           python -B benchmarks/core012/evidence.py "$WORK/evidence/observations.zip" --repeat \
@@ -115,6 +115,9 @@ jobs:
           retention-days: 30
           path: |
             ${{ runner.temp }}/check/evidence/
+            ${{ runner.temp }}/check/csm-fuzz/verdicts-*.jsonl
+            ${{ runner.temp }}/check/csp-fuzz/verdicts-*.jsonl
+            ${{ runner.temp }}/check/csp-fuzz/frames-*.jsonl
             ${{ runner.temp }}/check/feed/archives.json
             ${{ runner.temp }}/check/packs/*/*.json
             ${{ runner.temp }}/check/packs/*/*.log
