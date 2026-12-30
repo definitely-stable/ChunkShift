@@ -39,16 +39,19 @@ public class HashSuiteHasherTests
 #else
         const int backendBytesPerCall = 0;
 #endif
-        const long budget = backendBytesPerCall * iterations + 1024L;
+        const long backendBudget = backendBytesPerCall * iterations;
         byte[] input = HashVectors.CreateInput(65537);
         Hash256 expected = HashSuiteHasher.Hash(HashSuiteIds.Blake3256V1, input);
 
-        // Exclude static initialization, then check both early and repeated
-        // calls. A single extra object per chunk would exceed the 1 KiB slack.
+        // Keep the first batch: warming up a loop would hide the .NET 8
+        // regression. Under coverage CI observed 1,432 incidental bytes in
+        // the second batch. Allow one such spike, retaining the 1 KiB check
+        // on the other batch. Even one 24-byte object per call costs 6 KiB,
+        // and the original 64-byte regression costs 16 KiB in the first batch.
         long first = Measure();
         long repeated = Measure();
-        Assert.InRange(first, 0, budget);
-        Assert.InRange(repeated, 0, budget);
+        Assert.InRange(Math.Min(first, repeated), 0, backendBudget + 1024);
+        Assert.InRange(Math.Max(first, repeated), 0, backendBudget + 4096);
 
         long Measure()
         {
