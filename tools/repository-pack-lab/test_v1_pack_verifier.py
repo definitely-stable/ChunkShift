@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import random
 import struct
 import tempfile
 import unittest
@@ -14,7 +15,9 @@ import p0_pack_verifier as p0
 from test_p0_pack_verifier import build_raw_p0_pack
 import v1_differential as diff
 import v1_pack_verifier as v
+from v1_matrix import distance_cases
 from v1_vectors import VECTORS, crc, encode, reseal, vectors
+from v1_zstd_window import SequenceError, SequenceTables
 
 
 class Source(io.BytesIO):
@@ -192,6 +195,37 @@ class PackOracleTests(unittest.TestCase):
         with self.assertRaisesRegex(v.InvalidPack, "Zstandard decode failed"):
             v.export(io.BytesIO(image), sink)
         self.assertEqual(sink.getvalue(), b"")
+
+    def test_declared_window_bounds_actual_matches(self):
+        for label, image, verdict in distance_cases():
+            with self.subTest(case=label):
+                self.assertEqual(diff.check_case(image, verdict)["fullVerify"], verdict)
+
+    def test_sequence_metadata_rejects_bad_extents_and_tables(self):
+        # Empty literal section. Test both encodings of zero sequences
+        # directly because the library may reject them before inspection.
+        for zero in (b"\x00\x00", b"\x00\x80\x00"):
+            self.assertEqual(0, SequenceTables().max_distance(memoryview(zero), 0))
+            with self.assertRaisesRegex(SequenceError, "Trailing bytes"):
+                SequenceTables().max_distance(memoryview(zero + b"\x01"), 0)
+        for block, reason in (
+            ("00 ff 01", "Missing sequence count"),
+            ("00 01 c0 01", "Missing prior sequence table"),
+            ("00 01 40 24 01", "Invalid repeated symbol"),
+            ("00 01 80 f0 03 01", "two or more symbols"),  # LL table, precision 5, one weight 32
+            ("00 01 00 00", "Missing sequence end marker"),
+        ):
+            with self.subTest(block=block), self.assertRaisesRegex(SequenceError, reason):
+                SequenceTables().max_distance(memoryview(bytes.fromhex(block)), 3)
+
+    def test_dynamic_sequence_tables_on_long_frames(self):
+        rng = random.Random(144)
+        for log in (10, 12, 16):
+            raw = bytes(byte & 3 for byte in rng.randbytes(150000))
+            stored = zstd.compress(raw, options={zstd.CompressionParameter.window_log: log})
+            output = bytearray(len(raw))
+            v._zstd(memoryview(stored), memoryview(output), v.MIB)
+            self.assertEqual(raw, output)
 
     def test_large_multisegment_zstd_and_window_budget(self):
         raw = b"abc" * 400000

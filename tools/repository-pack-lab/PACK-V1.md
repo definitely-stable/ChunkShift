@@ -61,6 +61,19 @@ snapshot and uses a separate cap of 256 packs, 4 GiB physical, 16 MiB index,
 262,144 locations and 4 GiB total raw. The Python `Limits` and
 `RebuildLimits` parameters allow smaller operating budgets.
 
+For `Frame_Content_Size > Window_Size`, `v1_zstd_window.py` also checks
+match distances. A successful decode alone can miss an out-of-window
+reference to an earlier block. The check reads sequence metadata, skips
+literal contents and length values, and retains at most 512, 256 and 512
+FSE states for literal lengths, offsets and match lengths respectively.
+Repeat offsets start at 1, 4 and 8 and can only reuse or decrement an
+earlier distance, so bounding explicit distances suffices. For shorter
+frames the start of the dictionary-free frame already bounds the distance.
+`compression.zstd` handles all decompression. The candidate accepts equality
+at the window limit, following the [Zstandard format clarification](
+https://github.com/facebook/zstd/commit/2758952e767889fe04600b7e9a3daf157f41cf7a)
+and actual encoder output. RFC 8878 §3.1.1.4 uses stricter wording.
+
 ## Independent fixtures and differential checks
 
 ```bash
@@ -97,6 +110,23 @@ byte-for-byte C# writer reproduction except for the reader-only optional
 hints. In the reverse direction, all six `v1-emit` images must export the same
 logical bytes. After deleting the temporary manifest, rebuild in reverse
 order must recover the full map with Raw and zstd alternatives in both suites.
+
+The separate `distances` result checks real compressed matches in later
+blocks. Both readers must accept distances of 1024 and 1152 at those exact
+window sizes and reject 1025 and 1153 respectively. The tests change only
+the window descriptor when narrowing the window. Block lengths remain
+legal, and the original content checksum and logical hash still match.
+
+For a longer multiblock check, run the following command after the build.
+
+```bash
+python3.14 -B "$lab/v1_windows.py" "$dll"
+```
+
+The 315 profiles combine five compression levels, nine window logs and
+seven seeded inputs. Each profile checks exported bytes against the original
+and compares both readers' complete maps. These transient corpora leave the
+44 checked-in fixtures unchanged.
 
 Each trusted JSON fixture file contains a nonempty `cases` array. Each case
 has a unique `name`, `packHex`, `sha256OfSuppliedImage` and `fullVerify`

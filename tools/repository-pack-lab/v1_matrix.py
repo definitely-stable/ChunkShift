@@ -12,9 +12,10 @@ import random
 import subprocess
 import tempfile
 
-from v1_differential import check_reproduction, compare, load_examples
+from v1_differential import check_case, check_reproduction, compare, load_examples
 from v1_pack_verifier import export, rebuild, verify
 from v1_vectors import encode
+from v1_zstd_window import SequenceTables
 
 
 # Single-segment, FCS, block and maximum window transitions.
@@ -90,6 +91,41 @@ def codec_matrix(command: list[str], work: Path) -> dict:
                 corpusSha256=fingerprint.hexdigest())
 
 
+def distance_cases():
+    """Generate an exact-window match and a match one byte too far, twice."""
+    param = zstd.CompressionParameter
+    for distance in (1024, 1025, 1152, 1153):
+        prefix = random.Random(144).randbytes(distance)
+        raw = prefix + prefix[:1024]
+        compressor = zstd.ZstdCompressor(options={
+            param.compression_level: 7, param.checksum_flag: 1,
+            param.window_log: 10 if distance == 1024 else 11,
+        })
+        compressor.set_pledged_input_size(len(raw))
+        earlier = b"".join(compressor.compress(prefix[i:i + 1024], compressor.FLUSH_BLOCK)
+                            for i in range(0, distance, 1024))
+        last = compressor.compress(prefix[:1024], compressor.FLUSH_FRAME)
+        # Keep the actual compressor output. Require the fixture to exercise
+        # the advertised distance instead of accepting an ineffective test.
+        if (earlier[4] & 32 or last[0] & 7 != 5
+                or SequenceTables().max_distance(memoryview(last)[3:-4], 1024) != distance
+                or zstd.decompress(earlier + last) != raw):
+            raise ValueError(f"libzstd did not generate the required distance {distance}")
+        descriptor = 0 if distance <= 1025 else 1
+        declared = earlier[:5] + bytes([descriptor]) + earlier[6:] + last
+        label = f"distance-{distance}"
+        row = encode(label, 2, hashlib.sha256(label.encode()).digest(), [(raw, declared)])
+        yield label, bytes.fromhex(row["packHex"]), "ACCEPT" if distance in (1024, 1152) else "REJECT"
+
+
+def distance_matrix(command):
+    batch = []
+    for label, image, verdict in distance_cases():
+        batch.append((label, image, check_case(image, verdict)))
+    compare(command + ["v1-verify-lines"], batch)
+    return {name: result["fullVerify"] for name, _, result in batch}
+
+
 def check_emitted(command: list[str], work: Path) -> dict:
     manifest = work / "emitted.json"
     subprocess.run(command + ["v1-emit", manifest], check=True, stdout=subprocess.DEVNULL, timeout=120)
@@ -139,7 +175,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         print(json.dumps(dict(zstd=zstd.zstd_version_info, matrix=codec_matrix(command, work),
-                              emitted=check_emitted(command, work))))
+                              distances=distance_matrix(command), emitted=check_emitted(command, work))))
 
 
 if __name__ == "__main__":

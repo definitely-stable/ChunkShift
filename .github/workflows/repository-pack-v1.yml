@@ -44,6 +44,7 @@ jobs:
           dotnet --info > "$directory/dotnet.txt"
           dotnet build "$lab/ChunkShift.Repository.PackLab.csproj" -c Release
           python -B "$lab/v1_vectors.py" --verify
+          python -B "$lab/v1_windows.py" "$dll" | tee "$directory/windows.json"
           python -B "$lab/v1_differential.py" --seed 144 --cases 65536 --verifier dotnet "$dll" v1-verify-lines 2>&1 | tee "$directory/run.log"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
