@@ -26,6 +26,9 @@
 // figures are printed to stdout only, because they are not deterministic.
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using ChunkShift;
 using ChunkShift.Primitives;
@@ -61,6 +64,10 @@ if (args is ["--large-source", string largePath, "--manifest", string largeManif
     Console.WriteLine("large-source smoke: OK");
     return 0;
 }
+
+// Hardware and execution mode are diagnostics. Keep portable evidence identical.
+Console.WriteLine(Invariant(
+    $"scanner arch={RuntimeInformation.ProcessArchitecture} dynamic-code={RuntimeFeature.IsDynamicCodeSupported} avx2={Avx2.IsSupported}"));
 
 string? evidencePath = ParseEvidencePath(args);
 var evidence = new List<string>();
