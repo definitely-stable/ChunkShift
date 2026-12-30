@@ -14,6 +14,21 @@ public sealed class VerifyIntegrityBufferTests
     private const int Range = 4 << 20;
 
     [Theory]
+    [InlineData(0L, 0L)]
+    [InlineData(1L, 1L)]
+    [InlineData(Range - 1L, 1L)]
+    [InlineData(Range, 1L)]
+    [InlineData(Range + 1L, 2L)]
+    [InlineData(int.MaxValue, 512L)]
+    [InlineData(long.MaxValue - Range + 1, (1L << 41) - 1)]
+    [InlineData(long.MaxValue - Range + 2, 1L << 41)]
+    [InlineData(long.MaxValue, 1L << 41)]
+    public void CountRanges_RoundsUpWithoutSignedOverflow(long length, long expected)
+    {
+        Assert.Equal(expected, CsmIntegrityVerifier.CountRanges(length));
+    }
+
+    [Theory]
     [InlineData(Small, 0, 1)]         // first read
     [InlineData(Small, 0, 2)]         // trailing byte probe
     [InlineData(Small, Range, 2)]     // first read after a resize

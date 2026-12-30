@@ -140,6 +140,12 @@ internal static class CsmIntegrityVerifier
         return true;
     }
 
+    internal static long CountRanges(long remainingLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(remainingLength);
+        return remainingLength == 0 ? 0 : 1 + (remainingLength - 1) / RangeBytes;
+    }
+
     private static async Task<ManifestVerificationResult> VerifyParallelAsync(
         FileStream fileStream,
         SafeFileHandle handle,
@@ -152,9 +158,7 @@ internal static class CsmIntegrityVerifier
         CancellationToken cancellationToken)
     {
         int maxWorkers = Math.Clamp(Environment.ProcessorCount, 1, MaxParallelWorkers);
-        int workers = (int)Math.Min(
-            maxWorkers,
-            (remainingLength + RangeBytes - 1) / RangeBytes);
+        int workers = checked((int)Math.Min(maxWorkers, CountRanges(remainingLength)));
         int workerBufferBytes = (int)Math.Min(RangeBytes, remainingLength);
 
         var batch = new CsmChunkEntry[BatchSize];
