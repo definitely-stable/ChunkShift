@@ -54,15 +54,16 @@ def stage(feed, directory, key):
     return path
 
 
-def build(root, feed, pair_feed, version, blake, zstd):
+def build(root, feed, pair_feed, version, blake, zstd, *,
+          sources=(SOURCE / "Program.cs", SOURCE / "ApplyChecks.cs")):
     """Both transitive dependencies must resolve exactly as declared."""
     source = root / "feed"
     app = root / "app"
     cache = root / "cache"
     source.mkdir(parents=True)
     app.mkdir()
-    for name in ("Consumer.csproj", "Program.cs", "ApplyChecks.cs"):
-        shutil.copyfile(SOURCE / name, app / name)
+    for path in (SOURCE / "Consumer.csproj", *sources):
+        shutil.copyfile(path, app / path.name)
     # The .NET 10 SDK can require 8.x targeting packs when restoring offline.
     for pattern in ("microsoft.netcore.app.ref.8.*.nupkg", "microsoft.aspnetcore.app.ref.8.*.nupkg"):
         for package in feed.glob(pattern):
