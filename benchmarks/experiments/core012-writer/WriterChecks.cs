@@ -74,7 +74,12 @@ internal static partial class Program
         await ExpectAsync<ArgumentOutOfRangeException>(
             session.AppendAsync(Pairs[0].Id, 0, CancellationToken.None).AsTask());
         Require(session.ChunkCount == 0 && session.ContentLength == 0, "Invalid length changed totals");
-        await AppendAsync(session, 65);
+        await AppendAsync(session, 64);
+        ulong before = session.ContentLength;
+        await ExpectAsync<ArgumentOutOfRangeException>(
+            session.AppendAsync(Pairs[64].Id, 0, CancellationToken.None).AsTask());
+        Require(session.ChunkCount == 64 && session.ContentLength == before, "Invalid 65th entry changed totals");
+        await session.AppendAsync(Pairs[64].Id, Pairs[64].Length, CancellationToken.None);
         _ = await session.CompleteAsync(CancellationToken.None);
         long end = output.Length;
         await ExpectAsync<InvalidOperationException>(session.CompleteAsync(CancellationToken.None));
@@ -87,35 +92,55 @@ internal static partial class Program
             session.AppendAsync(Pairs[0].Id, 1, CancellationToken.None).AsTask());
         Require(output.CanWrite && output.Length == end, "Session closed or rewrote the caller's stream");
 
-        foreach (int count in new[] { 57, Capacity })
-        {
-            foreach (var action in new[] { WriteAction.Succeed, WriteAction.Fail, WriteAction.Cancel })
-            {
-                await CheckSuspendedWriteAsync(count, action);
-            }
-        }
+        int suspendedWrites = await CheckWritesAsync([57, Capacity]);
+        int growthWrites = await CheckWritesAsync([64, 65, Capacity + 64, Capacity + 65, 2 * Capacity]);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            RunId = runId, Runtime = RuntimeInformation.FrameworkDescription, SuspendedWrites = 6,
+            RunId = runId, Runtime = RuntimeInformation.FrameworkDescription,
+            SuspendedWrites = suspendedWrites, GrowthSuspendedWrites = growthWrites,
             ZeroLengthRejected = true, RepeatedCompleteRejected = true, CallerOwnsOutput = true,
         }));
     }
 
+    private static async Task<int> CheckWritesAsync(int[] counts)
+    {
+        int tested = 0;
+        foreach (int count in counts)
+        {
+            foreach (var action in new[] { WriteAction.Succeed, WriteAction.Fail, WriteAction.Cancel })
+            {
+                await CheckSuspendedWriteAsync(count, action);
+                tested++;
+            }
+        }
+        return tested;
+    }
+
     private static async Task CheckSuspendedWriteAsync(int count, WriteAction action)
     {
-        using var output = new PausedOutput(action);
+        // The preamble and CORE precede all data writes. Suspend the last
+        // CBLK, including a short block encoded after the buffer was reused.
+        int targetCall = 3 + (count - 1) / Capacity;
+        int targetBytes = 44 + 36 * (1 + (count - 1) % Capacity);
+        using var output = new PausedOutput(action, targetCall, targetBytes);
         using var session = await OpenAsync(output, HashSuiteIds.Default, bidx: true);
         using var cancellation = new CancellationTokenSource();
-        bool full = count == Capacity;
+        bool full = count % Capacity == 0;
         await AppendAsync(session, full ? count - 1 : count);
+        Require(output.Calls == targetCall - 1, "Early block flush");
+        output.Armed = true;
         Pair last = Pairs[count - 1];
         Task pending = full
             ? session.AppendAsync(last.Id, last.Length, cancellation.Token).AsTask()
             : session.CompleteAsync(cancellation.Token);
         try
         {
-            await output.BlockEntered.Task.WaitAsync(Timeout);
-            Require(!pending.IsCompleted && output.Calls == 3, "Writer advanced during an outstanding write");
+            if (await Task.WhenAny(output.BlockEntered.Task, pending).WaitAsync(Timeout) == pending)
+            {
+                await pending;
+                throw new InvalidDataException("Missing suspended CBLK write");
+            }
+            Require(!pending.IsCompleted && output.Calls == targetCall, "Writer advanced during an outstanding write");
             if (action == WriteAction.Cancel)
             {
                 cancellation.Cancel();
@@ -149,7 +174,7 @@ internal static partial class Program
             {
                 _ = await ExpectAsync<OperationCanceledException>(pending);
             }
-            Require(output.Calls == 3, "Extra output after a failed write");
+            Require(output.Calls == targetCall, "Extra output after a failed write");
         }
 
         session.Dispose();
@@ -171,7 +196,7 @@ internal static partial class Program
 
     private enum WriteAction { Succeed, Fail, Cancel }
 
-    private sealed class PausedOutput(WriteAction action) : MemoryStream(320 * 1024)
+    private sealed class PausedOutput(WriteAction action, int targetCall, int targetBytes) : MemoryStream(320 * 1024)
     {
         internal TaskCompletionSource BlockEntered { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,14 +204,16 @@ internal static partial class Program
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal IOException Failure { get; } = new("Injected output failure");
         internal int Calls { get; private set; }
+        internal bool Armed { get; set; }
         internal bool Checked { get; private set; }
 
         public override async ValueTask WriteAsync(
             ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (++Calls == 3)
+            if (++Calls == targetCall)
             {
-                Require(buffer.Span[..4].SequenceEqual("CBLK"u8), "Expected first CBLK");
+                Require(Armed && buffer.Length == targetBytes && buffer.Span[..4].SequenceEqual("CBLK"u8),
+                    "Unexpected CBLK or premature flush");
                 byte[] snapshot = buffer.ToArray();
                 BlockEntered.TrySetResult();
                 await Resume.Task.WaitAsync(Timeout, CancellationToken.None);
