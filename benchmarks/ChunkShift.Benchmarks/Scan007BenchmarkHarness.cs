@@ -799,27 +799,35 @@ internal static class Scan007BenchmarkHarness
         }
 
         int workers = 1 + extraGranted;
-        FileStream? exactFile = source.GetType() == typeof(FileStream) ? (FileStream)source : null;
-        SafeFileHandle? fileHandle = exactFile is not null && !exactFile.SafeFileHandle.IsInvalid ? exactFile.SafeFileHandle : null;
-        bool isAsyncFile = exactFile is not null && exactFile.IsAsync;
-
         ArrayPool<byte> pool = ArrayPool<byte>.Shared;
 #if SCAN007_DIAGNOSTICS
         pool = probe?.Pool ?? pool;
 #endif
-        byte[][] segBuffers = new byte[workers][];
-        byte[] carryTail = pool.Rent(profile.Maximum);
-        byte[] stitchBuf = pool.Rent(profile.Maximum);
-        long peakPooled = (long)workers * segmentBytes + profile.Maximum * 2L;
-        if (telemetry is not null) telemetry.PeakPooledBytes = peakPooled;
-
-        for (int j = 0; j < workers; j++)
-        {
-            segBuffers[j] = pool.Rent(segmentBytes);
-        }
-
+        byte[][] segBuffers = [];
+        byte[]? carryTail = null;
+        byte[]? stitchBuf = null;
+        int rented = 0;
         try
         {
+            // The grant is already live. Handle access, allocation and every
+            // successful Rent must be covered even if the next one fails.
+            FileStream? exactFile = source.GetType() == typeof(FileStream) ? (FileStream)source : null;
+            SafeFileHandle? fileHandle = exactFile is not null && !exactFile.SafeFileHandle.IsInvalid ? exactFile.SafeFileHandle : null;
+            bool isAsyncFile = exactFile is not null && exactFile.IsAsync;
+            segBuffers = new byte[workers][];
+            carryTail = pool.Rent(profile.Maximum);
+            stitchBuf = pool.Rent(profile.Maximum);
+            for (; rented < workers; rented++)
+            {
+                segBuffers[rented] = pool.Rent(segmentBytes);
+            }
+            if (telemetry is not null)
+            {
+                long peakPooled = carryTail.LongLength + stitchBuf.LongLength;
+                foreach (byte[] segment in segBuffers) peakPooled += segment.LongLength;
+                telemetry.PeakPooledBytes = peakPooled;
+            }
+
             long fileCursor = startPos;
             long nextChunkOffset = 0;
             int carryLen = 0;
@@ -942,7 +950,14 @@ internal static class Scan007BenchmarkHarness
 #if SCAN007_DIAGNOSTICS
                     probe?.Completed(spec);
 #endif
-                    if (telemetry is not null) telemetry.SegmentsTotal++;
+                    if (telemetry is not null)
+                    {
+                        telemetry.SegmentsTotal++;
+                        foreach (var chunk in spec)
+                        {
+                            if (!chunk.HasHash) telemetry.SpeculativeHashSkippedBytes += chunk.Length;
+                        }
+                    }
 
                     if (segLen > 0)
                     {
@@ -1122,7 +1137,8 @@ internal static class Scan007BenchmarkHarness
             }
             catch
             {
-                pipelineCts.Cancel();
+                try { pipelineCts.Cancel(); }
+                catch (AggregateException) { /* Join all workers and preserve the original failure. */ }
                 for (int s = 0; s < workers; s++)
                 {
                     if (slotActive[s])
@@ -1135,12 +1151,12 @@ internal static class Scan007BenchmarkHarness
         }
         finally
         {
-            for (int j = 0; j < workers; j++)
+            for (int j = 0; j < rented; j++)
             {
                 pool.Return(segBuffers[j]);
             }
-            pool.Return(carryTail);
-            pool.Return(stitchBuf);
+            if (carryTail is not null) pool.Return(carryTail);
+            if (stitchBuf is not null) pool.Return(stitchBuf);
             budget?.Release(extraGranted);
         }
     }
@@ -1241,6 +1257,7 @@ internal static class Scan007BenchmarkHarness
         if (carryLen > 0)
         {
             carryTail.AsSpan(0, carryLen).CopyTo(buf);
+            if (telemetry is not null) telemetry.BytesCopied += carryLen;
             filled = carryLen;
             // Re-scan carryTail to restore exact boundary state
             ChunkBoundaryScanResult r0 = st.Scan(buf.AsSpan(0, carryLen));
