@@ -137,9 +137,9 @@ jobs:
             --filter "FullyQualifiedName~ChunkShift.Tests.Fuzzing&FullyQualifiedName!~ScannerDifferentialFuzzTests"
           python3 tools/csm-fixtures/decode.py --compare "$CHUNKSHIFT_FUZZ_DUMP"
 
-      - name: Verify CSP differential reproducer retention (negative controls)
+      - name: Verify CSP replay lengths and differential reproducer retention
         shell: bash
-        run: python -B -m unittest discover -s tools/csp-fixtures -p test_differential_evidence.py -v
+        run: python -B -m unittest discover -s tools/csp-fixtures -p 'test_*.py' -v
 
       - name: Extended CSP apply fuzz with differential decoder check
         shell: bash
