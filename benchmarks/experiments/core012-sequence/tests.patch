@@ -1,0 +1,639 @@
+diff --git a/tests/ChunkShift.Tests/Manifest/VerifyIntegrityBufferTests.cs b/tests/ChunkShift.Tests/Manifest/VerifyIntegrityBufferTests.cs
+--- a/tests/ChunkShift.Tests/Manifest/VerifyIntegrityBufferTests.cs
++++ b/tests/ChunkShift.Tests/Manifest/VerifyIntegrityBufferTests.cs
+@@ -12,21 +12,6 @@
+     private const int Small = 64 * 1024;
+     private const int Piece = 1 << 20;
+     private const int Range = 4 << 20;
+-
+-    [Theory]
+-    [InlineData(0L, 0L)]
+-    [InlineData(1L, 1L)]
+-    [InlineData(Range - 1L, 1L)]
+-    [InlineData(Range, 1L)]
+-    [InlineData(Range + 1L, 2L)]
+-    [InlineData(int.MaxValue, 512L)]
+-    [InlineData(long.MaxValue - Range + 1, (1L << 41) - 1)]
+-    [InlineData(long.MaxValue - Range + 2, 1L << 41)]
+-    [InlineData(long.MaxValue, 1L << 41)]
+-    public void CountRanges_RoundsUpWithoutSignedOverflow(long length, long expected)
+-    {
+-        Assert.Equal(expected, CsmIntegrityVerifier.CountRanges(length));
+-    }
+
+     [Theory]
+     [InlineData(Small, 0, 1)]         // first read
+@@ -90,197 +75,23 @@
+
+     private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
+
+-    [ParallelFileFact]
+-    public async Task Parallel_CancellationAfterProducerCompletion_CannotValidateUnreadContent()
+-    {
+-        const int length = 5 * Piece;
+-        using var manifest = await EncodeZeroRangesAsync(length);
+-        using var file = CreateFile(length, changeLastByte: true);
+-        using var source = new CancellationTokenSource();
+-        using var gate = new ManualResetEventSlim();
+-        var pool = new TrackingPool { BeforeRent = _ => Assert.True(gate.Wait(HangGuard)) };
+-
+-        // This memory-backed producer drains synchronously. Hold all workers
+-        // before their first read so cancellation cannot race a completed hash.
+-        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token);
+-        try
+-        {
+-            Assert.False(operation.IsCompleted);
+-            Assert.Equal(manifest.Length, manifest.Position);
+-            source.Cancel();
+-        }
+-        finally
+-        {
+-            gate.Set();
+-        }
+-
+-        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+-            operation.WaitAsync(HangGuard));
+-        Assert.Equal(source.Token, canceled.CancellationToken);
+-        Assert.Equal([Range, Range], pool.Requests);
+-        pool.AssertBalanced();
+-        Assert.True(file.CanRead);
+-
+-        file.Position = 0;
+-        manifest.Position = 0;
+-        var control = await ChunkManifest.VerifyContentIntegrityAsync(file, manifest);
+-        Assert.Equal(ManifestVerificationFailure.Content, control.Failures);
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_WorkerCancellationWithoutCallerCancellation_IsNotSuccess()
+-    {
+-        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+-        using var file = CreateFile(5 * Piece, changeLastByte: true);
+-        var pool = new TrackingPool { BeforeRent = _ => throw new OperationCanceledException() };
+-
+-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+-            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+-                .WaitAsync(HangGuard));
+-        pool.AssertBalanced();
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_WorkerRentFailure_InterruptsProducerOnFullQueue()
+-    {
+-        // More than twice the worker limit of four. With no readers the
+-        // producer will block unless a worker's failed rent aborts the queue.
+-        using var manifest = await EncodeZeroRangesAsync(Enumerable.Repeat(Range, 10).ToArray());
+-        using var file = CreateFile(10 * Range);
+-        using var source = new CancellationTokenSource();
+-        var failure = new InvalidOperationException("Worker lease unavailable.");
+-        var pool = new TrackingPool { BeforeRent = _ => throw failure };
+-
+-        try
+-        {
+-            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
+-                CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token)
+-                    .WaitAsync(HangGuard)));
+-            Assert.False(source.IsCancellationRequested);
+-            pool.AssertBalanced();
+-        }
+-        finally
+-        {
+-            source.Cancel();
+-        }
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_WorkerFailure_CancelsCooperativeManifestRead()
+-    {
+-        using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+-        using var reachedEof = new ManualResetEventSlim();
+-        using var manifest = new BlockingEofStream(encoded.ToArray(), reachedEof);
+-        using var file = CreateFile(5 * Piece);
+-        using var source = new CancellationTokenSource();
+-        var failure = new IOException("Worker failed with the producer awaiting EOF.");
+-        var pool = new TrackingPool
+-        {
+-            BeforeRent = _ =>
+-            {
+-                Assert.True(reachedEof.Wait(HangGuard));
+-                throw failure;
+-            },
+-        };
+-
+-        try
+-        {
+-            Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+-                CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token)
+-                    .WaitAsync(HangGuard)));
+-            Assert.False(source.IsCancellationRequested);
+-            pool.AssertBalanced();
+-        }
+-        finally
+-        {
+-            source.Cancel();
+-        }
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_PositionedReadFailure_JoinsWorkersAndReturnsBuffers()
+-    {
+-        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+-        using var file = CreateFile(5 * Piece);
+-        using var gate = new ManualResetEventSlim();
+-        var pool = new TrackingPool { BeforeRent = _ => Assert.True(gate.Wait(HangGuard)) };
+-
+-        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None);
+-        // Close only after path selection and before the first RandomAccess read.
+-        file.Dispose();
+-        gate.Set();
+-
+-        await Assert.ThrowsAsync<ObjectDisposedException>(() => operation.WaitAsync(HangGuard));
+-        Assert.Equal([Range, Range], pool.Requests);
+-        pool.AssertBalanced();
+-        Assert.True(manifest.CanRead);
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_ProducerError_JoinsWorkersAndPreservesOriginalError()
+-    {
+-        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+-        manifest.SetLength(manifest.Length - 1);
+-        using var file = CreateFile(5 * Piece);
+-        var pool = new TrackingPool();
+-
+-        await Assert.ThrowsAsync<InvalidDataException>(() =>
+-            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+-                .WaitAsync(HangGuard));
+-        Assert.Equal([Range, Range], pool.Requests);
+-        pool.AssertBalanced();
+-        Assert.True(file.CanRead);
+-        Assert.True(manifest.CanRead);
+-    }
+-
+-    [ParallelFileFact]
+-    public async Task Parallel_WorkerFaultWinsOverProducerError()
+-    {
+-        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
+-        manifest.SetLength(manifest.Length - 1);
+-        using var file = CreateFile(5 * Piece);
+-        using var gate = new ManualResetEventSlim();
+-        var failure = new IOException("Worker failed while producer rejected the trailer.");
+-        var pool = new TrackingPool
+-        {
+-            BeforeRent = _ =>
+-            {
+-                Assert.True(gate.Wait(HangGuard));
+-                throw failure;
+-            },
+-        };
+-
+-        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None);
+-        gate.Set();
+-
+-        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+-            operation.WaitAsync(HangGuard)));
+-        pool.AssertBalanced();
+-    }
++    public static TheoryData<int> FileLengths => new()
++    {
++        Range - 1, Range, Range + 1,
++        2 * Range - 1, 2 * Range, 2 * Range + 1,
++        3 * Range - 1, 3 * Range, 3 * Range + 1,
++        4 * Range - 1, 4 * Range, 4 * Range + 1,
++    };
+
+     [Theory]
+-    [InlineData(Range - 1)]
+-    [InlineData(Range)]
+-    [InlineData(Range + 1)]
+-    [InlineData(2 * Range - 1)]
+-    [InlineData(2 * Range)]
+-    [InlineData(2 * Range + 1)]
+-    [InlineData(3 * Range - 1)]
+-    [InlineData(3 * Range)]
+-    [InlineData(3 * Range + 1)]
+-    [InlineData(4 * Range - 1)]
+-    [InlineData(4 * Range)]
+-    [InlineData(4 * Range + 1)]
+-    public async Task ReadOnlyFile_WorkerLeasesAreBoundedByRemainingLengthAndCpu(int length)
++    [MemberData(nameof(FileLengths))]
++    public async Task ReadOnlyFile_OneContentLeaseOverlapsOnlyTheEofProbe(int length)
+     {
+         const int prefix = 137;
+-        using var file = CreateFile(prefix + length);
+-        file.Position = prefix;
+-        int[] lengths = Enumerable.Range(0, (length + Piece - 1) / Piece)
+-            .Select(i => Math.Min(Piece, length - i * Piece))
+-            .ToArray();
+-        using var manifest = await EncodeZeroRangesAsync(lengths);
+-        var pool = new TrackingPool();
++        const int extra = 17;
++        using var file = CreateFile(length, prefix: prefix);
++        using var manifest = await EncodeZeroRangesAsync(SplitIntoPieces(length));
++        var pool = new TrackingPool { ExtraBytes = extra };
+
+         var result = await CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
+             .WaitAsync(HangGuard);
+@@ -289,18 +100,193 @@
+         Assert.False(result.ContentBoundariesVerified);
+         Assert.Equal(prefix + length, file.Position);
+         Assert.Equal(manifest.Length, manifest.Position);
+-        pool.AssertBalanced();
+-
+-        if (length <= Range || Environment.ProcessorCount == 1)
+-        {
+-            // Sequential only, with the extra one-byte EOF probe.
+-            Assert.Equal([Math.Min(length, Range), 1], pool.Requests);
++        Assert.True(file.CanRead);
++        Assert.True(manifest.CanRead);
++        int requested = Math.Min(length, Range);
++        Assert.Equal([requested, 1], pool.Requests);
++        Assert.Equal(2, pool.PeakBuffers);
++        Assert.Equal(requested + 1 + 2 * extra, pool.PeakBytes);
++        pool.AssertBalanced();
++    }
++
++    [Theory]
++    [MemberData(nameof(FileLengths))]
++    public async Task ReadOnlyFile_CancellationBeforeFirstReadCannotValidateModifiedContent(int length)
++    {
++        const int prefix = 137;
++        using var file = CreateFile(length, changeLastByte: true, prefix: prefix);
++        using var manifest = await EncodeZeroRangesAsync(SplitIntoPieces(length));
++        using var source = new CancellationTokenSource();
++        var pool = new TrackingPool
++        {
++            BeforeRent = _ =>
++            {
++                // All records fit one batch. Cancel after manifest EOF, before file I/O.
++                Assert.Equal(manifest.Length, manifest.Position);
++                Assert.Equal(prefix, file.Position);
++                source.Cancel();
++            },
++        };
++
++        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
++            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token).WaitAsync(HangGuard));
++        Assert.Equal(source.Token, canceled.CancellationToken);
++        Assert.Equal([Math.Min(length, Range)], pool.Requests);
++        Assert.Equal(1, pool.PeakBuffers);
++        Assert.Equal(Math.Min(length, Range), pool.PeakBytes);
++        pool.AssertBalanced();
++        Assert.True(file.CanRead);
++        Assert.True(manifest.CanRead);
++
++        file.Position = prefix;
++        manifest.Position = 0;
++        var control = await ChunkManifest.VerifyContentIntegrityAsync(file, manifest);
++        Assert.Equal(ManifestVerificationFailure.Content, control.Failures);
++        Assert.False(control.ContentBoundariesVerified);
++    }
++
++    private static int[] SplitIntoPieces(int length) =>
++        Enumerable.Range(0, (length + Piece - 1) / Piece)
++            .Select(i => Math.Min(Piece, length - i * Piece))
++            .ToArray();
++
++    [Fact]
++    public async Task ReadOnlyFile_PreCancelledCallKeepsBothStreamsOpen()
++    {
++        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
++        using var file = CreateFile(5 * Piece, prefix: 137);
++        using var source = new CancellationTokenSource();
++        source.Cancel();
++
++        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
++            ChunkManifest.VerifyContentIntegrityAsync(file, manifest, source.Token).WaitAsync(HangGuard));
++
++        Assert.Equal(source.Token, canceled.CancellationToken);
++        Assert.True(file.CanRead);
++        Assert.True(manifest.CanRead);
++    }
++
++    [Fact]
++    public async Task ReadOnlyFile_RentCancellationWithoutCallerCancellationIsNotSuccess()
++    {
++        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
++        using var file = CreateFile(5 * Piece, changeLastByte: true);
++        var pool = new TrackingPool { BeforeRent = _ => throw new OperationCanceledException() };
++
++        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
++            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
++                .WaitAsync(HangGuard));
++        Assert.Empty(pool.Requests);
++        pool.AssertBalanced();
++    }
++
++    [Fact]
++    public async Task ReadOnlyFile_FirstRentFailurePropagatesWithManyRanges()
++    {
++        using var manifest = await EncodeZeroRangesAsync(Enumerable.Repeat(Range, 10).ToArray());
++        using var file = CreateFile(10 * Range);
++        using var source = new CancellationTokenSource();
++        var failure = new InvalidOperationException("Content lease unavailable.");
++        var pool = new TrackingPool { BeforeRent = _ => throw failure };
++
++        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
++            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token).WaitAsync(HangGuard)));
++        Assert.False(source.IsCancellationRequested);
++        Assert.Empty(pool.Requests);
++        pool.AssertBalanced();
++    }
++
++    [Fact]
++    public async Task ReadOnlyFile_CancelPendingManifestReadReturnsTheContentLease()
++    {
++        // One full batch of 256 entries. Consume the first 4 MiB before the
++        // reader asks for the trailer, leaving a content lease across the await.
++        using var encoded = await EncodeZeroRangesAsync(Enumerable.Repeat(Small / 2, 256).ToArray());
++        var reachedEof = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++        using var manifest = new BlockingEofStream(encoded.ToArray(), reachedEof);
++        using var file = CreateFile(2 * Range);
++        using var source = new CancellationTokenSource();
++        var pool = new TrackingPool();
++        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, source.Token);
++
++        try
++        {
++            await reachedEof.Task.WaitAsync(HangGuard);
++            Assert.False(operation.IsCompleted);
++            Assert.Equal(Range, pool.ActiveBytes);
++        }
++        finally
++        {
++            source.Cancel();
++        }
++
++        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
++            operation.WaitAsync(HangGuard));
++        Assert.Equal(source.Token, canceled.CancellationToken);
++        Assert.Equal([Range], pool.Requests);
++        pool.AssertBalanced();
++        Assert.True(file.CanRead);
++        Assert.True(manifest.CanRead);
++    }
++
++    [Fact]
++    public async Task ReadOnlyFile_ReadFaultReturnsTheActiveLease()
++    {
++        using var manifest = await EncodeZeroRangesAsync(5 * Piece);
++        using var file = CreateFile(5 * Piece);
++        // Fault injection at the rent occurs after selecting the file and
++        // before any read has started. No pending I/O races with Dispose.
++        var pool = new TrackingPool { BeforeRent = _ => file.Dispose() };
++
++        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
++            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
++                .WaitAsync(HangGuard));
++        Assert.Equal([Piece], pool.Requests);
++        pool.AssertBalanced();
++        Assert.True(manifest.CanRead);
++    }
++
++    [Fact]
++    public async Task ReadOnlyFile_MalformedTrailerReturnsTheActiveLease()
++    {
++        using var manifest = await EncodeZeroRangesAsync(Enumerable.Repeat(Small / 2, 256).ToArray());
++        manifest.SetLength(manifest.Length - 1);
++        using var file = CreateFile(2 * Range);
++        var pool = new TrackingPool();
++
++        await Assert.ThrowsAsync<InvalidDataException>(() =>
++            CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None)
++                .WaitAsync(HangGuard));
++        Assert.Equal([Range], pool.Requests);
++        pool.AssertBalanced();
++        Assert.True(file.CanRead);
++        Assert.True(manifest.CanRead);
++    }
++
++    [Theory]
++    [InlineData(false)]
++    [InlineData(true)]
++    public async Task ReadOnlyFile_FirstObservedFaultWins(bool fullBatch)
++    {
++        // Below a batch, the malformed trailer is encountered before any
++        // content rent. A full batch releases records before the trailer.
++        int[] lengths = fullBatch ? Enumerable.Repeat(Small / 2, 256).ToArray() : [5 * Piece];
++        using var manifest = await EncodeZeroRangesAsync(lengths);
++        manifest.SetLength(manifest.Length - 1);
++        using var file = CreateFile(lengths.Sum());
++        var failure = new IOException("Content lease failed.");
++        var pool = new TrackingPool { BeforeRent = _ => throw failure };
++        var operation = CsmIntegrityVerifier.VerifyAsync(file, manifest, pool, CancellationToken.None);
++        if (fullBatch)
++        {
++            Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => operation.WaitAsync(HangGuard)));
+         }
+         else
+         {
+-            int workers = Math.Min(Math.Min(Environment.ProcessorCount, 4), (length + Range - 1) / Range);
+-            Assert.Equal(Enumerable.Repeat(Range, workers), pool.Requests);
+-        }
++            await Assert.ThrowsAsync<InvalidDataException>(() => operation.WaitAsync(HangGuard));
++        }
++        Assert.Empty(pool.Requests);
++        pool.AssertBalanced();
+     }
+
+     [Theory]
+@@ -337,36 +323,47 @@
+         }
+     }
+
+-    [ParallelFileFact]
+-    public async Task Parallel_ThrowingAbortCallback_PreservesInvalidManifestError()
++    [Fact]
++    public async Task ReadOnlyFile_ThrowingCallbackCannotReplaceInvalidManifestError()
+     {
+         using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+         using var file = CreateFile(5 * Piece);
++        using var source = new CancellationTokenSource();
+         using var manifest = new CallbackAtEof([.. encoded.ToArray(), 0x7f], encoded.Length);
+
+         await Assert.ThrowsAsync<InvalidDataException>(() =>
+-            ChunkManifest.VerifyContentIntegrityAsync(file, manifest).WaitAsync(HangGuard));
+-
+-        Assert.Equal(1, manifest.Callbacks);
++            ChunkManifest.VerifyContentIntegrityAsync(file, manifest, source.Token).WaitAsync(HangGuard));
++
++        AssertCallbackBelongsToCaller(source, manifest);
+         Assert.True(file.CanRead);
+         Assert.True(manifest.CanRead);
+     }
+
+-    [ParallelFileFact]
+-    public async Task Parallel_ThrowingAbortCallback_PreservesPositionedReadError()
++    [Fact]
++    public async Task ReadOnlyFile_ThrowingCallbackCannotReplaceContentReadError()
+     {
+         using var encoded = await EncodeZeroRangesAsync(5 * Piece);
+         using var file = CreateFile(5 * Piece);
+-        // The only range is still buffered when the producer checks EOF.
+-        // Inject the same file fault as Parallel_PositionedReadFailure, before
+-        // FlushAsync can make this range available to exactly one worker.
++        using var source = new CancellationTokenSource();
++        // The only range is still buffered when the reader checks EOF.
+         using var manifest = new CallbackAtEof(encoded.ToArray(), encoded.Length, file.Dispose);
+
+         await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+-            ChunkManifest.VerifyContentIntegrityAsync(file, manifest).WaitAsync(HangGuard));
+-
++            ChunkManifest.VerifyContentIntegrityAsync(file, manifest, source.Token).WaitAsync(HangGuard));
++
++        AssertCallbackBelongsToCaller(source, manifest);
++        Assert.True(manifest.CanRead);
++    }
++
++    private static void AssertCallbackBelongsToCaller(
++        CancellationTokenSource source, CallbackAtEof manifest)
++    {
++        Assert.False(source.IsCancellationRequested);
++        Assert.Equal(0, manifest.Callbacks);
++        // Confirm that the registration is live and no internal abort ran it.
++        var aggregate = Assert.Throws<AggregateException>(() => source.Cancel());
++        Assert.IsType<InvalidOperationException>(Assert.Single(aggregate.InnerExceptions));
+         Assert.Equal(1, manifest.Callbacks);
+-        Assert.True(manifest.CanRead);
+     }
+
+     private sealed class CallbackAtEof(byte[] bytes, long boundary, Action? onEof = null)
+@@ -422,7 +419,7 @@
+         }
+     }
+
+-    private sealed class BlockingEofStream(byte[] bytes, ManualResetEventSlim reachedEof)
++    private sealed class BlockingEofStream(byte[] bytes, TaskCompletionSource reachedEof)
+         : MemoryStream(bytes, writable: false)
+     {
+         public override async ValueTask<int> ReadAsync(
+@@ -430,7 +427,7 @@
+         {
+             if (Position == Length)
+             {
+-                reachedEof.Set();
++                reachedEof.SetResult();
+                 await Task.Delay(Timeout.Infinite, cancellationToken);
+             }
+
+@@ -438,32 +435,29 @@
+         }
+     }
+
+-    private static FileStream CreateFile(int length, bool changeLastByte = false)
++    private static FileStream CreateFile(int length, bool changeLastByte = false, int prefix = 0)
+     {
+         string path = Path.GetTempFileName();
+         using (var output = File.Create(path))
+         {
+-            output.SetLength(length);
++            output.SetLength(prefix + length);
++            if (prefix != 0)
++            {
++                output.Position = prefix - 1;
++                output.WriteByte(0x7f);
++            }
+             if (changeLastByte)
+             {
+-                output.Position = length - 1;
++                output.Position = prefix + length - 1;
+                 output.WriteByte(1);
+             }
+         }
+
+         return new FileStream(
+-            path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose);
+-    }
+-
+-    private sealed class ParallelFileFactAttribute : FactAttribute
+-    {
+-        public ParallelFileFactAttribute()
+-        {
+-            if (Environment.ProcessorCount < 2)
+-            {
+-                Skip = "The FileStream parallel path requires two logical processors.";
+-            }
+-        }
++            path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose)
++        {
++            Position = prefix,
++        };
+     }
+
+     private static async Task<MemoryStream> EncodeZeroRangesAsync(params int[] lengths)
+@@ -516,15 +510,31 @@
+
+         internal List<int> Requests { get; } = [];
+         internal Action<int>? BeforeRent { get; init; }
++        internal int ExtraBytes { get; init; }
++        internal int PeakBuffers { get; private set; }
++        internal int PeakBytes { get; private set; }
++
++        internal int ActiveBytes
++        {
++            get
++            {
++                lock (_active)
++                {
++                    return _active.Sum(static buffer => buffer.Length);
++                }
++            }
++        }
+
+         public override byte[] Rent(int minimumLength)
+         {
+             BeforeRent?.Invoke(minimumLength);
+-            var buffer = new byte[minimumLength];
++            var buffer = new byte[checked(minimumLength + ExtraBytes)];
+             lock (_active)
+             {
+                 Requests.Add(minimumLength);
+                 _active.Add(buffer);
++                PeakBuffers = Math.Max(PeakBuffers, _active.Count);
++                PeakBytes = Math.Max(PeakBytes, ActiveBytes);
+             }
+             return buffer;
+         }
+diff --git a/tests/ChunkShift.Tests/Manifest/VerifyContentIntegrityTests.cs b/tests/ChunkShift.Tests/Manifest/VerifyContentIntegrityTests.cs
+--- a/tests/ChunkShift.Tests/Manifest/VerifyContentIntegrityTests.cs
++++ b/tests/ChunkShift.Tests/Manifest/VerifyContentIntegrityTests.cs
+@@ -80,14 +80,14 @@
+     [InlineData("blake3", false)]
+     [InlineData("blake3", true)]
+     [InlineData("sha256", false)]
+-    public async Task ValidAndMutatedLargeFile_ExercisesParallelFileStreamPath(
++    public async Task ValidAndMutatedLargeFile_VerifiesOnlyTheRequestedSuffix(
+         string suiteName,
+         bool asyncHandle)
+     {
+         HashSuiteId suite = suiteName == "sha256"
+             ? HashSuiteIds.Sha256V1
+             : HashSuiteIds.Blake3256V1;
+-        const int length = (5 << 20) + 12345; // > 4 MiB triggers parallel FileStream path
++        const int length = (5 << 20) + 12345;
+         byte[] content = CreateBytes(length, 0xABCD_1861u);
+         byte[] manifest = await CreateManifestAsync(content, suite);
+         string contentPath = WriteTemp("large.bin", content);
+@@ -399,7 +399,7 @@
+         Assert.True(memOk.IsValid);
+         Assert.False(memOk.ContentBoundariesVerified);
+
+-        // Parallel FileStream path (> 4 MiB).
++        // Read-only FileStream with the same long record.
+         string path = WriteTemp("single-5m.bin", content);
+         using (var fs = File.OpenRead(path))
+         {
+@@ -408,6 +408,13 @@
+                 new MemoryStream(manifest, writable: false));
+             Assert.True(fileOk.IsValid);
+             Assert.False(fileOk.ContentBoundariesVerified);
++
++            // The one long slice is a D1 example. Strict CDC must disagree.
++            fs.Position = 0;
++            var strict = await ChunkManifest.VerifyAsync(
++                fs, new MemoryStream(manifest, writable: false));
++            Assert.Equal(ManifestVerificationFailure.Content, strict.Failures);
++            Assert.True(strict.ContentBoundariesVerified);
+         }
+
+         // Mutated byte near the end of the 5 MiB record fails.
