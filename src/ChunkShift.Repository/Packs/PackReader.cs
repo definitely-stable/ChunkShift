@@ -124,6 +124,10 @@ internal static class PackReader
         }
 
         long payload = physical - 168 - index;
+        if (payload > (long)count * limits.MaxStoredBytes)
+        {
+            throw new PackLimitException("Payload exceeds combined stored byte limits.");
+        }
         long directory = 64 + payload;
         long directoryBytes = 24L * count;
         PackIO.Require((ulong)payload <= (ulong)count * uint.MaxValue &&

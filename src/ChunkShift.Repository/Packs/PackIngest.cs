@@ -4,6 +4,8 @@ namespace ChunkShift.Repository.Packs;
 
 internal sealed record PackIngestOptions
 {
+    internal int CompressionLevel { get; init; }
+    internal int MinimumSavingsBps { get; init; } = 500;
     internal PackLimits Pack { get; init; } = new();
     internal PackSetLimits Budget { get; init; } = new();
     internal long TargetBytes { get; init; } = 32L << 20;
@@ -30,6 +32,9 @@ internal sealed class PackIngest : IDisposable
     private readonly HashSet<PackId> _ids = [];
     private readonly Dictionary<ChunkObjectKey, (int File, PackLocation Frame)> _committed = [];
     private readonly List<LogicalOccurrence> _sequence = [];
+    private readonly PackEncoder _encoder;
+    private readonly PackDecoder _decoder;
+    private byte[] _storedScratch = [], _rawScratch = [];
     private PackWriter? _writer;
     private long _logical, _uniqueRaw, _stored, _physical;
     private int _state;
@@ -48,9 +53,12 @@ internal sealed class PackIngest : IDisposable
         }
         _directory = Path.GetFullPath(directory);
         _options = options;
+        _encoder = new PackEncoder(options.Pack, options.CompressionLevel, options.MinimumSavingsBps);
+        _decoder = new PackDecoder(options.Pack);
         _checkpoint = checkpoint;
     }
 
+    internal int CompressionAttempts => _encoder.Attempts;
     internal long ReservedBytes => _files.Sum(f => f.ReservedBytes);
     internal int UncertainFiles => _files.Count(f => f.Uncertain);
 
@@ -120,7 +128,7 @@ internal sealed class PackIngest : IDisposable
             {
                 throw new PackLimitException("Unique frame budget exhausted.");
             }
-            var input = PackInput.Raw(bytes, key, _options.Pack);
+            var input = _encoder.Prepare(bytes, key);
             bool start = _writer == null || !_writer.CanAppend(input);
             long charge = (long)input.StoredLength + PackLayout.IndexStride + (start ? PackLayout.FixedBytes : 0);
             if (charge > budget.MaxPhysicalBytes - _physical || (start && _files.Count == budget.MaxPacks))
@@ -181,13 +189,22 @@ internal sealed class PackIngest : IDisposable
         }
         long position = source.Position;
         long length = source.Length;
-        byte[] stored = new byte[frame.StoredLength];
+        if (_storedScratch.Length < frame.StoredLength)
+        {
+            _storedScratch = new byte[frame.StoredLength];
+        }
+        var stored = _storedScratch.AsMemory(0, frame.StoredLength);
         await PackIO.ReadAsync(source, frame.Offset, stored, ct).ConfigureAwait(false);
         PackIO.Require(source.Position == position && source.Length == length, "Duplicate source changed.");
-        PackIO.Require(~RawPackCrc32C.Append(uint.MaxValue, stored, _options.Pack.AcceleratedCrc) == frame.Crc32C,
+        PackIO.Require(~RawPackCrc32C.Append(uint.MaxValue, stored.Span, _options.Pack.AcceleratedCrc) == frame.Crc32C,
             "Duplicate frame checksum mismatch.");
-        PackInput.VerifyKey(frame.Key, stored);
-        PackIO.Require(stored.AsSpan().SequenceEqual(bytes.Span), "Conflicting logical bytes.");
+        if (frame.Encoding != PackEncoding.Raw && _rawScratch.Length < frame.RawLength)
+        {
+            _rawScratch = new byte[frame.RawLength];
+        }
+        var raw = frame.Encoding == PackEncoding.Raw ? stored : _rawScratch.AsMemory(0, frame.RawLength);
+        _decoder.Verify(frame, stored.Span, raw.Span);
+        PackIO.Require(raw.Span.SequenceEqual(bytes.Span), "Conflicting logical bytes.");
     }
 
     private async Task SealCurrentAsync(CancellationToken ct)
@@ -263,6 +280,8 @@ internal sealed class PackIngest : IDisposable
 
     private void Abort(Exception? failure)
     {
+        _encoder.Dispose();
+        _decoder.Dispose();
         _writer?.Dispose();
         _writer = null;
         List<Exception>? cleanup = null;

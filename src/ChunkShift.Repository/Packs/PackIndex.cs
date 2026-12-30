@@ -19,6 +19,7 @@ internal sealed class PackIndex
     private readonly int[] _inverse;
     private readonly PackTail _tail;
     private readonly int _maxStored;
+    private readonly int _maxOutput;
 
     internal PackId PackId { get; }
     internal HashSuiteId HashSuite { get; }
@@ -42,6 +43,7 @@ internal sealed class PackIndex
         _inverse = new int[FrameCount];
 
         long cursor = 64;
+        bool compressed = false;
         for (int i = 0; i < FrameCount; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -56,11 +58,21 @@ internal sealed class PackIndex
             {
                 throw new PackLimitException("Decoded pack work exceeds limit.");
             }
-            if (ReadUInt16LittleEndian(row[20..]) != 0 || ReadUInt16LittleEndian(row[22..]) != 0)
+            ushort encoding = ReadUInt16LittleEndian(row[20..]);
+            if (encoding > 1 || ReadUInt16LittleEndian(row[22..]) != 0)
             {
                 throw new NotSupportedException("Unsupported frame encoding or flags.");
             }
-            Require(raw == stored, "Raw length mismatch.");
+            if (encoding == 0)
+            {
+                Require(raw == stored, "Raw length mismatch.");
+            }
+            else
+            {
+                Require(stored != 0, "Empty zstd representation.");
+                compressed = true;
+                _maxOutput = Math.Max(_maxOutput, (int)raw);
+            }
             DecodedBytes += raw;
             _maxStored = Math.Max(_maxStored, (int)stored);
             cursor += stored;
@@ -72,7 +84,7 @@ internal sealed class PackIndex
             Require(ordinal < FrameCount && _inverse[ordinal] == 0, "Invalid hash index ordinal.");
             _inverse[ordinal] = i + 1;
         }
-        Require(cursor == DirectoryOffset && !tail.HasZstd, "Payload coverage or required feature mismatch.");
+        Require(cursor == DirectoryOffset && compressed == tail.HasZstd, "Payload coverage or required feature mismatch.");
         ct.ThrowIfCancellationRequested();
     }
 
@@ -140,9 +152,11 @@ internal sealed class PackIndex
         PackLimits.CheckLength(frame.RawLength, _limits.MaxMaterializedBytes);
         byte[] stored = new byte[frame.StoredLength];
         await ReadStoredAsync(frame, stored, ct).ConfigureAwait(false);
-        PackInput.VerifyKey(frame.Key, stored);
+        byte[] raw = frame.Encoding == PackEncoding.Raw ? stored : new byte[frame.RawLength];
+        using var decoder = new PackDecoder(_limits);
+        decoder.Verify(frame, stored, raw);
         ct.ThrowIfCancellationRequested();
-        return stored;
+        return raw;
     }
 
     private async ValueTask ReadStoredAsync(PackLocation frame, Memory<byte> stored, CancellationToken ct)
@@ -159,12 +173,15 @@ internal sealed class PackIndex
         using var physical = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         physical.AppendData(_header);
         byte[] buffer = new byte[_maxStored];
+        byte[] output = new byte[_maxOutput];
+        using var decoder = new PackDecoder(_limits);
         for (int i = 0; i < FrameCount; ++i)
         {
             var frame = At(i);
             var stored = buffer.AsMemory(0, frame.StoredLength);
             await ReadStoredAsync(frame, stored, ct).ConfigureAwait(false);
-            PackInput.VerifyKey(frame.Key, stored.Span);
+            decoder.Verify(frame, stored.Span, frame.Encoding == PackEncoding.Raw
+                ? default : output.AsSpan(0, frame.RawLength));
             physical.AppendData(stored.Span);
         }
         physical.AppendData(_index);
