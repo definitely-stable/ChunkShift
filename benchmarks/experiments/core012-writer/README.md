@@ -2,7 +2,7 @@
 
 This is an isolated experiment for the CSM v1 writer. The reader decision,
 golden vectors and production code remain unchanged in this checkout. Only
-apply the experimental patch to a disposable copy. The harness directly
+apply a single experimental patch per disposable copy. The harness directly
 uses the real internal CsmEncoderSession via the existing benchmark assembly
 name. It has no additional package dependencies.
 
@@ -15,6 +15,12 @@ name. It has no additional package dependencies.
   clears just the header and prefix before writing. The occupied length
   determines the CRC and output slice. Its full capacity stays at 4096.
   The original output write still completes before reuse.
+- `C.patch` applies directly to A. It allocates a 64-entry buffer on the
+  first valid append. On entry 65 it copies the active IDs and lengths to
+  their positions in a 4096-entry buffer that it keeps through subsequent
+  blocks. Entries 64 and 65 do not trigger a write. CBLK boundaries and
+  BIDX offsets follow the same rules as A and B. Use C only when short
+  session frequency and GC observations justify a separate comparison.
 
 The LF SHA-256 values of `src/ChunkShift/Manifest/CsmEncoderSession.cs` are
 
@@ -22,14 +28,16 @@ The LF SHA-256 values of `src/ChunkShift/Manifest/CsmEncoderSession.cs` are
 | --- | --- |
 | A | `3e6788ceb25996ada8f1a123bbdd7d677d97423ef668884b4527f0db5bff3c6b` |
 | B | `93033c8ace71bec311c3c3fdaf8e2d5945bf1deca367c5f5f8acaa0aa2157880` |
+| C | `fa681c173dcafd88987f4b3ecd84cb88920d833973c52c88433dbe94579cc8dd` |
 
 ## Build and check
 
-Use two separate clean copies of the same source. If starting from the base
-revision above, copy this directory into each at the same relative path.
+Use a separate clean copy of the same source for each variant. If starting
+from the base revision above, copy this directory into each at the same
+relative path.
 Use the same runtime and restore sources for each pair. The project is
 deliberately outside the solution. In each copy run the following from the
-repository root, setting `variant` to A or B, `tfm` to net8.0 or net10.0,
+repository root, setting `variant` to A, B or C, `tfm` to net8.0 or net10.0,
 and `out` to a fresh absolute output directory per variant and TFM.
 Use distinct run IDs for each invocation.
 
@@ -54,9 +62,10 @@ dotnet "$dll" million "$out/million" "$million_id" > "$out/million.jsonl"
 
 Repeat the execution commands for the second runtime. Avoid reapplying a
 patch to an already patched copy. Run the independent comparison once the
-lanes have finished. Here `results` contains A and B directories organized
-by TFM. The checker accepts two or more directories with their adjacent
-JSONL files. It compares all bytes before decoding one copy of each unique
+lanes have finished. Here `results` contains A, B and C directories
+organized by TFM. For an A/B pilot omit C and skip the capacity check.
+The checker accepts two or more directories with their adjacent JSONL
+files. It compares all bytes before decoding one copy of each unique
 representation using `tools/csm-fixtures/decode.py`, then checks every
 pair in order, both identities, lengths, suite, profile, block count and
 each C# writer report. A missing output, a mismatch or a bad verdict fails
@@ -64,8 +73,10 @@ the process. The independent pure Python BLAKE3 implementation can take
 several minutes on the million-pair outputs.
 
 ```bash
-python3 -B "$d/compare.py" "$results"/{A,B}/{net8.0,net10.0}/check
-python3 -B "$d/compare.py" --million "$results"/{A,B}/{net8.0,net10.0}/million
+python3 -B "$d/compare.py" "$results"/{A,B,C}/{net8.0,net10.0}/check
+python3 -B "$d/compare.py" --million "$results"/{A,B,C}/{net8.0,net10.0}/million
+python3 -B "$d/check-capacity.py" "$results"/{A,B,C}/net8.0
+python3 -B "$d/check-capacity.py" "$results"/{A,B,C}/net10.0
 ```
 
 ## What the checks exercise
@@ -75,7 +86,11 @@ python3 -B "$d/compare.py" --million "$results"/{A,B}/{net8.0,net10.0}/million
   distinct arrays seen. Reflection and the diagnostic references are
   confined to this process. These counts exclude array headers, other
   objects and transient allocations. The 85,000-byte column uses payload
-  size only. It is an indicator of large arrays.
+  size only. It is an indicator of large arrays. `check-capacity.py`
+  checks all 24 snapshots per TFM and equal CBLK layout digests. It expects
+  294,956 active bytes on A and 147,500 on B. On C it expects zero at open,
+  2,348 at 1–64 and 147,500 from entry 65, with 149,848 cumulative bytes
+  after growth even across multiple full blocks.
 - `layout` checks every occupancy 1 through 4096 both on a fresh session
   and after a full block. It verifies all entries, little-endian lengths,
   reserved bytes, offsets, CRC and exact CBLK size. Compare the resulting
@@ -84,8 +99,11 @@ python3 -B "$d/compare.py" --million "$results"/{A,B}/{net8.0,net10.0}/million
 - `check` emits 72 actual CSMs across 18 edge counts, two suites and BIDX
   on/off. It streams the files back through ManifestReader and checks
   entries and totals. Six suspended writes exercise success, failure and
-  cancellation, both on Append and Complete. State checks include invalid
-  length, double completion, disposal and caller-owned output.
+  cancellation, both on Append and Complete. The growth checks add 15
+  suspended writes at 64, 65, 4160, 4161 and 8192 entries. They check the
+  exact write size, pending buffer lifetime and absence of early or extra
+  writes. State checks include zero length at entry 1 and 65, double
+  completion, disposal and caller-owned output.
 - `million` emits four CSMs with one million pairs each and repeats the
   full read-back checks. Allow about 144 MB per lane on disk. Neither this
   command nor `check` creates a payload of the declared logical length.

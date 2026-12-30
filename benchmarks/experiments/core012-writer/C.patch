@@ -1,0 +1,153 @@
+diff --git a/src/ChunkShift/Manifest/CsmEncoderSession.cs b/src/ChunkShift/Manifest/CsmEncoderSession.cs
+--- a/src/ChunkShift/Manifest/CsmEncoderSession.cs
++++ b/src/ChunkShift/Manifest/CsmEncoderSession.cs
+@@ -11,11 +11,8 @@
+ /// </summary>
+ internal sealed class CsmEncoderSession : IDisposable
+ {
+-    private const int MaximumCblkRecordSize =
+-        CsmFormat.SectionHeaderSize
+-        + CsmFormat.CblkPrefixSize
+-        + (int)CsmFormat.MaximumChunksPerBlock * (CsmFormat.HashSize + sizeof(uint))
+-        + sizeof(uint);
++    private const int InitialBlockCapacity = 64;
++    private const int IdsOffset = checked(CsmFormat.SectionHeaderSize + CsmFormat.CblkPrefixSize);
+
+     private readonly CsmOutput _output;
+     private readonly ManifestIdAccumulator _manifestId;
+@@ -23,13 +20,10 @@
+     private readonly ChunkingProfileId _profileId;
+     private readonly ProfileFingerprint _profileFingerprint;
+     private readonly bool _includeBlockIndex;
+-    private readonly ChunkId[] _blockIds =
+-        new ChunkId[CsmFormat.MaximumChunksPerBlock];
+-    private readonly uint[] _blockLengths =
+-        new uint[CsmFormat.MaximumChunksPerBlock];
+-    private readonly byte[] _blockRecord = new byte[MaximumCblkRecordSize];
+     private readonly List<BlockIndexEntry>? _blockIndex;
+
++    private byte[] _blockRecord = [];
++    private int _blockCapacity;
+     private int _blockCount;
+     private ulong _blockFirstChunkIndex;
+     private ulong _blockFirstContentOffset;
+@@ -113,9 +107,17 @@
+             _blockFirstContentOffset = _totalContentLength;
+         }
+
++        if (_blockCount == _blockCapacity)
++        {
++            GrowBlock();
++        }
++
+         _manifestId.Append(chunkId, length);
+-        _blockIds[_blockCount] = chunkId;
+-        _blockLengths[_blockCount] = length;
++        chunkId.Value.CopyTo(_blockRecord.AsSpan(
++            checked(IdsOffset + _blockCount * CsmFormat.HashSize), CsmFormat.HashSize));
++        BinaryPrimitives.WriteUInt32LittleEndian(
++            _blockRecord.AsSpan(checked(LengthsOffset(_blockCapacity) + _blockCount * sizeof(uint))),
++            length);
+         _blockCount++;
+
+         _totalChunkCount = checked(_totalChunkCount + 1);
+@@ -237,6 +239,33 @@
+             .ConfigureAwait(false);
+     }
+
++    private static int LengthsOffset(int capacity) =>
++        checked(IdsOffset + capacity * CsmFormat.HashSize);
++
++    private void GrowBlock()
++    {
++        // Storage capacity never changes the on-disk block boundary.
++        int capacity = _blockCapacity switch
++        {
++            0 => InitialBlockCapacity,
++            InitialBlockCapacity => checked((int)CsmFormat.MaximumChunksPerBlock),
++            _ => throw new InvalidOperationException("The CSM block is already full."),
++        };
++
++        int lengthsOffset = LengthsOffset(capacity);
++        byte[] record = new byte[checked(lengthsOffset + capacity * sizeof(uint) + sizeof(uint))];
++        if (_blockCount != 0)
++        {
++            _blockRecord.AsSpan(IdsOffset, checked(_blockCount * CsmFormat.HashSize))
++                .CopyTo(record.AsSpan(IdsOffset));
++            _blockRecord.AsSpan(LengthsOffset(_blockCapacity), checked(_blockCount * sizeof(uint)))
++                .CopyTo(record.AsSpan(lengthsOffset));
++        }
++
++        _blockRecord = record;
++        _blockCapacity = capacity;
++    }
++
+     private async ValueTask FlushBlockAsync(
+         CancellationToken cancellationToken)
+     {
+@@ -253,8 +282,7 @@
+
+         int recordLength = EncodeChunkBlock(
+             _blockRecord,
+-            _blockIds,
+-            _blockLengths,
++            _blockCapacity,
+             _blockCount,
+             _blockFirstChunkIndex,
+             _blockFirstContentOffset);
+@@ -339,13 +367,12 @@
+
+     private static int EncodeChunkBlock(
+         byte[] destination,
+-        ChunkId[] ids,
+-        uint[] lengths,
++        int capacity,
+         int count,
+         ulong firstChunkIndex,
+         ulong firstContentOffset)
+     {
+-        if (count is <= 0 or > (int)CsmFormat.MaximumChunksPerBlock)
++        if (count <= 0 || count > capacity || count > CsmFormat.MaximumChunksPerBlock)
+         {
+             throw new ArgumentOutOfRangeException(nameof(count));
+         }
+@@ -359,7 +386,9 @@
+             CsmFormat.SectionHeaderSize + payloadLength);
+
+         Span<byte> record = destination.AsSpan(0, recordLength);
+-        record.Clear();
++        // The IDs and lengths are already staged. Clear only the header
++        // and prefix, including the reserved four bytes after ChunkCount.
++        record[..IdsOffset].Clear();
+
+         WriteSectionHeader(
+             record,
+@@ -379,21 +408,13 @@
+             payload.Slice(16),
+             firstContentOffset);
+
+-        int idsOffset = CsmFormat.CblkPrefixSize;
+-        int lengthsOffset = checked(
+-            idsOffset + count * CsmFormat.HashSize);
+-
+-        for (int index = 0; index < count; index++)
+-        {
+-            ids[index].Value.CopyTo(
+-                payload.Slice(
+-                    idsOffset + index * CsmFormat.HashSize,
+-                    CsmFormat.HashSize));
+-
+-            BinaryPrimitives.WriteUInt32LittleEndian(
+-                payload.Slice(
+-                    lengthsOffset + index * sizeof(uint)),
+-                lengths[index]);
++        if (count < capacity)
++        {
++            // A partial block stores lengths immediately after its active IDs.
++            // These slices can overlap. Span.CopyTo handles that case.
++            int packedOffset = LengthsOffset(count);
++            destination.AsSpan(LengthsOffset(capacity), checked(count * sizeof(uint)))
++                .CopyTo(record[packedOffset..]);
+         }
+
+         int crcOffset = recordLength - sizeof(uint);
