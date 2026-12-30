@@ -1,0 +1,342 @@
+{
+  "run_id": "REPO-PACK-001/RUN-20261230-004-7c64e7d-linux-x64",
+  "head": "7c64e7d5f8739e2016e8f384f61037676e8a81d2",
+  "dirty": false,
+  "started": "2026-12-30T10:10:20.421159+00:00",
+  "mode": "full",
+  "kind": "diagnostic syscall counts only",
+  "issues": [
+    144,
+    145
+  ],
+  "argv": [
+    "/workspace/scratch/144/trace_dense.py",
+    "/tmp/pack144/diag.json",
+    "--serial",
+    "004"
+  ],
+  "sdk": "10.0.405",
+  "python": "3.14.10",
+  "strace": "strace -- version 6.13",
+  "script_sha256": "1e03c355776c0de4f7403844ee255a86adc3143ebae9ba1768cc38ba49649b94",
+  "binary": "b1b9abb3d95df414bb12fe0c5b278d84e0ec3ec19fa1804f975619a6b9cb0f88",
+  "library": "9f0f18bef6a8c857beeec8a50b363fbd15b1f503c77cdb0720e22dc4c931bb4c",
+  "lanes": {
+    "p0": {
+      "counts": [
+        65536,
+        1
+      ],
+      "lengths": [
+        4980904,
+        244
+      ],
+      "sha256": [
+        "4eb6ad8cdf63a054f484e94a437c102fe1e8a15bc1875dd0ba82affc2b0cf28f",
+        "da8e7c10cf81d1c73c4e5fb29f9baa9be7dc9b9a3ec1a16255eb7fb78c6cdee2"
+      ],
+      "verify": [
+        {
+          "pack": 0,
+          "stats": 3,
+          "pread": 65607,
+          "extents": [
+            [
+              4980864,
+              40,
+              40,
+              1
+            ],
+            [
+              4980800,
+              64,
+              64,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              524352,
+              65536,
+              65536,
+              68
+            ],
+            [
+              64,
+              8,
+              8,
+              65536
+            ]
+          ]
+        },
+        {
+          "pack": 1,
+          "stats": 3,
+          "pread": 5,
+          "extents": [
+            [
+              204,
+              40,
+              40,
+              1
+            ],
+            [
+              140,
+              64,
+              64,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              72,
+              68,
+              68,
+              1
+            ],
+            [
+              64,
+              8,
+              8,
+              1
+            ]
+          ]
+        }
+      ],
+      "rebuild": [
+        {
+          "pack": 1,
+          "stats": 4,
+          "pread": 3,
+          "extents": [
+            [
+              204,
+              16384,
+              40,
+              1
+            ],
+            [
+              140,
+              16384,
+              104,
+              1
+            ],
+            [
+              0,
+              16384,
+              244,
+              1
+            ]
+          ]
+        },
+        {
+          "pack": 0,
+          "stats": 4,
+          "pread": 103,
+          "extents": [
+            [
+              4980864,
+              16384,
+              40,
+              1
+            ],
+            [
+              4980800,
+              16384,
+              104,
+              1
+            ],
+            [
+              0,
+              16384,
+              16384,
+              1
+            ],
+            [
+              524352,
+              65536,
+              65536,
+              68
+            ],
+            [
+              64,
+              16384,
+              16384,
+              32
+            ]
+          ]
+        }
+      ]
+    },
+    "raw": {
+      "counts": [
+        65536,
+        1
+      ],
+      "lengths": [
+        4456616,
+        236
+      ],
+      "sha256": [
+        "0a103ebc3fe88dd88acb3d6415b11012f6a1e010561a6523b7fc8afe409a94da",
+        "0a5482c40eb85ae09aeff06206fcaceeda56bf193711a667cbad0241736095c0"
+      ],
+      "verify": [
+        {
+          "pack": 0,
+          "stats": 131076,
+          "pread": 65539,
+          "extents": [
+            [
+              4456512,
+              104,
+              104,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              524352,
+              3932160,
+              3932160,
+              1
+            ],
+            [
+              64,
+              8,
+              8,
+              65536
+            ]
+          ]
+        },
+        {
+          "pack": 1,
+          "stats": 6,
+          "pread": 4,
+          "extents": [
+            [
+              132,
+              104,
+              104,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              72,
+              60,
+              60,
+              1
+            ],
+            [
+              64,
+              8,
+              8,
+              1
+            ]
+          ]
+        }
+      ],
+      "rebuild": [
+        {
+          "pack": 1,
+          "stats": 6,
+          "pread": 4,
+          "extents": [
+            [
+              132,
+              104,
+              104,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              72,
+              60,
+              60,
+              1
+            ],
+            [
+              64,
+              8,
+              8,
+              1
+            ]
+          ]
+        },
+        {
+          "pack": 0,
+          "stats": 131076,
+          "pread": 65539,
+          "extents": [
+            [
+              4456512,
+              104,
+              104,
+              1
+            ],
+            [
+              0,
+              64,
+              64,
+              1
+            ],
+            [
+              524352,
+              3932160,
+              3932160,
+              1
+            ],
+            [
+              64,
+              8,
+              8,
+              65536
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "Name": "dense",
+    "Suite": "blake3",
+    "Provenance": "declared-objects",
+    "Count": 65537,
+    "Bytes": 524296,
+    "PayloadSha256": "57fd373ee44015819d58dd1d659cb640d01bd2086259263db74f0339f0e9bfc6",
+    "SequenceSha256": "4d0ab28358a6025b73a2027348a943335c98f47b5b2d6779a3d1ec29c95dd3ca",
+    "MapSha256": "1cf59412b5bb7e1b9901e1fc466212c11cab0424bcebe0dc257ddea4f40f12d2"
+  },
+  "host": {
+    "Runtime": ".NET 10.0.16",
+    "Os": "Debian GNU/Linux 13 (trixie)",
+    "Architecture": "X64",
+    "Engine": "jit",
+    "Cpus": 4,
+    "Crc": "sse42-x64",
+    "Frequency": 1000000000
+  },
+  "finished": "2026-12-30T10:17:22.673343+00:00"
+}

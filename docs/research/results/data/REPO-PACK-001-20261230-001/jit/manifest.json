@@ -1,0 +1,164 @@
+{
+  "experiment": "REPO-PACK-001",
+  "issues": [
+    144,
+    138,
+    145
+  ],
+  "run_id": "REPO-PACK-001/RUN-20261230-001-7c64e7d-linux-x64",
+  "raw_file": "raw.jsonl.gz",
+  "mode": "full",
+  "engine": "jit",
+  "sections": [
+    "micro",
+    "matrix",
+    "stress",
+    "replay"
+  ],
+  "started": "2026-12-30T06:29:52.522331+00:00",
+  "host": {
+    "cpu": {
+      "model name": "AMD EPYC 9V74 80-Core Processor"
+    },
+    "machine": "x86_64",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpus": 5,
+    "limits": {
+      "cpu.max": "400000 100000",
+      "memory.max": "34359738368",
+      "cpuset.cpus.effective": "0-4",
+      "host_memory": "34905980 kB"
+    }
+  },
+  "rid": "linux-x64",
+  "head": "7c64e7d5f8739e2016e8f384f61037676e8a81d2",
+  "dirty": false,
+  "command": [
+    "tools/repository-pack-v1-bench/run.py",
+    "--mode",
+    "full",
+    "--engine",
+    "jit",
+    "--serial",
+    "001",
+    "--sections",
+    "micro,matrix,stress,replay",
+    "--out",
+    "/tmp/pack144/full-jit",
+    "--storage",
+    "Linux cloud overlay"
+  ],
+  "python": "3.14.10",
+  "storage": "Linux cloud overlay",
+  "definitions": {
+    "Directory.Build.props": "1db5312ad6c3e563da3f9077d8d9bc8c41ee961d50b66e0ba9e1661749195d88",
+    "Directory.Packages.props": "62e16b030bcda62da301b824f72816493ec7499d891c0a8dae846bb005f38fb4",
+    "docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md": "e01f06093b1f90a627dee071d0a142ffaabca035dba9786873fb243e5f9a24de",
+    "global.json": "1e5d876af56c017f19522d8224024e6552454c2eac1e89988e37fbe615ccc47c",
+    "tools/repository-compression-lab/A24dCorpusGenerator.cs": "f844a117d202837fd2287d60824714146b17badd132eae0b159fc19fc8dfd623",
+    "tools/repository-compression-lab/A24dPackFormat.cs": "a4df8c48f5fb13ea07f6b3390be5ce44d3b1c3f3c7ce6f48fc4b6ba46d54e203",
+    "tools/repository-compression-lab/ReaderOperationProfile.cs": "f6759337d508f15f643ffc135e5324268b5098658ef79faaf325400319f5780d",
+    "tools/repository-pack-v1-bench/BinaryProfile.cs": "03980a78c113845c14876855af1bf47bb7c8d0cf5465fbd7901e18b7f879fa1d",
+    "tools/repository-pack-v1-bench/ChunkShift.Repository.PackV1Bench.csproj": "e0423286316bad390d20dcb5af980f5d94ce94d6d2fd493cec2d0f485f55fe97",
+    "tools/repository-pack-v1-bench/Clock.cs": "6e6f67c46232d334c7c9c2b20be84faa4ce503aa5fd037cdb4129e7cc5c1f09a",
+    "tools/repository-pack-v1-bench/DirectoryControls.cs": "4585e7108b8cdb23e262bf5579628db1a849cb86f569d70d359eca4310412851",
+    "tools/repository-pack-v1-bench/FileCache.cs": "992e5cf447ce420a80fe3dbabbd039a3d684d7ec86c581695c96476898db58cb",
+    "tools/repository-pack-v1-bench/PathBench.cs": "fc6e2d27ca5f62c5a2a9aa869fc41f435549d3d1cb95cf84a8d0a4d9ba9c5248",
+    "tools/repository-pack-v1-bench/PathReads.cs": "f79176cf1cd57a5d2e0ef3559a4ed833e3efc8a9282cdb4d95ddaae5ae62a7f3",
+    "tools/repository-pack-v1-bench/PathRepack.cs": "59c0a02c2688754e39f7ce28bda331bda52b37d794ba65a06856ce8f462aafc5",
+    "tools/repository-pack-v1-bench/Program.cs": "29adddd0326c07134939236ce943b2dbb1d4db722d03b2e675ad6a12a22a0354",
+    "tools/repository-pack-v1-bench/Workloads.cs": "02eb3f13e2e3dead5e49272eb4863dfa28eecfe52b84f6cfb0ee99c59b32761f",
+    "tools/repository-pack-v1-bench/audit.py": "bf73bb744c4c1811db1db09bec6973659ff3df04e1cd872a5aeca8b2168964ef",
+    "tools/repository-pack-v1-bench/corpus-lock.json": "1da8b4c1a8f7141406e0d00879610f96615d3914f80e43b909fdbed2466b61b4",
+    "tools/repository-pack-v1-bench/run.py": "33d5d5eef4464a093fd46ec09243031e63e3067dc55381988a8c71fc5513bb07",
+    "tools/repository-pack-v1-bench/test_audit.py": "bebe7016706514272ad09d53e27d6b589d55741177c4ae489f8763293e2069d2"
+  },
+  "sdk": "10.0.405",
+  "load_before": {
+    "loadavg": [
+      1.51904296875,
+      5.2158203125,
+      7.86572265625
+    ],
+    "usage": {
+      "usage_usec": "9036363727",
+      "user_usec": "8245392291",
+      "system_usec": "790971435",
+      "nice_usec": "0",
+      "nr_periods": "34820",
+      "nr_throttled": "13764",
+      "throttled_usec": "1103373819",
+      "nr_bursts": "0",
+      "burst_usec": "0"
+    }
+  },
+  "isolation": "one fresh process per lane per round, serial",
+  "seeds": {
+    "micro": 144024,
+    "mixed": 144001,
+    "queries": 991144,
+    "replay_queries": 20261227
+  },
+  "crc": "portable unless explicit h lane",
+  "providers": {
+    "Blake3": "3.1.0",
+    "ZstdSharp.Port": "0.9.1"
+  },
+  "project_target": "net10.0",
+  "tiered_compilation": 0,
+  "definition_sha256": "695a735769c1a46f0bad9889c552c205e352f57cfb0d055ca26932ceaaa5b53d",
+  "build": [
+    "dotnet",
+    "build",
+    "/workspace/ChunkShift/tools/repository-pack-v1-bench",
+    "-c",
+    "Release",
+    "-m:1",
+    "--disable-build-servers",
+    "-p:TreatWarningsAsErrors=true",
+    "--artifacts-path",
+    "/workspace/ChunkShift/tools/repository-pack-v1-bench/obj/isolated"
+  ],
+  "worker": [
+    "dotnet",
+    "/workspace/ChunkShift/tools/repository-pack-v1-bench/obj/isolated/bin/ChunkShift.Repository.PackV1Bench/release/ChunkShift.Repository.PackV1Bench.dll"
+  ],
+  "binary_sha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackV1Bench": "bbf0d5d2c447d2a884c572b626fc64ad59d447f4460a0fb87507df70af835c76",
+    "ChunkShift.Repository.PackV1Bench.deps.json": "b45ff53845f1bc70679aa067346a1cdba1229c90b3ece47dd685fb40361fcab2",
+    "ChunkShift.Repository.PackV1Bench.dll": "b1b9abb3d95df414bb12fe0c5b278d84e0ec3ec19fa1804f975619a6b9cb0f88",
+    "ChunkShift.Repository.PackV1Bench.runtimeconfig.json": "9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f",
+    "ChunkShift.Repository.dll": "9f0f18bef6a8c857beeec8a50b363fbd15b1f503c77cdb0720e22dc4c931bb4c",
+    "ChunkShift.dll": "c33a9c383afc44a1f1804d3b9f327ca83b9cc646b6b8976f0443ab3c32f1165c",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "binary_corpus": {
+    "ChunkShift": "c33a9c383afc44a1f1804d3b9f327ca83b9cc646b6b8976f0443ab3c32f1165c",
+    "ChunkShift.Repository": "9f0f18bef6a8c857beeec8a50b363fbd15b1f503c77cdb0720e22dc4c931bb4c",
+    "ChunkShift.Repository.CompressionLab": "bece12affd48436844344cec41994382329b29471c7c24be58b97522f5b8f577",
+    "ZstdSharp": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d",
+    "Blake3": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c"
+  },
+  "changed": false,
+  "finished": "2026-12-30T07:56:57.625408+00:00",
+  "load_after": {
+    "loadavg": [
+      1.58935546875,
+      1.45703125,
+      1.390625
+    ],
+    "usage": {
+      "usage_usec": "14862082327",
+      "user_usec": "12854935421",
+      "system_usec": "2007146905",
+      "nice_usec": "76623",
+      "nr_periods": "87069",
+      "nr_throttled": "13931",
+      "throttled_usec": "1112732778",
+      "nr_bursts": "0",
+      "burst_usec": "0"
+    }
+  },
+  "raw_sha256": "5d370b1f1abfe01f3ee102c68781cfe85c8092ae20b4453cbf583c257e07523d"
+}

@@ -575,6 +575,9 @@
       "status": "EVIDENCE_READY",
       "question": "FrameDirectory and compressed monotone offsets",
       "evidence": "docs/research/results/REPO-PACK-001-PREFREEZE-EVIDENCE-20261227-001.md",
+      "fixed24Protocol": "docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md",
+      "fixed24Evidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-001.md",
+      "fixed24Decision": "DEFER freeze and production defaults. Linux x64 JIT and NativeAOT evidence for the #144 candidate. Review dense rebuild and qualify remaining hosts. REPO-INDEX-003 stays open.",
       "decision": "Provisional pre-freeze evidence ready (pack-size policy 32-64 MiB, PrefixSumCompact24 recommended, R1-B4c ADOPT_AFTER_HOSTED_CONFIRMATION, P0 hardening complete); Pack v1 #144 NOT frozen. See docs/architecture/REPOSITORY-PRE-144-READINESS-20261227.md."
     },
     {
