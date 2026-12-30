@@ -175,6 +175,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     // The attribution and ordinal studies verify every counting-sort group.
     internal ReadOnlySpan<int> GroupEnds => _groups;
+    internal ReadOnlySpan<LocationColumns.Match> Matches => _matches.AsSpan(0, _count);
 
     internal async ValueTask ResolveGroupsAsync(BoundedIndexCache cache, bool residentFirst, int[] pending,
         bool sparse, StageBuffer? stages = null)

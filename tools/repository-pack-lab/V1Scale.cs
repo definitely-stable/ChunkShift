@@ -19,6 +19,11 @@ internal sealed record V1Scale(int Packs, int Locations, HashSuiteId Suite, bool
         "mixed" => new(128, 64_000, HashSuiteIds.Sha256V1, true),
         "blake" => new(16, 4_000, HashSuiteIds.Blake3256V1, true),
         "ceiling" => new(1024, 1_000_000, HashSuiteIds.Sha256V1),
+        "layout64" => new(64, 131_072, HashSuiteIds.Sha256V1),
+        "layout128" => new(128, 131_072, HashSuiteIds.Sha256V1),
+        "layout256" => new(256, 131_072, HashSuiteIds.Sha256V1),
+        "layout512" => new(512, 131_072, HashSuiteIds.Sha256V1),
+        "layout1024" => new(1024, 131_072, HashSuiteIds.Sha256V1),
         _ => throw new ArgumentException("Unknown scale profile.", nameof(name))
     };
 

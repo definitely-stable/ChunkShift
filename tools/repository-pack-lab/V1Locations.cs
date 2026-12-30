@@ -38,6 +38,8 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
+        if (command == "v1-layouts")
+            return await LayoutStudy.RunAsync(spec, source, numbered, byOrdinal, columns);
         if (command is "v1-stages" or "v1-ordinals" or "v1-compact")
         {
             var layout = command switch
