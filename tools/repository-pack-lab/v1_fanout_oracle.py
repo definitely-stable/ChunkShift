@@ -48,12 +48,7 @@ def _queries(spans):
     return queries
 
 
-def expected(root: Path) -> tuple[dict[str, dict[str, dict]], list[int]]:
-    """Verify all frames once. Retain locations only for actual query keys."""
-    packs, total, _ = PROFILES["ceiling"]
-    base, extra = divmod(total, packs)
-    spans = [(p * base + min(p, extra), base + (p < extra)) for p in range(packs)]
-    queries = _queries(spans)
+def _lookup(root, spans, queries):
     matches = {key: () for batches in queries.values() for keys in batches.values() for key in keys}
     counts = {}
     frequencies = [0] * 256
@@ -76,7 +71,16 @@ def expected(root: Path) -> tuple[dict[str, dict[str, dict]], list[int]]:
                                   frame.stored, frame.crc, frame.encoding)
                 matches[key] = ((d.pack_id, row),)
         del pack
+    return counts, matches, frequencies
 
+
+def expected(root: Path) -> tuple[dict[str, dict[str, dict]], list[int]]:
+    """Verify all frames once. Retain locations only for actual query keys."""
+    packs, total, _ = PROFILES["ceiling"]
+    base, extra = divmod(total, packs)
+    spans = [(p * base + min(p, extra), base + (p < extra)) for p in range(packs)]
+    queries = _queries(spans)
+    counts, matches, frequencies = _lookup(root, spans, queries)
     ids = sorted(counts)
     oracle = {}
     for shape, batches in queries.items():

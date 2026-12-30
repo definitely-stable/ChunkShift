@@ -8,7 +8,9 @@ namespace ChunkShift.Repository.PackLab;
 internal static class FanoutStudy
 {
     private static readonly BatchPlan[] Plans = [BatchPlan.Gap32, BatchPlan.LowerBound, BatchPlan.Fanout8];
-    private static readonly string[] Shapes = ["head", "middle", "high", "edges", "eight", "stripes", "islands", "spread"];
+    internal static readonly (int Count, int Start, int End, int Origin)[] Windows =
+        [(32_000, 544, 736, 137), (48_000, 736, 976, 701)];
+    internal static readonly string[] Shapes = ["head", "middle", "high", "edges", "eight", "stripes", "islands", "spread"];
 
     internal static async Task<object> RunAsync(string name, V1Scale spec, PackRebuild source, int[] starts,
         string[] paths, LocationColumns columns)
@@ -26,7 +28,7 @@ internal static class FanoutStudy
 
         var orders = ThresholdStudy.Orders;
         var cases = Shapes.ToDictionary(shape => shape, _ => new Dictionary<string, object>());
-        foreach (var (count, start, end, origin) in new[] { (32_000, 544, 736, 137), (48_000, 736, 976, 701) })
+        foreach (var (count, start, end, origin) in Windows)
         {
             if (columns.IsSparse(count)) throw new InvalidDataException("Expected dense queries.");
             var batches = Select(source, spec, starts, count, start, end, origin);
@@ -81,7 +83,7 @@ internal static class FanoutStudy
         };
     }
 
-    private static ChunkObjectKey[][] Select(PackRebuild source, V1Scale spec, int[] starts, int count,
+    internal static ChunkObjectKey[][] Select(PackRebuild source, V1Scale spec, int[] starts, int count,
         int first, int end, int origin)
     {
         if (end > spec.Locations / spec.Packs) throw new InvalidDataException("Window exceeds shortest pack.");

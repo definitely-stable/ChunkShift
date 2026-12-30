@@ -55,7 +55,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     // Both paths visit packs in ordinal order and scatter back to query order.
     // For few matches sort only (pack, position) pairs. Otherwise counting
     // sort leaves the exclusive end of every pack in _groups.
-    private bool Group()
+    internal bool Group()
     {
         if (plan != BatchPlan.Merge && UsePairs(_count, paths.Length))
         {
@@ -103,9 +103,15 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         return ResolveMatchesAsync(cache, residentFirst, pending);
     }
 
-    internal async ValueTask ResolveMatchesAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
+    internal ValueTask ResolveMatchesAsync(BoundedIndexCache cache, bool residentFirst, int[] pending) =>
+        ResolveGroupsAsync(cache, residentFirst, pending, Group());
+
+    // Only the staged diagnostic caller reads the counting-sort ends.
+    internal ReadOnlySpan<int> GroupEnds => _groups;
+
+    internal async ValueTask ResolveGroupsAsync(BoundedIndexCache cache, bool residentFirst, int[] pending,
+        bool sparse, StageBuffer? stages = null)
     {
-        bool sparse = Group();
         int current = 0, queued = 0;
         Action<PackIndex> consume = index =>
         {
@@ -118,6 +124,11 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             {
                 begin = current == 0 ? 0 : _groups[current - 1];
                 end = _groups[current];
+            }
+            if (stages != null)
+            {
+                stages.Resolve(begin, end, _order, _matches, queries, columns, index, _output);
+                return;
             }
             for (int i = begin; i < end; ++i)
             {
@@ -147,6 +158,44 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         {
             current = pending[i];
             await cache.VisitAsync(sparse ? _groups[current] : current, consume);
+        }
+    }
+
+    // A single reusable group separates verified reads and final stores.
+    // The usual fused loop above remains the timing control.
+    internal sealed class StageBuffer(int capacity)
+    {
+        private readonly RebuiltLocation[] _rows = new RebuiltLocation[capacity];
+        internal long GatherTicks { get; private set; }
+        internal long ScatterTicks { get; private set; }
+        internal int Groups { get; private set; }
+        internal int Rows { get; private set; }
+
+        internal void Reset()
+        {
+            Array.Clear(_rows);
+            GatherTicks = ScatterTicks = 0;
+            Groups = Rows = 0;
+        }
+
+        internal void Resolve(int begin, int end, int[] order, LocationColumns.Match[] matches,
+            ChunkObjectKey[] keys, LocationColumns data, PackIndex index, RebuiltLocation[] output)
+        {
+            if (end <= begin || end - begin > _rows.Length)
+                throw new InvalidDataException("Invalid group size.");
+            long start = Stopwatch.GetTimestamp();
+            for (int i = begin; i < end; ++i)
+            {
+                var (q, row) = matches[order[i]];
+                _rows[i - begin] = data.Indirect(row, keys[q], index);
+            }
+            long split = Stopwatch.GetTimestamp();
+            for (int i = begin; i < end; ++i) output[order[i]] = _rows[i - begin];
+            long finish = Stopwatch.GetTimestamp();
+            GatherTicks += split - start;
+            ScatterTicks += finish - split;
+            ++Groups;
+            Rows += end - begin;
         }
     }
 
