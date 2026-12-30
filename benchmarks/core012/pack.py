@@ -25,6 +25,8 @@ LANES = {
     "oa": ("old", "auto", "none", "3.1.0"),
     "ns": ("new", "scalar", "none", "3.1.0"),
     "na": ("new", "auto", "none", "3.1.0"),
+    "w1": ("new", "auto", "none", "3.1.0"),
+    "w2": ("new", "auto", "none", "3.1.0"),
     "full": ("new", "auto", "full", "3.1.0"),
     "touched": ("new", "auto", "touched", "3.1.0"),
     "b": ("new", "auto", "none", "3.1.0"),
@@ -112,6 +114,14 @@ def prepare(args, lane):
     scanner = variants.generate(root, io_size, cut, clear)
     write(out / "scanner.json", scanner)
     pin_packages(root, blake)
+    if lane in ("w1", "w2"):
+        verifier = root / "src/ChunkShift/Manifest/CsmIntegrityVerifier.cs"
+        if sha(verifier) != "57f33faae13e8f4112358aa95a53ed059e52a55098ab9333d42ee6af48dac190":
+            raise ValueError("unrecognized integration path")
+        code = variants.replace_once(verifier.read_text(encoding="utf-8"),
+                                     "const int MaxParallelWorkers = 4;",
+                                     f"const int MaxParallelWorkers = {lane[1]};")
+        verifier.write_bytes(code.encode("utf-8"))
     if lane in ("b", "c"):
         patch = args.writer_patches / (lane.upper() + ".patch")
         before = snapshot(root)
