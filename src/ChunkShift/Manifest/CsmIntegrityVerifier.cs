@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using ChunkShift.Chunking;
@@ -21,9 +22,16 @@ internal static class CsmIntegrityVerifier
     private const int InitialBufferBytes = 64 * 1024;
     private const int MaxParallelWorkers = 4;
 
+    internal static Task<ManifestVerificationResult> VerifyAsync(
+        Stream content,
+        Stream manifest,
+        CancellationToken cancellationToken) =>
+        VerifyAsync(content, manifest, ArrayPool<byte>.Shared, cancellationToken);
+
     internal static async Task<ManifestVerificationResult> VerifyAsync(
         Stream content,
         Stream manifest,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         using CsmStreamReaderCore reader = await CsmStreamReaderCore
@@ -79,6 +87,7 @@ internal static class CsmIntegrityVerifier
             startPosition,
             reader,
             registration,
+            buffers,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -237,6 +246,7 @@ internal static class CsmIntegrityVerifier
         long startPosition,
         CsmStreamReaderCore reader,
         ChunkScanConfiguration.ProfileRegistration registration,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         var batch = new CsmChunkEntry[BatchSize];
@@ -273,7 +283,8 @@ internal static class CsmIntegrityVerifier
                     }
 
                     readAnyContent = true;
-                    (bool mismatch, buffer) = await VerifySequentialRangeAsync(
+                    EnsureBuffer(ref buffer, completed, buffers);
+                    bool mismatch = await VerifySequentialRangeAsync(
                         content,
                         completed,
                         hashSuite,
@@ -296,7 +307,8 @@ internal static class CsmIntegrityVerifier
                 if (last is not null)
                 {
                     readAnyContent = true;
-                    (hasMismatch, buffer) = await VerifySequentialRangeAsync(
+                    EnsureBuffer(ref buffer, last, buffers);
+                    hasMismatch = await VerifySequentialRangeAsync(
                         content,
                         last,
                         hashSuite,
@@ -331,6 +343,7 @@ internal static class CsmIntegrityVerifier
                     {
                         hasMismatch = await HasTrailingByteAsync(
                             content,
+                            buffers,
                             cancellationToken).ConfigureAwait(false);
                     }
 
@@ -350,6 +363,7 @@ internal static class CsmIntegrityVerifier
             {
                 hasMismatch = await HasTrailingByteAsync(
                     content,
+                    buffers,
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -364,7 +378,7 @@ internal static class CsmIntegrityVerifier
         {
             if (buffer is not null)
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                buffers.Return(buffer);
             }
         }
     }
@@ -405,33 +419,42 @@ internal static class CsmIntegrityVerifier
         return reader.Result;
     }
 
-    private static byte[] EnsureBuffer(byte[]? current, int needed)
+    // The outer finally must own the current lease before any read can fail.
+    private static void EnsureBuffer(
+        [NotNull] ref byte[]? current,
+        SliceRange range,
+        ArrayPool<byte> buffers)
     {
-        int clamped = Math.Min(RangeBytes, Math.Max(InitialBufferBytes, needed));
-        if (current is not null && current.Length >= clamped)
-        {
-            return current;
-        }
+        int needed = range.Bytes > RangeBytes
+            ? PieceBytes
+            : Math.Max(InitialBufferBytes, checked((int)range.Bytes));
 
         if (current is not null)
         {
-            ArrayPool<byte>.Shared.Return(current);
+            if (current.Length >= needed)
+            {
+                return;
+            }
+
+            // A failed replacement rent must not leave the old lease in the finally.
+            byte[] previous = current;
+            current = null;
+            buffers.Return(previous);
         }
 
-        return ArrayPool<byte>.Shared.Rent(clamped);
+        current = buffers.Rent(needed);
     }
 
-    private static async ValueTask<(bool Mismatch, byte[] Buffer)> VerifySequentialRangeAsync(
+    private static async ValueTask<bool> VerifySequentialRangeAsync(
         Stream content,
         SliceRange range,
         HashSuiteId hashSuite,
-        byte[]? buffer,
+        byte[] buffer,
         CancellationToken cancellationToken)
     {
         if (range.Bytes > RangeBytes)
         {
             CsmChunkEntry record = range.Records[0];
-            buffer = EnsureBuffer(buffer, PieceBytes);
             using HashSuiteIncrementalHasher hasher = HashSuiteIncrementalHasher.Create(hashSuite);
             long done = 0;
 
@@ -445,24 +468,23 @@ internal static class CsmIntegrityVerifier
 
                 if (got < want)
                 {
-                    return (true, buffer);
+                    return true;
                 }
 
                 hasher.Append(buffer.AsSpan(0, got));
                 done += got;
             }
 
-            return (hasher.FinalizeHash() != record.Id.Value, buffer);
+            return hasher.FinalizeHash() != record.Id.Value;
         }
 
         int rangeLength = checked((int)range.Bytes);
-        buffer = EnsureBuffer(buffer, rangeLength);
         int available = await ReadExactOrEofAsync(
             content,
             buffer.AsMemory(0, rangeLength),
             cancellationToken).ConfigureAwait(false);
 
-        return (HasRangeMismatch(range, hashSuite, buffer, available), buffer);
+        return HasRangeMismatch(range, hashSuite, buffer, available);
     }
 
     private static bool HasRangeMismatch(
@@ -519,9 +541,10 @@ internal static class CsmIntegrityVerifier
 
     private static async ValueTask<bool> HasTrailingByteAsync(
         Stream content,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
-        byte[] probe = ArrayPool<byte>.Shared.Rent(1);
+        byte[] probe = buffers.Rent(1);
         try
         {
             int read = await content
@@ -539,7 +562,7 @@ internal static class CsmIntegrityVerifier
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(probe);
+            buffers.Return(probe);
         }
     }
 
