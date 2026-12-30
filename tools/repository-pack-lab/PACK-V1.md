@@ -215,3 +215,8 @@ This qualifies local visibility for the tested process and filesystem only.
 There is no simulated power loss, directory commit, deletion of a foreign
 temporary file, catalog membership decision or durable ACK. R1-C remains
 Authority NONE, ACK UNKNOWN, Production DEFER.
+
+## Rebuild scale
+
+See the [short memory and fragmentation protocol](V1-SCALE.md) for
+controlled multi-pack runs and independent map comparisons.

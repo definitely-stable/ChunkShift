@@ -20,6 +20,7 @@ internal static class Program
             Console.Error.WriteLine(
                 "Usage:\n" +
                 "  v1-verify-lines\n" +
+                "  v1-scale <prepare|measure|limits> <profile> <directory>\n" +
                 "  v1-emit <outJson>\n" +
                 "  v1-reproduce <fixturesJson> <outJson>\n" +
                 "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
@@ -35,6 +36,10 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "v1-scale" when args.Length == 4:
+                var sample = await V1Scale.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(sample, JsonOptions));
+                return 0;
             case "v1-install-probe" when args.Length == 4:
                 return await V1InstallProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
             case "v1-verify-lines" when args.Length == 1:
