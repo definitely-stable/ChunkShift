@@ -1,0 +1,174 @@
+using System.Runtime.CompilerServices;
+using ChunkShift.Primitives;
+using ChunkShift.Repository.Packs;
+
+namespace ChunkShift.Repository.PackLab;
+
+// #145 E3. One suite partition, no persisted segment or authority decision.
+// Both controls share the exact same key, pack and ordinal columns. Only A
+// uses the extra coordinate column. Neither stores a PackId per location.
+internal sealed class LocationColumns
+{
+    internal readonly record struct Match(int Query, int Row);
+    private readonly record struct Coordinates(long Offset, int Raw, int Stored, uint Crc, PackEncoding Encoding);
+
+    internal PackDescriptor[] Table { get; }
+    private readonly Hash256[] _keys;
+    private readonly uint[] _packs;
+    private readonly uint[] _frames;
+    private readonly uint[] _parents;
+    private readonly Coordinates[] _coordinates;
+    internal int Copies => _parents.Length;
+
+    internal object Sizes => new
+    {
+        keys = _keys.Length, copies = Copies, packs = Table.Length,
+        keyBytes = (long)_keys.Length * Unsafe.SizeOf<Hash256>(),
+        referenceBytes = (long)_packs.Length * sizeof(uint) * 2,
+        parentBytes = (long)Copies * sizeof(uint),
+        coordinateBytes = (long)_coordinates.Length * Unsafe.SizeOf<Coordinates>(),
+        tableBytes = (long)Table.Length * Unsafe.SizeOf<PackDescriptor>()
+    };
+
+    internal LocationColumns(PackRebuild source)
+    {
+        Table = source.Packs.ToArray();
+        if (Table.Length == 0 || Table.Any(p => p.HashSuite != Table[0].HashSuite))
+            throw new InvalidDataException("A single nonempty suite partition is required.");
+
+        int count = source.Locations.Count;
+        var ids = new Hash256[count];
+        int[] order = new int[count];
+        for (int i = 0; i < count; ++i)
+        {
+            ids[i] = source.Locations[i].Frame.Key.ChunkId.Value;
+            order[i] = i;
+        }
+        // Ties follow canonical rebuild order. This never implies preference.
+        Array.Sort(order, (a, b) =>
+        {
+            int diff = Compare(ids[a], ids[b]);
+            return diff != 0 ? diff : a.CompareTo(b);
+        });
+        int unique = 0;
+        for (int i = 0; i < count; ++i)
+            if (i == 0 || ids[order[i]] != ids[order[i - 1]]) ++unique;
+
+        _keys = new Hash256[unique];
+        _parents = new uint[count - unique];
+        _packs = new uint[count];
+        _frames = new uint[count];
+        _coordinates = new Coordinates[count];
+        var ordinals = new Dictionary<PackId, uint>(Table.Length);
+        for (int i = 0; i < Table.Length; ++i) ordinals.Add(Table[i].PackId, (uint)i);
+
+        int primary = 0, extra = 0;
+        foreach (int i in order)
+        {
+            var (id, frame) = source.Locations[i];
+            int row;
+            if (primary == 0 || _keys[primary - 1] != ids[i])
+            {
+                row = primary++;
+                _keys[row] = ids[i];
+            }
+            else
+            {
+                if (frame.RawLength != _coordinates[primary - 1].Raw)
+                    throw new InvalidDataException("Conflicting logical lengths.");
+                _parents[extra] = (uint)(primary - 1);
+                row = unique + extra++;
+            }
+            _packs[row] = ordinals[id];
+            _frames[row] = checked((uint)frame.Ordinal);
+            _coordinates[row] = new(frame.Offset, frame.RawLength, frame.StoredLength, frame.Crc32C, frame.Encoding);
+        }
+    }
+
+    internal static int Compare(Hash256 left, Hash256 right)
+    {
+        Span<byte> bytes = stackalloc byte[64];
+        left.CopyTo(bytes);
+        right.CopyTo(bytes[32..]);
+        return bytes[..32].SequenceCompareTo(bytes[32..]);
+    }
+
+    // One point uses binary search. Longer input consists of strictly
+    // increasing, distinct queries and merges the sorted keys and sparse parents.
+    internal int Locate(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches)
+    {
+        int entry = 0, alternate = 0, written = 0;
+        for (int q = 0; q < queries.Length; ++q)
+        {
+            if (queries[q].HashSuite != Table[0].HashSuite) continue;
+            var id = queries[q].ChunkId.Value;
+            if (queries.Length == 1)
+            {
+                int end = _keys.Length;
+                while (entry < end)
+                {
+                    int mid = entry + (end - entry) / 2;
+                    if (Compare(_keys[mid], id) < 0) entry = mid + 1;
+                    else end = mid;
+                }
+                end = Copies;
+                while (alternate < end)
+                {
+                    int mid = alternate + (end - alternate) / 2;
+                    if (_parents[mid] < entry) alternate = mid + 1;
+                    else end = mid;
+                }
+            }
+            else
+            {
+                while (entry < _keys.Length && Compare(_keys[entry], id) < 0) ++entry;
+                while (alternate < Copies && _parents[alternate] < entry) ++alternate;
+            }
+            if (entry == _keys.Length || _keys[entry] != id) continue;
+            matches[written++] = new(q, entry);
+            while (alternate < Copies && _parents[alternate] == entry)
+                matches[written++] = new(q, _keys.Length + alternate++);
+        }
+        return written;
+    }
+
+    internal int Pack(int row) => (int)_packs[row];
+
+    internal RebuiltLocation Direct(int row, ChunkObjectKey key)
+    {
+        var c = _coordinates[row];
+        return new(Table[Pack(row)].PackId,
+            new(key, (int)_frames[row], c.Offset, c.Raw, c.Stored, c.Crc, c.Encoding));
+    }
+
+    internal RebuiltLocation Indirect(int row, ChunkObjectKey key, PackIndex index)
+    {
+        var frame = index.At((int)_frames[row]);
+        if (frame.Key != key || index.PackId != Table[Pack(row)].PackId)
+            throw new InvalidDataException("Indirect location mismatch.");
+        return new(index.PackId, frame);
+    }
+
+    // One-to-one comparison against the independently projected flat source.
+    internal void Validate(PackRebuild source)
+    {
+        int[] starts = new int[Table.Length];
+        for (int i = 1; i < Table.Length; ++i)
+            starts[i] = starts[i - 1] + Table[i - 1].FrameCount;
+        var seen = new bool[source.Locations.Count];
+        for (int row = 0; row < seen.Length; ++row)
+        {
+            int entry = row < _keys.Length ? row : (int)_parents[row - _keys.Length];
+            var key = new ChunkObjectKey(Table[0].HashSuite, new(_keys[entry]));
+            int original = starts[Pack(row)] + (int)_frames[row];
+            if (seen[original] || source.Locations[original] != Direct(row, key))
+                throw new InvalidDataException("Lost or changed a location.");
+            seen[original] = true;
+        }
+        for (int i = 1; i < _keys.Length; ++i)
+            if (Compare(_keys[i - 1], _keys[i]) >= 0) throw new InvalidDataException("Key order.");
+        var other = Table[0].HashSuite == HashSuiteIds.Sha256V1 ? HashSuiteIds.Blake3256V1 : HashSuiteIds.Sha256V1;
+        if (Locate([new(other, new(_keys[0]))], []) != 0)
+            throw new InvalidDataException("Wrong suite matched.");
+    }
+}

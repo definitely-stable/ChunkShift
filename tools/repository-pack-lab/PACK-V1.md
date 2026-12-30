@@ -220,3 +220,8 @@ Authority NONE, ACK UNKNOWN, Production DEFER.
 
 See the [short memory and fragmentation protocol](V1-SCALE.md) for
 controlled multi-pack runs and independent map comparisons.
+
+## Location experiment
+
+The [E3 laboratory protocol](V1-LOCATIONS.md) reuses the scale fixtures
+to compare exact direct and indirect answers for #145.
