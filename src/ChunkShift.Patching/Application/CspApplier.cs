@@ -1,3 +1,4 @@
+using System.Buffers;
 using ChunkShift.Patching.Encoding;
 using ChunkShift.Patching.Format;
 using ChunkShift.Patching.Hashing;
@@ -19,7 +20,7 @@ namespace ChunkShift.Patching.Application;
 /// </para>
 /// <para>
 /// Memory is bounded by the payload map, the base locator of at most 4,194,304
-/// records, one chunk buffer of the current record length and one dictionary of
+/// records, one chunk buffer, one compressed frame and one dictionary of
 /// at most <see cref="CspDictionary.MaximumBytes"/>; the overlapped re-chunk
 /// check adds its pipe (<see cref="OverlappedChunkingCheck"/>). Argument
 /// validation is the public caller's job. No stream is disposed; only the base
@@ -239,18 +240,13 @@ internal static class CspApplier
         CancellationToken cancellationToken)
     {
         HashSuiteId hashSuite = reader.TargetManifest.Manifest.HashSuite;
-        var payloadOrdinals = new Dictionary<ChunkId, int>(reader.PayloadChunkIds.Count);
-
-        for (int ordinal = 0; ordinal < reader.PayloadChunkIds.Count; ordinal++)
-        {
-            // Reader failures already excluded duplicates; a repeated identity
-            // keeps its first payload ordinal.
-            _ = payloadOrdinals.TryAdd(reader.PayloadChunkIds[ordinal], ordinal);
-        }
-
-        var resolvedChunks = new Dictionary<ChunkId, (long Offset, int Length)>();
-        byte[] chunkBuffer = [];
-        byte[] dictionaryBuffer = [];
+        // Every validated payload has one ordinal. CSM lengths are positive,
+        // so zero distinguishes an entry that has not been reconstructed yet.
+        var resolvedChunks = new (long Offset, int Length)[reader.Index.Count];
+        using var chunkBuffer = new ApplyBuffer();
+        using var frameBuffer = new ApplyBuffer();
+        using var dictionaryBuffer = new ApplyBuffer();
+        var dictionaryIds = new ChunkId[CspFormat.MaximumDictionaryCount];
         long writeOffset = 0;
 
         using var decoder = new CspPayloadDecoder();
@@ -272,11 +268,10 @@ internal static class CspApplier
                     ChunkInfo record = batch[index];
                     Memory<byte> chunk;
 
-                    if (payloadOrdinals.TryGetValue(record.Id, out int ordinal))
+                    if (reader.TryGetPayloadOrdinal(record.Id, out int ordinal))
                     {
-                        if (resolvedChunks.TryGetValue(
-                            record.Id,
-                            out (long Offset, int Length) resolved))
+                        (long Offset, int Length) resolved = resolvedChunks[ordinal];
+                        if (resolved.Length != 0)
                         {
                             // A repeated target chunk replays the bytes verified
                             // at its first occurrence instead of decoding again.
@@ -287,12 +282,7 @@ internal static class CspApplier
                                 return PatchApplyFailure.PayloadChunk;
                             }
 
-                            if (chunkBuffer.Length < resolved.Length)
-                            {
-                                chunkBuffer = new byte[resolved.Length];
-                            }
-
-                            chunk = chunkBuffer.AsMemory(0, resolved.Length);
+                            chunk = chunkBuffer.Get(resolved.Length);
                             await ReadExactlyAtAsync(
                                 output,
                                 resolved.Offset,
@@ -301,39 +291,37 @@ internal static class CspApplier
                         }
                         else
                         {
-                            if (chunkBuffer.Length < record.Length)
+                            CspIndexEntry entry = reader.Index[ordinal];
+                            bool raw = entry.Encoding == CspFormat.EncodingRaw;
+                            if (raw && entry.StoredLength != record.Length)
                             {
-                                chunkBuffer = new byte[record.Length];
+                                return PatchApplyFailure.PayloadChunk;
                             }
 
-                            chunk = chunkBuffer.AsMemory(0, record.Length);
-
-                            CspEntry entry = await reader
-                                .ReadEntryAsync(ordinal, cancellationToken)
+                            // Rule 18 bounds the frame by the validated target
+                            // length. Raw payloads already are the output bytes.
+                            chunk = chunkBuffer.Get(record.Length);
+                            Memory<byte> stored = raw ? chunk : frameBuffer.Get(checked((int)entry.StoredLength));
+                            Memory<ChunkId> ids = dictionaryIds.AsMemory(0, entry.DictionaryCount);
+                            await reader.ReadEntryIntoAsync(ordinal, ids, stored, cancellationToken)
                                 .ConfigureAwait(false);
                             Memory<byte> dictionary = default;
 
-                            if (entry.Encoding == CspFormat.EncodingZstd &&
-                                entry.DictionaryChunkIds.Length > 0)
+                            if (!ids.IsEmpty)
                             {
                                 if (baseStream is null ||
                                     !TryGetDictionaryLength(
-                                        entry.DictionaryChunkIds,
+                                        ids.Span,
                                         baseLocator,
                                         out int dictionaryLength))
                                 {
                                     return PatchApplyFailure.DictionaryChunk;
                                 }
 
-                                if (dictionaryBuffer.Length < dictionaryLength)
-                                {
-                                    dictionaryBuffer = new byte[dictionaryLength];
-                                }
-
-                                dictionary = dictionaryBuffer.AsMemory(0, dictionaryLength);
+                                dictionary = dictionaryBuffer.Get(dictionaryLength);
 
                                 if (!await TryFillDictionaryAsync(
-                                    entry.DictionaryChunkIds,
+                                    ids,
                                     baseLocator,
                                     baseStream,
                                     dictionary,
@@ -349,39 +337,21 @@ internal static class CspApplier
                                 }
                             }
 
-                            // Rule 18: a raw entry stores exactly the target
-                            // length. The reader checks the entry against the
-                            // first occurrence of its ChunkId; this keeps the
-                            // decoder's input contract for the current record.
-                            if (entry.Encoding == CspFormat.EncodingRaw &&
-                                entry.StoredBytes.Length != record.Length)
+                            if (!raw)
                             {
-                                return PatchApplyFailure.PayloadChunk;
+                                decoder.Decode(entry.Encoding, stored.Span, dictionary.Span, chunk.Span);
                             }
-
-                            decoder.Decode(
-                                entry.Encoding,
-                                entry.StoredBytes,
-                                dictionary.Span,
-                                chunk.Span);
 
                             if (PatchHashing.Hash(hashSuite, chunk.Span) != record.Id.Value)
                             {
                                 return PatchApplyFailure.PayloadChunk;
                             }
 
-                            resolvedChunks.Add(record.Id, (writeOffset, record.Length));
+                            resolvedChunks[ordinal] = (writeOffset, record.Length);
                         }
                     }
                     else
                     {
-                        if (chunkBuffer.Length < record.Length)
-                        {
-                            chunkBuffer = new byte[record.Length];
-                        }
-
-                        chunk = chunkBuffer.AsMemory(0, record.Length);
-
                         if (baseStream is null)
                         {
                             return PatchApplyFailure.MissingPayload;
@@ -392,12 +362,17 @@ internal static class CspApplier
                             return PatchApplyFailure.MissingPayload;
                         }
 
-                        if (located.Length != record.Length ||
-                            !await TryReadExactlyAtAsync(
-                                baseStream,
-                                located.Offset,
-                                chunk,
-                                cancellationToken).ConfigureAwait(false))
+                        if (located.Length != record.Length)
+                        {
+                            return PatchApplyFailure.BaseChunk;
+                        }
+
+                        chunk = chunkBuffer.Get(record.Length);
+                        if (!await TryReadExactlyAtAsync(
+                            baseStream,
+                            located.Offset,
+                            chunk,
+                            cancellationToken).ConfigureAwait(false))
                         {
                             return PatchApplyFailure.BaseChunk;
                         }
@@ -431,13 +406,50 @@ internal static class CspApplier
     }
 
     /// <summary>
+    /// One buffer per role for the lifetime of an apply. Only the exact slice
+    /// is exposed and all reads, decodes and writes finish before reuse.
+    /// </summary>
+    private sealed class ApplyBuffer : IDisposable
+    {
+        // Avoid rounding unusually large records up to the next pool bucket
+        // or retaining them after apply. The limit covers a full dictionary.
+        private const int MaximumPooledBytes = CspDictionary.MaximumBytes;
+        private byte[]? _bytes;
+
+        internal Memory<byte> Get(int length)
+        {
+            if (_bytes is null || _bytes.Length < length)
+            {
+                ReturnBuffer();
+                _bytes = length <= MaximumPooledBytes
+                    ? ArrayPool<byte>.Shared.Rent(length)
+                    : new byte[length];
+            }
+
+            return _bytes.AsMemory(0, length);
+        }
+
+        public void Dispose() => ReturnBuffer();
+
+        private void ReturnBuffer()
+        {
+            if (_bytes is { Length: <= MaximumPooledBytes })
+            {
+                ArrayPool<byte>.Shared.Return(_bytes, clearArray: true);
+            }
+
+            _bytes = null;
+        }
+    }
+
+    /// <summary>
     /// Computes the concatenated length of the named dictionary chunks and
     /// rejects the dictionary when a chunk is absent from the base or the
     /// concatenation would exceed the CSP bound. Bounding the length before the
     /// read keeps the buffer within <see cref="CspDictionary.MaximumBytes"/>.
     /// </summary>
     private static bool TryGetDictionaryLength(
-        ChunkId[] dictionaryChunkIds,
+        ReadOnlySpan<ChunkId> dictionaryChunkIds,
         Dictionary<ChunkId, ChunkInfo> baseLocator,
         out int length)
     {
@@ -469,7 +481,7 @@ internal static class CspApplier
     /// order, verifying each by <see cref="ChunkId"/> (rule 28).
     /// </summary>
     private static async ValueTask<bool> TryFillDictionaryAsync(
-        ChunkId[] dictionaryChunkIds,
+        ReadOnlyMemory<ChunkId> dictionaryChunkIds,
         Dictionary<ChunkId, ChunkInfo> baseLocator,
         Stream baseContent,
         Memory<byte> dictionary,
@@ -478,8 +490,9 @@ internal static class CspApplier
     {
         int offset = 0;
 
-        foreach (ChunkId chunkId in dictionaryChunkIds)
+        for (int i = 0; i < dictionaryChunkIds.Length; i++)
         {
+            ChunkId chunkId = dictionaryChunkIds.Span[i];
             ChunkInfo located = baseLocator[chunkId];
             Memory<byte> bytes = dictionary.Slice(offset, located.Length);
 

@@ -64,7 +64,7 @@ Persisted-format choices are not recorded here: they are owner decisions in CSP-
 
 ## 3. zstd backend
 
-### D5. ZstdSharp.Port 0.8.8
+### D5. ZstdSharp.Port
 
 - **Question:** which zstd implementation Patching uses for CSP encoding 1.
 - **Options:** (a) ZstdSharp.Port, a managed C# port of zstd; (b) a binding to native libzstd; (c) the BCL `System.IO.Compression.Zstandard` of .NET 11.
@@ -75,6 +75,7 @@ Persisted-format choices are not recorded here: they are owner decisions in CSP-
 - **Reopen if:** a frame this backend writes is rejected by libzstd or differs in meaning; the packed-package NativeAOT consumer (P8) reports a trim/AOT warning; a security advisory; or the .NET 11 evaluation of D6 passes.
 - **Result:** all 9,192 probe frames (levels 3, 9 and 19, with and without a base-chunk dictionary, JIT and NativeAOT) are byte-identical to libzstd 1.5.7's, each implementation decodes the other's frames, the frames meet the §5.2 header rules, and the NativeAOT publish reports no trim or AOT warning.
 - **Result (P3b):** `ZstdSharp.Port` 0.8.8 is referenced by `ChunkShift.Patching` only (central version in `Directory.Packages.props`). `tools/package/check_dependencies.py` now holds one contract per package; CI and heavy validation pack Patching and require exactly `Blake3`, `ZstdSharp.Port` and `ChunkShift` (at the packed version) for `net10.0`, while Core still requires exactly `Blake3`. The encoder reproduces the pinned libzstd 1.5.7 frame of the P0 probe byte for byte (a non-normative regression test, D7).
+- **0.1.2 development.** Patching and the standalone backend probe now resolve `ZstdSharp.Port` 0.9.1 from the same central version. Its `net9.0` asset reports `ZSTD_versionNumber() = 10600`. The probe records the two backend versions separately and requires successful frame-header checks and decoding in both directions. The original 0.8.8 measurements above remain historical.
 - **Status:** confirmed. The packed-package NativeAOT gate (D20) still applies.
 
 ### D6. Codec semantics and later backends
@@ -99,6 +100,8 @@ Persisted-format choices are not recorded here: they are owner decisions in CSP-
 - **Result (PATCH-ENC-003):** the encoder of the default policy no longer calls `LoadDictionary`. It hands each dictionary to zstd with `ZSTD_CCtx_refPrefix`, which loads raw content by definition, on one context made with `ZSTD_initStaticCCtx` in a native workspace the encoder owns. The workspace is sized from `ZSTD_estimateCCtxSize_usingCParams` for the entry's level, chunk and dictionary sizes, only grows and is freed with the encoder. This is ZstdSharp's low-level API, so `ChunkShift.Patching` allows unsafe code (`AllowUnsafeBlocks`); the unsafe code is confined to `CspPayloadEncoder`. The `CspDictionary.IsUsable` guard still runs before every encode and decode, and the decoder keeps `LoadDictionary`. `Copy` (the previous path) and `Attach` remain as internal policy values for the lab.
 - **Evidence:** *measurement* — `PATCH-ENC-003` ([PATCH-ENC-003-EVIDENCE-20260929-001](../research/results/PATCH-ENC-003-EVIDENCE-20260929-001.md)): the raw prefix decodes to the same targets as `LoadDictionary` on the whole frozen corpus (every patch applied against the target SHA-256) with at most 0.007 % different patch bytes; *test* — `CspPayloadCodecTests` uses the dictionary in every load mode and gives entries without a dictionary the same frame in every mode; the frame fuzz corpus holds frames of the default policy, compared with libzstd by `decode.py --compare-frames`.
 - **Status:** confirmed.
+
+For **0.1.2 development**, the decoder uses `ZSTD_decompress_usingDict` on a reusable context created at the first valid zstd envelope. The dictionary guard and frame checks still precede decompression. ZstdSharp.Port 0.9.1's managed `RefPrefix(byte[])` pins the entire array, while an apply buffer can contain a shorter dictionary. The low-level call borrows only the exact span for one synchronous decode. An empty span starts a frame without history. Both codec classes now use the low-level API. The encoder policy stays the same.
 
 ## 4. Public API
 

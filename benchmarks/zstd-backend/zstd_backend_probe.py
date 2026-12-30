@@ -4,7 +4,8 @@
 Question: is ZstdSharp.Port a faithful and fast enough zstd for CSP encoding 1
 (one zstd frame per chunk, optionally against a raw-content dictionary of base
 chunks)? The reference is libzstd itself, through Python 3.14's standard
-`compression.zstd` module. Both sides report zstd 1.5.7.
+`compression.zstd` module. Record each backend's version independently.
+Different encoders may produce different bytes for the same valid frame.
 
 Samples are the payload entries a patch would carry: every distinct target
 chunk of a changed file that the base does not contain. The dictionary of a
@@ -211,6 +212,8 @@ def compare(samples, blobs, work: Path, label: str) -> list[dict]:
         for variant in VARIANTS:
             ours = read_frames(work / f"frames-{label}-{variant}-L{level}.bin")
             reference = read_frames(work / f"frames-libzstd-{variant}-L{level}.bin")
+            if len(ours) != len(samples) or len(reference) != len(samples):
+                raise ValueError(f"{label} L{level} {variant}: unexpected frame count")
             identical = sum(a == b for a, b in zip(ours, reference))
             headers_ok = cross_ok = 0
             for frame, s in zip(ours, samples):
@@ -241,11 +244,15 @@ def main() -> int:
     parser.add_argument("--probe-exe", action="append", default=[])
     parser.add_argument("--probe-label", action="append", default=[])
     args = parser.parse_args()
+    if len(args.probe_exe) != len(args.probe_label):
+        parser.error("supply one --probe-label per --probe-exe")
 
     args.work.mkdir(parents=True, exist_ok=True)
     pairs = collect_pairs(args.pair)
     keys = dump_chunks(pairs, args.work)
     samples = build_samples(pairs, keys)
+    if not samples:
+        parser.error("no changed chunks to compare")
     samples_path = args.work / "samples.tsv"
     samples_path.write_text("".join("\t".join(map(str, s)) + "\n" for s in samples))
     blobs = {path: Path(path).read_bytes() for s in samples for path in (s[0], s[3])}
@@ -282,9 +289,16 @@ def main() -> int:
         lines.append(f"| libzstd {result['libzstd']} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
                      f"| - | - | - | {mb / row['compress_seconds'][0]:.1f} "
                      f"| {mb / statistics.median(row['decode_seconds']):.0f} |")
+    passed = True
     for label, side in sides.items():
-        for row, cmp in zip(side["results"], comparisons[label]):
-            lines.append(f"| {label} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
+        backend = f"{label} {side.get('zstdsharp_version', '')}".strip()
+        for row, cmp in zip(side["results"], comparisons[label], strict=True):
+            if ((row["level"], row["variant"]) != (cmp["level"], cmp["variant"])
+                    or row["samples"] != len(samples) or cmp["headers_ok"] != len(samples)
+                    or cmp["libzstd_decodes_ours"] != len(samples)
+                    or row["cross_decoded_libzstd_frames"] != len(samples)):
+                passed = False
+            lines.append(f"| {backend} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
                          f"| {cmp['identical_frames']}/{cmp['samples']} | {cmp['headers_ok']}/{cmp['samples']} "
                          f"| {cmp['libzstd_decodes_ours']}+{row['cross_decoded_libzstd_frames']}"
                          f"/{2 * cmp['samples']} | {mb / statistics.median(row['compress_seconds']):.1f} "
@@ -294,7 +308,7 @@ def main() -> int:
         args.markdown.write_text(table)
     print(f"samples={len(samples)} ({mb:.1f} MB), input_sha256={result['input_sha256']}")
     print(table)
-    return 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

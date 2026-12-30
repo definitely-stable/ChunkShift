@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ChunkShift.Patching.Format;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
@@ -26,11 +27,8 @@ internal sealed class CspPayloadDecoder : IDisposable
 {
     private const int MaximumWindowLog = 20;
 
-    private readonly Decompressor _decompressor = new();
+    private DecoderContext? _context;
     private bool _disposed;
-
-    internal CspPayloadDecoder() =>
-        _decompressor.SetParameter(ZSTD_dParameter.ZSTD_d_windowLogMax, MaximumWindowLog);
 
     /// <summary>
     /// Reconstructs the entry's target chunk bytes into
@@ -89,7 +87,7 @@ internal sealed class CspPayloadDecoder : IDisposable
         }
 
         _disposed = true;
-        _decompressor.Dispose();
+        _context?.Dispose();
     }
 
     private static void DecodeRaw(
@@ -125,13 +123,13 @@ internal sealed class CspPayloadDecoder : IDisposable
         }
 
         ZstdFrameEnvelope.Validate(stored, destination.Length);
-        _decompressor.LoadDictionary(dictionary);
+        _context ??= new DecoderContext();
 
         int written;
 
         try
         {
-            written = _decompressor.Unwrap(stored, destination);
+            written = _context.Decompress(stored, dictionary, destination);
         }
         catch (ZstdException exception)
         {
@@ -145,5 +143,66 @@ internal sealed class CspPayloadDecoder : IDisposable
             throw new InvalidDataException(
                 "The zstd frame decoded to a length other than the target chunk length.");
         }
+    }
+
+    // LoadDictionary copies up to 1 MiB per frame. RefPrefix(byte[]) pins an
+    // entire array, which may be larger than the valid dictionary in a pool
+    // rental. The one-shot API borrows exactly the supplied span for this call.
+    private sealed unsafe class DecoderContext : SafeHandle
+    {
+        internal DecoderContext()
+            : base(IntPtr.Zero, ownsHandle: true)
+        {
+            SetHandle((IntPtr)Methods.ZSTD_createDCtx());
+            if (IsInvalid)
+            {
+                throw new InvalidOperationException("Could not allocate a zstd decompression context.");
+            }
+
+            Methods.ZSTD_DCtx_setParameter(
+                (ZSTD_DCtx_s*)handle,
+                ZSTD_dParameter.ZSTD_d_windowLogMax,
+                MaximumWindowLog).EnsureZstdSuccess();
+        }
+
+        public override bool IsInvalid => handle == IntPtr.Zero;
+
+        internal int Decompress(
+            ReadOnlySpan<byte> stored,
+            ReadOnlySpan<byte> dictionary,
+            Span<byte> destination)
+        {
+            bool acquired = false;
+            try
+            {
+                DangerousAddRef(ref acquired);
+                fixed (byte* source = stored)
+                fixed (byte* history = dictionary)
+                fixed (byte* output = destination)
+                {
+                    // CSP excludes trained dictionary magic before this call.
+                    // Each frame starts with just this history, including none.
+                    nuint written = Methods.ZSTD_decompress_usingDict(
+                        (ZSTD_DCtx_s*)handle,
+                        output,
+                        (nuint)destination.Length,
+                        source,
+                        (nuint)stored.Length,
+                        history,
+                        (nuint)dictionary.Length);
+                    return checked((int)written.EnsureZstdSuccess());
+                }
+            }
+            finally
+            {
+                if (acquired)
+                {
+                    DangerousRelease();
+                }
+            }
+        }
+
+        protected override bool ReleaseHandle() =>
+            Methods.ZSTD_freeDCtx((ZSTD_DCtx_s*)handle) == 0;
     }
 }

@@ -41,7 +41,7 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
     private readonly int _dictionaryChainLog;
 
     // Copy and Attach use ZstdSharp's managed compressor; Prefix owns a static
-    // context, because ZSTD_CCtx_refPrefix exists only in the low-level API.
+    // context to borrow exact slices and reuse the compression workspace.
     private readonly Compressor? _compressor;
     private readonly StaticContext? _context;
     private byte[] _frameBuffer = [];
@@ -303,6 +303,8 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
                         (nuint)destination.Length,
                         source,
                         (nuint)chunk.Length);
+                    // The low-level call sees only the workspace pointer.
+                    GC.KeepAlive(this);
 
                     // The estimate is an upper bound for single-shot
                     // compression; should it fall short, grow and repeat.

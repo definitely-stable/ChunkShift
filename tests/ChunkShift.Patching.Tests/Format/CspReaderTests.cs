@@ -98,6 +98,8 @@ public sealed class CspReaderTests
         Assert.Equal(entries.Count, index.Count);
         Assert.Equal(entries.Count, reader.PayloadChunkIds.Count);
 
+        var ids = new ChunkId[CspFormat.MaximumDictionaryCount + 2];
+        var bytes = new byte[entries.Max(entry => entry.StoredBytes.Length) + 2];
         for (int ordinal = 0; ordinal < entries.Count; ordinal++)
         {
             CspIndexEntry actual = reader.Index[ordinal];
@@ -115,7 +117,98 @@ public sealed class CspReaderTests
             Assert.Equal(entries[ordinal].Encoding, entry.Encoding);
             Assert.Equal(entries[ordinal].DictionaryChunkIds, entry.DictionaryChunkIds);
             Assert.Equal(entries[ordinal].StoredBytes, entry.StoredBytes);
+
+            Assert.True(reader.TryGetPayloadOrdinal(entry.ChunkId, out int found));
+            Assert.Equal(ordinal, found);
+            Array.Fill(bytes, (byte)0xAF);
+            Array.Clear(ids);
+            Memory<ChunkId> references = ids.AsMemory(1, actual.DictionaryCount);
+            Memory<byte> payload = bytes.AsMemory(1, (int)actual.StoredLength);
+            await reader.ReadEntryIntoAsync(ordinal, references, payload, CancellationToken.None);
+            Assert.Equal(entry.DictionaryChunkIds, references.ToArray());
+            Assert.Equal(entry.StoredBytes, payload.ToArray());
+            Assert.Equal(default, ids[0]);
+            Assert.Equal(default, ids[references.Length + 1]);
+            Assert.Equal(0xAF, bytes[0]);
+            Assert.Equal(0xAF, bytes[payload.Length + 1]);
         }
+    }
+
+    [Fact]
+    public async Task FirstOccurrenceChecks_AggregateFailuresInVerificationOrder()
+    {
+        byte[] manifest = await CspBytes.CreateCsmAsync(HashSuiteIds.Sha256V1, 256 * 1024);
+        ChunkInfo first = (await ReadRecordsAsync(manifest))[0];
+        var builder = new CspPatchBuilder { TargetManifest = manifest, ExpectedBase = BaseId(42) };
+        var shortEntry = new CspPatchEntry(first.Id, 0, CspFormat.EncodingRaw, [1], []);
+        builder.Entries.Add(shortEntry);
+        builder.Entries.Add(shortEntry with { FirstTargetIndex = 2 });
+        builder.Entries.Add(shortEntry with { ChunkId = CspBytes.ChunkId(123), FirstTargetIndex = 3 });
+
+        CspReader reader = await OpenAsync(builder.Build());
+        Assert.Equal(
+            CspVerificationFailure.DuplicatePayload | CspVerificationFailure.PayloadNotInTarget |
+            CspVerificationFailure.PayloadLength,
+            reader.Failures);
+        Assert.True(reader.TryGetPayloadOrdinal(first.Id, out int ordinal));
+        Assert.Equal(0, ordinal);
+
+        // A misplaced first index takes precedence over those findings, but
+        // only if the physical digest is valid (D21).
+        builder.Entries[0] = shortEntry with { FirstTargetIndex = 1 };
+        byte[] patch = builder.Build();
+        await Assert.ThrowsAsync<InvalidDataException>(() => OpenAsync(patch));
+        patch[patch.Length - CspFormat.TrailerSize + 24] ^= 1;
+        Assert.Equal(CspVerificationFailure.FileDigest, (await OpenAsync(patch)).Failures);
+    }
+
+    [Fact]
+    public async Task ReadEntryIntoAsync_ReusesStorageAcrossRawEntries()
+    {
+        CspReader reader = await OpenAsync(await CreateSelfContainedPatchAsync());
+        var buffer = new byte[reader.Index.Max(entry => entry.StoredLength)];
+        await ReadAllEntriesAsync();
+
+        // MemoryStream completes synchronously. Allow async bookkeeping but
+        // catch even one extra copy of the complete payload on each pass.
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int pass = 0; pass < 8; pass++)
+        {
+            await ReadAllEntriesAsync();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.InRange(allocated, 0, 256 * 1024);
+
+        async ValueTask ReadAllEntriesAsync()
+        {
+            for (int i = 0; i < reader.Index.Count; i++)
+            {
+                Memory<byte> payload = buffer.AsMemory(0, (int)reader.Index[i].StoredLength);
+                await reader.ReadEntryIntoAsync(i, default, payload, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ReadEntryIntoAsync_RequiresExactSizesAndRechecksTheHeader()
+    {
+        byte[] patch = await CreateSelfContainedPatchAsync();
+        CspReader reader = await OpenAsync(patch);
+        CspIndexEntry index = reader.Index[0];
+        var bytes = new byte[index.StoredLength];
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            reader.ReadEntryIntoAsync(0, new ChunkId[1], bytes, CancellationToken.None).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            reader.ReadEntryIntoAsync(0, default, bytes.AsMemory(1), CancellationToken.None).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            reader.ReadEntryIntoAsync(0, default, bytes, new CancellationToken(canceled: true)).AsTask());
+
+        patch[(int)index.PayloadOffset] ^= 1;
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            reader.ReadEntryIntoAsync(0, default, bytes, CancellationToken.None).AsTask());
+        Assert.True(bytes.AsSpan().IndexOfAnyExcept((byte)0) < 0);
     }
 
     [Theory]

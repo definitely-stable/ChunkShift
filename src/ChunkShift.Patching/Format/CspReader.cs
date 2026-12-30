@@ -99,13 +99,12 @@ internal sealed class CspReader
     private readonly List<PaylEntry> _entries = [];
     private readonly List<CspIndexEntry> _index = [];
     private readonly PaylChunkIdList _payloadChunkIds;
+    private readonly Dictionary<ChunkId, int> _payloadOrdinals = [];
 
     private CspVerificationFailure _failures;
     private ManifestVerificationResult? _targetManifest;
     private ManifestId? _expectedBase;
     private bool _dependsOnBase;
-    private long[] _firstTargetIndex = [];
-    private int[] _targetLength = [];
     private long _tcsmSectionOffset;
     private long _tcsmPayloadOffset;
     private long _tcsmPayloadLength;
@@ -153,6 +152,10 @@ internal sealed class CspReader
 
     /// <summary>Gets the payload entry identities, ordered by payload ordinal.</summary>
     internal IReadOnlyList<ChunkId> PayloadChunkIds => _payloadChunkIds;
+
+    /// <summary>Looks up the first payload ordinal recorded for an identity.</summary>
+    internal bool TryGetPayloadOrdinal(ChunkId id, out int ordinal) =>
+        _payloadOrdinals.TryGetValue(id, out ordinal);
 
     /// <summary>
     /// Gets the embedded target CSM payload offset, relative to the patch start.
@@ -291,7 +294,7 @@ internal sealed class CspReader
     private async ValueTask ParseAsync(CancellationToken cancellationToken)
     {
         await ParseStructureAsync(cancellationToken).ConfigureAwait(false);
-        await ReadTargetManifestAsync(cancellationToken).ConfigureAwait(false);
+        var payload = await ReadTargetManifestAsync(cancellationToken).ConfigureAwait(false);
         await CheckFileDigestAsync(cancellationToken).ConfigureAwait(false);
 
         if (_failures != CspVerificationFailure.None)
@@ -299,14 +302,19 @@ internal sealed class CspReader
             return;
         }
 
-        CheckPayloadAgainstTarget();
-
-        if (_failures != CspVerificationFailure.None)
+        // D21 reports payload findings only after the CSM and physical
+        // digest pass. A malformed PIDX precedes any payload mismatch.
+        if (payload.MisplacedIndex)
         {
-            return;
+            throw Malformed(
+                "A PIDX FirstTargetIndex is not the first occurrence of its ChunkId.");
         }
 
-        CheckBaseDependence();
+        _failures |= payload.Failures;
+        if (_failures == CspVerificationFailure.None)
+        {
+            CheckBaseDependence();
+        }
     }
 
     private async ValueTask ParseStructureAsync(CancellationToken cancellationToken)
@@ -890,10 +898,11 @@ internal sealed class CspReader
 
     /// <summary>
     /// Reads the embedded target CSM through a bounded window and streams every
-    /// record, remembering the first target index and length of each payload
-    /// identity.
+    /// record. Compare the first occurrence of each payload identity in place
+    /// (rules 12, 17 and 18), deferring the findings until after FileDigest.
     /// </summary>
-    private async ValueTask ReadTargetManifestAsync(CancellationToken cancellationToken)
+    private async ValueTask<(CspVerificationFailure Failures, bool MisplacedIndex)> ReadTargetManifestAsync(
+        CancellationToken cancellationToken)
     {
         var bounded = new BoundedReadStream(
             _patch,
@@ -903,16 +912,18 @@ internal sealed class CspReader
         using ManifestReader reader =
             await ManifestReader.OpenAsync(bounded, cancellationToken).ConfigureAwait(false);
 
-        var ordinals = new Dictionary<ChunkId, int>(_entries.Count);
+        _payloadOrdinals.EnsureCapacity(_entries.Count);
 
         for (int index = 0; index < _entries.Count; index++)
         {
-            _ = ordinals.TryAdd(_entries[index].ChunkId, index);
+            _ = _payloadOrdinals.TryAdd(_entries[index].ChunkId, index);
         }
 
-        _firstTargetIndex = new long[_entries.Count];
-        Array.Fill(_firstTargetIndex, -1L);
-        _targetLength = new int[_entries.Count];
+        // Only the first payload ordinal for each identity participates.
+        var seen = new bool[_entries.Count];
+        int matched = 0;
+        bool misplacedIndex = false;
+        CspVerificationFailure failures = CspVerificationFailure.None;
 
         var batch = new ChunkInfo[ManifestBatchEntries];
         long recordIndex = 0;
@@ -932,17 +943,21 @@ internal sealed class CspReader
             {
                 ChunkInfo record = batch[index];
 
-                if (ordinals.TryGetValue(record.Id, out int ordinal))
-                {
-                    if (_firstTargetIndex[ordinal] < 0)
-                    {
-                        _firstTargetIndex[ordinal] = recordIndex;
-                        _targetLength[ordinal] = record.Length;
-                    }
-                }
-                else
+                if (!_payloadOrdinals.TryGetValue(record.Id, out int ordinal))
                 {
                     _dependsOnBase = true;
+                }
+                else if (!seen[ordinal])
+                {
+                    seen[ordinal] = true;
+                    matched++;
+                    CspIndexEntry entry = _index[ordinal];
+                    misplacedIndex |= entry.FirstTargetIndex != (ulong)recordIndex;
+                    if (entry.StoredLength > record.Length ||
+                        (entry.Encoding == CspFormat.EncodingRaw && entry.StoredLength != record.Length))
+                    {
+                        failures |= CspVerificationFailure.PayloadLength;
+                    }
                 }
 
                 recordIndex++;
@@ -975,6 +990,18 @@ internal sealed class CspReader
         {
             _failures |= CspVerificationFailure.ProfileSemantics;
         }
+
+        if (_payloadOrdinals.Count != _entries.Count)
+        {
+            failures |= CspVerificationFailure.DuplicatePayload;
+        }
+
+        if (matched != _payloadOrdinals.Count)
+        {
+            failures |= CspVerificationFailure.PayloadNotInTarget;
+        }
+
+        return (failures, misplacedIndex);
     }
 
     /// <summary>
@@ -1026,61 +1053,6 @@ internal sealed class CspReader
     }
 
     /// <summary>
-    /// Checks the payload entries against the target manifest (rule 17), the
-    /// payload index's first-occurrence claim (rule 12) and the stored lengths
-    /// (rule 18). Accrued verification failures stop before the length checks.
-    /// </summary>
-    private void CheckPayloadAgainstTarget()
-    {
-        var seen = new HashSet<ChunkId>();
-        var unique = new List<int>(_entries.Count);
-
-        for (int ordinal = 0; ordinal < _entries.Count; ordinal++)
-        {
-            ChunkId chunkId = _entries[ordinal].ChunkId;
-
-            if (!seen.Add(chunkId))
-            {
-                _failures |= CspVerificationFailure.DuplicatePayload;
-                continue;
-            }
-
-            if (_firstTargetIndex[ordinal] < 0)
-            {
-                _failures |= CspVerificationFailure.PayloadNotInTarget;
-                continue;
-            }
-
-            unique.Add(ordinal);
-        }
-
-        // A misplaced FirstTargetIndex is malformed and reported before any
-        // accrued failure, because it breaks the index-to-target relation that
-        // every later stage relies on.
-        foreach (int ordinal in unique)
-        {
-            if (_index[ordinal].FirstTargetIndex != (ulong)_firstTargetIndex[ordinal])
-            {
-                throw Malformed(
-                    "A PIDX FirstTargetIndex is not the first occurrence of its ChunkId.");
-            }
-        }
-
-        foreach (int ordinal in unique)
-        {
-            PaylEntry entry = _entries[ordinal];
-            uint targetLength = (uint)_targetLength[ordinal];
-
-            if (entry.StoredLength > targetLength ||
-                (entry.Encoding == CspFormat.EncodingRaw &&
-                 entry.StoredLength != targetLength))
-            {
-                _failures |= CspVerificationFailure.PayloadLength;
-            }
-        }
-    }
-
-    /// <summary>
     /// Completes the base binding the patch alone reveals: a base-dependent
     /// patch must carry <c>BASE</c> (rule 13).
     /// </summary>
@@ -1102,6 +1074,41 @@ internal sealed class CspReader
     }
 
     private async ValueTask<CspEntry> ReadEntryCoreAsync(
+        int ordinal,
+        CancellationToken cancellationToken)
+    {
+        CspIndexEntry index = await ReadEntryHeaderAsync(ordinal, cancellationToken).ConfigureAwait(false);
+        ChunkId[] dictionary = index.DictionaryCount == 0 ? [] : new ChunkId[index.DictionaryCount];
+        var storedBytes = new byte[(int)index.StoredLength];
+        await ReadEntryBodyAsync(index, dictionary, storedBytes, cancellationToken).ConfigureAwait(false);
+        return new CspEntry(_entries[ordinal].ChunkId, index.Encoding, dictionary, storedBytes);
+    }
+
+    /// <summary>
+    /// Reads into exact slices of the applier's reusable buffers. The same
+    /// header recheck applies as for an independently owned entry.
+    /// </summary>
+    internal async ValueTask ReadEntryIntoAsync(
+        int ordinal,
+        Memory<ChunkId> dictionary,
+        Memory<byte> storedBytes,
+        CancellationToken cancellationToken)
+    {
+        CspIndexEntry index = await ReadEntryHeaderAsync(ordinal, cancellationToken).ConfigureAwait(false);
+        if (dictionary.Length != index.DictionaryCount)
+        {
+            throw new ArgumentException("The dictionary count must match the entry.", nameof(dictionary));
+        }
+
+        if (storedBytes.Length != index.StoredLength)
+        {
+            throw new ArgumentException("The stored length must match the entry.", nameof(storedBytes));
+        }
+
+        await ReadEntryBodyAsync(index, dictionary, storedBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<CspIndexEntry> ReadEntryHeaderAsync(
         int ordinal,
         CancellationToken cancellationToken)
     {
@@ -1138,33 +1145,37 @@ internal sealed class CspReader
                 "The payload entry stores more bytes than a single buffer can hold.");
         }
 
-        long dictionaryOffset =
-            (long)index.PayloadOffset + CspFormat.PaylEntryHeaderSize;
-        var dictionary = new ChunkId[dictionaryCount];
+        return index;
+    }
 
-        if (dictionaryCount > 0)
+    private async ValueTask ReadEntryBodyAsync(
+        CspIndexEntry index,
+        Memory<ChunkId> dictionary,
+        Memory<byte> storedBytes,
+        CancellationToken cancellationToken)
+    {
+        long dictionaryOffset = (long)index.PayloadOffset + CspFormat.PaylEntryHeaderSize;
+        int dictionaryBytes = dictionary.Length * CspFormat.DictionaryReferenceSize;
+        if (!dictionary.IsEmpty)
         {
             await ReadExactlyAtAsync(
                 dictionaryOffset,
-                Scratch(dictionaryCount * CspFormat.DictionaryReferenceSize),
+                Scratch(dictionaryBytes),
                 cancellationToken).ConfigureAwait(false);
 
-            for (int reference = 0; reference < dictionaryCount; reference++)
+            for (int reference = 0; reference < dictionary.Length; reference++)
             {
-                dictionary[reference] = new ChunkId(Hash256.FromBytes(
+                dictionary.Span[reference] = new ChunkId(Hash256.FromBytes(
                     _readBuffer.AsSpan(
                         reference * CspFormat.DictionaryReferenceSize,
                         CspFormat.HashSize)));
             }
         }
 
-        var storedBytes = new byte[(int)storedLength];
         await ReadExactlyAtAsync(
-            dictionaryOffset + (dictionaryCount * CspFormat.DictionaryReferenceSize),
+            dictionaryOffset + dictionaryBytes,
             storedBytes,
             cancellationToken).ConfigureAwait(false);
-
-        return new CspEntry(chunkId, encoding, dictionary, storedBytes);
     }
 
     /// <summary>
