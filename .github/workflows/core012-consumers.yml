@@ -1,4 +1,4 @@
-name: Core 0.1.2 hosted sequential-integrity · verify · 830
+name: Core 0.1.2 hosted cleanup · pair+patch · 850
 
 # Run only from this repository's dedicated review branch against the
 # engineering draft. Pin the source under test, including all test tools.
@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: "adc62778b9b23ad865ef7c91c057a6a35a022d5b"
+          ref: "4c209b299653f8bf48e192558762a886938b01b5"
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -58,16 +58,16 @@ jobs:
       - name: Validate the paired package consumers
         shell: bash
         env:
-          MODE: "verify"
-          SCOPE: "sequential-integrity"
+          MODE: "pair"
+          SCOPE: "cleanup"
           TFM: "net10.0"
-          NUMBER: "830"
+          NUMBER: "850"
           RID: ${{ matrix.rid }}
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
           test "$(dotnet --version)" = "10.0.405"
-          test "$(git rev-parse HEAD)" = "adc62778b9b23ad865ef7c91c057a6a35a022d5b"
+          test "$(git rev-parse HEAD)" = "4c209b299653f8bf48e192558762a886938b01b5"
           test -z "$(git status --porcelain)"
           echo "Source $(git rev-parse HEAD) for $RID"
           dotnet --info
@@ -82,11 +82,15 @@ jobs:
             --tfm "$TFM" --number "$NUMBER" --batch "ci${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}" \
             --rid "$RID" --out "$WORK"
           python -B benchmarks/core012/collect.py --hosts "$WORK/hosts" --corpus "$WORK/corpus" \
-            --out "$WORK/paired8" --group "$MODE" --selected selected \
-            --number "$((NUMBER+10))" --tfm net8.0 --n 30
+            --out "$WORK/paired8" --group pair --selected selected \
+            --number "$((NUMBER+10))" --tfm net8.0
           python -B benchmarks/core012/evaluate.py "$WORK/paired8"
+          python -B benchmarks/core012/collect.py --hosts "$WORK/hosts" --corpus "$WORK/corpus" \
+            --out "$WORK/paired-patch" --group patch --selected selected \
+            --number "$((NUMBER+20))" --tfm net10.0
+          python -B benchmarks/core012/evaluate.py "$WORK/paired-patch"
           python -B benchmarks/core012/evidence.py "$WORK/evidence/observations.zip" --repeat \
-            --collect "$WORK/paired" "$WORK/paired8"
+            --collect "$WORK/paired" "$WORK/paired8" "$WORK/paired-patch"
 
       - name: Run source contracts and differential checks on the packed composition
         shell: bash
