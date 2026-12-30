@@ -1,0 +1,148 @@
+"""Isolated package builds for the factorial and verification screens.
+
+Only archived product files are changed. Never restore, edit or pack a developer's
+project in place. All package graphs use the 0.1.1 validation baseline and zstd.
+"""
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "benchmarks/scripts"))
+import core012_scanner_variants as variants
+
+# I/O, dispatch, pooling, managed hashing. Hash-only pair = h0 vs os.
+LANES = {
+    "h0": ("old", "scalar", "none", "3.0.2"),
+    "os": ("old", "scalar", "none", "3.1.0"),
+    "oa": ("old", "auto", "none", "3.1.0"),
+    "ns": ("new", "scalar", "none", "3.1.0"),
+    "na": ("new", "auto", "none", "3.1.0"),
+    "full": ("new", "auto", "full", "3.1.0"),
+    "touched": ("new", "auto", "touched", "3.1.0"),
+    "b": ("new", "auto", "none", "3.1.0"),
+    "c": ("new", "auto", "none", "3.1.0"),
+}
+PRODUCT = ["src/ChunkShift", "src/ChunkShift.Patching"]
+ROOTS = [*PRODUCT, ".editorconfig", "Directory.Build.props", "Directory.Packages.props",
+         "global.json", "README.md", "LICENSE"]
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+
+def archive(destination, revision):
+    data = subprocess.check_output(["git", "archive", "--format=zip", revision, "--", *ROOTS], cwd=REPO)
+    with zipfile.ZipFile(io.BytesIO(data)) as zipped:
+        zipped.extractall(destination)
+
+
+def pin_packages(root, blake):
+    central = root / "Directory.Packages.props"
+    text = central.read_text(encoding="utf-8")
+    for package, original, new in (("Blake3", "3.1.0", blake), ("ZstdSharp.Port", "0.9.1", "0.8.8")):
+        text = variants.replace_once(text, f'Include="{package}" Version="{original}"',
+                                    f'Include="{package}" Version="{new}"')
+    central.write_bytes(text.encode("utf-8"))
+
+
+def snapshot(root):
+    return {path.relative_to(root).as_posix(): sha(path)
+            for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def delta(first, last):
+    return {name: [first.get(name), last.get(name)]
+            for name in sorted(set(first) | set(last)) if first.get(name) != last.get(name)}
+
+
+def build(work, feed, version, base, blake, source):
+    def run(*cmd):
+        with (work / "build.log").open("a", encoding="utf-8") as log:
+            print(*cmd, file=log, flush=True)
+            subprocess.run(cmd, check=True, stdout=log, stderr=subprocess.STDOUT, cwd=source)
+
+    props = ["-m:1", "--disable-build-servers", f"-p:Version={version}",
+             f"-p:PackageVersion={version}", "-p:PackageValidationBaselineVersion=0.1.1",
+             "-p:EnableSourceLink=false", "-p:EnableSourceControlManagerQueries=false",
+             f"-p:SourceRevisionId={base}"]
+    project = "src/ChunkShift.Patching/ChunkShift.Patching.csproj"
+    run("dotnet", "restore", project, "--source", feed, *props)
+    run("dotnet", "build", "src/ChunkShift/ChunkShift.csproj", "-c", "Release", "--no-restore", *props)
+    run("dotnet", "build", project, "-c", "Release", "--no-restore", *props)
+    packages = {}
+    for folder in PRODUCT:
+        name = Path(folder).name
+        run("dotnet", "pack", f"{folder}/{name}.csproj", "-c", "Release", "--no-build",
+            "--no-restore", "-o", work / "feed", *props)
+        nupkg = work / f"feed/{name}.{version}.nupkg"
+        run(sys.executable, REPO / "tools/package/check_dependencies.py", nupkg,
+            "--packages-props", source / "Directory.Packages.props")
+        with zipfile.ZipFile(nupkg) as archive_file:
+            files = {f.filename: {"bytes": f.file_size,
+                                   "sha256": hashlib.sha256(archive_file.read(f)).hexdigest()}
+                     for f in archive_file.infolist() if f.filename.endswith(".dll")}
+        packages[name] = {"sha256": sha(nupkg), "bytes": nupkg.stat().st_size, "assemblies": files}
+    write(work / "pair.json", {"revision": base, "version": version, "blake": blake,
+                               "zstd": "0.8.8", "packages": packages})
+
+
+def prepare(args, lane):
+    out = args.out / lane
+    out.mkdir(parents=True)
+    root = out / "source"
+    base = subprocess.check_output(["git", "rev-parse", "--verify", args.revision + "^{commit}"],
+                                   text=True, cwd=REPO).strip()
+    version = f"0.1.2-lab.g{base[:8]}.{args.batch}.{lane}"
+    archive(root, base)
+    first = snapshot(root)
+    io_size, cut, clear, blake = LANES[lane]
+    scanner = variants.generate(root, io_size, cut, clear)
+    write(out / "scanner.json", scanner)
+    pin_packages(root, blake)
+    if lane in ("b", "c"):
+        patch = args.writer_patches / (lane.upper() + ".patch")
+        before = snapshot(root)
+        subprocess.run(["git", "apply", "--whitespace=error", patch], cwd=root, check=True)
+        changed = delta(before, snapshot(root))
+        if not changed or not all(p.startswith("src/ChunkShift/Manifest/") and p.endswith(".cs")
+                                  for p in changed):
+            raise ValueError(f"unapproved writer scope: {list(changed)}")
+        write(out / "writer.json", {"patch": sha(patch), "changes": changed})
+    final = snapshot(root)
+    write(out / "sources.json", {"base": base, "variant": lane, "inputs": first,
+                                  "changes": delta(first, final), "outputs": final})
+    print(lane, version, flush=True)
+    build(out, args.feed, version, base, blake, root)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--batch", required=True, help="unique alphabetic prefix + digits")
+    parser.add_argument("--feed", type=Path, required=True)
+    parser.add_argument("--writer-patches", type=Path)
+    parser.add_argument("lanes", nargs="+", choices=LANES)
+    args = parser.parse_args()
+    args.out, args.feed = args.out.resolve(), args.feed.resolve(strict=True)
+    if not re.fullmatch("[a-z][a-z0-9]{0,20}", args.batch):
+        parser.error("invalid batch")
+    if set(args.lanes).intersection(("b", "c")):
+        if not args.writer_patches:
+            parser.error("supply the reviewed writer patches")
+        args.writer_patches = args.writer_patches.resolve(strict=True)
+    for lane in args.lanes:
+        prepare(args, lane)
