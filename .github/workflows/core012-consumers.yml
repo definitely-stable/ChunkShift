@@ -1,28 +1,12 @@
-name: Core 0.1.2 paired consumers
+name: Core 0.1.2 hosted dispatch (dispatch comparison)
 
-# No scheduled benchmark and no publication permissions. Run contract first.
+# Run only from this repository's dedicated review branch against the
+# engineering draft. Pin the source under test, including all test tools.
 on:
-  workflow_dispatch:
-    inputs:
-      scope:
-        description: Local package composition
-        type: choice
-        options: [cleanup, dispatch, integrity, dispatch-integrity]
-        default: cleanup
-      mode:
-        description: Contract checks or one pre-qualified comparison
-        type: choice
-        options: [contract, pair, verify, patch, dispatch]
-        default: contract
-      tfm:
-        description: Measurement TFM (contract checks both)
-        type: choice
-        options: [net10.0, net8.0]
-        default: net10.0
-      number:
-        description: Fresh three-digit RunId sequence for a measurement, 0 for contract
-        type: number
-        default: 0
+  pull_request:
+    branches: [astra/012-draft]
+    paths:
+      - ".github/workflows/core012-consumers.yml"
 
 permissions:
   contents: read
@@ -36,9 +20,11 @@ env:
   DOTNET_NOLOGO: "1"
   DOTNET_MULTILEVEL_LOOKUP: "0"
   PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
 
 jobs:
   qualify:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'astra/012-hosted'
     strategy:
       fail-fast: false
       matrix:
@@ -54,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: "6d57d0c8863b1e64e5da6dbdd38cc0b052215456"
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -68,19 +55,35 @@ jobs:
       - name: Validate the paired package consumers
         shell: bash
         env:
-          MODE: ${{ inputs.mode }}
-          SCOPE: ${{ inputs.scope }}
-          TFM: ${{ inputs.tfm }}
-          NUMBER: ${{ inputs.number }}
+          MODE: "dispatch"
+          SCOPE: "dispatch"
+          TFM: "net10.0"
+          NUMBER: "701"
           RID: ${{ matrix.rid }}
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6d57d0c8863b1e64e5da6dbdd38cc0b052215456"
+          test -z "$(git status --porcelain)"
+          echo "Source $(git rev-parse HEAD) for $RID"
+          dotnet --info
+          python -VV
+          python -c "import platform,os; print(platform.platform(), platform.processor(), os.cpu_count())"
+          if command -v lscpu >/dev/null; then lscpu; fi
+          test "$GITHUB_RUN_ATTEMPT" -le 9
+          NUMBER=$((NUMBER + GITHUB_RUN_ATTEMPT - 1))
           python -B -m unittest discover -s benchmarks/core012 -p 'test_*.py'
           python -B -m unittest discover -s tools/release-compat -p 'test_*.py'
           python -B benchmarks/core012/qualify.py --mode "$MODE" --scope "$SCOPE" \
             --tfm "$TFM" --number "$NUMBER" --batch "ci${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}" \
             --rid "$RID" --out "$WORK"
+          python -B benchmarks/core012/collect.py --hosts "$WORK/hosts" --corpus "$WORK/corpus" \
+            --out "$WORK/paired8" --group dispatch --selected selected \
+            --number "$((NUMBER+10))" --tfm net8.0
+          python -B benchmarks/core012/evaluate.py "$WORK/paired8"
+          python -B benchmarks/core012/evidence.py "$WORK/evidence/observations.zip" --repeat \
+            --collect "$WORK/paired" "$WORK/paired8"
+
       - name: Check the native consumer with 4 GiB under 128 MiB without swap
         if: runner.os == 'Linux'
         shell: bash
@@ -127,8 +130,8 @@ jobs:
             ${{ runner.temp }}/check/p6-*/*.log
             ${{ runner.temp }}/check/p6-*/app/packages.lock.json
             ${{ runner.temp }}/check/p6-*/app/obj/project.assets.json
-            ${{ runner.temp }}/check/paired/*.json*
-            ${{ runner.temp }}/check/paired/*/stderr.log
+            ${{ runner.temp }}/check/paired*/*.json*
+            ${{ runner.temp }}/check/paired*/*/stderr.log
 
   compare:
     needs: qualify
