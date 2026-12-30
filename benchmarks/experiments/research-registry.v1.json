@@ -83,8 +83,12 @@
         127
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "bounded cross-chunk hash parallelism"
+      "status": "DEFER",
+      "question": "bounded cross-chunk hash parallelism",
+      "evidence": "docs/research/results/CORE011-SCAN-006-EVIDENCE-20261230-001.md",
+      "defaultScanAsyncDisposition": "REJECT",
+      "optInNonSeekableApiDisposition": "DEFER",
+      "note": "REJECT as always-on ChunkScanner.ScanAsync(Stream) default (regresses saturated 8x32 MiB file BLAKE3 to 0.79x-0.95x paired at 2x-4x rented pool and ~2.2-2.5 MiB allocs; nonseek-mem 8x32 SHA256 flat 0.93x-1.01x). DEFER as future explicit opt-in for single large non-seekable streams (double-buffered Pipe-768K-W1/W2/1792K-W4 reaches 1.22x-1.64x BLAKE3 / 1.49x-2.25x SHA256 with exact power-of-2 2-4 MiB pool, 1.45x-2.08x CsmEncoderSession on nonseek-64k, zero speculative cutting). Zero src/ changes."
     },
     {
       "id": "CORE011-CSM-001",
@@ -182,10 +186,13 @@
         137
       ],
       "area": "core-0.1.1",
-      "status": "EVIDENCE_READY",
+      "status": "DEFER",
       "question": "exact speculative parallel cutting of a seekable source",
       "evidence": "docs/research/results/CORE011-SCAN-007-PARALLEL-EVIDENCE-20261227-001.md",
-      "note": "REJECT/DEFER as always-on default inside ChunkScanner.ScanAsync(Stream) (regresses saturated 8x32 MiB multi-file concurrency by -3% to -21% and inflates pooled memory 3x-16.5x). EVIDENCE_READY/DEFER for future explicit Class A single-large-file API (2.4x-4.9x speedup, <2.7% speculative waste, #137 oracle exact). Zero src/ changes."
+      "decision": "docs/research/results/CORE011-SCAN-007-DECISION-20261230-001.md",
+      "defaultScanAsyncDisposition": "REJECT",
+      "optInSeekableApiDisposition": "DEFER",
+      "note": "REJECT as always-on default inside ChunkScanner.ScanAsync(Stream) (regresses saturated 8x32 MiB multi-file concurrency by -3% to -21%, inflates pooled memory 3x-16.5x, violates host-policy boundary). DEFER as explicit opt-in Class A seekable file-handle API (#186 CORE-SOURCE-001(b)) pending named consumer plus cold-cache 1-100 GiB and 16-64 core Linux confirmation (2.4x-4.9x warm single-file speedup, <2.7% speculative waste, #137 oracle exact). Zero src/ changes."
     },
     {
       "id": "CORE011-JIT-001",
