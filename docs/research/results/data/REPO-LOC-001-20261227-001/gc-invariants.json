@@ -1,0 +1,198 @@
+{
+  "chunkshift.blake3-256.v1": {
+    "TotalCases": 9,
+    "PositiveCasesPassed": 7,
+    "NegativeControlsCaught": 2,
+    "AllPassed": true,
+    "Cases": [
+      {
+        "CaseName": "G1-SafeGcRefusesLastCopyDeletion",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Retire pack0 returned False; All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G2-AlternatePackIndependentlyCollectable",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 2,
+        "RetiredPacks": 1,
+        "TotalActiveLocations": 100,
+        "Detail": "Retired repackPack=True; All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G3-PromotePrimaryCollapseAlternatesAndRetireOldPacks",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 44,
+        "SurvivingActivePacks": 1,
+        "RetiredPacks": 2,
+        "TotalActiveLocations": 44,
+        "Detail": "Promoted=44, Collapsed=44, RetiredOld=(True,True); All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G4-DisposableAccessEvidenceDeletionPreservesCorrectness",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G5a-CorruptPrimaryFailsOverToVerifiedAlternate",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Corrupted primary (1,20); All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G5b-AllCopiesCorruptFailsClosed",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Expected fail-closed (!ok=True): All active locations corrupt or unreadable for 4b220b8555acf3ffc7001492b6bcb2680b37195be7771c4c8ae06cfd498327a1 in root vLast."
+      },
+      {
+        "CaseName": "G6-Randomized40StepInterleavedRepackGcStress",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 6,
+        "RetiredPacks": 4,
+        "TotalActiveLocations": 100,
+        "Detail": "All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "NEG1-FaultInjectedBlindPackDeletionCaught",
+        "Passed": true,
+        "IsNegativeMutationControl": true,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 0,
+        "RetiredPacks": 3,
+        "TotalActiveLocations": 0,
+        "Detail": "Mutation caught (!ok=True): Invariant G1 violated: reachable key a4a5c63cecbeb5a917fcb18704833ae0bacb0bfc6e59b5d242232ff2e9b08a60 has 0 active locations."
+      },
+      {
+        "CaseName": "NEG2-FaultInjectedSkipChunkIdVerifyCaughtByFileDigest",
+        "Passed": true,
+        "IsNegativeMutationControl": true,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Mutation caught (!ok=True): Root vLast FileDigest mismatch: expected 70d82777e64a03e3b687a71ff0aa077b1d2337f45f0f9640db94f467052c021c, observed 649b07adecaa343c09437f0753fdb40ef807642d66ae1e0ef06fb85e8d64a492."
+      }
+    ]
+  },
+  "chunkshift.sha256.v1": {
+    "TotalCases": 9,
+    "PositiveCasesPassed": 7,
+    "NegativeControlsCaught": 2,
+    "AllPassed": true,
+    "Cases": [
+      {
+        "CaseName": "G1-SafeGcRefusesLastCopyDeletion",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Retire pack0 returned False; All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G2-AlternatePackIndependentlyCollectable",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 2,
+        "RetiredPacks": 1,
+        "TotalActiveLocations": 100,
+        "Detail": "Retired repackPack=True; All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G3-PromotePrimaryCollapseAlternatesAndRetireOldPacks",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 44,
+        "SurvivingActivePacks": 1,
+        "RetiredPacks": 2,
+        "TotalActiveLocations": 44,
+        "Detail": "Promoted=44, Collapsed=44, RetiredOld=(True,True); All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G4-DisposableAccessEvidenceDeletionPreservesCorrectness",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G5a-CorruptPrimaryFailsOverToVerifiedAlternate",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Corrupted primary (1,20); All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "G5b-AllCopiesCorruptFailsClosed",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Expected fail-closed (!ok=True): All active locations corrupt or unreadable for 50c0abe9d9df08d60a6a48d375fd0b26aedaf37fd50197ee5d654f6d02d1e1d0 in root vLast."
+      },
+      {
+        "CaseName": "G6-Randomized40StepInterleavedRepackGcStress",
+        "Passed": true,
+        "IsNegativeMutationControl": false,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 6,
+        "RetiredPacks": 4,
+        "TotalActiveLocations": 100,
+        "Detail": "All reachable keys have \u003E=1 verified active location and all roots reconstruct with exact FileDigest."
+      },
+      {
+        "CaseName": "NEG1-FaultInjectedBlindPackDeletionCaught",
+        "Passed": true,
+        "IsNegativeMutationControl": true,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 0,
+        "RetiredPacks": 3,
+        "TotalActiveLocations": 0,
+        "Detail": "Mutation caught (!ok=True): Invariant G1 violated: reachable key 9922ebfad32dd72a0d4daae7167e67772b2e7647584247ee0b2da21a91ee487e has 0 active locations."
+      },
+      {
+        "CaseName": "NEG2-FaultInjectedSkipChunkIdVerifyCaughtByFileDigest",
+        "Passed": true,
+        "IsNegativeMutationControl": true,
+        "ReachableKeysChecked": 100,
+        "SurvivingActivePacks": 3,
+        "RetiredPacks": 0,
+        "TotalActiveLocations": 144,
+        "Detail": "Mutation caught (!ok=True): Root vLast FileDigest mismatch: expected 70d82777e64a03e3b687a71ff0aa077b1d2337f45f0f9640db94f467052c021c, observed 649b07adecaa343c09437f0753fdb40ef807642d66ae1e0ef06fb85e8d64a492."
+      }
+    ]
+  }
+}

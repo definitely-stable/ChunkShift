@@ -513,6 +513,22 @@
       "question": "bounded concurrent publication/retention model checking"
     },
     {
+      "id": "REPO-LOC-001",
+      "issues": [
+        146,
+        144,
+        145,
+        147,
+        148
+      ],
+      "area": "repository-locality",
+      "status": "ADOPT",
+      "question": "physical locality, multi-location placement, sparse alternate index, and GC reachability invariants",
+      "protocol": "docs/benchmarks/REPO-LOC-001-PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-LOC-001-EVIDENCE-20261227-001.md",
+      "decision": "Pack v1/GlobalIndex v1 physical multi-location capability ADOPT (placement policy OFF by default, StrictDedupA hot ingest); online ingest duplication DEFER; maintenance repack Policy C DEFER to #147/#148; eager duplication REJECT; Pack v1 #144 NOT frozen."
+    },
+    {
       "id": "REPO-INDEX-001",
       "issues": [
         145
