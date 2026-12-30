@@ -98,6 +98,32 @@ as repeated only when the same cell clears the same direction twice.
 Do not pool the blocks to rescue a failed comparison. The repeated
 run records the first run digest. Use `--repeat-of` for the cross-check.
 
+## Bounded four-byte follow-up (009)
+
+The 007/008 measurements motivate moving both fields into the four
+bytes previously reserved for a single output position. Use one fresh
+run of the same three-mode schedule. Mode 2 now stores the ordinal in
+the high 16 bits and the result position in the low 16 bits of a
+transient Int32. Mode 1 remains position-only. Compare within this run.
+The two pair widths are in separate runs.
+
+Enable compact grouping only if the capacity including all alternate
+locations is at most 65,536 and every pack has at most 65,536 frames.
+Select once per probe before timing. Larger counts automatically use
+mode 1's list and resolver. Check both conversions, unpack the high
+bits with a logical shift and treat every bit pattern as valid. Every
+measured case must take the compact path and the two B constructors
+must allocate the same number of bytes. Keep the 007 total-time screen
+and family rule. Single-run wins need independent confirmation before
+selection.
+
+Before timing, check a 5 × 5 grid including indices 32,767, 32,768 and
+65,535, reject negative indices and 65,536 in either field, and check a
+pack above the frame limit. In the 1M worker resolve real all-hit
+batches of 65,536 and 65,537 keys against A and verify the fallback.
+Check both sparse and dense alternate positions with the compact path.
+No persisted bytes change.
+
 ## Reproduction
 
 Use a clean checkout, .NET 10, Python 3.14 and enough file descriptors
@@ -114,4 +140,6 @@ python3.14 -B "$lab/v1_ordinals.py" "$root/ordinals" --scale "$root/scale"
 python3.14 -B "$lab/v1_ordinals.py" "$root/ordinals" --audit
 python3.14 -B "$lab/v1_ordinals.py" "$root/repeat" --scale "$root/scale" --repeat-of "$root/ordinals"
 python3.14 -B "$lab/v1_ordinals.py" "$root/repeat" --audit --repeat-of "$root/ordinals"
+python3.14 -B "$lab/v1_ordinals.py" "$root/compact" --scale "$root/scale" --compact
+python3.14 -B "$lab/v1_ordinals.py" "$root/compact" --audit
 ```

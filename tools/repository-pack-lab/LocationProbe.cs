@@ -7,10 +7,12 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace ChunkShift.Repository.PackLab;
 
+internal enum GroupLayout { Positions, Frame32, Frame16 }
+
 // Measure resolving the same sorted unique queries to all physical copies.
 // Scratch and the final result buffers are reused across batches.
 internal sealed class LocationProbe(LocationColumns columns, string[] paths, ChunkObjectKey[] queries,
-    BatchPlan plan, bool groupFrames = false)
+    BatchPlan plan, GroupLayout layout = GroupLayout.Positions)
 {
     // One slot per returned location, including alternate copies. Position
     // addresses the result and the match, not necessarily the query.
@@ -18,8 +20,11 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     private readonly LocationColumns.Match[] _matches = new LocationColumns.Match[columns.Capacity(queries.Length)];
     private readonly RebuiltLocation[] _output = new RebuiltLocation[columns.Capacity(queries.Length)];
-    private readonly int[] _order = groupFrames ? [] : new int[columns.Capacity(queries.Length)];
-    private readonly FrameTarget[]? _targets = groupFrames ? new FrameTarget[columns.Capacity(queries.Length)] : null;
+    private readonly int[] _order = layout == GroupLayout.Frame32 ? [] : new int[columns.Capacity(queries.Length)];
+    private readonly FrameTarget[]? _targets = layout == GroupLayout.Frame32
+        ? new FrameTarget[columns.Capacity(queries.Length)] : null;
+    internal bool Compact { get; } = layout == GroupLayout.Frame16 &&
+        FitsCompact(columns.Capacity(queries.Length), columns.Table);
     private readonly int[] _groups = new int[plan != BatchPlan.Merge && UsePairs(columns.Capacity(queries.Length), paths.Length)
         ? columns.Capacity(queries.Length) : paths.Length];
     private int _count;
@@ -30,9 +35,29 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         matchBytes = _matches.LongLength * Unsafe.SizeOf<LocationColumns.Match>(),
         outputBytes = _output.LongLength * Unsafe.SizeOf<RebuiltLocation>(),
         groupBytes = _groups.LongLength * sizeof(int),
-        positionBytes = _order.LongLength * sizeof(int),
-        targetBytes = (_targets?.LongLength ?? 0) * Unsafe.SizeOf<FrameTarget>()
+        positionBytes = Compact ? 0 : _order.LongLength * sizeof(int),
+        targetBytes = Compact ? _order.LongLength * sizeof(int)
+            : (_targets?.LongLength ?? 0) * Unsafe.SizeOf<FrameTarget>()
     };
+
+    // These are counts, not maximum indices. Reserve all possible copies.
+    // Outside the domain the same Int32 array holds ordinary result positions.
+    internal static bool FitsCompact(int capacity, ReadOnlySpan<PackDescriptor> table)
+    {
+        const int limit = ushort.MaxValue + 1;
+        if (capacity is < 0 or > limit) return false;
+        foreach (ref readonly var pack in table)
+            if (pack.FrameCount is < 0 or > limit) return false;
+        return true;
+    }
+
+    // Only the pack-number keys participate in sorting. Every bit pattern
+    // of this transient payload, including -1, is a valid pair.
+    internal static int EncodeTarget(int ordinal, int position) =>
+        (checked((ushort)ordinal) << 16) | checked((ushort)position);
+
+    internal static (int Ordinal, int Position) DecodeTarget(int target) =>
+        (target >>> 16, target & ushort.MaxValue);
 
     internal static bool UsePairs(int locations, int packs) => locations <= packs / 32;
 
@@ -79,8 +104,8 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             {
                 int row = _matches[i].Row;
                 _groups[i] = columns.Pack(row);
-                if (_targets == null) _order[i] = i;
-                else _targets[i] = new(columns.FrameOrdinal(row), i);
+                if (_targets != null) _targets[i] = new(columns.FrameOrdinal(row), i);
+                else _order[i] = Compact ? EncodeTarget(columns.FrameOrdinal(row), i) : i;
             }
             var packs = _groups.AsSpan(0, _count);
             if (_targets == null) packs.Sort(_order.AsSpan(0, _count));
@@ -96,7 +121,15 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             _groups[i] = sum;
             sum += n;
         }
-        if (_targets == null)
+        if (Compact)
+        {
+            for (int i = 0; i < _count; ++i)
+            {
+                int row = _matches[i].Row;
+                _order[_groups[columns.Pack(row)]++] = EncodeTarget(columns.FrameOrdinal(row), i);
+            }
+        }
+        else if (_targets == null)
         {
             for (int i = 0; i < _count; ++i) _order[_groups[columns.Pack(_matches[i].Row)]++] = i;
         }
@@ -119,11 +152,13 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         for (int i = 0; i < _count; ++i)
         {
             int position = _targets == null ? _order[i] : _targets[i].Position;
+            if (Compact) position = DecodeTarget(position).Position;
             var (q, row) = _matches[position];
             int pack = columns.Pack(row);
             var index = cache.Entries[pack] ?? await cache.LoadAsync(pack, paths[pack], columns.Table[pack]);
-            _output[position] = _targets == null ? columns.Indirect(row, queries[q], index)
-                : columns.Indirect(row, _targets[i].Ordinal, queries[q], index);
+            int ordinal = Compact ? DecodeTarget(_order[i]).Ordinal
+                : _targets?[i].Ordinal ?? columns.FrameOrdinal(row);
+            _output[position] = columns.Indirect(row, ordinal, queries[q], index);
         }
     }
 
@@ -156,6 +191,16 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
             {
                 begin = current == 0 ? 0 : _groups[current - 1];
                 end = _groups[current];
+            }
+            if (Compact)
+            {
+                for (int i = begin; i < end; ++i)
+                {
+                    var (ordinal, position) = DecodeTarget(_order[i]);
+                    var (q, row) = _matches[position];
+                    _output[position] = columns.Indirect(row, ordinal, queries[q], index);
+                }
+                return;
             }
             if (_targets != null)
             {

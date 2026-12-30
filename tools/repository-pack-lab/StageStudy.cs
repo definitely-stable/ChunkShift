@@ -7,7 +7,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace ChunkShift.Repository.PackLab;
 
-// REPO-INDEX-005, runs 005–007. The third arm is either the diagnostic
+// REPO-INDEX-005, runs 005–009. The third arm is either the diagnostic
 // split or a fused resolver with adjacent frame ordinals and positions.
 internal static class StageStudy
 {
@@ -43,8 +43,9 @@ internal static class StageStudy
     }
 
     internal static async Task<object> RunAsync(string name, V1Scale spec, PackRebuild source, int[] starts,
-        string[] paths, LocationColumns columns, bool ordinals)
+        string[] paths, LocationColumns columns, GroupLayout layout)
     {
+        bool ordinals = layout != GroupLayout.Positions;
         if (name is not ("ceiling" or "mixed") || spec.Copies != (columns.Copies > 0))
             throw new InvalidDataException("Unexpected stage profile.");
         int checks = 0;
@@ -52,8 +53,10 @@ internal static class StageStudy
         {
             checks = BatchChecks.Validate(BatchPlan.Gap32);
             await BatchChecks.ValidateGroupingAsync(source, columns, paths);
-            await BatchChecks.ValidateGroupingAsync(source, columns, paths, groupFrames: true);
-            await BatchChecks.ValidateFrameTargetsAsync(source, columns, paths);
+            await BatchChecks.ValidateGroupingAsync(source, columns, paths, layout);
+            await BatchChecks.ValidateFrameTargetsAsync(source, columns, paths, layout);
+            if (layout == GroupLayout.Frame16)
+                await BatchChecks.ValidateCompactAsync(source, columns, paths, spec, starts);
         }
         const int budget = 64 << 20;
         using var cache = new BoundedIndexCache(columns.Table, paths, budget);
@@ -81,8 +84,10 @@ internal static class StageStudy
                 long startBytes = GC.GetAllocatedBytesForCurrentThread();
                 fused = new LocationProbe(columns, paths, batch, BatchPlan.Gap32);
                 long middleBytes = GC.GetAllocatedBytesForCurrentThread();
-                candidate = new LocationProbe(columns, paths, batch, BatchPlan.Gap32, groupFrames: true);
+                candidate = new LocationProbe(columns, paths, batch, BatchPlan.Gap32, layout);
                 long endBytes = GC.GetAllocatedBytesForCurrentThread();
+                if (candidate.Compact != (layout == GroupLayout.Frame16))
+                    throw new InvalidDataException("Unexpected fallback in measured fixture.");
                 memory.Add(count.ToString(CultureInfo.InvariantCulture), new
                 {
                     fused = fused.Workspace(middleBytes - startBytes),

@@ -11,12 +11,12 @@ internal static class BatchChecks
     // Two rows from the first pack and one from a preloaded second pack.
     // These physical ordinals are unshared in all three measured fixtures.
     internal static async Task ValidateGroupingAsync(PackRebuild source, LocationColumns columns, string[] paths,
-        bool groupFrames = false)
+        GroupLayout layout = GroupLayout.Positions)
     {
         ChunkObjectKey[] keys = [source.Locations[1].Frame.Key, source.Locations[2].Frame.Key,
             source.Locations[columns.Table[0].FrameCount + 1].Frame.Key];
         Array.Sort(keys, static (a, b) => LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value));
-        var probe = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32, groupFrames);
+        var probe = new LocationProbe(columns, paths, keys, BatchPlan.Sparse32, layout);
         probe.Direct();
         var expected = probe.Project();
         using var cache = new BoundedIndexCache(columns.Table, paths, 4 << 20);
@@ -34,7 +34,8 @@ internal static class BatchChecks
 
     // In the mixed corpus both encodings of a key share the same ordinal.
     // Also build two small real packs where a copy moves from ordinal 0 to 2.
-    internal static async Task ValidateFrameTargetsAsync(PackRebuild source, LocationColumns columns, string[] paths)
+    internal static async Task ValidateFrameTargetsAsync(PackRebuild source, LocationColumns columns, string[] paths,
+        GroupLayout layout)
     {
         if (columns.Copies != 0)
         {
@@ -48,13 +49,13 @@ internal static class BatchChecks
             byte[][] payloads = [[1], [2], [3], [4]];
             var keys = payloads.Select(raw => new ChunkObjectKey(HashSuiteIds.Sha256V1,
                 new(Hash256.FromBytes(System.Security.Cryptography.SHA256.HashData(raw))))).ToArray();
-            int[][] layout = [[0, 1], [2, 3, 0]];
+            int[][] contents = [[0, 1], [2, 3, 0]];
             var limits = new PackLimits();
             for (int p = 0; p < files.Length; ++p)
             {
                 using var file = File.Create(files[p]);
                 using var writer = PackWriter.ForFixture(file, HashSuiteIds.Sha256V1, limits, 4096, new(Digest(p + 1)));
-                foreach (int i in layout[p])
+                foreach (int i in contents[p])
                     await writer.AppendAsync(PackInput.Raw(payloads[i], keys[i], limits));
                 await writer.CompleteAsync();
             }
@@ -68,12 +69,12 @@ internal static class BatchChecks
             dir.Delete(recursive: true);
         }
 
-        static async Task CheckAsync(LocationColumns data, string[] files, ChunkObjectKey shared,
+        async Task CheckAsync(LocationColumns data, string[] files, ChunkObjectKey shared,
             ChunkObjectKey single, bool sparse)
         {
             ChunkObjectKey[] keys = [Key(0), shared, single];
             Array.Sort(keys, static (a, b) => LocationColumns.Compare(a.ChunkId.Value, b.ChunkId.Value));
-            var probe = new LocationProbe(data, files, keys, BatchPlan.Gap32, groupFrames: true);
+            var probe = new LocationProbe(data, files, keys, BatchPlan.Gap32, layout);
             probe.Direct();
             var expected = probe.Project();
             using var cache = new BoundedIndexCache(data.Table, files, 4 << 20);
@@ -84,6 +85,45 @@ internal static class BatchChecks
             await probe.ResolveGroupsAsync(cache, false, [], sparse);
             if (probe.Project() != expected)
                 throw new InvalidDataException("Lost or reordered alternate location.");
+        }
+    }
+
+    internal static async Task ValidateCompactAsync(PackRebuild source, LocationColumns columns, string[] paths,
+        V1Scale spec, int[] starts)
+    {
+        const int limit = ushort.MaxValue + 1;
+        PackDescriptor edge = columns.Table[0] with { FrameCount = limit };
+        if (!LocationProbe.FitsCompact(limit, [edge]) || LocationProbe.FitsCompact(limit + 1, [edge]) ||
+            LocationProbe.FitsCompact(1, [edge, edge with { FrameCount = limit + 1 }]))
+            throw new InvalidDataException("Incorrect compact capacity boundary.");
+        foreach (int ordinal in new[] { 0, 1, 32767, 32768, 65535 })
+        foreach (int position in new[] { 0, 1, 32767, 32768, 65535 })
+            if (LocationProbe.DecodeTarget(LocationProbe.EncodeTarget(ordinal, position)) != (ordinal, position))
+                throw new InvalidDataException("Compact target failed to round-trip.");
+        foreach (var (ordinal, position) in new[] { (-1, 0), (0, -1), (limit, 0), (0, limit) })
+        {
+            try
+            {
+                _ = LocationProbe.EncodeTarget(ordinal, position);
+                throw new InvalidDataException("Compact target truncated an index.");
+            }
+            catch (OverflowException) { }
+        }
+
+        // Real sorted, all-hit batches exercise the last compact position
+        // and the first out-of-domain position, with identical answer checks.
+        if (spec.Copies) return;
+        using var cache = new BoundedIndexCache(columns.Table, paths, 64 << 20);
+        foreach (int count in new[] { limit, limit + 1 })
+        {
+            var keys = V1Locations.Batch(source, starts, spec, count, flipEvery: 0);
+            var probe = new LocationProbe(columns, paths, keys, BatchPlan.Gap32, GroupLayout.Frame16);
+            probe.Direct();
+            var expected = probe.Project();
+            probe.Reset();
+            await probe.ResolveAsync(cache, false, []);
+            if (expected.Locations != count || probe.Compact != (count == limit) || probe.Project() != expected)
+                throw new InvalidDataException("Compact position boundary or fallback mismatch.");
         }
     }
 

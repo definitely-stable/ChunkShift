@@ -38,8 +38,16 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
-        if (command is "v1-stages" or "v1-ordinals")
-            return await StageStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns, command == "v1-ordinals");
+        if (command is "v1-stages" or "v1-ordinals" or "v1-compact")
+        {
+            var layout = command switch
+            {
+                "v1-ordinals" => GroupLayout.Frame32,
+                "v1-compact" => GroupLayout.Frame16,
+                _ => GroupLayout.Positions
+            };
+            return await StageStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns, layout);
+        }
         if (command == "v1-fanout")
             return await FanoutStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         if (command is "v1-threshold" or "v1-gaps")

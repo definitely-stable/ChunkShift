@@ -1,4 +1,4 @@
-"""Short paired frame-ordinal experiment, REPO-INDEX-005 runs 007 and 008."""
+"""Short paired frame-ordinal experiment, REPO-INDEX-005 runs 007–009."""
 
 import argparse
 from datetime import datetime, timezone
@@ -23,24 +23,25 @@ def reference(profile):
     return data["profiles"][profile], dict(runId=data["runId"], sha256=fingerprint(path))
 
 
-def check_workspace(profile, size, memory):
+def check_workspace(profile, size, memory, compact=False):
     packs, n, copies = PROFILES[profile]
     capacity = min(n, size + min(copies, size))
     common = dict(capacity=capacity, matchBytes=capacity * 8, outputBytes=capacity * 104,
                   groupBytes=packs * 4)
     require(set(memory) == {"fused", "paired"}, "workspaces")
-    for mode, step in (("fused", 4), ("paired", 8)):
+    stride = 4 if compact else 8
+    for mode, step in (("fused", 4), ("paired", stride)):
         record = memory[mode]
         expected = dict(common, positionBytes=4 * capacity if mode == "fused" else 0,
-                        targetBytes=8 * capacity if mode == "paired" else 0)
+                        targetBytes=stride * capacity if mode == "paired" else 0)
         allocated = record["allocated"]
         require(record == dict(expected, allocated=allocated) and type(allocated) is int
                 and allocated >= (112 + step) * capacity + 4 * packs, f"{profile}/{size} {mode} workspace")
-    require(memory["paired"]["allocated"] - memory["fused"]["allocated"] == 4 * capacity,
+    require(memory["paired"]["allocated"] - memory["fused"]["allocated"] == (stride - 4) * capacity,
             f"{profile}/{size} constructor allocation delta")
 
 
-def audit_profile(profile, item):
+def audit_profile(profile, item, compact=False):
     old, stamp = reference(profile)
     m = item["measured"]
     require(item["reference"] == stamp and item["source"] == old["source"], f"{profile} reference")
@@ -50,7 +51,7 @@ def audit_profile(profile, item):
             f"{profile} checks or clock")
     require(set(m["cases"]) == set(m["memory"]) == set(old["oracle"]), f"{profile} sizes")
     for q, cases in m["cases"].items():
-        check_workspace(profile, int(q), m["memory"][q])
+        check_workspace(profile, int(q), m["memory"][q], compact)
         oracle = old["oracle"][q]
         require(set(cases) == set(oracle), f"{profile}/{q} workloads")
         for label, case in cases.items():
@@ -71,7 +72,7 @@ def audit_profile(profile, item):
 def first_run(path, data):
     raw = path.read_bytes()
     first = json.loads(raw)
-    require("repeatOf" not in first, "expected run 007")
+    require("repeatOf" not in first and not first.get("compact"), "expected run 007")
     audit(first)
     for key in ("binariesSha256", "scaleSha256", "engine", "runtimes", "cpu", "limits"):
         require(data[key] == first[key], f"replicate {key}")
@@ -79,7 +80,9 @@ def first_run(path, data):
 
 
 def audit(data, first_path=None):
-    sequence = "008" if "repeatOf" in data else "007"
+    compact = data.get("compact", False)
+    require(type(compact) is bool and not (compact and "repeatOf" in data), "layout")
+    sequence = "009" if compact else "008" if "repeatOf" in data else "007"
     if first_path is not None:
         first, stamp = first_run(first_path, data)
         require(data.get("repeatOf") == stamp, "replicate source")
@@ -98,7 +101,7 @@ def audit(data, first_path=None):
             and len(bytes.fromhex(data["scaleSha256"])) == 32, "source manifest")
     require(set(data["profiles"]) == set(REFERENCES), "profile set")
     for profile, item in data["profiles"].items():
-        audit_profile(profile, item)
+        audit_profile(profile, item, compact)
 
 
 def ratios(case, field="total", reverse=False):
@@ -129,6 +132,7 @@ def summary(cases):
 
 
 def report(data):
+    print("Paired layout", "UInt16 + UInt16" if data.get("compact") else "Int32 + Int32")
     families = {"original": [], "narrow": [], "mixed": []}
     for name, item in data["profiles"].items():
         m = item["measured"]
@@ -157,12 +161,13 @@ def report(data):
         print(name, *(f"{v:+.2f}%" for v in stats["changes"]))
 
 
-def run(root, scale, first_path):
+def run(root, scale, first_path, compact):
     root.mkdir(parents=True, exist_ok=False)
     source = scale / "results.json"
     baseline = json.loads(source.read_bytes())
     audit_scale(baseline)
-    data = metadata("REPO-INDEX-005", "008" if first_path else "007", [145, 148], [
+    sequence = "009" if compact else "008" if first_path else "007"
+    data = metadata("REPO-INDEX-005", sequence, [145, 148], [
         "LocationColumns.cs", "LocationProbe.cs", "V1Locations.cs", "Program.cs", "V1Scale.cs",
         "BoundedIndexCache.cs", "BatchChecks.cs", "ThresholdStudy.cs", "FanoutStudy.cs", "StageStudy.cs",
         "V1-ORDINALS.md", "V1-STAGES.md", "v1_ordinals.py", "v1_stages.py", "v1_stages_oracle.py",
@@ -171,15 +176,17 @@ def run(root, scale, first_path):
         "../csm-fixtures/blake3_reference.py"])
     require(not data["dirty"], "use a clean checkout for retained timing")
     data.update(scaleRun=baseline["runId"], scaleSha256=fingerprint(source), profiles={})
+    if compact:
+        data["compact"] = True
     if first_path:
         _, data["repeatOf"] = first_run(first_path, data)
     for profile in REFERENCES:
         old, stamp = reference(profile)
         require(old["source"] == baseline["oracle"][profile], f"{profile} corpus mismatch")
         print(profile, "replaying independently verified requests", flush=True)
-        measured = launch("v1-ordinals", profile, scale / profile)
+        measured = launch("v1-compact" if compact else "v1-ordinals", profile, scale / profile)
         item = dict(reference=stamp, source=old["source"], measured=measured)
-        audit_profile(profile, item)
+        audit_profile(profile, item, compact)
         data["profiles"][profile] = item
     data["finishedUtc"] = datetime.now(timezone.utc).isoformat()
     audit(data, first_path)
@@ -193,13 +200,17 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--audit", action="store_true", help="check the retained timings and their references")
     mode.add_argument("--scale", type=Path, help="directory generated by v1_scale.py")
-    parser.add_argument("--repeat-of", type=Path, help="first run directory for a fresh-process repeat")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--repeat-of", type=Path, help="first run directory for a fresh-process repeat")
+    variant.add_argument("--compact", action="store_true", help="compare two UInt16 fields against position-only B")
     args = parser.parse_args()
     reference_path = args.repeat_of / "results.json" if args.repeat_of else None
     if args.audit:
+        if args.compact:
+            parser.error("--audit reads the layout from the run, use --compact only with --scale")
         data = json.loads((args.directory / "results.json").read_bytes())
         audit(data, reference_path)
     else:
-        data = run(args.directory.resolve(), args.scale.resolve(), reference_path)
+        data = run(args.directory.resolve(), args.scale.resolve(), reference_path, args.compact)
     report(data)
     print("ordinal checks passed")

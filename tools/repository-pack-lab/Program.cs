@@ -25,7 +25,7 @@ internal static class Program
                 "  v1-cache <profile> <directory>\n" +
                 "  v1-batch <profile> <directory>\n" +
                 "  v1-threshold|v1-gaps|v1-fanout ceiling <directory>\n" +
-                "  v1-stages|v1-ordinals <ceiling|mixed> <directory>\n" +
+                "  v1-stages|v1-ordinals|v1-compact <ceiling|mixed> <directory>\n" +
                 "  v1-emit <outJson>\n" +
                 "  v1-reproduce <fixturesJson> <outJson>\n" +
                 "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
@@ -42,7 +42,7 @@ internal static class Program
         switch (cmd)
         {
             case "v1-cache" or "v1-locations" or "v1-batch" or "v1-threshold" or "v1-gaps"
-                or "v1-fanout" or "v1-stages" or "v1-ordinals" when args.Length == 3:
+                or "v1-fanout" or "v1-stages" or "v1-ordinals" or "v1-compact" when args.Length == 3:
                 var study = await V1Locations.RunAsync(cmd, args[1], args[2]).ConfigureAwait(false);
                 Console.WriteLine(JsonSerializer.Serialize(study, JsonOptions));
                 return 0;
