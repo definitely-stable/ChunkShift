@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="../../tools/repository-pack-lab/v1-vectors/vectors.json"
+                      LogicalName="PackV1Vectors.json" />
     <ProjectReference Include="..\..\src\ChunkShift.Repository\ChunkShift.Repository.csproj" />
   </ItemGroup>
 </Project>

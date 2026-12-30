@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Exercise candidate PackLab interoperability with real codec output and pack sets."""
+
+import argparse
+from collections import Counter, defaultdict
+from compression import zstd
+import hashlib
+import io
+import json
+from pathlib import Path
+import random
+import subprocess
+import tempfile
+
+from v1_differential import check_reproduction, compare, load_examples
+from v1_pack_verifier import export, rebuild, verify
+from v1_vectors import encode
+
+
+# Single-segment, FCS, block and maximum window transitions.
+LENGTHS = (0, 1, 31, 255, 256, 257, 1023, 1024, 1025, 4096,
+           65535, 65536, 65537, 65791, 65792, 131071, 131072, 131073,
+           262144, 1048576, 1048577)
+
+
+def representations(window_log):
+    param = zstd.CompressionParameter
+    for checksum in (0, 1):
+        options = {param.window_log: window_log, param.checksum_flag: checksum}
+        for size in LENGTHS:
+            raw = (b"abc12345" * ((size + 7) // 8))[:size]
+            yield f"check-{checksum}-{size}", raw, zstd.compress(raw, options=options), 0
+
+    # Exercise exact Block_Maximum_Size and empty raw blocks before,
+    # between and after independent RLE runs.
+    size = min(1 << window_log, 131072)
+    raw = b"Q" * (2 * size)
+    header = bytes.fromhex("28b52ffd80") + bytes([(window_log - 10) << 3])
+    run = ((size << 3) | 2).to_bytes(3, "little") + b"Q"
+    blocks = (bytes(3) + run) * 2 + bytes([1, 0, 0])
+    yield "rle-limit", raw, header + len(raw).to_bytes(4, "little") + blocks, 0
+
+    # Preserve the library's real blocks and checksum. Explicitly widen an
+    # FCS field that a compressor typically emits in two bytes.
+    raw = random.Random(144).randbytes(4097)
+    frame = zstd.compress(raw, options={param.window_log: window_log, param.checksum_flag: 1})
+    pos = 5 if frame[4] & 32 else 6
+    width = (int(pos == 5), 2, 4, 8)[frame[4] >> 6]
+    wide = frame[:4] + bytes([frame[4] | 0xc0]) + frame[5:pos] + len(raw).to_bytes(8, "little")
+    yield "fcs8", raw, wide + frame[pos + width:], 0
+    yield "hints", raw, frame, 0x80000001
+    if window_log == 10:
+        if frame[4] & 32 or frame[5] != 0:
+            raise ValueError("Expected the minimum 1024-byte explicit window")
+        for mantissa in range(1, 8):
+            yield f"mantissa-{mantissa}", raw, frame[:5] + bytes([mantissa]) + frame[6:], 0
+
+
+def codec_matrix(command: list[str], work: Path) -> dict:
+    checked = reproduced = 0
+    fingerprint = hashlib.sha256()
+    widths = Counter()
+    for window in (10, 11, 14, 18, 20):
+        rows = []
+        batch = []
+        for label, raw, stored, hints in representations(window):
+            name = f"w{window}-{label}"
+            suite = 1 if len(raw) <= 4097 else 2
+            row = encode(name, suite, hashlib.sha256(name.encode()).digest(), [(raw, stored)], hints)
+            image = bytes.fromhex(row["packHex"])
+            result = verify(io.BytesIO(image))
+            fingerprint.update(len(image).to_bytes(8, "little"))
+            fingerprint.update(image)
+            widths[(1, 2, 4, 8)[stored[4] >> 6]] += 1
+            rows.append(row)
+            batch.append((name, image, result.report()))
+
+        compare(command + ["v1-verify-lines"], batch)
+        source = work / "matrix.json"
+        destination = work / f"reproduced-{window}.json"
+        source.write_text(json.dumps({"cases": rows}), encoding="utf-8")
+        subprocess.run(command + ["v1-reproduce", source, destination], check=True,
+                       stdout=subprocess.DEVNULL, timeout=120)
+        check_reproduction(destination, rows)
+        checked += len(rows)
+        reproduced += sum(row["optionalBits"] == 0 for row in rows)
+    if set(widths) != {1, 2, 4, 8}:
+        raise ValueError("Incomplete Frame_Content_Size coverage")
+    return dict(checked=checked, writerReproductions=reproduced, fcsWidths=widths,
+                corpusSha256=fingerprint.hexdigest())
+
+
+def check_emitted(command: list[str], work: Path) -> dict:
+    manifest = work / "emitted.json"
+    subprocess.run(command + ["v1-emit", manifest], check=True, stdout=subprocess.DEVNULL, timeout=120)
+    images = []
+    paths = []
+    payloads = set()
+    for i, case in enumerate(load_examples(manifest)):
+        path = work / f"{i}.pack"
+        path.write_bytes(bytes.fromhex(case["packHex"]))
+        paths.append(path)
+        output = io.BytesIO()
+        with path.open("rb") as stream:
+            observed = export(stream, output)
+        if case["fullVerify"] != "ACCEPT" or observed.descriptor.digest.hex() != case["sha256OfSuppliedImage"]:
+            raise ValueError(f"{path}: emitted descriptor mismatch")
+        images.append(observed)
+        payloads.add(output.getvalue())
+
+    # The six PackLab fixtures carry the same occurrences in both suites
+    # under three different writer policies. Discard the manifest and use
+    # only pack files in a different order for recovery.
+    manifest.unlink()
+    if len(images) != 6 or len(payloads) != 1:
+        raise ValueError("Missing or unequal logical exports")
+    recovered = rebuild(reversed(paths))
+    if recovered != tuple(sorted(images, key=lambda p: p.descriptor.pack_id)):
+        raise ValueError("Rebuilt descriptors or physical locations disagree")
+    counts = Counter()
+    codecs = defaultdict(set)
+    for pack in recovered:
+        for frame in pack.frames:
+            key = (pack.descriptor.suite, frame.chunk_id)
+            counts[key] += 1
+            codecs[key].add(frame.encoding)
+    alternatives = {suite for (suite, _), encodings in codecs.items() if encodings == {0, 1}}
+    if alternatives != {1, 2} or len(counts) != 10 or set(counts.values()) != {3}:
+        raise ValueError("Missing inter-pack alternatives")
+    payload = payloads.pop()
+    return dict(packs=len(images), locations=counts.total(), logicalKeys=len(counts),
+                rawPerPack=len(payload), rawSha256=hashlib.sha256(payload).hexdigest())
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dll", type=Path, help="built ChunkShift.Repository.PackLab.dll")
+    command = ["dotnet", str(parser.parse_args().dll)]
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        print(json.dumps(dict(zstd=zstd.zstd_version_info, matrix=codec_matrix(command, work),
+                              emitted=check_emitted(command, work))))
+
+
+if __name__ == "__main__":
+    main()

@@ -19,6 +19,10 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "Usage:\n" +
+                "  v1-verify-lines\n" +
+                "  v1-emit <outJson>\n" +
+                "  v1-reproduce <fixturesJson> <outJson>\n" +
+                "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
                 "  export-cross-lang <outDir>\n" +
                 "  pack-size-matrix <outJson> [--total-mib N] [--samples N]\n" +
                 "  directory-encoding <outJson>\n" +
@@ -31,6 +35,14 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "v1-install-probe" when args.Length == 4:
+                return await V1InstallProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+            case "v1-verify-lines" when args.Length == 1:
+                return await V1Conformance.VerifyLinesAsync().ConfigureAwait(false);
+            case "v1-emit" when args.Length == 2:
+                return await V1Conformance.EmitAsync(args[1]).ConfigureAwait(false);
+            case "v1-reproduce" when args.Length == 3:
+                return await V1Conformance.ReproduceAsync(args[1], args[2]).ConfigureAwait(false);
             case "export-cross-lang":
                 if (args.Length < 2) return 2;
                 await ExportCrossLanguageFixturesAsync(args[1]).ConfigureAwait(false);

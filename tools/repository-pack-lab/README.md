@@ -1,8 +1,12 @@
 # Repository Pack Lab (PROVISIONAL / PRE-FREEZE)
 
-> **Status: PRE-FREEZE RESEARCH & HARDENING ONLY — NOT Pack v1 (`#144`).**
+See [the separate Fixed24 candidate guide](PACK-V1.md) for Pack v1 (#144),
+including the Python oracle, independent vectors, differential and process
+tests. The two formats use distinct commands, magic values and parsers.
+
+> **Historical P0 experiments**
 >
-> Everything in this directory targets the provisional P0 raw pack format
+> The components listed below target the provisional P0 raw pack format
 > (`CSRAWPK0` / `CSRAWFT0` / `CSRAWTR0`, `RawPackWire` / `RawPackReader` in
 > `src/ChunkShift.Repository/`). It does **not** freeze Pack v1 wire constants,
 > does **not** add public Repository APIs, and must **not** be treated as a
