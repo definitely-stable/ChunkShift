@@ -36,6 +36,7 @@ env:
   DOTNET_NOLOGO: "1"
   DOTNET_MULTILEVEL_LOOKUP: "0"
   PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
 
 jobs:
   qualify:
@@ -60,8 +61,11 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/private-sdk
         with:
-          global-json-file: global.json
-          dotnet-version: "8.0.x"
+          # global.json allows latestFeature. These feeds and the ILCompiler
+          # graph were captured with an exact SDK and 8.0 target packs.
+          dotnet-version: |
+            8.0.428
+            10.0.204
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.14"
@@ -76,6 +80,7 @@ jobs:
           WORK: ${{ runner.temp }}/check
         run: |
           set -euo pipefail
+          test "$(dotnet --version)" = "10.0.204"
           python -B -m unittest discover -s benchmarks/core012 -p 'test_*.py'
           python -B -m unittest discover -s tools/release-compat -p 'test_*.py'
           python -B benchmarks/core012/qualify.py --mode "$MODE" --scope "$SCOPE" \
