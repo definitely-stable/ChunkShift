@@ -1,16 +1,16 @@
 # Experiment index
 
 Status: Active registry
-Last reviewed: 2026-10-25
+Last reviewed: 2026-12-30
 
 This table is the human-readable research index. Machine-readable experiment definitions may also live under `benchmarks/experiments/`.
 
 | ExperimentId | Area | Owner | Question | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| CORE011-HASH-001 | Core 0.1.1 | #127, #152 | Managed/native/current BLAKE3 backend matrix and package/runtime cost | PLANNED | — |
+| CORE011-HASH-001 | Core 0.1.1 | #127, #152 | Managed/native/current BLAKE3 backend matrix and package/runtime cost | RUNNING | [Managed dependency comparison, 0.1.2 DEFER](results/CORE011-HASH-001-EVIDENCE-20261230-201.md). Native backend remains unqualified. |
 | CORE011-SCAN-001 | Core 0.1.1 | #153, #152 | Refresh .NET 10 production scanner/Amdahl baseline | RUNNING | [pilot #1](results/CORE011-SCAN-001-PILOT-20261011-001.md) + [copy/async attribution](results/CORE011-SCAN-001-ATTRIBUTION-20261011-001.md) (both non-decision); [protocol](../benchmarks/CORE011-SCAN-001-ATTRIBUTION-PROTOCOL.md) |
-| CORE011-SCAN-002 | Core 0.1.1 | #153, #137 | Exact same-profile SIMD/word-parallel FastCDC backend | EVIDENCE_READY | [002b AVX2 multi-lane evidence](results/CORE011-SCAN-002-SIMD-EVIDENCE-20261227-001.md) (1.33–1.61× boundary, +22.5–31.2% cut+hash; pending hosted Linux x64/ARM64/NativeAOT/`cross-arch-determinism` CI); prior [local scalar unroll/Unsafe.Add evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (`002a0` rejected/reverted) |
-| CORE011-SCAN-003 | Core 0.1.1 | #153 | Source read-size and bounded buffer topology | EVIDENCE_READY | [local B1/B2 evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (B2 256K/1M: −75% reads, −70% copy, +11.6–18.6% file-seq) |
+| CORE011-SCAN-002 | Core 0.1.1 | #153, #137 | Exact same-profile SIMD/word-parallel FastCDC backend | EVIDENCE_READY | [002b AVX2 multi-lane evidence](results/CORE011-SCAN-002-SIMD-EVIDENCE-20261227-001.md) (1.33–1.61× boundary, +22.5–31.2% cut+hash; pending hosted Linux x64/ARM64/NativeAOT/`cross-arch-determinism` CI); prior [local scalar unroll/Unsafe.Add evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (`002a0` rejected/reverted) · [Paired 0.1.2 screen](results/CORE011-SCAN-002-003-EVIDENCE-20261230-202.md) |
+| CORE011-SCAN-003 | Core 0.1.1 | #153 | Source read-size and bounded buffer topology | EVIDENCE_READY | [local B1/B2 evidence](results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md) (B2 256K/1M: −75% reads, −70% copy, +11.6–18.6% file-seq) · [Paired 0.1.2 screen](results/CORE011-SCAN-002-003-EVIDENCE-20261230-202.md) |
 | CORE011-SCAN-004 | Core 0.1.1 | #153 | One-read-ahead overlap | PLANNED | — |
 | CORE011-SCAN-005 | Core 0.1.1 | #153 | Pooled raw-content buffer clearing/hygiene | PLANNED | — |
 | CORE011-SCAN-006 | Core 0.1.1 | #153, #127 | Bounded cross-chunk hash parallelism | PLANNED | — |
@@ -21,7 +21,7 @@ This table is the human-readable research index. Machine-readable experiment def
 | CORE011-CSM-005 | Core 0.1.1 | #154 | Reader batch-size decision | DEFER | [DEFER (not executed: reader batch-size)](results/CORE011-CSM-001-CLOSEOUT-20261013-001.md) |
 | CORE011-CSM-006 | Core 0.1.1 | #154 | CRC32C Amdahl/backend gate | DEFER | [DEFER (not executed: CRC backend)](results/CORE011-CSM-001-CLOSEOUT-20261013-001.md) |
 | CORE011-FUZZ-001 | Core 0.1.1 | #137, #153 | Scanner property/differential fuzz oracle | EVIDENCE_READY | `tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs` (P1-P9, env-driven heavy tier via `CHUNKSHIFT_FUZZ_SEEDS` / `CHUNKSHIFT_SCANNER_FUZZ_ITERATIONS`) |
-| CORE011-FUZZ-002 | Core 0.1.1 | #137 | Periodic/low-entropy adversarial matrix | EVIDENCE_READY | `tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs` (`Fuzz002_PeriodicAndLowEntropyAdversarialMatrix_MatchesReference`) |
+| CORE011-FUZZ-002 | Core 0.1.1 | #137 | Periodic/low-entropy adversarial matrix | EVIDENCE_READY | `tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs` (`Fuzz002_PeriodicLowEntropyAndCompositeAdversarialMatrix_MatchesReference`) |
 | CORE011-SCAN-007 | Core 0.1.1 | #153, #152, #137 | Exact speculative parallel cutting of a seekable source (a shared cut position resynchronizes every later cut) | EVIDENCE_READY | [local single-file/multi-file evidence](results/CORE011-SCAN-007-PARALLEL-EVIDENCE-20261227-001.md) (default `ScanAsync` REJECT/DEFER: 8×32 MiB −3% to −21% / 3–16.5× pool; Class A opt-in ready: 2.4–4.9× single-file, <2.7% waste; zero `src/` change) |
 | CORE011-JIT-001 | Core 0.1.1 | #153, #152 | Tiers, PGO and NativeAOT for short-lived processes: time to first chunk and steady state | PLANNED | — |
 | CORE-VERIFY-001 | Core API (additive) | #186, #152 | Integrity-only verification guided by the manifest: slice by record lengths, hash, parallel by record range | SUPERSEDED | [CORE-VERIFY-001-EVIDENCE-20260929-001](results/CORE-VERIFY-001-EVIDENCE-20260929-001.md) (superseded by [CORE-VERIFY-002-EVIDENCE-20260929-001](results/CORE-VERIFY-002-EVIDENCE-20260929-001.md)) |

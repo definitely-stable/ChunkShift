@@ -18,8 +18,9 @@
         152
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "BLAKE3 backend matrix and package/runtime cost"
+      "status": "RUNNING",
+      "question": "BLAKE3 backend matrix and package/runtime cost",
+      "evidence": "docs/research/results/CORE011-HASH-001-EVIDENCE-20261230-201.md"
     },
     {
       "id": "CORE011-SCAN-001",
