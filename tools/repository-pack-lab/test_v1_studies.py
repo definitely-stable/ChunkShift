@@ -37,6 +37,7 @@ class StudyTests(unittest.TestCase):
         cls.ordinal_path = DATA / "REPO-INDEX-005-20261230-007/results.json"
         cls.ordinals = json.loads(cls.ordinal_path.read_bytes())
         cls.repeat = json.loads((DATA / "REPO-INDEX-005-20261230-008/results.json").read_bytes())
+        cls.compact = json.loads((DATA / "REPO-INDEX-005-20261230-009/results.json").read_bytes())
 
     def test_retained_runs_and_corpus_binding(self):
         v1_scale.audit(self.scale)
@@ -51,12 +52,29 @@ class StudyTests(unittest.TestCase):
         v1_stages.audit(self.mixed)
         v1_ordinals.audit(self.ordinals)
         v1_ordinals.audit(self.repeat, self.ordinal_path)
+        v1_ordinals.audit(self.compact)
         for study in (self.locations, self.cache, self.batch, self.threshold, self.gaps,
-                      self.fanout, self.stages, self.mixed, self.ordinals, self.repeat):
+                      self.fanout, self.stages, self.mixed, self.ordinals, self.repeat, self.compact):
             self.assertEqual(study["scaleSha256"], v1_scale.fingerprint(self.scale_path))
             self.assertEqual(study["scaleRun"], self.scale["runId"])
             for name, profile in study["profiles"].items():
                 self.assertEqual(profile["source"], self.scale["oracle"][name])
+
+    def test_compact_timing_requires_equal_allocation_and_actual_pairs(self):
+        for fault in ("fallback", "extra", "mode", "full_width"):
+            with self.subTest(fault=fault):
+                data = copy.deepcopy(self.compact)
+                work = data["profiles"]["ceiling"]["measured"]["memory"]["48000"]
+                if fault == "fallback":
+                    work["paired"] = work["fused"]
+                elif fault == "extra":
+                    work["paired"]["allocated"] += 8
+                elif fault == "mode":
+                    data["compact"] = False
+                else:
+                    work["paired"]["targetBytes"] *= 2
+                with self.assertRaises(ValueError):
+                    v1_ordinals.audit(data)
 
     def test_ordinal_repeat_binds_the_original_run(self):
         for fault in ("link", "binary", "memory"):

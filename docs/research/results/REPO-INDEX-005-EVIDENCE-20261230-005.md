@@ -3,12 +3,13 @@
 **REPO-INDEX-005/EVIDENCE-20261230-005** · Refs #145, #148 · RUNNING
 
 **Keep direct A as the baseline and position-only B as the indirect
-control.** Carrying the frame ordinal in the grouped work list reduced
+control.** In runs 007 and 008, carrying the frame ordinal in the grouped work list reduced
 median paired full-batch time by 6.2% in the first run and 8.2% in
 the repeat. It added four bytes per reserved location. Only one of
 29 workloads cleared the same directional screen twice. Neither run
 met the [criterion for replacing the list](../../../tools/repository-pack-lab/V1-ORDINALS.md).
-Production selection stays deferred. Fixed24, the segment columns,
+The compact follow-up (009) removed the extra list bytes and still
+had two losses. Production selection stays deferred. Fixed24, the segment columns,
 persisted identities and production code are unchanged.
 
 ## Why this test
@@ -181,17 +182,63 @@ lab=tools/repository-pack-lab
 base=docs/research/results/data/REPO-INDEX-005-20261230
 python3.14 -B "$lab/v1_ordinals.py" "$base-007" --audit
 python3.14 -B "$lab/v1_ordinals.py" "$base-008" --audit --repeat-of "$base-007"
+python3.14 -B "$lab/v1_ordinals.py" "$base-009" --audit
 python3.14 -B -m unittest discover -s "$lab" -p 'test_*.py'
 ```
 
+## Follow-up with a four-byte pair
+
+[Run 009](data/REPO-INDEX-005-20261230-009/results.json) was collected at
+`603e7eb09b075ae92e0499d7556cb7ad11b4d6ce`. It repeated the 29 cases with
+a compact B2 in place of B1. The high 16 bits hold the frame ordinal
+and the low 16 hold the result position. The signed Int32 is only an
+in-memory carrier. The packed value is never compared as a sort key.
+All bit patterns are valid. Both conversions are checked. If capacity
+including copies or the frame count of any pack exceeds 65,536, the
+probe selects B0 before grouping. Every measured case used compact
+pairs. These results compare B2 against B0 within run 009. No B1/B2
+head-to-head was timed.
+
+| Family | Search | Group | Resolve | Post | Total | Faster pairs | W/L/? |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| original | 0.959 | 0.794 | 1.125 | 1.118 | 1.070 | 58/96 | 3/0/13 |
+| narrow | 0.992 | 0.720 | 1.005 | 0.977 | 0.960 | 22/48 | 2/2/4 |
+| mixed | 1.056 | 0.888 | 1.188 | 1.156 | 1.059 | 19/30 | 2/0/3 |
+| all | 0.968 | 0.788 | 1.108 | 1.093 | 1.052 | 99/174 | 7/2/20 |
+
+B0/B2 ratios use the same paired rule. The median full-time change was
+**−4.93%**, with grouping +26.98% and resolution −9.78%. B2 lost at
+32k with 512 touched packs (0.793×, 0/6 faster) and 48k with 64 packs
+(0.837×, 1/6 faster). The other 20 unresolved cases show no reliable
+advantage in this screen. Median B2/A was 2.071×. Direct A won the
+per-workload medians against B2 in all 29 cases. Individual B0/B2
+ratios ranged from 0.077 to 10.109 on the shared machine. This short
+single-run comparison does not justify replacing B0.
+
+| Profile | Q | Capacity | B0 list | B2 list | B0 constructor | B2 constructor | Extra |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ceiling | 32,000 | 32,000 | 128,000 | 128,000 | 3,716,288 | 3,716,288 | 0 |
+| ceiling | 48,000 | 48,000 | 192,000 | 192,000 | 5,572,288 | 5,572,288 | 0 |
+| mixed | 32,000 | 38,400 | 153,600 | 153,600 | 4,455,104 | 4,455,104 | 0 |
+| mixed | 48,000 | 54,400 | 217,600 | 217,600 | 6,311,104 | 6,311,104 | 0 |
+
+There was **zero incremental allocation** for B2 relative to B0 in
+this build. Each B probe was eight bytes larger than the corresponding
+position-only probe in the earlier build after adding compact-mode
+state. Warm calls allocated 104 B in either B mode and zero in A.
+
+The new worker also checked signed high bits, rejected out-of-domain
+indices, verified both count limits, and resolved real all-hit batches
+of 65,536 and 65,537 keys against A. The latter took the fallback.
+The sparse and dense alternate-copy checks passed. The same 95 focused
+Pack tests and 44 vectors passed with these DLLs, along with a replay
+of the older mixed and BLAKE3 controls.
+
 ## Next comparison
 
-1. Test a four-byte in-memory pair of two UInt16 values when both the
-   maximum pack frame count and output capacity are ≤65,536. Check
-   bounds before narrowing and use B0 outside that domain. Cover
-   positions and ordinals 65,535 and 65,536, including copies. This
-   could retain the new access order at the old list size. Measure
-   complete time including packing and all identity checks.
-2. Hold the logical keys and exact queries fixed across alternate pack
-   layouts to isolate locality. Keep direct A and both B controls.
-   Recheck narrow workloads before considering any dispatch policy.
+1. Hold the logical keys and exact queries fixed across alternate pack
+   layouts to isolate locality. Start with the two narrow regressions
+   and the 32k stripes result. Keep full-key and per-pack checks.
+2. Compare B0, B1 and B2 in the same balanced blocks with A as the
+   reference. Require repeatable wins before considering any dispatch
+   policy. Keep the four-byte guard independent of persisted formats.

@@ -510,7 +510,7 @@
       "stageEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-004.md",
       "ordinalProtocol": "tools/repository-pack-lab/V1-ORDINALS.md",
       "ordinalEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-005.md",
-      "decision": "DEFER production selection. Preserve direct A, the 1:32 lab control, dense Gap32 comparator and position-only B. The larger grouped ordinal list improved median time but only one workload cleared the screen twice. Test a bounded four-byte pair and fixed-key layouts next."
+      "decision": "DEFER production selection. Preserve direct A, the 1:32 lab control, dense Gap32 comparator and position-only B. The larger grouped ordinal list improved median time but only one workload cleared the screen twice. The bounded four-byte pair matched workspace size with two losses. Test fixed-key layouts before considering dispatch."
     },
     {
       "id": "REPO-VERIFY-001",
