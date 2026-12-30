@@ -16,7 +16,9 @@
 > and verdicts below describe that revision only. They do not qualify a
 > corrected reader. See `cae77bf` for the new regression cases and fix.
 > Repeat the unchanged protocol on a clean revision, with separate run
-> identifiers, before evaluating the candidate again.
+> identifiers, before evaluating the candidate again. The
+> [follow-up record](REPO-PACK-001-EVIDENCE-20261230-002.md)
+> covers the corrected readers and separate runs 005–007.
 
 ## Hypothesis and frozen decision rule
 
