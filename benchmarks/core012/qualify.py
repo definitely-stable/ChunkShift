@@ -1,5 +1,6 @@
 """Run smoke, cross-version consumption and one optional paired experiment."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -7,6 +8,34 @@ import sys
 
 from hosts import HERE, REPO, require, sha, write
 from pack import delta
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def check_contract(checks):
+    expected = {}
+    for producer in ("baseline", "candidate"):
+        for consumer in ("baseline", "candidate", "old-client"):
+            key = producer + "-to-" + consumer + "/"
+            expected[key + "net8.0"] = dict(scan=24, manifest=48)
+            expected[key + "net10.0"] = dict(scan=24, manifest=48, plan=4, apply=112)
+    require(checks == expected, "incomplete TFM, direction or coverage")
+
+
+def check_archives(graph, pair):
+    version = pair["version"]
+    for name in ("ChunkShift", "ChunkShift.Patching"):
+        require(graph[name + "/" + version] == pair["packages"][name]["sha256"], "package substitution")
+
+
+def logical_digest(path):
+    # Compare ordered full observations, excluding the host-specific runtime record.
+    rows = [json.loads(row) for row in path.read_bytes().splitlines()]
+    logical = [r for r in rows if r["kind"] != "runtime"]
+    require(len(logical) == 24 + 48 + 4 + 112, "missing cross-version observations")
+    return hashlib.sha256(json.dumps(logical, sort_keys=True).encode()).hexdigest()
 
 
 def run(args):
@@ -54,26 +83,25 @@ def run(args):
         lanes.append("scalar")
     invoke(HERE / "hosts.py", "--hosts", hosts, "--packs", pack.parent, "--feed", feed,
            "--corpus", corpus, *lanes)
-    if args.mode == "contract":
-        native = ["--online-compiler"] if not args.compiler_feed else []
-        invoke(HERE / "smoke.py", "--pack", pack, "--out", out / "smoke", "--feed",
-               args.compiler_feed or feed, "--rid", args.rid, *native)
-        invoke(harness / "run.py", "--out", out / "cross", *common, "--runtime-pair")
-        if args.rid.startswith("linux-"):
-            invoke(harness / "p6.py", "--feed", feed, "--out", out / "p6-before", "--expect-leak")
-            invoke(harness / "p6.py", *common, "--out", out / "p6-after")
-        portable = json.loads((out / "smoke/portable.json").read_bytes())
-        portable["manifestDigests"] = json.loads((out / "cross/candidate/net10.0-csm.json").read_bytes())
-        portable["checks"] = json.loads((out / "cross/results.json").read_bytes())
-        require(len(portable["manifestDigests"]) == 48 and len(portable["checks"]) == 12, "missing controls")
-        # Windows and Linux must write the same line endings for byte comparison.
-        (evidence / "portable.json").write_bytes(
-            (json.dumps(portable, sort_keys=True, indent=2) + "\n").encode("utf-8"))
-    else:
-        invoke(HERE / "collect.py", "--hosts", hosts, "--corpus", corpus,
-               "--out", out / "paired", "--group", args.mode, "--selected", "selected",
-               "--number", args.number, "--tfm", args.tfm)
-        invoke(HERE / "evaluate.py", out / "paired")
+    native = ["--compiler-feed", args.compiler_feed] if args.compiler_feed else ["--online-compiler"]
+    invoke(HERE / "smoke.py", "--pack", pack, "--out", out / "smoke", "--feed", feed,
+           "--rid", args.rid, *native)
+    invoke(harness / "run.py", "--out", out / "cross", *common, "--runtime-pair")
+    check_archives(read(out / "cross/candidate/packages.json"), info)
+    if args.rid.startswith("linux-"):
+        invoke(harness / "p6.py", "--feed", feed, "--out", out / "p6-before", "--expect-leak")
+        invoke(harness / "p6.py", *common, "--out", out / "p6-after")
+        check_archives(read(out / "p6-after/packages.json"), info)
+        require(read(out / "p6-before/inputs.json") == read(out / "p6-after/inputs.json"),
+                "P6 controls changed")
+    portable = read(out / "smoke/portable.json")
+    portable["manifestDigests"] = read(out / "cross/candidate/net10.0-csm.json")
+    portable["checks"] = read(out / "cross/results.json")
+    portable["orderedScanManifestPlanApply"] = logical_digest(out / "cross/candidate-to-candidate-net10.0.jsonl")
+    check_contract(portable["checks"])
+    require(len(portable["manifestDigests"]) == 48, "missing CSM digests")
+    (evidence / "portable.json").write_bytes(
+        (json.dumps(portable, sort_keys=True, indent=2) + "\n").encode("utf-8"))
 
     for tfm in ("net8.0", "net10.0"):
         runtime = json.loads((hosts / "selected" / f"qualified-{tfm}.json").read_bytes())["runtime"]
@@ -81,6 +109,11 @@ def run(args):
     write(evidence / "run.json", dict(commit=commit, pair=info, rid=args.rid, mode=args.mode,
                                       sources=sha(pack / "sources.json"), scope=args.scope,
                                       corpus=sha(corpus / "inputs.json")))
+    if args.mode != "contract":
+        invoke(HERE / "collect.py", "--hosts", hosts, "--corpus", corpus,
+               "--out", out / "paired", "--group", args.mode, "--selected", "selected",
+               "--number", args.number, "--tfm", args.tfm)
+        invoke(HERE / "evaluate.py", out / "paired")
 
 
 if __name__ == "__main__":
@@ -104,4 +137,6 @@ if __name__ == "__main__":
         parser.error("Patching requires net10.0")
     if args.mode != "contract" and (args.number is None or not 1 <= args.number <= 999):
         parser.error("choose a new run number")
+    if args.mode == "dispatch" and len(args.batch) > 20:
+        parser.error("reserve the final character for the scalar batch")
     run(args)

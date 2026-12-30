@@ -73,11 +73,19 @@ def run(args):
         options = [project, "-m:1", "--disable-build-servers", "-p:ChunkShiftPackageVersion=" + version]
         sources = ["--source", args.pack / "feed", "--source", args.feed]
 
-        def check_assets(mode):
-            assets = json.loads((source / "obj/project.assets.json").read_bytes())
-            resolved = {k.split("/")[0]: k.split("/")[1] for k, item in assets["libraries"].items()
-                        if item["type"] == "package" and k.split("/")[0] in expected}
-            require(resolved == expected, f"wrong {mode} dependencies: {resolved}")
+        def check_assets(mode, project_dir=source):
+            assets = json.loads((project_dir / "obj/project.assets.json").read_bytes())
+            compiler = {} if mode == "jit" else {
+                "Microsoft.DotNet.ILCompiler": "10.0.8",
+                "Microsoft.NET.ILLink.Tasks": "10.0.8",
+                f"runtime.{args.rid}.Microsoft.DotNet.ILCompiler": "10.0.8",
+            }
+            resolved = set(assets["libraries"])
+            require(resolved == {f"{name}/{v}" for name, v in (expected | compiler).items()}
+                    and all(lib["type"] == "package" for lib in assets["libraries"].values()),
+                    f"wrong {mode} dependencies: {resolved}")
+            require({Path(p) for p in assets["packageFolders"]} == {out / "nuget"}, "unexpected smoke cache")
+            write(out / f"{label}-{mode}-assets.json", assets)
             archives = {}
             for name, value in expected.items():
                 key = f"{name}/{value}"
@@ -116,6 +124,8 @@ def run(args):
             native = ["-r", args.rid, "-p:SelfContained=true", "-p:PublishTrimmed=true", "-p:PublishAot=true"]
             if args.online_compiler:
                 sources += ["--source", "https://api.nuget.org/v3/index.json"]
+            if args.compiler_feed:
+                sources += ["--source", args.compiler_feed.resolve()]
             invoke(label + "-aot-restore", "dotnet", "restore", *options, *sources, *native)
             check_assets("aot")
             binary = out / (label + "-native")
@@ -136,6 +146,7 @@ def run(args):
                         shutil.copyfile(path, copy / path.name)
                 isa = [copy / project.name, *options[1:], *native, "-p:IlcInstructionSet=avx2"]
                 invoke("isa-restore", "dotnet", "restore", *isa, *sources)
+                check_assets("isa", copy)
                 invoke("isa-build", "dotnet", "publish", *isa, "-c", "Release", "--no-restore",
                        "-o", out / "isa-publish")
                 invoke("isa", out / "isa-publish" / client, "--evidence", out / "isa.txt")
@@ -151,7 +162,9 @@ if __name__ == "__main__":
     for name in ("pack", "feed", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--rid", required=True, choices=["linux-x64", "linux-arm64", "win-x64"])
-    parser.add_argument("--online-compiler", action="store_true", help="allow NuGet for runtime and compiler packs")
+    compiler = parser.add_mutually_exclusive_group()
+    compiler.add_argument("--compiler-feed", type=Path)
+    compiler.add_argument("--online-compiler", action="store_true", help="allow NuGet for runtime and compiler packs")
     args = parser.parse_args()
     args.pack, args.feed, args.out = args.pack.resolve(), args.feed.resolve(), args.out.resolve()
     run(args)

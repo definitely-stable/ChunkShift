@@ -77,21 +77,24 @@ jobs:
         run: |
           set -euo pipefail
           python -B -m unittest discover -s benchmarks/core012 -p 'test_*.py'
+          python -B -m unittest discover -s tools/release-compat -p 'test_*.py'
           python -B benchmarks/core012/qualify.py --mode "$MODE" --scope "$SCOPE" \
             --tfm "$TFM" --number "$NUMBER" --batch "ci${GITHUB_RUN_ID}r${GITHUB_RUN_ATTEMPT}" \
             --rid "$RID" --out "$WORK"
       - name: Check the native consumer with 4 GiB under 128 MiB without swap
-        if: inputs.mode == 'contract' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/check"
           smoke="$root/smoke/core-native/ChunkShift.PackageSmoke"
           "$smoke" --generate "$root/large.bin" 4294967296
+          test "$(stat -c %s "$root/large.bin")" = 4294967296
           sudo systemd-run --scope --quiet -p MemoryMax=128M -p MemorySwapMax=0 \
             --uid="$(id -u)" --gid="$(id -g)" \
             "$smoke" --large-source "$root/large.bin" --manifest "$root/large.csm" \
             --evidence "$root/evidence/large.txt"
+          grep -q "^large-source bytes=4294967296 manifest-id=" "$root/evidence/large.txt"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -113,12 +116,22 @@ jobs:
             ${{ runner.temp }}/check/cross/*.json*
             ${{ runner.temp }}/check/cross/*/*.json*
             ${{ runner.temp }}/check/p6-*/*.json*
+            ${{ runner.temp }}/check/hosts/*/app/obj/project.assets.json
+            ${{ runner.temp }}/check/smoke/commands.jsonl
+            ${{ runner.temp }}/check/smoke/tests/*/obj/project.assets.json
+            ${{ runner.temp }}/check/smoke/isa/*/obj/project.assets.json
+            ${{ runner.temp }}/check/cross/sdk.log
+            ${{ runner.temp }}/check/cross/*/*.log
+            ${{ runner.temp }}/check/cross/*/app/packages.lock.json
+            ${{ runner.temp }}/check/cross/*/app/obj/project.assets.json
+            ${{ runner.temp }}/check/p6-*/*.log
+            ${{ runner.temp }}/check/p6-*/app/packages.lock.json
+            ${{ runner.temp }}/check/p6-*/app/obj/project.assets.json
             ${{ runner.temp }}/check/paired/*.json*
             ${{ runner.temp }}/check/paired/*/stderr.log
 
   compare:
     needs: qualify
-    if: inputs.mode == 'contract'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
