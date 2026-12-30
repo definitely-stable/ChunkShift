@@ -38,6 +38,8 @@ internal static class V1Locations
         double buildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
         columns.Validate(source);
+        if (command == "v1-fanout")
+            return await FanoutStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns);
         if (command is "v1-threshold" or "v1-gaps")
             return await ThresholdStudy.RunAsync(name, spec, source, numbered, byOrdinal, columns, command == "v1-gaps");
         if (command == "v1-batch")

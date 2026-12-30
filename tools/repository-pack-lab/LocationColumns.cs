@@ -4,7 +4,7 @@ using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.PackLab;
 
-internal enum BatchPlan { Merge, Sparse32, Gallop, Gallop8, Gap32 }
+internal enum BatchPlan { Merge, Sparse32, Gallop, Gallop8, Gap32, LowerBound, Fanout8 }
 
 // #145 E3. One suite partition, no persisted segment or authority decision.
 // Both controls share the exact same key, pack and ordinal columns. Only A
@@ -21,6 +21,7 @@ internal sealed class LocationColumns
     private readonly uint[] _parents;
     private readonly Coordinates[] _coordinates;
     private readonly int _maxExtra;
+    private int[]? _prefixEnds;
     internal int Copies => _parents.Length;
 
     // Both output bounds apply. Multiple physical rows can share one key.
@@ -107,6 +108,38 @@ internal sealed class LocationColumns
         return bytes[..32].SequenceCompareTo(bytes[32..]);
     }
 
+    // A Git-style cumulative count of distinct rows per leading byte.
+    // The last end fits int because it is the length of the resident array.
+    // Only the fanout experiment builds this derived table, before any reads.
+    internal void BuildFanout()
+    {
+        var ends = new int[256];
+        int low = 0;
+        for (int p = 0; p < 255; ++p)
+        {
+            int high = _keys.Length;
+            while (low < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (Prefix(_keys[mid]) <= p) low = mid + 1;
+                else high = mid;
+            }
+            ends[p] = low;
+        }
+        ends[255] = _keys.Length;
+        _prefixEnds = ends;
+    }
+
+    internal ReadOnlySpan<int> PrefixEnds => _prefixEnds ??
+        throw new InvalidOperationException("The prefix directory has not been built.");
+
+    private static byte Prefix(Hash256 id)
+    {
+        Span<byte> bytes = stackalloc byte[32];
+        id.CopyTo(bytes);
+        return bytes[0];
+    }
+
     // One point retains binary search. Dense sorted requests retain the
     // streaming merge. Sparse requests skip gaps in both sorted columns.
     internal bool IsSparse(int count) => count > 1 && count <= _keys.Length / 32;
@@ -115,6 +148,9 @@ internal sealed class LocationColumns
     {
         if (queries.Length <= 1 || plan == BatchPlan.Merge ||
             (plan == BatchPlan.Sparse32 && !IsSparse(queries.Length))) return Merge(queries, matches);
+
+        if (plan is BatchPlan.LowerBound or BatchPlan.Fanout8)
+            return MergeRanges(queries, matches, plan == BatchPlan.Fanout8 ? PrefixEnds : default);
 
         // A wider first bracket skips up to eight keys with one comparison.
         // Refine from the same low cursor even when the first probe overshoots.
@@ -128,14 +164,46 @@ internal sealed class LocationColumns
             entry = denseGaps ? ScanThenJump(entry, id) : Advance(_keys, entry, new SearchKey(id), firstStep);
             if (entry == _keys.Length) break;
             if (_keys[entry] != id) continue;
-            matches[written++] = new(q, entry);
-            if (alternate < Copies)
-            {
-                alternate = Advance(_parents, alternate, (uint)entry);
-                while (alternate < Copies && _parents[alternate] == entry)
-                    matches[written++] = new(q, _keys.Length + alternate++);
-            }
+            Append(matches, q, entry, ref alternate, ref written);
             ++entry; // BatchLocate receives sorted, distinct keys.
+        }
+        return written;
+    }
+
+    private void Append(Span<Match> matches, int q, int entry, ref int alternate, ref int written)
+    {
+        matches[written++] = new(q, entry);
+        if (alternate >= Copies) return;
+        alternate = Advance(_parents, alternate, (uint)entry);
+        while (alternate < Copies && _parents[alternate] == entry)
+            matches[written++] = new(q, _keys.Length + alternate++);
+    }
+
+    // LowerBound starts a single merge at the first in-suite query. Fanout8
+    // starts one merge at the first row of each requested nonempty bucket.
+    // An exhausted (or empty) bucket cannot match a row in the next bucket.
+    private int MergeRanges(ReadOnlySpan<ChunkObjectKey> queries, Span<Match> matches, ReadOnlySpan<int> ends)
+    {
+        int entry = 0, end = _keys.Length, previous = -1, alternate = 0, written = 0;
+        for (int q = 0; q < queries.Length; ++q)
+        {
+            if (queries[q].HashSuite != Table[0].HashSuite) continue;
+            var id = queries[q].ChunkId.Value;
+            int prefix = ends.IsEmpty ? 0 : Prefix(id);
+            if (prefix != previous)
+            {
+                previous = prefix;
+                if (ends.IsEmpty) entry = LowerBound(_keys, 0, end, new SearchKey(id));
+                else
+                {
+                    entry = prefix == 0 ? 0 : ends[prefix - 1];
+                    end = ends[prefix];
+                }
+            }
+            while (entry < end && Compare(_keys[entry], id) < 0) ++entry;
+            if (entry == end || _keys[entry] != id) continue;
+            Append(matches, q, entry, ref alternate, ref written);
+            ++entry;
         }
         return written;
     }
@@ -171,6 +239,12 @@ internal sealed class LocationColumns
             }
             low = probe + 1;
         }
+        return LowerBound(data, low, high, target);
+    }
+
+    private static int LowerBound<T, TKey>(T[] data, int low, int high, TKey target)
+        where TKey : struct, IComparable<T>
+    {
         while (low < high)
         {
             int mid = low + (high - low) / 2;
@@ -190,20 +264,8 @@ internal sealed class LocationColumns
             var id = queries[q].ChunkId.Value;
             if (queries.Length == 1)
             {
-                int end = _keys.Length;
-                while (entry < end)
-                {
-                    int mid = entry + (end - entry) / 2;
-                    if (Compare(_keys[mid], id) < 0) entry = mid + 1;
-                    else end = mid;
-                }
-                end = Copies;
-                while (alternate < end)
-                {
-                    int mid = alternate + (end - alternate) / 2;
-                    if (_parents[mid] < entry) alternate = mid + 1;
-                    else end = mid;
-                }
+                entry = LowerBound(_keys, 0, _keys.Length, new SearchKey(id));
+                alternate = LowerBound(_parents, 0, Copies, (uint)entry);
             }
             else
             {

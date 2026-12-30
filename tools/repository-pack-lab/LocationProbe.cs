@@ -57,7 +57,6 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     // sort leaves the exclusive end of every pack in _groups.
     private bool Group()
     {
-        _count = columns.Locate(queries, _matches, plan);
         if (plan != BatchPlan.Merge && UsePairs(_count, paths.Length))
         {
             for (int i = 0; i < _count; ++i)
@@ -84,6 +83,7 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
     // The local filesystem is warm. Only the PackIndex cache starts empty.
     private async Task FillAsync(Cache cache)
     {
+        Search();
         Group();
         for (int i = 0; i < _count; ++i)
         {
@@ -95,7 +95,15 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
         }
     }
 
-    internal async ValueTask ResolveAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
+    internal void Search() => _count = columns.Locate(queries, _matches, plan);
+
+    internal ValueTask ResolveAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
+    {
+        Search();
+        return ResolveMatchesAsync(cache, residentFirst, pending);
+    }
+
+    internal async ValueTask ResolveMatchesAsync(BoundedIndexCache cache, bool residentFirst, int[] pending)
     {
         bool sparse = Group();
         int current = 0, queued = 0;
@@ -146,7 +154,14 @@ internal sealed class LocationProbe(LocationColumns columns, string[] paths, Chu
 
     private void Resolve(Cache? cache)
     {
-        _count = columns.Locate(queries, _matches, plan);
+        Search();
+        CopyMatches(cache);
+    }
+
+    internal void DirectMatches() => CopyMatches(null);
+
+    private void CopyMatches(Cache? cache)
+    {
         for (int i = 0; i < _count; ++i)
         {
             var (q, row) = _matches[i];

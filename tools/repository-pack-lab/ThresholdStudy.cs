@@ -10,7 +10,7 @@ internal static class ThresholdStudy
 {
     private static readonly int[] Counts = [10_000, 16_000, 24_000, 31_250, 31_251, 40_000, 48_000, 64_000];
     private static readonly BatchPlan[] Plans = [BatchPlan.Merge, BatchPlan.Gallop, BatchPlan.Gallop8];
-    private static readonly int[][] Orders = [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1], [2, 0, 1], [1, 0, 2]];
+    internal static readonly int[][] Orders = [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1], [2, 0, 1], [1, 0, 2]];
 
     internal static async Task<object> RunAsync(string name, V1Scale spec, PackRebuild source, int[] starts,
         string[] paths, LocationColumns columns, bool gaps)
@@ -82,8 +82,8 @@ internal static class ThresholdStudy
         throw new InvalidDataException("Insufficient candidate keys.");
     }
 
-    private static async Task<double[][]> MeasureAsync(LocationProbe[] probes, int[][] orders,
-        LocationProbe.Answer answer, BoundedIndexCache? cache)
+    internal static async Task<double[][]> MeasureAsync(LocationProbe[] probes, int[][] orders,
+        LocationProbe.Answer answer, BoundedIndexCache? cache, double[][]? searchUs = null)
     {
         var times = probes.Select(_ => new double[orders.Length]).ToArray();
         var before = cache?.Snapshot();
@@ -96,10 +96,17 @@ internal static class ThresholdStudy
                 var probe = probes[i];
                 probe.Reset();
                 long start = Stopwatch.GetTimestamp();
-                if (cache == null) probe.Direct();
-                else await probe.ResolveAsync(cache, false, []);
-                double elapsed = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
-                if (block >= 0) times[i][block] = elapsed;
+                probe.Search();
+                long split = searchUs == null ? 0 : Stopwatch.GetTimestamp();
+                if (cache == null) probe.DirectMatches();
+                else await probe.ResolveMatchesAsync(cache, false, []);
+                long finish = Stopwatch.GetTimestamp();
+                if (block >= 0)
+                {
+                    times[i][block] = Stopwatch.GetElapsedTime(start, finish).TotalMicroseconds;
+                    if (searchUs != null)
+                        searchUs[i][block] = Stopwatch.GetElapsedTime(start, split).TotalMicroseconds;
+                }
                 if (probe.Project() != answer) throw new InvalidDataException("Incorrect batch projection.");
                 if (before is not { } initial || cache == null) continue;
                 visits += answer.Packs;

@@ -57,6 +57,7 @@ internal static class BatchChecks
         var source = new PackRebuild(packs, rows, packs.Sum(p => p.PhysicalBytes), 60L * rows.Count, rows.Count);
         var columns = new LocationColumns(source);
         columns.Validate(source);
+        if (plan == BatchPlan.Fanout8) columns.BuildFanout();
         int checks = 0;
         Check([]);
         Check([Key(2)]);
@@ -101,6 +102,77 @@ internal static class BatchChecks
             }
             if (next != count) throw new InvalidDataException("Unexpected match.");
             ++checks;
+        }
+    }
+
+    // Walk every prefix, including empty ranges, with repeated parents
+    // at both ends of the table. The expected rows come from the flat map.
+    internal static int ValidatePrefixes(BatchPlan[] plans)
+    {
+        int[] prefixes = [0, 3, 127, 128, 254, 255];
+        var packs = new List<PackDescriptor>();
+        var rows = new List<RebuiltLocation>();
+        for (int p = 0; p < 3; ++p)
+        {
+            var id = new PackId(Digest(p));
+            int ordinal = 0;
+            foreach (int b in prefixes)
+            {
+                foreach (int last in new[] { 1, 254 })
+                {
+                    if (p != 0 && last == 1) continue;
+                    rows.Add(new(id, new(PrefixKey(b, last), ordinal, 64L + ordinal, 1, 1, 0, PackEncoding.Raw)));
+                    ++ordinal;
+                }
+            }
+            packs.Add(new(id, default, HashSuiteIds.Sha256V1, 168 + 61L * ordinal, ordinal));
+        }
+
+        var source = new PackRebuild(packs, rows, packs.Sum(p => p.PhysicalBytes), 60L * rows.Count, rows.Count);
+        var columns = new LocationColumns(source);
+        columns.Validate(source);
+        columns.BuildFanout();
+        for (int b = 0; b < 256; ++b)
+            if (columns.PrefixEnds[b] != 2 * prefixes.Count(p => p <= b))
+                throw new InvalidDataException("Incorrect cumulative row count.");
+
+        ChunkObjectKey[][] batches =
+        [
+            [.. Enumerable.Range(0, 256).SelectMany(b =>
+                new[] { PrefixKey(b, 0), PrefixKey(b, 1), PrefixKey(b, 254), PrefixKey(b, 255) })],
+            [PrefixKey(1, 0), PrefixKey(2, 255), PrefixKey(129, 1), PrefixKey(253, 254)],
+            [PrefixKey(3, 255), PrefixKey(126, 255), PrefixKey(127, 1), PrefixKey(128, 254), PrefixKey(255, 254)],
+            [new(HashSuiteIds.Blake3256V1, PrefixKey(0, 1).ChunkId), PrefixKey(254, 254), PrefixKey(255, 255)],
+            [PrefixKey(255, 254), PrefixKey(255, 255)]
+        ];
+        foreach (var plan in plans)
+        {
+            foreach (var queries in batches)
+            {
+                var actual = new LocationColumns.Match[columns.Capacity(queries.Length)];
+                int count = columns.Locate(queries, actual, plan), next = 0;
+                for (int q = 0; q < queries.Length; ++q)
+                {
+                    foreach (var row in rows)
+                    {
+                        if (row.Frame.Key != queries[q]) continue;
+                        if (next >= count || actual[next].Query != q ||
+                            columns.Direct(actual[next++].Row, queries[q]) != row)
+                            throw new InvalidDataException("Lost or reordered prefix result.");
+                    }
+                }
+                if (next != count) throw new InvalidDataException("Unexpected prefix result.");
+            }
+        }
+        return batches.Length * plans.Length;
+
+        static ChunkObjectKey PrefixKey(int prefix, int last)
+        {
+            Span<byte> id = stackalloc byte[32];
+            id.Clear();
+            id[0] = (byte)prefix;
+            id[^1] = (byte)last;
+            return new(HashSuiteIds.Sha256V1, new(Hash256.FromBytes(id)));
         }
     }
 
