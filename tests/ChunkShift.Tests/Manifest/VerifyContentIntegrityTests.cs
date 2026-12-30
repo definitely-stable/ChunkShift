@@ -247,6 +247,9 @@ public sealed class VerifyContentIntegrityTests : IDisposable
             nsContent3,
             new MemoryStream(badCrc, writable: false));
         Assert.Equal(ManifestVerificationFailure.BlockCrc, nsCrc.Failures);
+        // No entries were delivered from the first bad block, so content
+        // is still unread and even a forward-only stream can use strict CDC.
+        Assert.True(nsCrc.ContentBoundariesVerified);
     }
 
     [Fact]
@@ -275,6 +278,110 @@ public sealed class VerifyContentIntegrityTests : IDisposable
             new MemoryStream(fixedManifest, writable: false));
         Assert.Equal(ManifestVerificationFailure.Content, integrityTampered.Failures);
         Assert.False(integrityTampered.ContentBoundariesVerified);
+    }
+
+    [Theory]
+    [InlineData(255)]
+    [InlineData(256)]
+    [InlineData(257)]
+    [InlineData(4095)]
+    [InlineData(4096)]
+    [InlineData(4097)]
+    public async Task RecordedSlices_CrossBatchAndBlockLimits_WithoutProvingCdc(int records)
+    {
+        foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha256V1 })
+        {
+            // One byte per record is intentionally not a legal sequence of stable CDC cuts.
+            byte[] content = CreateBytes(records, 0xC0FE_186Au);
+            byte[] manifest = await CreateFixedSliceManifestAsync(content, suite, 1);
+            using var source = new ShortReadStream(content, [1, 3, 5, 257], seekable: false);
+            using var encoded = new ShortReadStream(manifest, [257, 1024, 17], seekable: false);
+            var integrity = await ChunkManifest.VerifyContentIntegrityAsync(source, encoded);
+            Assert.True(integrity.IsValid);
+            Assert.Equal(records, integrity.Manifest.ChunkCount);
+            Assert.False(integrity.ContentBoundariesVerified);
+
+            var strict = await ChunkManifest.VerifyAsync(
+                new MemoryStream(content, writable: false),
+                new MemoryStream(manifest, writable: false));
+            Assert.Equal(ManifestVerificationFailure.Content, strict.Failures);
+            Assert.True(strict.ContentBoundariesVerified);
+
+            content[^1] ^= 0x80;
+            var damaged = await ChunkManifest.VerifyContentIntegrityAsync(
+                new MemoryStream(content, writable: false),
+                new MemoryStream(manifest, writable: false));
+            Assert.Equal(ManifestVerificationFailure.Content, damaged.Failures);
+            Assert.False(damaged.ContentBoundariesVerified);
+        }
+    }
+
+    [Fact]
+    public async Task BadSecondBlockCrc_OnlyRewindableContentCanFallBackAfterReading()
+    {
+        // The first valid CBLK exceeds a 4 MiB range. It starts content
+        // reads before the reader suppresses the second CBLK's entries.
+        const int recordBytes = 1025;
+        byte[] content = CreateBytes(4097 * recordBytes, 0xC0FE_186Bu);
+        byte[] manifest = await CreateFixedSliceManifestAsync(
+            content, HashSuiteIds.Blake3256V1, recordBytes);
+        int second = CsmBytes.FindSection(manifest, CsmFormat.ChunkBlock, occurrence: 1);
+        manifest[second + CsmBytes.GetSectionRecordLength(manifest, second) - 1] ^= 1;
+        CsmBytes.RewritePhysicalDigest(manifest);
+
+        using var forward = new ShortReadStream(content, [1024, 8192], seekable: false);
+        var partial = await ChunkManifest.VerifyContentIntegrityAsync(
+            forward, new MemoryStream(manifest, writable: false));
+        Assert.True(forward.ReadCalls > 0);
+        Assert.Equal(ManifestVerificationFailure.BlockCrc, partial.Failures);
+        Assert.False(partial.ContentBoundariesVerified);
+        Assert.False(forward.Disposed);
+
+        var strict = await ChunkManifest.VerifyAsync(
+            new MemoryStream(content, writable: false),
+            new MemoryStream(manifest, writable: false));
+        Assert.Equal(ManifestVerificationFailure.BlockCrc | ManifestVerificationFailure.Content,
+            strict.Failures);
+        using var seekable = new MemoryStream(content, writable: false);
+        var fallback = await ChunkManifest.VerifyContentIntegrityAsync(
+            seekable, new MemoryStream(manifest, writable: false));
+        Assert.Equal(strict.Failures, fallback.Failures);
+        Assert.True(fallback.ContentBoundariesVerified);
+        Assert.True(seekable.CanRead);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvalidTotals_FallbackRewindsOnlyToTheInitialPosition(bool file)
+    {
+        int length = file ? (5 << 20) + 99 : 400_000;
+        byte[] content = CreateBytes(length, 0xC0FE_186Cu);
+        byte[] manifest = await CreateManifestAsync(content, HashSuiteIds.Blake3256V1);
+        int cend = CsmBytes.FindSection(manifest, CsmFormat.ChunkEnd);
+        manifest[CsmBytes.PayloadOffset(cend) + 8] ^= 1;
+        CsmBytes.RewritePhysicalDigest(manifest);
+
+        var strict = await ChunkManifest.VerifyAsync(
+            new MemoryStream(content, writable: false),
+            new MemoryStream(manifest, writable: false));
+        Assert.Equal(ManifestVerificationFailure.LogicalTotals, strict.Failures);
+        byte[] prefixed = [0xAA, 0xBB, 0xCC, .. content];
+        using Stream source = file
+            ? File.OpenRead(WriteTemp("prefixed-totals.bin", prefixed))
+            : new MemoryStream(prefixed, writable: false);
+        source.Position = 3;
+        var fallback = await ChunkManifest.VerifyContentIntegrityAsync(
+            source, new MemoryStream(manifest, writable: false));
+        Assert.Equal(strict.Failures, fallback.Failures);
+        Assert.True(fallback.ContentBoundariesVerified);
+        Assert.True(source.CanRead);
+
+        using var forward = new ShortReadStream(content, [8192, 4096], seekable: false);
+        var partial = await ChunkManifest.VerifyContentIntegrityAsync(
+            forward, new MemoryStream(manifest, writable: false));
+        Assert.Equal(ManifestVerificationFailure.LogicalTotals, partial.Failures);
+        Assert.False(partial.ContentBoundariesVerified);
     }
 
     [Fact]

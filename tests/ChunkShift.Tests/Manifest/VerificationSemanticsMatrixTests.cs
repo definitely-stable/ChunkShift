@@ -40,6 +40,8 @@ public sealed class VerificationSemanticsMatrixTests
             () => ReadToEndAsync(truncated));
         await Assert.ThrowsAsync<InvalidDataException>(
             () => ChunkManifest.VerifyAsync(Read(Content), Read(truncated)));
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => ChunkManifest.VerifyContentIntegrityAsync(Read(Content), Read(truncated)));
     }
 
     [Fact]
