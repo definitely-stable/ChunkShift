@@ -764,6 +764,8 @@ internal static class Scan007BenchmarkHarness
             return;
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(segmentBytes);
+        cancellationToken.ThrowIfCancellationRequested();
         long startPos = source.Position;
         long endPos = source.Length;
         long totalRemaining = endPos - startPos;
@@ -980,6 +982,7 @@ internal static class Scan007BenchmarkHarness
                             {
                                 int chunkLen = res.CompletedChunkLength;
                                 Hash256 h = HashSuiteHasher.Hash(hashSuite, stitchBuf.AsSpan(0, chunkLen));
+                                cancellationToken.ThrowIfCancellationRequested();
                                 await sink(new ChunkKernelChunk(nextChunkOffset, chunkLen, new ChunkId(h)), stitchBuf.AsMemory(0, chunkLen), cancellationToken).ConfigureAwait(false);
                                 nextChunkOffset = checked(nextChunkOffset + chunkLen);
                                 localPos = chunkLen - carryLen;
@@ -989,6 +992,7 @@ internal static class Scan007BenchmarkHarness
                             {
                                 int finalLen = st.Finish();
                                 Hash256 h = HashSuiteHasher.Hash(hashSuite, stitchBuf.AsSpan(0, finalLen));
+                                cancellationToken.ThrowIfCancellationRequested();
                                 await sink(new ChunkKernelChunk(nextChunkOffset, finalLen, new ChunkId(h)), stitchBuf.AsMemory(0, finalLen), cancellationToken).ConfigureAwait(false);
                                 nextChunkOffset = checked(nextChunkOffset + finalLen);
                                 localPos = segLen;
@@ -1045,6 +1049,7 @@ internal static class Scan007BenchmarkHarness
                                 {
                                     int chunkLen = res.CompletedChunkLength;
                                     Hash256 h = HashSuiteHasher.Hash(hashSuite, segBuf.AsSpan(localPos, chunkLen));
+                                    cancellationToken.ThrowIfCancellationRequested();
                                     await sink(new ChunkKernelChunk(nextChunkOffset, chunkLen, new ChunkId(h)), segBuf.AsMemory(localPos, chunkLen), cancellationToken).ConfigureAwait(false);
                                     nextChunkOffset = checked(nextChunkOffset + chunkLen);
                                     localPos += chunkLen;
@@ -1055,6 +1060,7 @@ internal static class Scan007BenchmarkHarness
                                     if (finalLen > 0)
                                     {
                                         Hash256 h = HashSuiteHasher.Hash(hashSuite, segBuf.AsSpan(localPos, finalLen));
+                                        cancellationToken.ThrowIfCancellationRequested();
                                         await sink(new ChunkKernelChunk(nextChunkOffset, finalLen, new ChunkId(h)), segBuf.AsMemory(localPos, finalLen), cancellationToken).ConfigureAwait(false);
                                         nextChunkOffset = checked(nextChunkOffset + finalLen);
                                     }
@@ -1091,6 +1097,7 @@ internal static class Scan007BenchmarkHarness
                                 ChunkId id = sc.HasHash
                                     ? sc.Id
                                     : new ChunkId(HashSuiteHasher.Hash(hashSuite, segBuf.AsSpan(sc.Start, sc.Length)));
+                                cancellationToken.ThrowIfCancellationRequested();
                                 await sink(new ChunkKernelChunk(nextChunkOffset, sc.Length, id), segBuf.AsMemory(sc.Start, sc.Length), cancellationToken).ConfigureAwait(false);
                                 nextChunkOffset = checked(nextChunkOffset + sc.Length);
                                 localPos = sc.Start + sc.Length;
@@ -1117,9 +1124,12 @@ internal static class Scan007BenchmarkHarness
                     probe?.Draining(fileCursor - startPos, carryLen);
 #endif
                     if (fileHandle is null) source.Position = fileCursor;
+                    // A tiny diagnostic segment can be smaller than a carry.
+                    // Stitch storage is idle after all speculative slots drain.
                     await DrainSequentiallyAsync(
                         source, fileHandle, fileCursor, endPos,
-                        carryTail, carryLen, segBuffers[0], segmentBytes,
+                        carryTail, carryLen, segmentBytes < profile.Maximum ? stitchBuf : segBuffers[0],
+                        Math.Max(segmentBytes, profile.Maximum),
                         profile, hashSuite, sink, nextChunkOffset, telemetry, cancellationToken).ConfigureAwait(false);
                     carryLen = 0;
                 }
@@ -1127,6 +1137,7 @@ internal static class Scan007BenchmarkHarness
                 if (carryLen > 0)
                 {
                     Hash256 h = HashSuiteHasher.Hash(hashSuite, carryTail.AsSpan(0, carryLen));
+                    cancellationToken.ThrowIfCancellationRequested();
                     await sink(new ChunkKernelChunk(nextChunkOffset, carryLen, new ChunkId(h)), carryTail.AsMemory(0, carryLen), cancellationToken).ConfigureAwait(false);
                 }
 
@@ -1285,7 +1296,8 @@ internal static class Scan007BenchmarkHarness
 #if SCAN007_DIAGNOSTICS
             Scan007Probe.Current?.Read(req, read);
 #endif
-            if (read == 0) break;
+            cancellationToken.ThrowIfCancellationRequested();
+            ValidateRead(read, req);
             fileCursor += read;
             filled += read;
 
@@ -1297,6 +1309,7 @@ internal static class Scan007BenchmarkHarness
 
                 int payloadLen = scanned - chunkStart;
                 Hash256 h = HashSuiteHasher.Hash(hashSuite, buf.AsSpan(chunkStart, payloadLen));
+                cancellationToken.ThrowIfCancellationRequested();
                 await sink(new ChunkKernelChunk(chunkOffset, payloadLen, new ChunkId(h)), buf.AsMemory(chunkStart, payloadLen), cancellationToken).ConfigureAwait(false);
                 chunkOffset = checked(chunkOffset + payloadLen);
                 chunkStart = scanned;
@@ -1307,6 +1320,7 @@ internal static class Scan007BenchmarkHarness
         if (finalLen > 0)
         {
             Hash256 h = HashSuiteHasher.Hash(hashSuite, buf.AsSpan(chunkStart, finalLen));
+            cancellationToken.ThrowIfCancellationRequested();
             await sink(new ChunkKernelChunk(chunkOffset, finalLen, new ChunkId(h)), buf.AsMemory(chunkStart, finalLen), cancellationToken).ConfigureAwait(false);
         }
 
@@ -1323,7 +1337,8 @@ internal static class Scan007BenchmarkHarness
 #if SCAN007_DIAGNOSTICS
             Scan007Probe.Current?.Read(dest.Length - total, read, offset + total);
 #endif
-            if (read == 0) break;
+            ct.ThrowIfCancellationRequested();
+            ValidateRead(read, dest.Length - total);
             total += read;
         }
         return total;
@@ -1339,7 +1354,8 @@ internal static class Scan007BenchmarkHarness
 #if SCAN007_DIAGNOSTICS
             Scan007Probe.Current?.Read(dest.Length - total, read, offset + total);
 #endif
-            if (read == 0) break;
+            ct.ThrowIfCancellationRequested();
+            ValidateRead(read, dest.Length - total);
             total += read;
         }
         return total;
@@ -1350,14 +1366,24 @@ internal static class Scan007BenchmarkHarness
         int total = 0;
         while (total < dest.Length)
         {
+            ct.ThrowIfCancellationRequested();
             int read = await source.ReadAsync(dest[total..], ct).ConfigureAwait(false);
 #if SCAN007_DIAGNOSTICS
             Scan007Probe.Current?.Read(dest.Length - total, read);
 #endif
-            if (read == 0) break;
+            ct.ThrowIfCancellationRequested();
+            ValidateRead(read, dest.Length - total);
             total += read;
         }
         return total;
+    }
+
+    private static void ValidateRead(int read, int requested)
+    {
+        if ((uint)read > (uint)requested)
+            throw new IOException($"Invalid read count {read} for a {requested}-byte request.");
+        if (read == 0)
+            throw new EndOfStreamException("Source ended before the advertised length during a speculative scan.");
     }
 
     private static double Percentile(List<double> values, double p)
