@@ -45,7 +45,10 @@
       "question": "same-profile SIMD/word-parallel FastCDC",
       "evidence": "docs/research/results/CORE011-SCAN-002-SIMD-EVIDENCE-20261227-001.md",
       "priorEvidence": "docs/research/results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md",
-      "note": "002a0 scalar 4x-unroll (+5.1%) and Unsafe.Add (+1.3%) were rejected and reverted (#615); 002b exact AVX2 multi-lane scalar-L1-load (8L+4L, B=1024) is integrated pending hosted Linux x64/ARM64, NativeAOT, and cross-arch-determinism CI confirmation."
+      "note": "002a0 scalar 4x-unroll and Unsafe.Add were rejected and reverted in #615. Engineering 002b passed Linux x64 and ARM64, NativeAOT and cross-architecture correctness. Protected cost bounds defer the separate 0.1.2 transfer.",
+      "transferEvidence": "docs/research/results/CORE011-SCAN-002-EVIDENCE-20261230-704.md",
+      "factorialEvidence": "docs/research/results/CORE011-SCAN-002-003-EVIDENCE-20261230-202.md",
+      "counterEvidence": "docs/research/results/CORE011-SCAN-002-003-005-EVIDENCE-20261230-401.md"
     },
     {
       "id": "CORE011-SCAN-003",
@@ -55,7 +58,9 @@
       "area": "core-0.1.1",
       "status": "EVIDENCE_READY",
       "question": "read-size and buffer topology",
-      "evidence": "docs/research/results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md"
+      "evidence": "docs/research/results/CORE011-SCAN-002-003-LOCAL-EVIDENCE-20261227-001.md",
+      "factorialEvidence": "docs/research/results/CORE011-SCAN-002-003-EVIDENCE-20261230-202.md",
+      "counterEvidence": "docs/research/results/CORE011-SCAN-002-003-005-EVIDENCE-20261230-401.md"
     },
     {
       "id": "CORE011-SCAN-004",
@@ -72,8 +77,11 @@
         153
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "pooled raw-content buffer hygiene"
+      "status": "RUNNING",
+      "question": "pooled raw-content buffer hygiene",
+      "protocol": "docs/benchmarks/CORE012-BUFFER-RETURN.md",
+      "scannerEvidence": "docs/research/results/CORE011-SCAN-002-003-005-EVIDENCE-20261230-401.md",
+      "verificationEvidence": "docs/research/results/CORE011-SCAN-005-EVIDENCE-20261230-435.md"
     },
     {
       "id": "CORE011-SCAN-006",
@@ -95,7 +103,8 @@
       "question": "CSM component/Amdahl baseline",
       "protocol": "docs/benchmarks/CORE011-CSM-001-G1J-QUALIFICATION-PROTOCOL.md",
       "evidence": "docs/research/results/CORE011-CSM-001-CLOSEOUT-20261013-001.md",
-      "closeoutRationale": "Exploratory G1 product qualification blocked: decisionRunsAllowed=false, budgetsLocked=false; no production adoption. J2I/J2J strict physical-patch negative result on 2 selected managed DLL pairs only."
+      "closeoutRationale": "Exploratory G1 product qualification blocked: decisionRunsAllowed=false, budgetsLocked=false; no production adoption. J2I/J2J strict physical-patch negative result on 2 selected managed DLL pairs only.",
+      "replayEvidence": "docs/research/results/CORE011-CSM-001-EVIDENCE-20261230-110.md"
     },
     {
       "id": "CORE011-CSM-002",
@@ -128,7 +137,9 @@
       "status": "DEFER",
       "question": "CSM LOH/pooling trade-off",
       "evidence": "docs/research/results/CORE011-CSM-001-CLOSEOUT-20261013-001.md",
-      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED."
+      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED.",
+      "writerEvidence": "docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-550.md",
+      "writerProtocol": "docs/benchmarks/CORE012-WRITER-PACKAGES.md"
     },
     {
       "id": "CORE011-CSM-005",
@@ -161,7 +172,8 @@
       "area": "core-0.1.1",
       "status": "EVIDENCE_READY",
       "question": "scanner property/differential fuzz oracle",
-      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs"
+      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs",
+      "executionEvidence": "docs/research/results/CORE011-FUZZ-001-002-EVIDENCE-20261230-301.md"
     },
     {
       "id": "CORE011-FUZZ-002",
@@ -171,7 +183,8 @@
       "area": "core-0.1.1",
       "status": "EVIDENCE_READY",
       "question": "periodic and low-entropy adversarial matrix",
-      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs"
+      "evidence": "tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs",
+      "executionEvidence": "docs/research/results/CORE011-FUZZ-001-002-EVIDENCE-20261230-301.md"
     },
     {
       "id": "CORE011-SCAN-007",
@@ -241,9 +254,10 @@
         152
       ],
       "area": "core-0.1.2",
-      "status": "PLANNED",
+      "status": "RUNNING",
       "question": "Public integrity verification versus strict verification, worker lifecycle and multi-file guard",
-      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"
+      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md",
+      "ownershipEvidence": "docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-501.md"
     },
     {
       "id": "CORE012-PAIR-001",
@@ -252,9 +266,10 @@
         182
       ],
       "area": "core-0.1.2",
-      "status": "PLANNED",
+      "status": "RUNNING",
       "question": "Paired published 0.1.1 versus local package consumers and end-to-end outcomes",
-      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md"
+      "protocol": "docs/benchmarks/CORE012-PAIR-PROTOCOL.md",
+      "consumerEvidence": "docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-401.md"
     },
     {
       "id": "CORE-BOUNDARY-001",
