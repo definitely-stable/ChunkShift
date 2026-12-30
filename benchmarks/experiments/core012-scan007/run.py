@@ -17,6 +17,7 @@ from statistics007 import summarize
 LAB = Path(__file__).resolve().parent
 REPO = LAB.parents[2]
 REL = LAB.relative_to(REPO)
+EXPERIMENT = "CORE011-SCAN-007"
 BASE = "4a7ffea36137d0c04a7ebb6372f7ecfded7e7b8c"
 ORIGINAL_PROBE_HARNESS = "77122dfadb06470c110932fa68a42e038200fe68"
 SOURCE = ["Directory.Build.props", "Directory.Packages.props", "global.json", ".editorconfig",
@@ -75,7 +76,9 @@ def snapshot():
     for field in ("cpu.max", "memory.max", "cpuset.cpus.effective"):
         p = Path("/sys/fs/cgroup") / field
         values[field] = p.read_text().strip() if p.exists() else None
-    return dict(cpu=sorted(os.sched_getaffinity(0)), uname=list(platform.uname()), limits=values,
+    model = next((s.partition(":")[2].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
+                  if s.startswith("model name")), None)
+    return dict(cpu=sorted(os.sched_getaffinity(0)), model=model, uname=list(platform.uname()), limits=values,
                 python=sys.version, boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip())
 
 
@@ -161,7 +164,7 @@ class Session:
         archive = git("archive", "--format=tar", sha1, "--", *SOURCE)
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(src, filter="data")
-        props = ["-m:1", "-nr:false", "-p:UseSharedCompilation=false", "-p:NuGetAudit=false",
+        props = ["-m:1", "-nr:false", "-p:UseSharedCompilation=false", "--disable-build-servers",
                  "-p:UseAppHost=false", "-p:ScanDiagnostics=" + str(diagnostic).lower()]
         proj = src / REL / "Scan007.csproj"
         self.invoke(label + "-restore", ["restore", proj, "--disable-parallel", "--source",
@@ -254,7 +257,8 @@ class Session:
     def run(self):
         phase = self.args.phase
         commit = git("rev-parse", "HEAD").decode().strip()
-        check(not git("status", "--porcelain", "--untracked-files=all", "--", *SOURCE), "uncommitted source")
+        check(not git("status", "--porcelain", "--untracked-files=all"), "uncommitted source")
+        check(sys.platform == "linux" and platform.machine() == "x86_64", "requires Linux x64")
         git("merge-base", "--is-ancestor", self.control, commit)
         git("merge-base", "--is-ancestor", BASE, self.control)
         check(git("rev-parse", self.control + ":" + SOURCE[6]).decode().strip() == ORIGINAL_PROBE_HARNESS,
@@ -264,10 +268,16 @@ class Session:
                   "unrelated source drift")
         check(self.invoke("version", ["--version"]).strip() == "10.0.405", "wrong SDK")
         self.invoke("runtime", ["--info"])
+        started = stamp()
+        run = f"{EXPERIMENT}/RUN-{started[:10].replace('-', '')}-{self.args.run_id:03d}-{commit[:7]}-linux-x64"
         self.spec = dict(commit=commit, baseline=self.control, base=BASE, environment=self.env, host=snapshot(),
+                         experiment=EXPERIMENT, issues=[137, 152, 153], dirty=False, compilation="JIT",
+                         definition=sha(LAB / "PROTOCOL.md"), driver=sha(LAB / "run.py"),
+                         statistics=sha(LAB / "statistics007.py"),
                          sdk=sha(Path(self.dotnet)), inputs=self.inputs(), corpus=str(self.corpus),
                          feed=str(self.args.feed.resolve()))
-        write(self.out / "spec.json", dict(runId=self.args.run_id, phase=phase, spec=self.spec, started=stamp()))
+        write(self.out / "spec.json", dict(runId=run, number=self.args.run_id, phase=phase,
+                                           spec=self.spec, started=started, command=sys.argv))
         if phase == "verify":
             result = self.qualify(commit)
         else:
@@ -276,7 +286,7 @@ class Session:
                 folder = self.out.parent / prior
                 previous[prior] = json.loads((folder / "summary.json").read_text())
                 earlier = json.loads((folder / "spec.json").read_text())
-                check(earlier["spec"] == self.spec and earlier["runId"] != self.args.run_id and
+                check(earlier["spec"] == self.spec and earlier["number"] != self.args.run_id and
                       previous[prior]["status"] == "COMPLETE", "missing or changed previous phase")
             identity = previous["verify"]["binaries"]
             check(self.identity() == identity, "assembly drift before comparison")
@@ -316,7 +326,8 @@ def main():
     parser.add_argument("--feed", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     args = parser.parse_args()
-    check(args.run_id > 0 and not args.work.resolve().is_relative_to(REPO), "use a dedicated external lab folder")
+    check(1 <= args.run_id <= 999, "use a fresh one- to three-digit sequence")
+    check(not args.work.resolve().is_relative_to(REPO), "use a dedicated external lab folder")
     session = Session(args)
     try:
         session.run()
