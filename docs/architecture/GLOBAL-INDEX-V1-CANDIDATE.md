@@ -1,0 +1,195 @@
+# Repository GlobalIndex v1 · direct locations
+
+Refs #145, #144, #11. **Private candidate, freeze DEFER.** This document specifies
+the bytes produced by [Indexes](../../src/ChunkShift.Repository/Indexes) for
+the direct A baseline. It adds no public Repository surface. [Pack v1 Fixed24](PACK-V1-CANDIDATE.md),
+chunk identities, manifests and pack identities are unchanged.
+
+## Trust and use
+
+Immutable packs and a trusted selection of retained objects are the recovery
+inputs. An index is disposable. Take the catalog pin from a trusted snapshot,
+or construct a fresh generation from the explicit pack set. Never infer the
+active set from object names, directory order, LIST or a local cache. Missing,
+corrupt and unsupported objects fail the operation. Rebuild under a new private
+directory if an existing object at its content address is corrupt. Keep the
+old objects while readers can still hold their pins.
+
+An exact hit is a candidate for reading. At the point of use check the
+descriptor against the retained pack, verify the frame and logical key and
+check the expected logical length. Structural validation alone cannot prove
+that a correctly resealed, untrusted key points to the right payload.
+Checksums and a local pointer confer no authority. A catalog of the wrong
+retained set cannot authorize deletion or manufacture repository membership.
+
+## Binary conventions
+
+All integers are unsigned little-endian. Ranges are half-open. All magic
+values are eight ASCII bytes. Hashes and opaque identifiers use the original
+32 bytes, compared in unsigned lexicographic byte order. The suite codes
+match Pack v1, 1 for BLAKE3-256 v1 and 2 for SHA-256 v1. A segment holds
+one suite. Its keys, pack descriptors and every frame inherit that suite.
+Global order is the numeric suite code followed by the full ChunkId.
+
+A segment or generation is exactly a 64-byte header, the specified arrays,
+then a 32-byte SHA-256 of every preceding byte, including magic and version.
+This digest is also SegmentId or CatalogId. Compare both the stored and
+computed digests to the external pin. Private files use 64 lowercase hex
+digits and `.gix` or `.gic` respectively. No extension bytes, padding between
+columns or unrecognized bits are allowed. Reject unsupported fields, count
+or position overflow, trailing data and nonzero reserved bytes. Check
+physical length and caller limits before allocating the body.
+
+### Segment
+
+| Bytes | Field |
+|---|---|
+| 0..8 | `CSGIDX01` |
+| 8..10, 10..12 | version 1, header size 64 |
+| 12..14, 14..16 | suite, zero flags |
+| 16..20, 20..24, 24..28 | distinct keys N, extra locations C, pack descriptors P |
+| 28..64 | zero |
+
+Let L = N + C. N and P are positive. P ≤ L ≤ N × P. Columns follow in
+this exact order. The first N rows of each location column are primaries
+in key order. The final C rows are extras in parent order.
+
+| Column | Elements | Invariant |
+|---|---:|---|
+| ChunkId | N × 32 bytes | strictly increasing |
+| extra parent | C × u32 | nondecreasing, zero-based index into keys |
+| PackOrdinal | L × u32 | zero-based index into this segment's table |
+| FrameOrdinal | L × u32 | physical Fixed24 row in the referenced pack |
+| offset | L × u64 | absolute byte position in the pack |
+| raw length | L × u32 | same for all representations of a key |
+| stored length | L × u32 | bound the entire extent before use |
+| CRC32C | L × u32 | copied from the verified frame |
+| encoding | L × u16 | 0 Raw, 1 ZstdSingleChunk |
+| pack table | P × 76 bytes | strictly increasing by PackId, no unused rows |
+
+Each table row is PackId[32], PackDigest[32], physical byte length u64,
+frame count u32. PackDigest retains Pack v1 semantics. Within one key,
+the primary followed by its extras must have strictly increasing PackOrdinal.
+Raw requires equal lengths. Zstd requires a nonempty stored frame. Every
+ordinal is in range and may occur once per pack in a segment. A pack can
+span ranges. In physical order, known consecutive frames abut, sparse gaps
+must fit the missing frames, and the first and final pack frames meet the
+Pack v1 payload boundaries whenever present. A complete admitted generation
+must account for every ordinal of each participating pack exactly once
+after collapsing identical physical hits, with contiguous offsets from byte
+64 through the start of the directory.
+
+Total segment bytes = **96 + 62N + 34C + 76P**. An alternate adds a
+four-byte parent plus a 30-byte location. No key or PackId is repeated in
+the alternate. PackIds can recur in other segments' tables. Include every
+occurrence in space accounting, especially for high pack fan-out.
+
+### Catalog generation
+
+| Bytes | Field |
+|---|---|
+| 0..8 | `CSIGEN01` |
+| 8..10, 10..12 | version 1, header size 64 |
+| 12..14 | flags, bit 0 means parent present |
+| 14..16 | zero |
+| 16..20 | slot count S |
+| 20..32 | zero |
+| 32..64 | parent CatalogId if present, otherwise zero |
+
+S can be zero. Every 112-byte slot is a level u16, suite u16, N u32,
+C u32, P u32, first key[32], last key[32], SegmentId[32]. First and last
+are inclusive. Equality requires exactly one key. Reject repeated SegmentIds.
+All projections must match opened segments exactly. Total bytes = **96 + 112S**.
+The parent records the proposed predecessor. Lookup reads the complete
+active set in this generation without traversing ancestry.
+
+L0 entries precede stable levels, newest group first, and may overlap.
+Stable levels increase from L1. Within each, sort by suite then first key,
+with disjoint ranges. A point consults at most the bounded L0 set plus one
+segment per stable level. Each single-consumer view holds a pinned catalog
+and at most one authenticated image per layer. Separate readers use separate
+views. An open verifies the entire segment. The baseline uses buffered
+private images, with no mmap or unverified partial reads.
+
+## Lookup and change
+
+* Point lookup uses exact binary search. BatchLocate accepts sorted distinct
+  keys, checks that precondition before emission, and streams hits with
+  their input positions. It advances monotone cursors using a scan of up to
+  32 keys, exponential bracketing and lower bound for longer gaps. A missing
+  key emits nothing. Discard partial output on cancellation or any error.
+* Resolve L0 in catalog order, then stable levels ascending. Within each
+  segment visit primary then extras. Collapse identical descriptor/frame
+  pairs. Reject divergent metadata for one PackId or different raw lengths
+  for one key. Preserve every distinct representation. Compaction may reorder
+  copies. The reconstruction planner chooses according to current costs.
+* Rebuild verifies every explicit finalized pack, including payloads, and
+  checks optional trusted descriptors. It rejects duplicate PackIds and
+  externally sorts by suite, key and PackId. Cut L1 segments at whole keys.
+  Changing pack order, run sizes or merge fan-in leaves the result unchanged
+  under the same segment limits, parent and inputs.
+* AddDelta prepends new immutable slots to a specific parent, skipping
+  already active segments. An entirely repeated addition returns that parent
+  as a no-op. On conflict re-read the winner and re-evaluate additions,
+  including whether the packs remain retained. Do not retry stale replacements
+  blindly. Retire a pack through a replacement snapshot rebuilt from the
+  surviving explicit set. Old pinned readers retain their view. There are
+  no per-key tombstones, mutable timestamps or payload GC here.
+* Compact merges L0 with only intersecting L1 ranges. Unrelated L1 ranges
+  fence the output and retain their pins. Deeper levels remain unchanged.
+  Collapse a newly formed segment already retained at another level. No pack
+  needs to be opened or rewritten. The accounting reports selected input
+  image bytes and newly installed segment bytes. Extra verification reads
+  of reused objects, catalog I/O and staging are outside these counters.
+
+## Local selection and limits
+
+The optional `index.head` contains exactly `CSIHED01`, the 32-byte
+CatalogId and SHA-256 over those first 40 bytes. After a full structural
+admission pass the writer checks the predecessor again under a process
+gate and exclusive `index.lock` file. A missing head matches an absent
+parent. Write each object to a private same-directory file, flush and close
+it before renaming. Never replace immutable objects. Validate a pre-existing
+winner. Only the pointer uses replacement. A false result means a busy
+guard or stale parent. Re-read before retrying. Reconcile uncertain outcomes
+by reading the head again. Readers ignore staging files and orphan objects.
+
+This model assumes a private local directory, cooperative writers, working
+file sharing locks and atomic rename. The [process probe](../../tools/repository-pack-lab/v1_index_process.py)
+cuts execution before and after each of two segment renames, the generation
+rename and head replacement. Power loss, directory durability, remote CAS,
+concurrent deletion and authoritative root selection remain separate work.
+
+Current defaults are local policy. Limit changes never widen the wire.
+
+| Resource | Default |
+|---|---:|
+| per segment | 64 MiB, 1,000,000 locations, 262,144 pack rows |
+| total distinct packs, catalog slots | 262,144 and 65,536 |
+| L0 slots, highest stable level | 8 and 8 |
+| copies of one key including primary | 1,024 |
+| simultaneous segment images per view | 256 MiB |
+| catalog rows including repeated physical rows | 1,500,000,000 |
+| total physical and decoded pack bytes | 128 TiB each |
+| sort buffer, fan-in, live scratch runs | 65,536 rows, 16, 65,536 |
+| peak live scratch file bytes | 256 GiB |
+
+An individual count must fit Int32, a position Int64, and materialized
+images and frame lengths the runtime array bounds. Apply PackLimits too.
+Charge each L0 image and the largest image per stable level before opening
+a view. Out-of-order physical validation uses up to 12L additional bytes
+for paired numeric arrays for one segment. A view also owns O(S) catalog
+data and O(copies) merge state. A rebuild holds one verified pack, a
+bounded output segment plus pending key, O(packs) descriptors, O(S)
+slots, a sort buffer and bounded run state. Admission holds one cursor
+per pack, accepting each contiguous ordinal prefix as it arrives. It
+externally sorts remaining frames by PackId and ordinal to check exact
+joins. Random frame order can require a second full sort.
+
+Each private spill row is 92 bytes. A merge charges its output before
+freeing inputs, holds one 512-row block per reader plus one output block,
+and checks run counts and SHA-256 against in-memory pins. Scratch is
+discardable and has no recovery authority. View byte limits bound live
+images. They exclude caller queries, process/runtime overhead, transient
+allocation and the OS cache. See [the scale protocol](../../tools/repository-pack-lab/V1-SEGMENTS.md)
+for independent process budgets and accounting.

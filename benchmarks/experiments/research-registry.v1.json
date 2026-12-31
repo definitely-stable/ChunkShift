@@ -516,6 +516,16 @@
       "decision": "DEFER production selection. Keep direct A, the 1:32 lab control, dense Gap32 and position-only B. Neither grouped pair met the replacement rule on fixed keys. Resident-first halved opens on repeated half-budget sweeps and won all three B0 cells, but the timing rule across all B layouts was not met. The 1M replay confirmed only the eight-byte stripes win."
     },
     {
+      "id": "REPO-INDEX-006",
+      "issues": [
+        145
+      ],
+      "area": "repository-index",
+      "status": "PLANNED",
+      "question": "Can direct immutable segments preserve all pack locations within explicit memory and disk budgets?",
+      "protocol": "tools/repository-pack-lab/V1-SEGMENTS.md"
+    },
+    {
       "id": "REPO-VERIFY-001",
       "issues": [
         11,

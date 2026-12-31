@@ -19,6 +19,8 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "Usage:\n" +
+                "  index-scale|index-copies|index-fanout <freshDir>\n" +
+                "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
                 "  index-rebuild <privateDir> [<pack> ...]\n" +
                 "  index-verify <privateDir> <catalog>\n" +
                 "  index-delta <privateDir> <parent> <additions>\n" +
@@ -47,6 +49,10 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "index-scale" or "index-copies" or "index-fanout" or "index-recover":
+                var segments = await V1Segments.RunAsync(args).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(segments, JsonOptions));
+                return 0;
             case "index-rebuild" or "index-verify" or "index-delta" or "index-advance" or "index-compact-probe"
                 when args.Length >= 2:
                 var status = await V1IndexCommands.RunAsync(args).ConfigureAwait(false);
