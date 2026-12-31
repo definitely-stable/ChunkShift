@@ -146,8 +146,10 @@ GIC, traverse it from a head or use it to bypass full admission.
 
 * Point lookup uses exact binary search. BatchLocate accepts sorted distinct
   keys, checks that precondition before emission, and streams hits with
-  their input positions. It advances monotone cursors using a scan of up to
-  32 keys, exponential bracketing and lower bound for longer gaps. A missing
+  their input positions. The caller and its callback must leave the
+  input span unchanged until the call returns. BatchLocate advances
+  monotone cursors using a scan of up to 32 keys, exponential bracketing
+  and lower bound for longer gaps. A missing
   key emits nothing. A single layer can find the end of each run of
   queries within an inclusive range once and reuse the verified window
   throughout that run. Multiple layers keep the normal per-key merge.
@@ -283,6 +285,7 @@ The process test uses `index-advance` only for the local index head.
 | Concurrent writers, stale rebase and eight actual process exits | [Process test](../../tools/repository-pack-lab/v1_index_process.py) |
 | Rebuild, compaction, 100M physical and 1B projected | [Run 001](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md) |
 | Distributed first batches, verified storage reuse and optional size targets | [Whole-object comparator and paired replays](../research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md) |
+| Dense batches, exact charging for fitting generations and verified E2 ranges | [Matched controls at five section targets](../research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md) |
 | Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
 | Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
 

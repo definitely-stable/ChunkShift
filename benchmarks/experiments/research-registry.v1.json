@@ -577,7 +577,8 @@
       "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
       "sectionsProtocol": "tools/repository-pack-lab/V1-SECTIONS.md",
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
-      "decision": "ADOPT verified buffer reuse and optional smaller stable whole objects for sparse local batches in the private A candidate. DEFER the intra-segment format and any global target. The 1 MiB comparator reduces first reads at 100M but can increase opens and duplicate pack rows."
+      "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
+      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. E2 retained all repeated descriptors and missed the local dense latency screen."
     },
     {
       "id": "REPO-INDEX-003",

@@ -88,6 +88,7 @@ public sealed partial class IndexRecoveryTests
             {
                 var view = sections.View(cache);
                 Assert.Single(view.Locate(left));
+                Assert.Throws<InvalidDataException>(() => view.Locate(miss));
                 int emitted = 0;
                 Assert.Throws<InvalidDataException>(() => view.BatchLocate([miss, right], (_, _) => ++emitted));
                 Assert.Equal(0, emitted);
@@ -111,6 +112,9 @@ public sealed partial class IndexRecoveryTests
         string target = SectionFile.PathOf(store.DirectoryPath, pin);
         byte[] image = File.ReadAllBytes(target);
         Assert.Throws<InvalidDataException>(() => SectionFile.Open(store, pin, default));
+        var wrong = new SectionId(catalog.Id.Value);
+        File.WriteAllBytes(SectionFile.PathOf(store.DirectoryPath, wrong), image);
+        Assert.Throws<InvalidDataException>(() => SectionFile.Open(store, wrong, catalog.Id));
         Assert.Throws<IndexLimitException>(() => SectionFile.Open(Store(store.Limits with { MaxSegments = 1 }), pin, catalog.Id));
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();

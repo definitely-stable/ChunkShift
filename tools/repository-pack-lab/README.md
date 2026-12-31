@@ -10,7 +10,10 @@ The [recovery and scale record](../../docs/research/results/REPO-INDEX-006-EVIDE
 [repeated-window study](../../docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md)
 and [first-read study](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md)
 include offline audit commands. The [first-read protocol](V1-FIRST-READ.md)
-also covers the optional stable segment target and paired allocation replay. Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
+also covers the optional stable segment target and paired allocation replay.
+The [dense and E2 protocol](V1-SECTIONS.md) describes the private
+intra-segment comparator and [its results](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md).
+Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
 These experiments use verified Fixed24 packs and preserve direct addressing as the baseline.
