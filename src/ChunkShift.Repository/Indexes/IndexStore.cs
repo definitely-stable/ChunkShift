@@ -88,18 +88,12 @@ internal sealed class IndexStore
             {
                 staged = true;
                 write(file);
-                file.Flush(flushToDisk: true);
+                LocalObjectFile.Flush(file);
             }
             _checkpoint?.Invoke(path, IndexInstallPoint.Staged);
             ct.ThrowIfCancellationRequested();
-            try
-            {
-                File.Move(stage, path, replace);
-            }
-            catch (IOException) when (!replace && File.Exists(path))
-            {
-                return false;
-            }
+            if (replace) LocalObjectFile.Replace(stage, path);
+            else if (!LocalObjectFile.Install(stage, path)) return false;
             staged = false;
             _checkpoint?.Invoke(path, IndexInstallPoint.Installed);
             return true;
@@ -169,7 +163,7 @@ internal sealed class IndexStore
         }
     }
 
-    private static readonly IComparer<RebuiltLocation> PhysicalOrder = Comparer<RebuiltLocation>.Create(
+    internal static readonly IComparer<RebuiltLocation> PhysicalOrder = Comparer<RebuiltLocation>.Create(
         static (x, y) =>
         {
             int byPack = IndexOrder.Compare(x.PackId.Value, y.PackId.Value);
@@ -179,20 +173,23 @@ internal sealed class IndexStore
     // A full pass at admission, never an implicit scan during a point lookup.
     // Key ranges can divide a pack at arbitrary ordinals. Check adjacency
     // across those ranges too. Defer only out-of-order frames to bounded sort.
-    internal IndexCoverage Validate(IndexCatalog catalog, CancellationToken ct = default)
+    internal IndexCoverage Validate(IndexCatalog catalog, CancellationToken ct = default) =>
+        Validate(catalog, null, ct);
+
+    internal IndexCoverage Validate(IndexCatalog catalog, Action<PackDescriptor>? checkMembership, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return ValidateView(new GlobalIndex(this, catalog), ct);
+        return ValidateView(new GlobalIndex(this, catalog), checkMembership, ct);
     }
 
     internal IndexCoverage ValidateSections(IndexCatalog catalog, Func<int, Stream> openImage,
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return ValidateView(new GlobalIndex(Limits, catalog, openImage), ct);
+        return ValidateView(new GlobalIndex(Limits, catalog, openImage), null, ct);
     }
 
-    private IndexCoverage ValidateView(GlobalIndex view, CancellationToken ct)
+    private IndexCoverage ValidateView(GlobalIndex view, Action<PackDescriptor>? checkMembership, CancellationToken ct)
     {
         var catalog = view.Catalog;
         var coverage = new Dictionary<PackId, Coverage>();
@@ -208,6 +205,7 @@ internal sealed class IndexStore
                     if (coverage.Count >= Limits.MaxPacks || pack.PhysicalBytes > Limits.MaxPhysicalBytes - physical ||
                         pack.FrameCount > Limits.MaxLocations - frames)
                         throw new IndexLimitException("Pack coverage exceeds validation limits.");
+                    checkMembership?.Invoke(pack);
                     physical += pack.PhysicalBytes;
                     frames += pack.FrameCount;
                     if (frames > catalog.Locations) throw new InvalidDataException("Incomplete pack coverage.");
