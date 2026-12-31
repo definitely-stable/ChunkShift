@@ -583,7 +583,8 @@
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
       "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",
       "httpEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md",
-      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Joined E2 cut dense elapsed time on loopback at a 1 MiB target but increased staging and peak RSS. Keep A as default. The adjacent and scattered eight-key cases did not improve on A at four concurrent GETs."
+      "sessionEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md",
+      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Keep A as default. At a fixed 16 MiB response budget, pooled joined E2 with a pinned directory passed the dense 4 MiB range screen at K=2 and K=4. The 8 MiB variant could use only two concurrent transfers. Connection and directory reuse remove setup work. Short loopback trials do not select a universal policy."
     },
     {
       "id": "REPO-INDEX-003",

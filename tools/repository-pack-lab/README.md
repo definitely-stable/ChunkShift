@@ -21,6 +21,8 @@ See [HTTP results and offline audit](../../docs/research/results/REPO-INDEX-002-
 for response validation, retry budgets and memory costs.
 The [matched HTTP session trial](V1-HTTP-SESSION.md) separates connection
 reuse from pinned-directory hits at a fixed payload memory budget.
+The [session evidence](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md)
+includes both K=2 and K=4 and the full four-way comparison.
 Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
