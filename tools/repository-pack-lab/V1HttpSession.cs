@@ -15,18 +15,19 @@ internal static partial class V1Segments
         Check(mode == "joined" ? cap is 4 or 8 : cap == 1, "Invalid matched range cap.");
         Check(sockets is "fresh" or "pool", "Invalid connection policy.");
         var input = LoadRangeInput(args[9]);
-        bool timed = profile is "first" or "reverse";
-        Check(timed || profile is "control" or "cancel-body" or "cancel-backoff" or "change-catalog"
+        bool paired = profile is "first" or "reverse";
+        Check(paired || profile is "pinned" or "control" or "cancel-body" or "cancel-backoff" or "change-catalog"
             or "change-section", "Invalid session profile.");
         var budget = new V1HttpReader.SessionBudget(cap);
         using var http = new V1HttpTransport(args[1], parallel, sockets == "pool");
         var reader = new V1HttpReader(http, parallel, mode, budget);
-        var samples = new HttpSample[timed ? 7 : 3];
+        // The bandwidth trial interleaves separate workers after one warmup each.
+        var samples = new HttpSample[paired ? 7 : profile == "pinned" ? 2 : 3];
         for (int phase = 0; phase < samples.Length; ++phase)
         {
             // Pair open/hit, hit/open, open/hit, or the reverse. Phase zero
             // always warms every required lane and installs the pinned GIC.
-            bool reuse = phase != 0 && (!timed || (phase is 2 or 3 or 6) != (profile == "reverse"));
+            bool reuse = phase != 0 && (!paired || (phase is 2 or 3 or 6) != (profile == "reverse"));
             http.BeginPhase(phase);
             string probe = phase == 1 ? profile : "once";
             samples[phase] = await ReadBatchAsync(http, reader,

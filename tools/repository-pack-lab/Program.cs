@@ -21,6 +21,7 @@ internal static class Program
                 "Usage:\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
+                "  index-lifecycle <direct|e2> <mixed|blake> <packDir> <copyDir> <freshDir>\n" +
                 "  index-e2-build <privateDir> <catalog> <freshDir>\n" +
                 "  index-dense <privateDir> <catalog> <queryFile> <split|e2Pin> <single|spares>\n" +
                 "  index-http-session <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <capMiB> <fresh|pool> <profile> <queryFile>\n" +
@@ -60,6 +61,10 @@ internal static class Program
             case "index-partition" when args.Length == 4:
                 int target = int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture);
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Partition(args[1], args[2], target), JsonOptions));
+                return 0;
+            case "index-lifecycle" when args.Length == 6:
+                var stages = await V1Segments.LifecycleAsync(args).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(stages, JsonOptions));
                 return 0;
             case "index-e2-build" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.BuildE2(args[1], args[2], args[3]), JsonOptions));

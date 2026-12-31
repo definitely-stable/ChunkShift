@@ -13,6 +13,8 @@ internal sealed record V1Scale(int Packs, int Locations, HashSuiteId Suite, bool
 {
     internal static V1Scale Profile(string name) => name switch
     {
+        "copy-mixed" => new(1, 1, HashSuiteIds.Sha256V1, true),
+        "copy-blake" => new(1, 1, HashSuiteIds.Blake3256V1, true),
         "single" => new(1, 65_536, HashSuiteIds.Sha256V1),
         "middle" => new(64, 65_536, HashSuiteIds.Sha256V1),
         "many" => new(1024, 65_536, HashSuiteIds.Sha256V1),

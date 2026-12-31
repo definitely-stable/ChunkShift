@@ -209,7 +209,8 @@ def check_case(t, w, binary):
     log = list(events(w))
     lanes, accepted = {}, set()
     cursor = 0
-    for phase, s in zip(range(7 if t.timed else 3), w["samples"], strict=True):
+    phases = 2 if t.profile == "pinned" else 7 if t.timed else 3
+    for phase, s in zip(range(phases), w["samples"], strict=True):
         outcome = t.expected if phase == 1 else "ok"
         hit = expected_hit(t, phase)
         changing = phase == 1 and t.profile.startswith("change-")

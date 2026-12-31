@@ -27,7 +27,7 @@ class Origin(ThreadingHTTPServer):
     daemon_threads = False  # server_close joins handlers after sockets have been shut down
     request_queue_size = 32
 
-    def __init__(self, files, delay_ms=0, fault="none", target=None, *, target_phase=None):
+    def __init__(self, files, delay_ms=0, fault="none", target=None, *, target_phase=None, pace=None):
         self._files = {name: Path(path).resolve(strict=True) for name, path in files.items()}
         if not self._files or any(not _NAME.fullmatch(n) or not p.is_file() for n, p in self._files.items()):
             raise ValueError("Expected explicit index object basenames and files")
@@ -38,6 +38,7 @@ class Origin(ThreadingHTTPServer):
             raise ValueError("Invalid fault target")
         if target_phase is not None and (type(target_phase) is not int or not 0 <= target_phase < 10**19):
             raise ValueError("Invalid fault phase")
+        self._pace = pace  # Optional shared payload-byte scheduler across all accepted sockets.
         self._delay = delay_ms / 1000
         self._fault = fault
         self._target = target
@@ -273,6 +274,8 @@ class _Handler(BaseHTTPRequestHandler):
                 if fault == "corrupt" and sent <= length // 2 < sent + len(block):
                     block = bytearray(block)
                     block[length // 2 - sent] ^= 1
+                if self.server._pace is not None:
+                    self.server._pace(event, len(block), self.server._stopping)
                 if fault == "transfer-coded":
                     self.wfile.write(f"{len(block):x}\r\n".encode() + block + b"\r\n")
                 else:
