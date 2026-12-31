@@ -141,6 +141,13 @@ The [E2 experiment](../../tools/repository-pack-lab/V1-SECTIONS.md)
 can also supply exact pinned GIX images from bounded ranges of a single
 file. Its envelope is private lab input. Readers never infer it from a
 GIC, traverse it from a head or use it to bypass full admission.
+An optional [range reader](../../tools/repository-pack-lab/V1-RANGES.md)
+can stream consecutive needed E2 sections through one bounded response
+on a miss. Stop at an unrequested section, a verified spare, or the
+configured byte or count cap. Each child still requires its own pinned
+length, digest and structural checks. Release the response on failure
+or cancellation. The owner must keep the file open and query memory
+unchanged throughout the batch. The direct A reader remains the default.
 
 ## Lookup and change
 
@@ -286,6 +293,7 @@ The process test uses `index-advance` only for the local index head.
 | Rebuild, compaction, 100M physical and 1B projected | [Run 001](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md) |
 | Distributed first batches, verified storage reuse and optional size targets | [Whole-object comparator and paired replays](../research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md) |
 | Dense batches, exact charging for fitting generations and verified E2 ranges | [Matched controls at five section targets](../research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md) |
+| Adjacent E2 responses, cache boundaries and modeled GET costs | [Trace replay and remote projections](../research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md) |
 | Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
 | Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
 

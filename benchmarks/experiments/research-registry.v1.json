@@ -579,7 +579,8 @@
       "rangesProtocol": "tools/repository-pack-lab/V1-RANGES.md",
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
-      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. E2 retained all repeated descriptors and missed the local dense latency screen."
+      "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",
+      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Adjacent E2 ranges merit a transport trial for dense scans. Sparse cases can pay an extra directory round trip and E2 missed the local dense latency screen."
     },
     {
       "id": "REPO-INDEX-003",

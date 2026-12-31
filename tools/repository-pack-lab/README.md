@@ -13,6 +13,8 @@ include offline audit commands. The [first-read protocol](V1-FIRST-READ.md)
 also covers the optional stable segment target and paired allocation replay.
 The [dense and E2 protocol](V1-SECTIONS.md) describes the private
 intra-segment comparator and [its results](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md).
+The [range protocol](V1-RANGES.md) and [trace replay](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md)
+cover bounded adjacent E2 responses and modeled remote request costs.
 Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
