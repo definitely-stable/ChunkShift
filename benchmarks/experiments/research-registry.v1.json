@@ -525,6 +525,7 @@
       "question": "Can direct immutable segments preserve all pack locations within explicit memory and disk budgets?",
       "protocol": "tools/repository-pack-lab/V1-SEGMENTS.md",
       "evidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md",
+      "reuseProtocol": "tools/repository-pack-lab/V1-SEGMENT-REUSE.md",
       "decision": "DEFER production selection. The private direct A baseline passed short recovery and physical 100M gates. 1B space is projected and depends heavily on pack-table locality."
     },
     {

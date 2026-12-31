@@ -241,6 +241,55 @@ public sealed partial class IndexRecoveryTests
         Assert.Equal(result.Catalog.Id, store.HeadId());
     }
 
+    [Theory]
+    [InlineData(467, 4, 0)]
+    [InlineData(468, 2, 2)]
+    public async Task RetainedImagesObeyTheExactViewBudget(long budget, int expectedOpens, int hits)
+    {
+        var store = Store(new() { MaxSegmentLocations = 1, MaxViewBytes = budget });
+        var source = await WriteAsync(1, Sha, [[1], [2], [3]]);
+        var generation = (await IndexRebuilder.RebuildAsync(store, [source])).Catalog;
+        var view = new GlobalIndex(store, generation, reuseImages: true);
+        var keys = generation.Entries.ToArray()
+            .Select(s => new ChunkObjectKey(Sha, new(s.Segment.First))).ToArray();
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            var answers = new List<IndexHit>();
+            view.BatchLocate(keys.AsSpan(0, 2), (_, hit) => answers.Add(hit));
+            Assert.Equal(keys[..2], answers.Select(a => a.Frame.Key));
+            Assert.True(view.ResidentImageBytes <= budget);
+        }
+        Assert.Equal(expectedOpens, view.SegmentsOpened);
+        Assert.Equal(hits, view.SpareHits);
+        Assert.Single(view.Locate(keys[2]));
+        Assert.Single(view.Locate(keys[0]));
+        Assert.Equal(expectedOpens + 2, view.SegmentsOpened);
+        Assert.True(view.ResidentImageBytes <= budget);
+    }
+
+    [Fact]
+    public async Task CachedImagesArePrivateToOnePinAndNeverUsedForAdmission()
+    {
+        var writer = Store(new() { MaxSegmentLocations = 1 });
+        var store = Store(new() { MaxSegmentLocations = 2, MaxViewBytes = 702 });
+        var a = await WriteAsync(1, Sha, [[1], [2]]);
+        var b = await WriteAsync(2, Sha, [[1]]);
+        var layer = (await IndexRebuilder.RebuildAsync(writer, [a])).Catalog;
+        var delta = (await IndexRebuilder.RebuildAsync(store, [b])).Catalog;
+        var combined = IndexRebuilder.AddDelta(store, layer.Id, delta.Id);
+        var warmed = new GlobalIndex(store, combined, reuseImages: true);
+        warmed.VisitAll(_ => { });
+        Assert.Equal(702, warmed.ResidentImageBytes);
+        Assert.Equal(3, warmed.SegmentsOpened);
+        File.Delete(store.PathOf(layer.Entries[0].Segment.Id));
+        Assert.Equal(2, warmed.Locate(Key([1])).Length);
+        Assert.Single(warmed.Locate(Key([2])));
+        Assert.Equal(3, warmed.SegmentsOpened);
+        Assert.Throws<FileNotFoundException>(() => store.Validate(combined));
+        Assert.Throws<FileNotFoundException>(() => Read(store, combined).VisitAll(_ => { }));
+        Assert.Single(new GlobalIndex(store, delta, reuseImages: true).Locate(Key([1])));
+    }
+
     [Fact]
     public async Task StableLevelsAndDeltaResolveAllCopiesInDeterministicOrder()
     {

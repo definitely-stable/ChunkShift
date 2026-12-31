@@ -13,6 +13,7 @@ internal sealed class GlobalIndex
 {
     private readonly Layer[] _layers;
     private readonly IndexLimits _limits;
+    private readonly ImageCache? _spares;
     private readonly List<IndexHit> _matches = [];
     private readonly Dictionary<PackId, int> _seen = [];
     private int _busy;
@@ -21,8 +22,10 @@ internal sealed class GlobalIndex
     internal long MaximumResidentBytes { get; }
     internal long SegmentsOpened => _layers.Sum(layer => layer.Opens);
     internal long BytesOpened => _layers.Sum(layer => layer.Bytes);
+    internal long ResidentImageBytes => _layers.Sum(layer => layer.ActiveBytes) + (_spares?.Bytes ?? 0);
+    internal long SpareHits => _spares?.Hits ?? 0;
 
-    internal GlobalIndex(IndexStore store, IndexCatalog catalog)
+    internal GlobalIndex(IndexStore store, IndexCatalog catalog, bool reuseImages = false)
     {
         Catalog = catalog;
         _limits = store.Limits;
@@ -30,6 +33,7 @@ internal sealed class GlobalIndex
         if (entries.Length > _limits.MaxSegments || catalog.Locations > _limits.MaxLocations)
             throw new IndexLimitException("Catalog exceeds reader limits.");
         var layers = new List<Layer>();
+        long total = 0;
         int start = 0;
         while (start < entries.Length)
         {
@@ -43,6 +47,7 @@ internal sealed class GlobalIndex
                 var d = entries[end++].Segment;
                 _limits.CheckSegment(d.Keys, d.Extras, d.Packs);
                 peak = Math.Max(peak, d.Bytes);
+                total += d.Bytes;
             }
             while (level > 0 && end < entries.Length && entries[end].Level == level);
             MaximumResidentBytes += peak;
@@ -52,6 +57,15 @@ internal sealed class GlobalIndex
             start = end;
         }
         _layers = layers.ToArray();
+        // Always reserve the largest possible live image in each layer.
+        // Opt-in repeated readers can lend remaining space to inactive images.
+        long spare = Math.Min(total, _limits.MaxViewBytes) - MaximumResidentBytes;
+        if (reuseImages && spare > 0)
+        {
+            _spares = new ImageCache(spare);
+            MaximumResidentBytes += spare;
+            foreach (var layer in _layers) layer.Spares = _spares;
+        }
     }
 
     internal IndexHit[] Locate(ChunkObjectKey key, CancellationToken ct = default)
@@ -170,12 +184,47 @@ internal sealed class GlobalIndex
         }
     }
 
+    // A view pins exactly one immutable catalog, so a slot identifies a
+    // previously validated image. No sharing across generations or readers.
+    private sealed class ImageCache(long capacity)
+    {
+        private readonly LinkedList<(int Slot, IndexSegment Image)> _lru = [];
+        private readonly Dictionary<int, LinkedListNode<(int Slot, IndexSegment Image)>> _nodes = [];
+        internal long Bytes { get; private set; }
+        internal long Hits { get; private set; }
+
+        internal IndexSegment? Exchange(int target, int previous, IndexSegment? image)
+        {
+            IndexSegment? result = null;
+            if (_nodes.Remove(target, out var node))
+            {
+                _lru.Remove(node);
+                result = node.Value.Image;
+                Bytes -= result.Descriptor.Bytes;
+                ++Hits;
+            }
+            if (image == null || image.Descriptor.Bytes > capacity) return result;
+            while (image.Descriptor.Bytes > capacity - Bytes)
+            {
+                var old = _lru.First!.Value;
+                _lru.RemoveFirst();
+                _nodes.Remove(old.Slot);
+                Bytes -= old.Image.Descriptor.Bytes;
+            }
+            _nodes.Add(previous, _lru.AddLast((previous, image)));
+            Bytes += image.Descriptor.Bytes;
+            return result;
+        }
+    }
+
     private sealed class Layer(IndexStore store, IndexCatalog catalog, int start, int end)
     {
         private int _slot, _next, _extra;
         private int _loaded = -1;
         private IndexSegment? _segment;
         private bool _consecutive;
+        internal ImageCache? Spares { private get; set; }
+        internal long ActiveBytes => _segment?.Descriptor.Bytes ?? 0;
         internal long Opens { get; private set; }
         internal long Bytes { get; private set; }
 
@@ -191,13 +240,16 @@ internal sealed class GlobalIndex
         private IndexSegment Load(CancellationToken ct)
         {
             if (_loaded == _slot) return _segment!;
-            _segment = null;
+            _segment = Spares?.Exchange(_slot, _loaded, _segment);
             _loaded = -1;
-            var expected = catalog.Entries[_slot].Segment;
-            _segment = store.OpenSegment(expected, ct);
+            if (_segment == null)
+            {
+                var expected = catalog.Entries[_slot].Segment;
+                _segment = store.OpenSegment(expected, ct);
+                ++Opens;
+                Bytes += expected.Bytes;
+            }
             _loaded = _slot;
-            ++Opens;
-            Bytes += expected.Bytes;
             return _segment;
         }
 
