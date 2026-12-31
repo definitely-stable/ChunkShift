@@ -573,7 +573,8 @@
       ],
       "area": "repository-index",
       "status": "PLANNED",
-      "question": "intra-segment partitioned index"
+      "question": "intra-segment partitioned index",
+      "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md"
     },
     {
       "id": "REPO-INDEX-003",

@@ -34,7 +34,8 @@ def reference(name):
 
 
 @cache
-def oracle(name):
+def oracle(name, *, count=1000):
+    require(0 < count <= 1000 and (count == 1000 or name == "real"), "Unsupported query count")
     rows = []
     if name == "real":
         # Reconstruct the two original raw packs independently, including their physical digests.
@@ -45,7 +46,7 @@ def oracle(name):
             physical = bytes.fromhex(pack["packHex"])
             descriptor = struct.pack("<32s32sQI", pack_id, sha256(physical).digest(), len(physical), 977)
             for f in pack["frames"]:
-                if len(rows) == 1000:
+                if len(rows) == count:
                     break
                 key = bytes.fromhex(f["chunkId"])
                 frame = struct.pack("<IQIIIH", f["ordinal"], f["offset"], 8, 8, int(f["crc32c"], 16), 0)
@@ -63,7 +64,7 @@ def oracle(name):
                                    ordinal, 64 + ordinal, 1, 1, 0x527d5351, 0)
             rows.append((token(rank, 1), None) if i % 4 == 3 else (token(rank), location))
     rows.sort()
-    require(len({k for k, _ in rows}) == 1000 and sum(v is not None for _, v in rows) == 750, "Query contract")
+    require(len({k for k, _ in rows}) == count and sum(v is not None for _, v in rows) == count - count // 4, "Query contract")
     keys = b"".join(k for k, _ in rows)
     witness = b"".join(k + (b"\x00" if v is None else b"\x01" + v) for k, v in rows)
     return keys, sha256(witness).hexdigest()

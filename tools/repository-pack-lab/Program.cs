@@ -19,6 +19,8 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "Usage:\n" +
+                "  index-partition <privateDir> <parent> <targetBytes>\n" +
+                "  index-first <privateDir> <catalog> <queryFile>\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
@@ -50,6 +52,13 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "index-partition" when args.Length == 4:
+                int target = int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture);
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Partition(args[1], args[2], target), JsonOptions));
+                return 0;
+            case "index-first" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.FirstRead(args[1], args[2], args[3]), JsonOptions));
+                return 0;
             case "index-reuse" when args.Length == 5:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Replay(args[1], args[2], args[3], args[4]), JsonOptions));
                 return 0;
