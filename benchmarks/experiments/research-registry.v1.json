@@ -581,7 +581,8 @@
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
       "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",
-      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Adjacent E2 ranges merit a transport trial for dense scans. Sparse cases can pay an extra directory round trip and E2 missed the local dense latency screen."
+      "httpEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md",
+      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Joined E2 cut dense elapsed time on loopback at a 1 MiB target but increased staging and peak RSS. Keep A as default. The adjacent and scattered eight-key cases did not improve on A at four concurrent GETs."
     },
     {
       "id": "REPO-INDEX-003",

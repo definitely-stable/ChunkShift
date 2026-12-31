@@ -159,7 +159,14 @@ def check_wire(w, t, spans, batches):
     events = w["events"]
     attempts = []
     offset = 0
-    order = lambda e: (e["name"], e["offset"])
+
+    def order(e):
+        require(isinstance(e["name"], str) and type(e["offset"]) is type(e["bytes"]) is int and
+                type(e["range"]) is bool, "Invalid GET coordinates")
+        # A retry keeps the original end. A stable sort by that end permits
+        # independent transfers to interleave but preserves each retry chain.
+        return e["name"], e["offset"] + e["bytes"]
+
     if t.action != "cancel-before":
         # Warmup and the timed pass use separate clients and the same sequence of GETs.
         for _ in range(2 if t.action == "measure" else 1):
@@ -185,7 +192,7 @@ def check_wire(w, t, spans, batches):
     peak = max((x["count"] for x in batches), default=int(bool(attempts)))
     require(w["active"] == w["originActive"] == 0 and w["peak"] == peak <= t.k and
             int(bool(attempts)) <= w["originPeak"] <= peak, "In-flight requests")
-    if t.delay and peak > 1:
+    if (t.delay or t.fault == "stall-peer") and peak > 1:
         require(w["originPeak"] == peak, "Did not exercise planned concurrency")
 
 

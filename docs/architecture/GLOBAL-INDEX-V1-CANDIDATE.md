@@ -300,6 +300,7 @@ The process test uses `index-advance` only for the local index head.
 | Distributed first batches, verified storage reuse and optional size targets | [Whole-object comparator and paired replays](../research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md) |
 | Dense batches, exact charging for fitting generations and verified E2 ranges | [Matched controls at five section targets](../research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md) |
 | Adjacent E2 responses, cache boundaries and modeled GET costs | [Trace replay and remote projections](../research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md) |
+| Loopback HTTP Range, bounded parallel reads, cancellation and retry | [HTTP evidence and limits](../research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md) |
 | Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
 | Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
 
