@@ -16,6 +16,7 @@ internal sealed partial class SectionFile : IDisposable
 {
     private static ReadOnlySpan<byte> Magic => "CSGE2D01"u8;
     internal const int MaxSections = 4096;
+    private const int MaxImageBytes = 64 << 20;
     private const long MaxBytes = 128L << 20;
     private readonly SafeFileHandle _file;
     private readonly IndexStore _store;
@@ -45,7 +46,7 @@ internal sealed partial class SectionFile : IDisposable
             var entry = entries[i];
             if (entry.Level != 1 || entry.Segment.Suite != entries[0].Segment.Suite)
                 throw new InvalidDataException("E2 requires a single hash suite at level 1.");
-            if (entry.Segment.Bytes > 64L << 20 || entry.Segment.Bytes > MaxBytes - next)
+            if (entry.Segment.Bytes > MaxImageBytes || entry.Segment.Bytes > MaxBytes - next)
                 throw new IndexLimitException("E2 size limit exceeded.");
             if (!starts.IsEmpty) starts[i] = next;
             next += entry.Segment.Bytes;
@@ -57,14 +58,21 @@ internal sealed partial class SectionFile : IDisposable
         Path.Combine(directory, id.Value.ToHexLower() + ".e2");
 
     internal static SectionId Create(IndexStore source, CatalogId id, string directory, CancellationToken ct = default)
+        => Create(source.OpenCatalog(id, ct), source.Limits, source.OpenImage, directory, ct);
+
+    private static SectionId Create(IndexCatalog catalog, IndexLimits limits, Func<SegmentId, Stream> open,
+        string directory, CancellationToken ct)
     {
-        var catalog = source.OpenCatalog(id, ct);
+        ct.ThrowIfCancellationRequested();
         long total = Layout(catalog, default);
+        foreach (var slot in catalog.Entries)
+            if (slot.Segment.Bytes > limits.MaxViewBytes)
+                throw new IndexLimitException("E2 section exceeds the image budget.");
         Span<byte> h = stackalloc byte[Header];
         Prefix(h, Magic);
         WriteInt64LittleEndian(h[16..], catalog.Bytes);
         WriteInt64LittleEndian(h[24..], total);
-        id.Value.CopyTo(h[32..]);
+        catalog.Id.Value.CopyTo(h[32..]);
         var pin = new SectionId(Hash(SHA256.HashData(h)));
         string root = Directory.CreateDirectory(directory).FullName;
         string temp = Path.Combine(root, $"{Guid.NewGuid():N}.tmp");
@@ -77,7 +85,11 @@ internal sealed partial class SectionFile : IDisposable
                 file.Write(h);
                 catalog.WriteTo(file);
                 foreach (var slot in catalog.Entries)
-                    source.OpenSegment(slot.Segment, ct).WriteTo(file);
+                {
+                    ct.ThrowIfCancellationRequested();
+                    using var input = open(slot.Segment.Id);
+                    IndexSegment.OpenPinned(input, slot.Segment, limits, ct).WriteTo(file);
+                }
                 if (file.Position != total) throw new InvalidDataException("E2 write length mismatch.");
                 file.Flush(flushToDisk: true);
             }

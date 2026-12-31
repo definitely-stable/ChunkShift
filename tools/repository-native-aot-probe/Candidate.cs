@@ -128,6 +128,18 @@ internal static partial class Program
             Require(seen == locations.Count && requests.Count == 1 &&
                 requests[0] == new SectionRange(0, 2, sections.DirectoryBytes, 688), "E2 ranges differ.");
         }
+        var baseline = await SectionFile.RebuildAsync(target, [new(path, expected)]);
+        var additional = await SectionFile.RebuildAsync(target, [new(replacement, fresh)]);
+        using (var left = SectionFile.Open(target, baseline.Pin, baseline.Build.Catalog.Id))
+        using (var right = SectionFile.Open(target, additional.Pin, additional.Build.Catalog.Id))
+        {
+            var (merge, compactPin) = left.Compact(right, target) ??
+                throw new InvalidDataException("E2 compaction skipped the additional pack.");
+            using var result = SectionFile.Open(target, compactPin, merge.Catalog.Id);
+            Require(result.Catalog.Entries.SequenceEqual(split.Catalog.Entries) &&
+                result.Validate().Locations == locations.Count && store.HeadId() == split.Catalog.Id,
+                "E2 rebuild or compaction changed a location or the local head.");
+        }
         Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);
         string physical = Hex(image);

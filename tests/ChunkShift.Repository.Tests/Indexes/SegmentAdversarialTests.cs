@@ -70,6 +70,48 @@ public sealed class SegmentAdversarialTests
         return IndexSegment.Open(input, id, limits ?? new());
     }
 
+    [Fact]
+    public void EverySingleByteMutationNeedsANewPinAndResealedImagesStayBounded()
+    {
+        var segment = Fixture();
+        var limits = new IndexLimits { MaxSegmentBytes = 512, MaxSegments = 2, MaxSegmentLocations = 8 };
+        var catalog = IndexCatalog.Create([new(1, segment.Descriptor)], null, limits);
+        Sweep(Serialize(segment.WriteTo), segment.Descriptor.Id.Value, (data, pin) =>
+        {
+            var parsed = Open(data, new(pin), limits);
+            for (int i = 0; i < parsed.Descriptor.Keys; i++)
+            {
+                var matches = parsed.Locate(parsed.Key(i));
+                for (int j = 0; j < matches.Count; j++) _ = parsed.Location(matches.Row(j));
+            }
+            return Serialize(parsed.WriteTo);
+        });
+        Sweep(Serialize(catalog.WriteTo), catalog.Id.Value, (data, pin) =>
+        {
+            using var input = new MemoryStream(data);
+            var parsed = IndexCatalog.Open(input, new(pin), limits);
+            return Serialize(parsed.WriteTo);
+        });
+
+        static void Sweep(byte[] original, Hash256 pin, Func<byte[], Hash256, byte[]> parse)
+        {
+            for (int i = 0; i < original.Length; i++)
+            {
+                byte[] changed = original.ToArray();
+                changed[i] ^= 0x80;
+                var error = Record.Exception(() => { _ = parse(changed, pin); });
+                Assert.True(error is InvalidDataException or NotSupportedException or IndexLimitException,
+                    $"Mutation at {i} did not fail cleanly under the original pin.");
+                if (i >= changed.Length - 32) continue;
+                // A fresh pin may describe a different, valid image. Even then
+                // the parser must consume it exactly and bound all cursors.
+                var replacement = Reseal(changed);
+                try { Assert.Equal(changed, parse(changed, replacement)); }
+                catch (Exception e) when (e is InvalidDataException or NotSupportedException or IndexLimitException) { }
+            }
+        }
+    }
+
     // Digests from an independent struct.pack encoding of the five rows.
     [Theory]
     [InlineData(true, "77483ca8f19e3e8faf2cdb794a077977f4d6f255a65e3ca56f6e1c11538ed479")]

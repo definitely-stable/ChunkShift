@@ -4,11 +4,11 @@ using ChunkShift.Repository.Packs;
 namespace ChunkShift.Repository.Indexes;
 
 /// <summary>Cut at complete logical-key boundaries. One pending key and one output segment.</summary>
-internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId, PackDescriptor> descriptors,
-    CancellationToken ct, long reservedViewBytes = 0)
+internal sealed class SegmentOutput(IndexLimits limits, IReadOnlyDictionary<PackId, PackDescriptor> descriptors,
+    Func<IndexSegment, bool> install, CancellationToken ct, long reservedViewBytes = 0)
 {
-    private readonly long _imageBudget = Math.Min(store.Limits.MaxSegmentBytes,
-        store.Limits.MaxViewBytes - reservedViewBytes);
+    private readonly long _imageBudget = Math.Min(limits.MaxSegmentBytes,
+        limits.MaxViewBytes - reservedViewBytes);
     private readonly List<SegmentSlot> _segments = [];
     private readonly List<RebuiltLocation> _rows = [];
     private readonly List<RebuiltLocation> _group = [];
@@ -25,7 +25,7 @@ internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId
                 throw new InvalidDataException("Rebuild stream is not sorted.");
             FinishKey();
         }
-        if (_group.Count >= Math.Min(store.Limits.MaxCopiesPerKey, store.Limits.MaxSegmentLocations))
+        if (_group.Count >= Math.Min(limits.MaxCopiesPerKey, limits.MaxSegmentLocations))
             throw new IndexLimitException("A single key exceeds the location or alternate limit.");
         _group.Add(row);
     }
@@ -46,7 +46,6 @@ internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId
 
         int packs = _packs.Count;
         foreach (var row in _group) if (!_packs.Contains(row.PackId)) ++packs;
-        var limits = store.Limits;
         long target = Math.Min(_imageBudget, limits.StableTargetBytes ?? int.MaxValue);
         int locations = _rows.Count + _group.Count;
         if (_rows.Count > 0 && (_rows[0].Frame.Key.HashSuite != _group[0].Frame.Key.HashSuite ||
@@ -69,10 +68,10 @@ internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId
 
     private void Flush()
     {
-        if (_segments.Count >= store.Limits.MaxSegments)
+        if (_segments.Count >= limits.MaxSegments)
             throw new IndexLimitException("Index requires more segments than allowed.");
-        var segment = IndexSegment.Create(CollectionsMarshal.AsSpan(_rows), descriptors, store.Limits, ct);
-        if (store.Put(segment, ct)) InstalledBytes += segment.Descriptor.Bytes;
+        var segment = IndexSegment.Create(CollectionsMarshal.AsSpan(_rows), descriptors, limits, ct);
+        if (install(segment)) InstalledBytes += segment.Descriptor.Bytes;
         _segments.Add(new(1, segment.Descriptor));
         _rows.Clear();
         _packs.Clear();

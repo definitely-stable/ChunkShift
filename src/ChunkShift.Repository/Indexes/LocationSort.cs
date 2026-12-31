@@ -24,6 +24,7 @@ internal sealed class LocationSort(IndexLimits limits, CancellationToken ct,
 
     internal int RunsWritten { get; private set; }
     internal long BytesWritten { get; private set; }
+    internal long LiveBytes => _temporary;
     internal long PeakBytes { get; private set; }
     internal int PeakReaders { get; private set; }
 

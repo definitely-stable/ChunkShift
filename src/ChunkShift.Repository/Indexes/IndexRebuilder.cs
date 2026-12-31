@@ -14,9 +14,18 @@ internal static class IndexRebuilder
         CatalogId? parent = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        var build = await BuildAsync(store.Limits, sources, parent, (s, _) => store.Put(s, ct), ct).ConfigureAwait(false);
+        store.Put(build.Catalog, ct);
+        return build;
+    }
+
+    // One pack verifier, external sort and segment encoder for both physical layouts.
+    internal static async Task<IndexBuild> BuildAsync(IndexLimits limits, IEnumerable<IndexSource> sources,
+        CatalogId? parent, Func<IndexSegment, long, bool> install, CancellationToken ct)
+    {
         ArgumentNullException.ThrowIfNull(sources);
+        limits.Validate();
         ct.ThrowIfCancellationRequested();
-        var limits = store.Limits;
         var packs = new Dictionary<PackId, PackDescriptor>();
         long physical = 0, decoded = 0, locations = 0;
         using var sort = new LocationSort(limits, ct);
@@ -51,11 +60,10 @@ internal static class IndexRebuilder
             }
         }
 
-        var output = new SegmentOutput(store, packs, ct);
+        var output = new SegmentOutput(limits, packs, s => install(s, sort.LiveBytes), ct);
         sort.Finish(output.Add);
         var catalog = IndexCatalog.Create(output.Complete().ToArray(), parent, limits);
         if (catalog.Locations != locations) throw new InvalidDataException("Lost locations during rebuild.");
-        store.Put(catalog, ct);
         return new(catalog, packs.Count, physical, decoded, sort.RunsWritten, sort.BytesWritten,
             sort.PeakBytes, sort.PeakReaders);
     }
@@ -67,19 +75,36 @@ internal static class IndexRebuilder
     {
         var current = store.OpenCatalog(parent, ct);
         var delta = store.OpenCatalog(additions, ct);
-        var prior = new HashSet<SegmentId>();
-        foreach (var entry in current.Entries) prior.Add(entry.Segment.Id);
+        var result = Overlay(current, delta, store.Limits, ct);
+        if (result.Id != parent) store.Put(result, ct);
+        return result;
+    }
+
+    internal static IndexCatalog Overlay(IndexCatalog current, IndexCatalog delta, IndexLimits limits,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var prior = new Dictionary<SegmentId, SegmentDescriptor>();
+        foreach (var entry in current.Entries) prior.Add(entry.Segment.Id, entry.Segment);
         var combined = new List<SegmentSlot>();
         foreach (var entry in delta.Entries)
         {
             ct.ThrowIfCancellationRequested();
-            if (prior.Add(entry.Segment.Id)) combined.Add(new(0, entry.Segment));
+            if (AlreadyPresent(prior, entry.Segment)) continue;
+            if (combined.Count >= limits.MaxDeltas || combined.Count >= limits.MaxSegments - current.Entries.Length)
+                throw new IndexLimitException("Delta exceeds catalog limits.");
+            combined.Add(new(0, entry.Segment));
         }
         if (combined.Count == 0) return current;
         combined.AddRange(current.Entries);
-        var result = IndexCatalog.Create(combined.ToArray(), parent, store.Limits);
-        store.Put(result, ct);
-        return result;
+        return IndexCatalog.Create(combined.ToArray(), current.Id, limits);
+    }
+
+    private static bool AlreadyPresent(Dictionary<SegmentId, SegmentDescriptor> prior, SegmentDescriptor d)
+    {
+        if (!prior.TryGetValue(d.Id, out var existing)) return false;
+        if (existing != d) throw new InvalidDataException("Conflicting segment descriptors.");
+        return true;
     }
 
     // Refine stable ranges in place in the ordering, never in the store.
@@ -121,11 +146,8 @@ internal static class IndexRebuilder
         {
             // An identical slice on an earlier level already has priority.
             var d = slot.Segment;
-            if (!seen.TryAdd(d.Id, d))
-            {
-                if (seen[d.Id] != d) throw new InvalidDataException("Conflicting segment descriptors.");
-                return false;
-            }
+            if (AlreadyPresent(seen, d)) return false;
+            seen.Add(d.Id, d);
             if (slots.Count == store.Limits.MaxSegments)
                 throw new IndexLimitException("Partitioning exceeds the catalog slot budget.");
             slots.Add(slot);
@@ -138,6 +160,15 @@ internal static class IndexRebuilder
     internal static IndexCompaction Compact(IndexStore store, CatalogId parent, CancellationToken ct = default)
     {
         var current = store.OpenCatalog(parent, ct);
+        var result = Merge(current, store.Limits, store.OpenImage, s => store.Put(s, ct), ct);
+        if (result.Inputs != 0) store.Put(result.Catalog, ct);
+        return result;
+    }
+
+    internal static IndexCompaction Merge(IndexCatalog current, IndexLimits limits, Func<SegmentId, Stream> open,
+        Func<IndexSegment, bool> install, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         int deltas = 0;
         while (deltas < current.Entries.Length && current.Entries[deltas].Level == 0) ++deltas;
         if (deltas == 0) return new(current, 0, 0, 0, 0);
@@ -164,11 +195,15 @@ internal static class IndexRebuilder
             (selected ? merge : keep).Add(entry);
         }
 
-        var input = new GlobalIndex(store, IndexCatalog.Create(merge.ToArray(), null, store.Limits));
+        var mergedInputs = IndexCatalog.Create(merge.ToArray(), null, limits);
+        var input = new GlobalIndex(limits, mergedInputs, i => open(mergedInputs.Entries[i].Segment.Id));
         var packs = new Dictionary<PackId, PackDescriptor>();
         long reserved = keep.Where(entry => entry.Level > 1).GroupBy(entry => entry.Level)
             .Sum(level => level.Max(entry => entry.Segment.Bytes));
-        var output = new SegmentOutput(store, packs, ct, reserved);
+        if (reserved > limits.MaxViewBytes ||
+            keep.Any(slot => slot.Level == 1 && slot.Segment.Bytes > limits.MaxViewBytes - reserved))
+            throw new IndexLimitException("Retained ranges exceed the read-view budget.");
+        var output = new SegmentOutput(limits, packs, install, ct, reserved);
         int fence = 0;
         input.VisitAll(hit =>
         {
@@ -187,7 +222,7 @@ internal static class IndexRebuilder
             }
             else
             {
-                if (packs.Count == store.Limits.MaxPacks) throw new IndexLimitException("Too many compacted packs.");
+                if (packs.Count == limits.MaxPacks) throw new IndexLimitException("Too many compacted packs.");
                 packs.Add(hit.Pack.PackId, hit.Pack);
             }
             output.Add(new(hit.Pack.PackId, hit.Frame));
@@ -195,11 +230,10 @@ internal static class IndexRebuilder
         var written = output.Complete();
         // Identical physical rows may already form this exact partition
         // in a deeper level. Never list that immutable object twice.
-        var retained = keep.Select(slot => slot.Segment.Id).ToHashSet();
-        keep.AddRange(written.Where(slot => !retained.Contains(slot.Segment.Id)));
+        var retained = keep.ToDictionary(slot => slot.Segment.Id, slot => slot.Segment);
+        keep.AddRange(written.Where(slot => !AlreadyPresent(retained, slot.Segment)));
         keep.Sort(IndexOrder.ByRange);
-        var next = IndexCatalog.Create(keep.ToArray(), current.Id, store.Limits);
-        store.Put(next, ct);
+        var next = IndexCatalog.Create(keep.ToArray(), current.Id, limits);
         return new(next, merge.Count, written.Count, input.BytesOpened, output.InstalledBytes);
     }
 }
