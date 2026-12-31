@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-05",
+  "updated": "2026-12-31",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -521,12 +521,13 @@
         145
       ],
       "area": "repository-index",
-      "status": "RUNNING",
+      "status": "EVIDENCE_READY",
       "question": "Can direct immutable segments preserve all pack locations within explicit memory and disk budgets?",
       "protocol": "tools/repository-pack-lab/V1-SEGMENTS.md",
       "evidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md",
       "reuseProtocol": "tools/repository-pack-lab/V1-SEGMENT-REUSE.md",
-      "decision": "DEFER production selection. The private direct A baseline passed short recovery and physical 100M gates. 1B space is projected and depends heavily on pack-table locality."
+      "reuseEvidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md",
+      "decision": "DEFER production selection. Keep the private direct A baseline and opt-in image reuse for bounded repeated windows. The 100M test is physical. 1B space is projected and depends on pack-table locality."
     },
     {
       "id": "REPO-VERIFY-001",

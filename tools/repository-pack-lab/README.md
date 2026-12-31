@@ -6,7 +6,9 @@ tests. The two formats use distinct commands, magic values and parsers.
 
 For #145, use the [immutable segment guide](V1-SEGMENTS.md) and
 [wire specification](../../docs/architecture/GLOBAL-INDEX-V1-CANDIDATE.md).
-Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
+The [recovery and scale record](../../docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md)
+and [repeated-window study](../../docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md)
+include offline audit commands. Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
 These experiments use verified Fixed24 packs and preserve direct addressing as the baseline.

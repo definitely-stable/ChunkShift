@@ -206,3 +206,48 @@ discardable and has no recovery authority. View byte limits bound live
 images. They exclude caller queries, process/runtime overhead, transient
 allocation and the OS cache. See [the scale protocol](../../tools/repository-pack-lab/V1-SEGMENTS.md)
 for independent process budgets and accounting.
+
+## Local operation and validation
+
+The non-shipping lab exposes recovery from a caller-selected set and
+structural validation of an explicitly pinned result. Use fresh private
+directories. Capture the `catalog` field printed by the first command for
+the second. Neither command changes the local pointer.
+
+```sh
+lab=tools/repository-pack-lab
+dotnet build "$lab" -c Release
+dll="$lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll"
+dotnet "$dll" index-rebuild "$directory" "$firstPack" "$secondPack"
+dotnet "$dll" index-verify "$directory" "$catalog"
+python3.14 -B "$lab/v1_segment_oracle.py" "$directory/$catalog.gic" "$firstPack" "$secondPack"
+```
+
+The example verifies the explicitly supplied pack files. Use the internal
+IndexSource overload with expected descriptors to check trusted pins.
+The process test uses `index-advance` only for the local index head.
+
+| Checkpoint | Evidence |
+|---|---|
+| Segment, catalog and exact lookup | [Repository tests](../../tests/ChunkShift.Repository.Tests/Indexes) and [independent decoder](../../tools/repository-pack-lab/v1_segment_oracle.py) |
+| Concurrent writers, stale rebase and eight actual process exits | [Process test](../../tools/repository-pack-lab/v1_index_process.py) |
+| Rebuild, compaction, 100M physical and 1B projected | [Run 001](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md) |
+| Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
+| Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
+
+Final local validation at `c79170c` built the Release solution without
+warnings. All 613 Repository tests passed, including 32 index cases. A
+separate run without hardware intrinsics passed 127 pack and index cases.
+The lab passed 80 Python tests, 44 Fixed24 vectors and 3,797 cross-language
+verdicts. The eight process exits and two-process race passed again.
+The 12 normalized JIT and NativeAOT cases matched on Linux x64 using
+SDK 10.0.405. Both suites and CRC choices exercised sorted spill,
+two-segment recovery, selection, lookup and image reuse.
+
+That reader also verified complete physical coverage of the original
+200-image, 100M synthetic generation without changing its head. A fresh
+rebuild of all three real profiles reproduced every segment and catalog
+byte. These are correctness checks. The recorded timings still belong
+to the revisions in each evidence record. Unrelated long-running solution
+tests, additional operating systems, remote storage and power-loss tests
+are outside this local screen.
