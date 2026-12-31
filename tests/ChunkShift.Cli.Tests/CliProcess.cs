@@ -166,12 +166,15 @@ internal static class CliProcess
 
     private static string ResolveAssembly(string folder, string project)
     {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        DirectoryInfo? directory = new(
+            AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        string targetFramework = directory.Name;
         string? configuration = directory.Parent?.Name;
-        if (configuration is not ("Debug" or "Release"))
+        if (configuration is not ("Debug" or "Release") ||
+            !targetFramework.StartsWith("net", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"Could not infer CLI build configuration from '{AppContext.BaseDirectory}'.");
+                $"Could not infer CLI build configuration and target framework from '{AppContext.BaseDirectory}'.");
         }
 
         while (directory is not null && !File.Exists(
@@ -192,7 +195,7 @@ internal static class CliProcess
             project,
             "bin",
             configuration,
-            "net10.0",
+            targetFramework,
             project + ".dll");
 
         if (!File.Exists(cliAssembly))

@@ -130,7 +130,7 @@ Not product pillars:
 
 ## Building from source
 
-Prerequisites: a .NET 10 SDK at feature band `10.0.2xx` or later (`global.json` pins `10.0.204` with `rollForward: latestFeature`, so any newer .NET 10 SDK is accepted) plus the .NET 8 runtime to run the `net8.0` test target.
+Prerequisites: a .NET 11 SDK at feature band `11.0.1xx` or later (`global.json` pins `11.0.101` with `rollForward: latestFeature`, so any newer .NET 11 SDK is accepted) plus the .NET 8 and .NET 10 runtimes to run the `net8.0` and `net10.0` multi-TFM test targets.
 
 ```text
 dotnet restore ChunkShift.slnx

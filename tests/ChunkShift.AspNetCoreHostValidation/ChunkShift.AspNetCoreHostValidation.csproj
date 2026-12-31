@@ -6,7 +6,8 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <ChunkShiftTargetFramework Condition="'$(ChunkShiftTargetFramework)' == ''">net10.0</ChunkShiftTargetFramework>
+    <TargetFramework>$(ChunkShiftTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

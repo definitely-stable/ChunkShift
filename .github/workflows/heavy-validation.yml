@@ -67,6 +67,9 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Restore
         shell: bash
@@ -127,7 +130,7 @@ jobs:
         env:
           CHUNKSHIFT_FUZZ_ITERATIONS: 2000
           CHUNKSHIFT_FRAME_FUZZ_ITERATIONS: 10000
-          CHUNKSHIFT_FUZZ_DUMP: ${{ runner.temp }}/csp-fuzz
+          CHUNKSHIFT_FUZZ_DUMP_ROOT: ${{ runner.temp }}/csp-fuzz
         run: |
           set -euo pipefail
           # Fresh seeds per run explore new inputs; any failure prints its seed
@@ -140,16 +143,21 @@ jobs:
             export CHUNKSHIFT_FUZZ_SEEDS="$CHUNKSHIFT_FUZZ_SEEDS,22058"
           fi
           echo "fuzz seeds: $CHUNKSHIFT_FUZZ_SEEDS"
-          dotnet test tests/ChunkShift.Patching.Tests -c Release --no-build --no-restore \
-            --filter "FullyQualifiedName~ChunkShift.Patching.Tests.Fuzzing"
-          # Run all comparators even when another comparator disagrees.
-          # Preserve the failure status; the artifact step uploads bounded
-          # exact-input bundles in the same failures/ tree as the C# harness.
+          # Run all comparators across both backends (net10.0 ZstdSharp and
+          # net11.0 inbox System.IO.Compression Zstandard) even when one
+          # comparator disagrees. Preserve the failure status; the artifact step
+          # uploads bounded exact-input bundles in failures/ under each TFM dir.
           status=0
-          python tools/csp-fixtures/decode.py --compare "$CHUNKSHIFT_FUZZ_DUMP" || status=1
-          python tools/csp-fixtures/forward_apply.py --compare "$CHUNKSHIFT_FUZZ_DUMP" || status=1
-          # Mutated zstd frames alone: ZstdSharp against the runner's libzstd.
-          python tools/csp-fixtures/decode.py --compare-frames "$CHUNKSHIFT_FUZZ_DUMP" || status=1
+          for tfm in net10.0 net11.0; do
+            dump="$CHUNKSHIFT_FUZZ_DUMP_ROOT/$tfm"
+            mkdir -p "$dump"
+            CHUNKSHIFT_FUZZ_DUMP="$dump" dotnet test tests/ChunkShift.Patching.Tests -c Release --no-build --no-restore \
+              -f "$tfm" --filter "FullyQualifiedName~ChunkShift.Patching.Tests.Fuzzing" || status=1
+            python tools/csp-fixtures/decode.py --compare "$dump" || status=1
+            python tools/csp-fixtures/forward_apply.py --compare "$dump" || status=1
+            # Mutated zstd frames alone: each backend against the runner's libzstd.
+            python tools/csp-fixtures/decode.py --compare-frames "$dump" || status=1
+          done
           exit "$status"
 
       - name: Preserve CSP fuzz failure reproducers
@@ -157,7 +165,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: csp-fuzz-failures-${{ matrix.rid }}
-          path: ${{ runner.temp }}/csp-fuzz/failures/
+          path: ${{ runner.temp }}/csp-fuzz/**/failures/
           if-no-files-found: warn
           retention-days: 90
 
@@ -180,25 +188,41 @@ jobs:
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.${PACKAGE_VERSION}.nupkg"
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.Patching.${PACKAGE_VERSION}.nupkg"
 
-      - name: Package smoke (JIT)
+      - name: Package smoke (JIT, net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts/package-smoke
           dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence "artifacts/package-smoke/jit-${{ matrix.rid }}.txt"
+          dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence "artifacts/package-smoke/jit-net11-${{ matrix.rid }}.txt"
+          diff -u \
+            "artifacts/package-smoke/jit-${{ matrix.rid }}.txt" \
+            "artifacts/package-smoke/jit-net11-${{ matrix.rid }}.txt"
 
-      - name: NativeAOT package-consumer publish
+      - name: NativeAOT package-consumer publish (net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           dotnet publish tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -r "${{ matrix.rid }}" --self-contained true -p:PublishAot=true -p:PublishTrimmed=true \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -o artifacts/aot-publish
+          dotnet publish tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -r "${{ matrix.rid }}" --self-contained true -p:PublishAot=true -p:PublishTrimmed=true \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -o artifacts/aot-publish-net11
 
       - name: Run NativeAOT smoke and compare with JIT
         shell: bash
@@ -206,9 +230,14 @@ jobs:
           set -euo pipefail
           ./artifacts/aot-publish/ChunkShift.PackageSmoke \
             --evidence "artifacts/package-smoke/aot-${{ matrix.rid }}.txt"
+          ./artifacts/aot-publish-net11/ChunkShift.PackageSmoke \
+            --evidence "artifacts/package-smoke/aot-net11-${{ matrix.rid }}.txt"
           diff -u \
             "artifacts/package-smoke/jit-${{ matrix.rid }}.txt" \
             "artifacts/package-smoke/aot-${{ matrix.rid }}.txt"
+          diff -u \
+            "artifacts/package-smoke/aot-${{ matrix.rid }}.txt" \
+            "artifacts/package-smoke/aot-net11-${{ matrix.rid }}.txt"
 
       - name: Larger-than-memory source in an isolated, memory-limited process
         shell: bash
@@ -227,26 +256,42 @@ jobs:
             --evidence "${GITHUB_WORKSPACE}/artifacts/package-smoke/large-${{ matrix.rid }}.txt"
           rm -f "$source"
 
-      - name: Patching package smoke (JIT)
+      - name: Patching package smoke (JIT, net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence "artifacts/package-smoke/patching-jit-${{ matrix.rid }}.txt"
+          dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence "artifacts/package-smoke/patching-jit-net11-${{ matrix.rid }}.txt"
+          diff -u \
+            "artifacts/package-smoke/patching-jit-${{ matrix.rid }}.txt" \
+            "artifacts/package-smoke/patching-jit-net11-${{ matrix.rid }}.txt"
 
-      - name: Patching NativeAOT package-consumer publish
+      - name: Patching NativeAOT package-consumer publish (net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           # TreatWarningsAsErrors is repository-wide, so a trim or AOT warning
           # fails this publish instead of passing quietly.
           dotnet publish tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -r "${{ matrix.rid }}" --self-contained true -p:PublishAot=true -p:PublishTrimmed=true \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -o artifacts/aot-publish-patching
+          dotnet publish tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -r "${{ matrix.rid }}" --self-contained true -p:PublishAot=true -p:PublishTrimmed=true \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -o artifacts/aot-publish-patching-net11
 
       - name: Run Patching NativeAOT smoke and compare with JIT
         shell: bash
@@ -254,9 +299,14 @@ jobs:
           set -euo pipefail
           ./artifacts/aot-publish-patching/ChunkShift.Patching.PackageSmoke \
             --evidence "artifacts/package-smoke/patching-aot-${{ matrix.rid }}.txt"
+          ./artifacts/aot-publish-patching-net11/ChunkShift.Patching.PackageSmoke \
+            --evidence "artifacts/package-smoke/patching-aot-net11-${{ matrix.rid }}.txt"
           diff -u \
             "artifacts/package-smoke/patching-jit-${{ matrix.rid }}.txt" \
             "artifacts/package-smoke/patching-aot-${{ matrix.rid }}.txt"
+          diff -u \
+            "artifacts/package-smoke/patching-aot-${{ matrix.rid }}.txt" \
+            "artifacts/package-smoke/patching-aot-net11-${{ matrix.rid }}.txt"
 
       - name: Upload package-smoke evidence
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -305,6 +355,7 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
 
       - name: Restore benchmark lab
         run: dotnet restore benchmarks/ChunkShift.Benchmarks.slnx
@@ -340,11 +391,17 @@ jobs:
             artifacts/package-smoke/aot-linux-x64.txt \
             artifacts/package-smoke/aot-linux-arm64.txt
           diff -u \
+            artifacts/package-smoke/aot-net11-linux-x64.txt \
+            artifacts/package-smoke/aot-net11-linux-arm64.txt
+          diff -u \
             artifacts/package-smoke/large-linux-x64.txt \
             artifacts/package-smoke/large-linux-arm64.txt
           diff -u \
             artifacts/package-smoke/patching-aot-linux-x64.txt \
             artifacts/package-smoke/patching-aot-linux-arm64.txt
+          diff -u \
+            artifacts/package-smoke/patching-aot-net11-linux-x64.txt \
+            artifacts/package-smoke/patching-aot-net11-linux-arm64.txt
           cat artifacts/package-smoke/aot-linux-x64.txt \
             artifacts/package-smoke/large-linux-x64.txt \
             artifacts/package-smoke/patching-aot-linux-x64.txt
