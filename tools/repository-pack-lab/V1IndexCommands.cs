@@ -1,5 +1,7 @@
+using System.Globalization;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Indexes;
+using ChunkShift.Repository.Indexes.Experimental;
 
 namespace ChunkShift.Repository.PackLab;
 
@@ -10,6 +12,24 @@ internal static class V1IndexCommands
     {
         if (args is ["index-compact-probe", var root, var parent, var cut])
             return CompactProbe(root, Parse(parent), cut);
+        if (args is ["index-e2-rebuild", var directory, var rows, _, ..])
+        {
+            if (Directory.Exists(directory)) throw new IOException("Use a fresh E2 output directory.");
+            var limits = new IndexLimits();
+            if (!int.TryParse(rows, NumberStyles.None, CultureInfo.InvariantCulture, out int max) ||
+                max < 1 || max > limits.MaxSegmentLocations)
+                throw new ArgumentOutOfRangeException(nameof(args), "Expected a positive segment row cap within policy.");
+            var target = new IndexStore(directory, limits with { MaxSegmentLocations = max });
+            var (result, pin) = await SectionFile.RebuildAsync(target,
+                args.Skip(3).Select(path => new IndexSource(path))).ConfigureAwait(false);
+            using var file = SectionFile.Open(target, pin, result.Catalog.Id);
+            var coverage = file.Validate();
+            return new
+            {
+                catalog = file.Catalog.Id.Value.ToHexLower(), pin = pin.Value.ToHexLower(),
+                file.Bytes, coverage.Packs, rows = coverage.Locations, sections = coverage.SegmentsOpened
+            };
+        }
         var store = new IndexStore(args[1]);
         IndexCatalog catalog;
         bool? advanced = null;

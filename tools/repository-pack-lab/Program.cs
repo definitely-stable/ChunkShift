@@ -30,6 +30,7 @@ internal static class Program
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
+                "  index-e2-rebuild <freshDir> <maxSectionRows> <pack> ...\n" +
                 "  index-rebuild <privateDir> [<pack> ...]\n" +
                 "  index-verify <privateDir> <catalog>\n" +
                 "  index-delta <privateDir> <parent> <additions>\n" +
@@ -90,11 +91,21 @@ internal static class Program
                 var segments = await V1Segments.RunAsync(args).ConfigureAwait(false);
                 Console.WriteLine(JsonSerializer.Serialize(segments, JsonOptions));
                 return 0;
+            case "index-e2-rebuild" when args.Length >= 4:
             case "index-rebuild" or "index-verify" or "index-delta" or "index-advance" or "index-compact-probe"
                 when args.Length >= 2:
-                var status = await V1IndexCommands.RunAsync(args).ConfigureAwait(false);
-                Console.WriteLine(JsonSerializer.Serialize(status, JsonOptions));
-                return 0;
+                try
+                {
+                    var status = await V1IndexCommands.RunAsync(args).ConfigureAwait(false);
+                    Console.WriteLine(JsonSerializer.Serialize(status, JsonOptions));
+                    return 0;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException
+                    or Indexes.IndexLimitException or Packs.PackLimitException or ArgumentException or FormatException)
+                {
+                    Console.Error.WriteLine($"{cmd}: {e.Message}");
+                    return 1;
+                }
             case "v1-cache" or "v1-locations" or "v1-batch" or "v1-threshold" or "v1-gaps"
                 or "v1-fanout" or "v1-stages" or "v1-ordinals" or "v1-compact" or "v1-layouts" when args.Length == 3:
                 var study = await V1Locations.RunAsync(cmd, args[1], args[2]).ConfigureAwait(false);

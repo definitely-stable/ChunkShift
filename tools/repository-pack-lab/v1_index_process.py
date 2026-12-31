@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
+from test_v1_section_oracle import image as envelope
 from test_v1_segment_oracle import catalog, segment
 from v1_scale import DLL, require
 from v1_segment_oracle import compare
@@ -49,6 +50,23 @@ def check():
         for path in other.iterdir():
             require((root / path.name).read_bytes() == path.read_bytes(), "Wire bytes differ")
         require(compare(root / (pin + ".gic"), paths[:2])["locations"] == 4, "Oracle projection")
+
+        # No split files in the recovery destination. The same independently
+        # constructed GIC and GIX must be embedded byte for byte.
+        sections = base / "sections"
+        recovered = run("e2-rebuild", sections, "4", *paths[1::-1])
+        container = envelope([(entry, image)])
+        name = sha256(container[:64]).hexdigest()
+        require(recovered == dict(catalog=pin, pin=name, bytes=len(container), packs=2, rows=4, sections=1)
+                and list(sections.iterdir()) == [sections / (name + ".e2")]
+                and (sections / (name + ".e2")).read_bytes() == container, "E2 rebuild differs")
+
+        for i, rejected in enumerate((("1", *paths[:2]), ("4", *paths), ("4", paths[0], paths[0]))):
+            dest = base / f"rejected-{i}"
+            failure = subprocess.run(["dotnet", DLL, "index-e2-rebuild", dest, *rejected],
+                                     timeout=15, capture_output=True)
+            require(failure.returncode == 1 and not failure.stdout and failure.stderr.startswith(b"index-e2-rebuild:")
+                    and not list(dest.iterdir()), "Rejected E2 recovery leaked an image or failed uncleanly")
 
         left, right, third = [run("rebuild", root, path)["catalog"] for path in paths]
         require(run("advance", root, left)["advanced"], "Initial advance")
