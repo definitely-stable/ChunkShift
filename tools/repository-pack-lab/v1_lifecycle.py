@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import median
 import struct
 from tempfile import TemporaryDirectory
+from time import monotonic_ns
 
 from v1_first import ASSEMBLY, EXPERIMENT, peak, resources, worker
 from v1_http_origin import Origin
@@ -72,12 +73,16 @@ def objects(gic, sectioned):
     return {**{e.digest.hex() + ".gix": e.size for e in slots}, info["catalog"] + ".gic": len(gic)}
 
 
-def download(source, sizes, target):
-    """Cold transfer of a complete snapshot for independent recovery checks, outside timing."""
-    with Origin({k: source / k for k in sizes}) as origin, closing(HTTPConnection(*origin.server_address, timeout=5)) as http:
+def download(source, sizes, target, *, delay_ms=0, pace=None):
+    """Fetch a complete snapshot for independent recovery checks. Optionally time a paced GET pass."""
+    with Origin({k: source / k for k in sizes}, delay_ms=delay_ms, pace=pace) as origin, \
+            closing(HTTPConnection(*origin.server_address, timeout=5)) as http:
+        start = monotonic_ns()
         for name, size in sizes.items():
             tag = '"' + name[:64] + '"'
             headers = {"If-Match": tag}
+            if pace is not None:
+                headers["X-CS-Phase"] = "0"
             sectioned = name.endswith(".e2")
             if sectioned:
                 headers["Range"] = f"bytes=0-{size-1}"
@@ -90,11 +95,17 @@ def download(source, sizes, target):
                 while block := response.read(64 << 10):
                     file.write(block)
                 require(file.tell() == size, "Incomplete download")
+        elapsed = monotonic_ns() - start
+        for name in sizes:
             with (target / name).open("rb") as dest, (source / name).open("rb") as src:
                 require(file_digest(dest, "sha256").digest() == file_digest(src, "sha256").digest(), "Object changed")
         require(origin.wait_idle() and {e["name"]: e["sent"] for e in origin.events} == sizes and
                 len(origin.events) == len(sizes), "Remote object ledger")
-        return {"gets": len(origin.events), "bytes": sum(e["sent"] for e in origin.events)}
+        receipt = {"gets": len(origin.events), "bytes": sum(e["sent"] for e in origin.events)}
+        if pace is not None:
+            require(origin.connections == 1 and [e["name"] for e in origin.events] == list(sizes), "GET order")
+            receipt.update(ns=elapsed, charges=pace.charges[0])
+        return receipt
 
 
 def directory(folder, info):
