@@ -19,6 +19,10 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "Usage:\n" +
+                "  repo-publish <dir> <name> <generation|-> <attempts> <cut|none> [<pack|csm> ...]\n" +
+                "  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\n" +
+                "  repo-check <dir> <name> <generation|->\n" +
+                "  repo-reconcile <dir> <name> <generation>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
                 "  index-lifecycle <direct|e2> <mixed|blake> <packDir> <copyDir> <freshDir>\n" +
@@ -59,6 +63,8 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-publish" or "repo-compact" or "repo-rebuild" or "repo-check" or "repo-reconcile":
+                return await V1RepositoryCommands.ExecuteAsync(args, JsonOptions).ConfigureAwait(false);
             case "index-partition" when args.Length == 4:
                 int target = int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture);
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Partition(args[1], args[2], target), JsonOptions));

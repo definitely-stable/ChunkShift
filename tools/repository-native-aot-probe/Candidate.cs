@@ -1,4 +1,5 @@
 using ChunkShift.Primitives;
+using ChunkShift.Repository.Catalogs;
 using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Indexes.Experimental;
 using ChunkShift.Repository.Packs;
@@ -140,7 +141,28 @@ internal static partial class Program
                 result.Validate().Locations == locations.Count && store.HeadId() == split.Catalog.Id,
                 "E2 rebuild or compaction changed a location or the local head.");
         }
-        Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
+        // Include generation selection, CSM binding and post-compaction recovery
+        // in the actual trimmed binary. Keep randomized storage IDs out of the evidence.
+        var repository = new RepositoryStore(parent, new() { Index = store.Limits });
+        File.Copy(replacement, Path.Combine(parent, fresh.PackId.Value.ToHexLower() + ".pack"));
+        string csm = Path.Combine(parent, "input.csm");
+        using (var output = File.Create(csm))
+        using (var content = new MemoryStream(second))
+            await ChunkManifest.CreateAsync(content, output, new() { HashSuite = suite });
+        var accepted = await repository.PublishAsync("main", null, [expected], [csm]);
+        var old = repository.Open("main");
+        var appended = await repository.PublishAsync("main", accepted.Head, [fresh]);
+        var compacted = await repository.CompactAsync("main", appended.Head);
+        var recovered = await repository.RebuildAsync("main", compacted.Head);
+        var active = repository.Open("main");
+        await active.VerifyAsync();
+        var originalBytes = await old.ReadAsync(a, first.Length);
+        Require(originalBytes.AsSpan().SequenceEqual(first) && old.Locate(a).Length == 1 &&
+            active.Locate(a).Length == 2 && active.Root.Manifests.Count == 1 &&
+            active.Generation.Head == recovered.Head && recovered.Head.Sequence == 4 &&
+            repository.Reconcile("main", accepted.Head) == PublicationStatus.Historical,
+            "Named repository publication or pinned reader differs.");
+        Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs} repository-sequence=4");
         using var bad = new MemoryStream(image, writable: false);
         string physical = Hex(image);
         image[64] ^= 1;
