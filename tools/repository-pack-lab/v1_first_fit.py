@@ -32,10 +32,10 @@ def reference():
     return baseline, first.audit_stages(baseline)
 
 
-def planned():
+def planned(sequence):
     for index, cell in enumerate(CELLS):
         for r in range(3):
-            for mode in MODES[::-1] if (index + r) % 2 else MODES:
+            for mode in MODES[::-1] if (index + r + int(sequence)) % 2 else MODES:
                 yield *cell, r, mode
 
 
@@ -53,7 +53,7 @@ def run(root, images, exact, sequence):
     data.update(sequence=sequence, referenceSha256=PIN, exactCommit=prior["commit"],
                 exactSha256=fingerprint(exact), cases=[])
     last = None
-    for profile, name, goal, r, mode in planned():
+    for profile, name, goal, r, mode in planned(sequence):
         if last != (profile, name, goal):
             print(profile, name, goal, flush=True)
             last = (profile, name, goal)
@@ -97,7 +97,7 @@ def audit(data):
             and first.is_hash(data["binariesSha256"][DLL.name]), "Experiment definition")
     pins = (data["exactSha256"], data["binariesSha256"][first.ASSEMBLY])
     require(all(map(first.is_hash, pins)) and pins[0] != pins[1], "Different control binaries required")
-    for spec, w in zip(planned(), data["cases"], strict=True):
+    for spec, w in zip(planned(sequence), data["cases"], strict=True):
         profile, name, goal, r, mode = spec
         require((w["profile"], w["name"], w["goal"], w["round"], w["mode"]) == spec, "Worker order")
         index = MODES.index(mode)

@@ -147,6 +147,20 @@ public sealed partial class IndexRecoveryTests
         var smaller = catalog.Entries[1].Segment;
         Assert.Equal(296, larger.Bytes);
         Assert.Equal(234, smaller.Bytes);
+        var window = new IndexSegment.Window();
+        store.LoadSegment(window, larger, default);
+        store.LoadSegment(window, smaller, default);
+        Assert.Equal(296, window.Capacity);
+        Assert.Equal(smaller.First, window.Key(0).ChunkId.Value);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Key(6)); // old bytes 256..287
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Key(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Hit(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Hit(-1));
+        int next = -1, extra = 0;
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Find(smaller.First, ref next, ref extra, true));
+        next = 0;
+        extra = 1;
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.Find(smaller.First, ref next, ref extra, false));
         var big = new ChunkObjectKey(Sha, new(larger.First));
         var small = new ChunkObjectKey(Sha, new(smaller.First));
         var view = Read(store, catalog);
@@ -164,6 +178,8 @@ public sealed partial class IndexRecoveryTests
         var damaged = valid.ToArray();
         damaged[^1] ^= 1;
         File.WriteAllBytes(path, damaged);
+        Assert.Throws<InvalidDataException>(() => store.LoadSegment(window, smaller, default));
+        Assert.Throws<InvalidOperationException>(() => window.Hit(0));
         Assert.Throws<InvalidDataException>(() => view.Locate(small));
         Assert.Equal(0, view.ResidentImageBytes);
         Assert.Single(view.Locate(big));

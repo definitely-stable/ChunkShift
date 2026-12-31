@@ -63,12 +63,34 @@ internal sealed class IndexSegment
     {
         private IndexSegment? _current;
 
-        internal SegmentDescriptor Descriptor => _current!.Descriptor;
-        internal int Capacity => _current!._image.Length;
-        internal ChunkObjectKey Key(int key) => _current!.Key(key);
-        internal IndexHit Hit(int row) => new(_current!.PackForRow(row), _current.Frame(row));
-        internal Matches Find(Hash256 id, ref int next, ref int extra, bool consecutive) =>
-            _current!.Find(id, ref next, ref extra, consecutive);
+        private IndexSegment Current => _current ?? throw new InvalidOperationException("No verified image.");
+        internal SegmentDescriptor Descriptor => Current.Descriptor;
+        internal int Capacity => Current._image.Length;
+
+        // Array bounds alone cannot protect a shorter logical image. Guard
+        // every row and cursor supplied by the owning layer at this boundary.
+        internal ChunkObjectKey Key(int key)
+        {
+            var image = Current;
+            if ((uint)key >= image.Descriptor.Keys) throw new ArgumentOutOfRangeException(nameof(key));
+            return image.Key(key);
+        }
+
+        internal IndexHit Hit(int row)
+        {
+            var image = Current;
+            if ((uint)row >= image.Descriptor.Keys + image.Descriptor.Extras)
+                throw new ArgumentOutOfRangeException(nameof(row));
+            return new(image.PackForRow(row), image.Frame(row));
+        }
+
+        internal Matches Find(Hash256 id, ref int next, ref int extra, bool consecutive)
+        {
+            var image = Current;
+            if ((uint)next > image.Descriptor.Keys) throw new ArgumentOutOfRangeException(nameof(next));
+            if ((uint)extra > image.Descriptor.Extras) throw new ArgumentOutOfRangeException(nameof(extra));
+            return image.Find(id, ref next, ref extra, consecutive);
+        }
 
         internal void Load(Stream source, SegmentDescriptor expected, IndexLimits limits, CancellationToken ct)
         {

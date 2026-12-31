@@ -100,7 +100,7 @@ git worktree remove "$dest/parent"
 Record a new sequence for every retained run. Source and binary hashes,
 platform, order, raw workers and the input reference belong in the record.
 
-## Capacity replay 002
+## Capacity replays 002 and 003
 
 Run 001's exact-length reader allocated 362 MiB to fetch 958 MB of GIX
 in the random 100M case with 1 MiB targets. Neighboring objects often
@@ -124,6 +124,12 @@ and opens. Retain the capacity optimization if **each** 100M layout
 has at least 10× lower median total allocation with median elapsed time
 no more than 20% above the paired exact control. Report the other cells.
 No change to the default segment target follows.
+
+Run 003 repeats this check after explicit private window argument
+guards. Reverse the first mode in every pair using the odd sequence
+number to balance order across both runs. Keep 002 visible as a
+pre-guard result. Evaluate 003 independently, including regressions on
+short workloads. Keep the 100M allocation and time gates unchanged.
 
 Use the saved Release Repository assembly from 001 as `exact` or build
 that revision in a separate clean checkout. Use the directory containing
