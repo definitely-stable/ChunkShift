@@ -26,6 +26,11 @@ internal sealed class GlobalIndex
     internal long ResidentImageBytes => _layers.Sum(layer => layer.ActiveBytes) + (_spares?.Bytes ?? 0);
     internal long SpareHits => _spares?.Hits ?? 0;
 
+    // During a single-layer miss the previous active slot has already
+    // left the layer. Only the LRU can satisfy a later slot without I/O.
+    internal bool NeedsLaterImage(int slot, ReadOnlySpan<ChunkObjectKey> queries) =>
+        _spares?.Contains(slot) != true && ImageCache.Needed(Catalog.Entries[slot].Segment, queries);
+
     internal GlobalIndex(IndexStore store, IndexCatalog catalog, bool reuseImages = false)
         : this(store.Limits, catalog, slot => store.OpenImage(catalog.Entries[slot].Segment.Id), reuseImages)
     {
@@ -245,7 +250,9 @@ internal sealed class GlobalIndex
             return result;
         }
 
-        private static bool Needed(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
+        internal bool Contains(int slot) => _nodes.ContainsKey(slot);
+
+        internal static bool Needed(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
         {
             var first = new ChunkObjectKey(d.Suite, new(d.First));
             int lo = 0, hi = queries.Length;

@@ -120,6 +120,13 @@ internal static partial class Program
                 locations[seen++] == new RebuiltLocation(hit.Pack.PackId, hit.Frame), "E2 location differs."));
             Require(seen == locations.Count && sectionView.BytesOpened == once.BytesOpened &&
                 sections.Validate().Locations == seen && store.HeadId() == split.Catalog.Id, "E2 coverage differs.");
+            var requests = new List<SectionRange>();
+            var ranges = new SectionFile.RangeReader(sections, 688, 2, trace: requests.Add);
+            seen = 0;
+            ranges.BatchLocate(keys, (i, hit) => Require(hit.Frame.Key == keys[i] && seen < locations.Count &&
+                locations[seen++] == new RebuiltLocation(hit.Pack.PackId, hit.Frame), "E2 range location differs."));
+            Require(seen == locations.Count && requests.Count == 1 &&
+                requests[0] == new SectionRange(0, 2, sections.DirectoryBytes, 688), "E2 ranges differ.");
         }
         Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);

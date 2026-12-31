@@ -59,6 +59,11 @@ public sealed partial class IndexRecoveryTests
             Assert.Equal(expected, results);
             Assert.True(view.ResidentImageBytes <= view.MaximumResidentBytes);
         }
+        var joined = new SectionFile.RangeReader(sections, 4800, 4, reuseImages: cache);
+        var merged = new List<(int, IndexHit)>();
+        joined.BatchLocate(queries, (i, hit) => merged.Add((i, hit)));
+        Assert.Equal(expected, merged);
+        Assert.Equal(sections.Bytes - sections.DirectoryBytes, joined.BytesOpened);
         foreach (var path in Directory.GetFiles(store.DirectoryPath, "*.gix")) File.Delete(path);
         File.Delete(store.PathOf(catalog.Id));
         Assert.Equal(catalog.Locations, sections.Validate().Locations);
@@ -95,6 +100,13 @@ public sealed partial class IndexRecoveryTests
                 Assert.Throws<InvalidDataException>(() => view.Locate(right));
                 Assert.Single(view.Locate(left));
             }
+            var trace = new List<SectionRange>();
+            var joined = new SectionFile.RangeReader(sections, 840, 2, trace: trace.Add);
+            var results = new List<int>();
+            Assert.Throws<InvalidDataException>(() =>
+                joined.BatchLocate(new[] { left, miss }, (i, _) => results.Add(i)));
+            Assert.Equal(2, Assert.Single(trace).Count);
+            Assert.Equal([0], results);
             Assert.Throws<InvalidDataException>(() => sections.Validate());
         }
         File.WriteAllBytes(path, original);

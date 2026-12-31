@@ -12,7 +12,7 @@ internal readonly record struct SectionId(Hash256 Value);
 /// #145 E2 experiment only. A pinned envelope over one canonical GIC directory
 /// and its exact GIX images. Never an index head, pack or repository root.
 /// </summary>
-internal sealed class SectionFile : IDisposable
+internal sealed partial class SectionFile : IDisposable
 {
     private static ReadOnlySpan<byte> Magic => "CSGE2D01"u8;
     private const int MaxSections = 4096;
@@ -127,7 +127,15 @@ internal sealed class SectionFile : IDisposable
 
     private Stream OpenImage(int slot) => new Slice(_file, Bytes, _starts[slot], Catalog.Entries[slot].Segment.Bytes);
 
-    internal GlobalIndex View(bool reuseImages = false) => new(_store.Limits, Catalog, OpenImage, reuseImages);
+    internal GlobalIndex View(bool reuseImages = false, Action<SectionRange>? trace = null)
+    {
+        if (trace == null) return new(_store.Limits, Catalog, OpenImage, reuseImages);
+        return new(_store.Limits, Catalog, slot =>
+        {
+            trace(new(slot, 1, _starts[slot], Catalog.Entries[slot].Segment.Bytes));
+            return OpenImage(slot);
+        }, reuseImages);
+    }
 
     // All sections and global pack coverage, including pack frames split across ranges.
     internal IndexCoverage Validate(CancellationToken ct = default) => _store.ValidateSections(Catalog, OpenImage, ct);
@@ -136,14 +144,36 @@ internal sealed class SectionFile : IDisposable
 
     // Independent position per slice. The envelope owns the handle. No mutable
     // file-backed bytes survive verification or escape into the image cache.
-    private sealed class Slice(SafeFileHandle file, long total, long start, long size) : Stream
+    private sealed class Slice(SafeFileHandle file, long total, long start, long size) : ReadWindow(size)
     {
+        internal long Start => start;
+
+        protected override void CheckLength()
+        {
+            if (RandomAccess.GetLength(file) != total) throw new InvalidDataException("E2 file length changed.");
+        }
+
+        protected override int ReadAt(long position, Span<byte> buffer) =>
+            RandomAccess.Read(file, buffer, start + position);
+    }
+
+    private abstract class ReadWindow(long size) : Stream
+    {
+        protected abstract void CheckLength();
+        protected abstract int ReadAt(long position, Span<byte> buffer);
+
         private long _position;
         public override bool CanRead => true;
         public override bool CanSeek => true;
         public override bool CanWrite => false;
-        public override long Length => RandomAccess.GetLength(file) == total
-            ? size : throw new InvalidDataException("E2 file length changed.");
+        public override long Length
+        {
+            get
+            {
+                CheckLength();
+                return size;
+            }
+        }
         public override long Position
         {
             get => _position;
@@ -168,7 +198,7 @@ internal sealed class SectionFile : IDisposable
         {
             int length = (int)Math.Min(buffer.Length, size - _position);
             if (length == 0) return 0;
-            int n = RandomAccess.Read(file, buffer[..length], start + _position);
+            int n = ReadAt(_position, buffer[..length]);
             _position += n;
             return n;
         }
