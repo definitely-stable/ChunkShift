@@ -394,7 +394,9 @@ pack order matched the original direct catalog pins. Reopening the
 physical 1M, 10M and 100M synthetic generations verified full coverage
 without advancing a head. Timings belong to the commits in the records.
 
-The trusted repository root and retained pack selection remain integration
-work under #11. The HTTP client and fixtures live only in the lab. Provider
-semantics, durable remote ref replacement, cold devices, power loss and a
-public format commitment remain outside these results.
+The [local repository generation candidate](REPOSITORY-GENERATIONS-CANDIDATE.md)
+integrates A with a retained pack and manifest root under #11. Its 128-byte
+named ref selects both the root and projection. The 72-byte standalone
+index head has no repository authority. The HTTP client and fixtures live
+only in the lab. Provider semantics, durable remote ref replacement, cold
+devices, power loss and a public format commitment remain outside these results.

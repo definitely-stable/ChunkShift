@@ -34,6 +34,68 @@ Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).
 These experiments use verified Fixed24 packs and preserve direct addressing as the baseline.
 
+## Local repository generations
+
+The [#11 protocol](../../docs/architecture/REPOSITORY-GENERATIONS-CANDIDATE.md)
+publishes a retained root and direct A projection with one conditional ref
+replacement. Use disposable private directories. Run the independent Python
+checks and the abrupt process exits on Linux x64 from the repository root.
+
+```sh
+lab=tools/repository-pack-lab
+dotnet build "$lab" -c Release
+dll="$lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll"
+python3.14 -B -m unittest discover -s "$lab" -p test_v1_repository_process.py
+python3.14 -B "$lab/v1_repository_process.py"
+```
+
+Add `--contend` to race six appends, a compaction, a rebuild and a
+pinned reader in separate child processes. Each successful write must
+remain in the lineage. The reader must still see the initial generation.
+
+Optionally add the two small [scale profiles](V1-SCALE.md) to check the
+complete physical map across four generations. Existing profile directories
+can be reused when the original input hashes match.
+
+```sh
+inputs=$(mktemp -d)
+for profile in mixed blake
+do
+    dotnet "$dll" v1-scale prepare "$profile" "$inputs/$profile"
+done
+python3.14 -B "$lab/v1_repository_process.py" --packs "$inputs"
+```
+
+For a manual run, capture accepted pins from the JSON output with `jq`.
+The repository directory must exist. Import only explicit `.pack` and
+`.csm` paths. Source packs are verified and sealed through Pack v1.
+Normal in-process callers supply already installed pack descriptors.
+
+```sh
+store=$(mktemp -d)
+first=$(dotnet "$dll" repo-publish "$store" main - 1 none "$inputs/mixed/0.pack" | jq -er .generation)
+next=$(dotnet "$dll" repo-publish "$store" main "$first" 2 none "$inputs/blake/0.pack" | jq -er .generation)
+merged=$(dotnet "$dll" repo-compact "$store" main "$next" 2 none | jq -er .generation)
+dotnet "$dll" repo-rebuild "$store" main "$merged" 2 none
+dotnet "$dll" repo-check "$store" main "$first"
+dotnet "$dll" repo-check "$store" main -
+dotnet "$dll" repo-reconcile "$store" main "$first"
+```
+
+A dash means expected absence for publish and current ref for check.
+A pin passed to `repo-check` requests an explicit physical scrub and
+can identify an orphan. Use `repo-reconcile` to check publication history.
+Maintenance requires a parent pin. The attempt count includes the initial
+attempt. Use 1 for a strict compare, or 2–64 to allow bounded rebase.
+
+Mutations normally use `none` for the cut argument. The
+[process probe](v1_repository_process.py) names the injected exit points
+and checks both sides of replacement. Exit 95 terminates the child at
+a selected boundary. The `fail-report` injection exercises a lost reply.
+Exit 3 means conflict. Exit 4 requires reconciliation of the reported pin
+before another write. Exit 1 reports an input, verification or I/O error.
+No command authorizes object deletion or infers membership from a listing.
+
 > **Historical P0 experiments**
 >
 > The components listed below target the provisional P0 raw pack format
