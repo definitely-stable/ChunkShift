@@ -104,28 +104,16 @@ internal sealed class CspPayloadDecoder : IDisposable
         Span<byte> destination)
     {
 #if NET11_0_OR_GREATER
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        switch (encoding)
+        if (encoding == CspFormat.EncodingZstd)
         {
-            case CspFormat.EncodingRaw:
-                DecodeRaw(stored, dictionary.Span, destination);
-                return;
-
-            case CspFormat.EncodingZstd:
-                DecodeZstd(stored, dictionary, destination);
-                return;
-
-            default:
-                throw new NotSupportedException(
-                    $"CSP payload encoding {encoding} is not implemented.");
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            DecodeZstd(stored, dictionary, destination);
+            return;
         }
-#else
-        Decode(encoding, stored, dictionary.Span, destination);
 #endif
+        Decode(encoding, stored, dictionary.Span, destination);
     }
 
-    /// <inheritdoc cref="Decode(byte, ReadOnlySpan{byte}, ReadOnlySpan{byte}, Span{byte})" />
     public void Dispose()
     {
         if (_disposed)

@@ -16,7 +16,7 @@ namespace ChunkShift.Patching.Encoding;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The encoder reuses one zstd context and its level. A dictionary must be
+/// The encoder reuses a zstd context at a fixed level. A dictionary must be
 /// usable under <see cref="CspDictionary.IsUsable"/>; an empty span means "no
 /// dictionary" and clears one loaded for an earlier entry. A chunk larger than
 /// 1 MiB is compressed with a 1 MiB window so the frame satisfies the CSP
@@ -40,11 +40,14 @@ namespace ChunkShift.Patching.Encoding;
 internal sealed class CspPayloadEncoder : IDisposable
 {
     private const int MaximumWindowLog = 20;
+    private const int PrewarmThresholdBytes = 128 * 1024;
+    private const int WarmContextFrameLimit = 128;
 
-    private readonly ZstandardEncoder _encoder;
+    private readonly ZstandardCompressionOptions _options;
+    private ZstandardEncoder _encoder;
     private byte[] _frameBuffer = [];
     private byte[] _prefixBuffer = [];
-    private bool _dictionaryWorkspacePrewarmed;
+    private int _warmContextFrames;
     private bool _disposed;
 
     /// <param name="level">Zstd compression level, 1..22.</param>
@@ -57,8 +60,7 @@ internal sealed class CspPayloadEncoder : IDisposable
     /// <param name="load">How a dictionary is handed to zstd.</param>
     /// <param name="dictionaryHashLog">
     /// The largest zstd hash log of an entry with a dictionary, or zero for no
-    /// cap. The inbox .NET 11 codec does not expose hash/chain log tuning; the
-    /// window log cap still bounds the window and table sizes.
+    /// cap. The inbox .NET 11 codec does not expose hash/chain log tuning.
     /// </param>
     /// <param name="dictionaryChainLog">
     /// The largest zstd chain log of an entry with a dictionary, or zero for no
@@ -74,15 +76,15 @@ internal sealed class CspPayloadEncoder : IDisposable
         _ = dictionaryHashLog;
         _ = dictionaryChainLog;
 
-        // WindowLog2 = 20 satisfies CSP section 5.2 (<= 1 MiB) for every chunk
-        // size while keeping single-segment headers for <= 1 MiB chunks, and
-        // caps libzstd's internal chainLog on dictionary entries (D17).
-        _encoder = new ZstandardEncoder(new ZstandardCompressionOptions
+        // WindowLog2 = 20 satisfies CSP section 5.2 (<= 1 MiB). This bounds
+        // the frame window, not the native workspace (D17).
+        _options = new ZstandardCompressionOptions
         {
             Quality = level,
             WindowLog2 = MaximumWindowLog,
             AppendChecksum = false,
-        });
+        };
+        _encoder = new ZstandardEncoder(_options);
     }
 
     /// <summary>
@@ -150,16 +152,6 @@ internal sealed class CspPayloadEncoder : IDisposable
                 nameof(dictionary));
         }
 
-        if (!_dictionaryWorkspacePrewarmed && !dictionary.IsEmpty)
-        {
-            if (dictionary.Length < CspDictionary.MaximumBytes)
-            {
-                PrewarmDictionaryWorkspace();
-            }
-
-            _dictionaryWorkspacePrewarmed = true;
-        }
-
         int bound = checked((int)ZstandardEncoder.GetMaxCompressedLength(chunk.Length));
 
         if (_frameBuffer.Length < bound)
@@ -173,6 +165,11 @@ internal sealed class CspPayloadEncoder : IDisposable
 
         try
         {
+            if (OperatingSystem.IsLinux() && _options.Quality == 19)
+            {
+                PrepareDictionaryWorkspace(chunk.Length, dictionary);
+            }
+
             if (!dictionary.IsEmpty)
             {
                 _encoder.SetPrefix(dictionary);
@@ -221,7 +218,6 @@ internal sealed class CspPayloadEncoder : IDisposable
         return frame;
     }
 
-    /// <inheritdoc cref="EncodeZstd(ReadOnlySpan{byte}, ReadOnlySpan{byte})" />
     public void Dispose()
     {
         if (_disposed)
@@ -233,34 +229,41 @@ internal sealed class CspPayloadEncoder : IDisposable
         _encoder.Dispose();
     }
 
-    /// <summary>
-    /// Pre-allocates libzstd's full <see cref="MaximumWindowLog"/> dictionary
-    /// workspace in one call before incremental <c>ZSTD_CCtx</c> growth across
-    /// ThreadPool hops can trap multiple ~18-20 MiB allocations below glibc's
-    /// 32 MiB <c>M_MMAP_THRESHOLD_MAX</c> in per-thread arenas (D17). A single
-    /// allocation at the 1 MiB dictionary ceiling lands via <c>mmap</c> and is
-    /// returned to the OS by <see cref="Dispose"/>.
-    /// </summary>
-    private void PrewarmDictionaryWorkspace()
+    // At the default level on Linux, incremental workspace growth across
+    // workers can leave large allocations in separate glibc arenas (D17).
+    private void PrepareDictionaryWorkspace(int chunkLength, ReadOnlyMemory<byte> dictionary)
     {
-        byte[] prefix = ArrayPool<byte>.Shared.Rent(CspDictionary.MaximumBytes);
-        try
+        // The zstd bundled with .NET 11 can shrink an oversized workspace
+        // after 128 frames, then grow it again. Retire a warmed context
+        // before that cycle. No codec or format invariant depends on this.
+        if (_warmContextFrames == WarmContextFrameLimit)
         {
-            // Clear the first 4 bytes so the pooled buffer can never start with
-            // the zstd dictionary magic (37 A4 30 EC).
-            prefix.AsSpan(0, 4).Clear();
-            ReadOnlySpan<byte> sample = [0];
-            Span<byte> output = stackalloc byte[128];
+            var next = new ZstandardEncoder(_options);
+            _encoder.Dispose();
+            _encoder = next;
+            _warmContextFrames = 0;
+        }
 
-            _encoder.SetPrefix(prefix.AsMemory(0, CspDictionary.MaximumBytes));
-            _encoder.SetSourceLength(sample.Length);
-            _ = _encoder.Compress(sample, output, out _, out _, isFinalBlock: true);
-        }
-        finally
+        if (_warmContextFrames > 0)
         {
-            _encoder.Reset();
-            ArrayPool<byte>.Shared.Return(prefix);
+            _warmContextFrames++;
+            return;
         }
+
+        // Avoid the full workspace while the input fits in one zstd block.
+        if (dictionary.IsEmpty || (long)chunkLength + dictionary.Length <= PrewarmThresholdBytes)
+        {
+            return;
+        }
+
+        // Begin a full-window frame with a one-byte prefix, then discard it.
+        // This sizes the initial workspace without renting a 1 MiB dictionary.
+        // The caller's finally also resets the encoder if any step fails.
+        _encoder.SetPrefix(dictionary[..1]);
+        _encoder.SetSourceLength(ZstdFrameEnvelope.MaximumWindowBytes);
+        _ = _encoder.Compress([0], _frameBuffer, out _, out _, isFinalBlock: false);
+        _encoder.Reset();
+        _warmContextFrames = 1;
     }
 }
 #else

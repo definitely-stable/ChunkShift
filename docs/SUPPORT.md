@@ -24,6 +24,7 @@ Compatibility with a TFM is not the same as vendor support for the runtime. Micr
 
 ### .NET 11 (`net11.0`) notes
 
+- **Patch creation on Linux** can use more native memory on .NET 11. The .NET 10 limits of 64 MiB above idle for sequential creation and 96 MiB for two workers do not carry over to .NET 11. See [D17](architecture/PATCHING-DECISIONS.md#d17-payl-block-size) before setting a container memory limit.
 - **Inbox Zstandard (`ChunkShift.Patching`)**: On `net11.0`, `ChunkShift.Patching` uses the inbox `System.IO.Compression` Zstandard codec (`ZstandardEncoder` / `ZstandardDecoder`) and drops the `ZstdSharp.Port` dependency (`net10.0` retains `ZstdSharp.Port`). The BCL Zstandard types carry `[UnsupportedOSPlatform("browser")]` and `[UnsupportedOSPlatform("wasi")]`, so `ChunkShift.Patching` on `net11.0` does not support Browser/WASI targets.
 - **Runtime Async**: Applications running on `net11.0` automatically inherit BCL Runtime Async improvements (`System.Private.CoreLib`, `System.IO.Compression`, `System.Net.Http`, `System.Net.Sockets`). Opting ChunkShift's own library assemblies into `<Features>runtime-async=on</Features>` remains gated pending dedicated benchmarks and Mono/WASM compatibility policy.
 - **FastCDC SIMD (`#153`)**: x64 uses the verified AVX2 backend (`FastCdcAvx2`); ARM64 `AdvSimd` was rejected after Neoverse V3/N2 regressions (`CORE011-SCAN-ADVSIMD-EVIDENCE-20261230-001.md`), and ARM64 SVE/SVE2 remains gated pending physical ARM64 hardware benchmarks (and remains `[Experimental("SYSLIB5003")]` on `net11.0`).

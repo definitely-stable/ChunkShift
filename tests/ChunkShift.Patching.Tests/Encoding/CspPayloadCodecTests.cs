@@ -287,6 +287,58 @@ public sealed class CspPayloadCodecTests
     }
 
     [Fact]
+    public void MemoryPrefixOverloads_ValidateOnlyTheSelectedSliceAndRecover()
+    {
+        byte[] backing = new byte[CspDictionary.MaximumBytes + 8];
+        byte[] magic = [0x37, 0xA4, 0x30, 0xEC];
+        magic.CopyTo(backing, 1);
+        ReadOnlyMemory<byte> formatted = backing.AsMemory(1, magic.Length);
+        ReadOnlyMemory<byte> oversized = backing.AsMemory(7);
+        ReadOnlyMemory<byte> valid = backing.AsMemory(8);
+        byte[] chunk = Compressible(4096);
+        byte[] output = new byte[chunk.Length];
+
+        using var encoder = new CspPayloadEncoder(3);
+        using var decoder = new CspPayloadDecoder();
+        byte[] frame = encoder.EncodeZstd(chunk, valid).ToArray();
+
+        foreach (ReadOnlyMemory<byte> invalid in new[] { formatted, oversized })
+        {
+            Assert.Throws<ArgumentException>(() => encoder.EncodeZstd(chunk, invalid));
+            Assert.Throws<InvalidOperationException>(() =>
+                decoder.Decode(CspFormat.EncodingZstd, frame, invalid, output));
+        }
+
+        Assert.Throws<InvalidOperationException>(() =>
+            decoder.Decode(CspFormat.EncodingRaw, chunk, valid, output));
+        Assert.Throws<NotSupportedException>(() => decoder.Decode(2, frame, valid, output));
+        decoder.Decode(CspFormat.EncodingZstd, encoder.EncodeZstd(chunk, valid), valid, output);
+        Assert.Equal(chunk, output);
+    }
+
+    [Fact]
+    public void ReusedEncoder_AlternatesLargeAndEmptyPrefixesAcrossLongRuns()
+    {
+        ReadOnlyMemory<byte> prefix = RandomBytes(160 * 1024, 0xD1C7u).AsMemory(7);
+        byte[] chunk = prefix.Span[^1024..].ToArray();
+        byte[] output = new byte[chunk.Length];
+        using var encoder = new CspPayloadEncoder(19, CspDictionaryLoad.Prefix, 20, 20);
+        using var decoder = new CspPayloadDecoder();
+
+        // Cross two 128-frame context lifetimes, once with a prefix and
+        // once without. Each frame must decode with just its own history.
+        for (int index = 0; index < 260; index++)
+        {
+            ReadOnlyMemory<byte> dictionary = index % 3 == 1 ? ReadOnlyMemory<byte>.Empty : prefix;
+            ReadOnlySpan<byte> frame = encoder.EncodeZstd(chunk, dictionary);
+            Assert.Equal(dictionary.IsEmpty, frame.Length > chunk.Length / 2);
+            output.AsSpan().Clear();
+            decoder.Decode(CspFormat.EncodingZstd, frame, dictionary, output);
+            Assert.Equal(chunk, output);
+        }
+    }
+
+    [Fact]
     public void MemoryPrefixOverloads_ReuseAcrossDictionaryAndEmptyFramesAndRecoverAfterError()
     {
         byte[] backing = new byte[CspDictionary.MaximumBytes + 64];

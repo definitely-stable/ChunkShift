@@ -1,8 +1,11 @@
 #if NET11_0_OR_GREATER
 using System.Buffers;
+#endif
 using System.Buffers.Binary;
 using System.Globalization;
+#if NET11_0_OR_GREATER
 using System.IO.Compression;
+#endif
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,17 +14,7 @@ using ChunkShift.Patching.Encoding;
 using ChunkShift.Patching.Format;
 using ChunkShift.Patching.Tests.Format;
 using Xunit.Abstractions;
-#else
-using System.Buffers.Binary;
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-using ChunkShift.Patching.Creation;
-using ChunkShift.Patching.Encoding;
-using ChunkShift.Patching.Format;
-using ChunkShift.Patching.Tests.Format;
-using Xunit.Abstractions;
+#if !NET11_0_OR_GREATER
 using ZstdSharp;
 using ZstdSharp.Unsafe;
 #endif
@@ -47,8 +40,8 @@ namespace ChunkShift.Patching.Tests.Fuzzing;
 /// <c>frames-&lt;seed&gt;.jsonl</c> with the .NET verdict (<c>ok:&lt;SHA-256&gt;</c>
 /// or <c>malformed</c>) are written for
 /// <c>tools/csp-fixtures/decode.py --compare-frames</c>, which decodes each with
-/// libzstd and its own frame and block checks. That compares ZstdSharp with
-/// libzstd on inputs neither encoder produces. <c>CHUNKSHIFT_FRAME_FUZZ_ITERATIONS</c>
+/// libzstd and its own frame and block checks. This exercises the same prefix
+/// overload as the applier on both runtimes. <c>CHUNKSHIFT_FRAME_FUZZ_ITERATIONS</c>
 /// sets the cases per seed (default 1000) and <c>CHUNKSHIFT_FUZZ_SEEDS</c> the seeds.
 /// </para>
 /// </remarks>
@@ -91,7 +84,7 @@ public sealed class ZstdFrameFuzzTests(ITestOutputHelper output)
         foreach (FrameEntry entry in Corpus.Value)
         {
             byte[] destination = new byte[entry.Chunk.Length];
-            decoder.Decode(CspFormat.EncodingZstd, entry.Frame, entry.Dictionary, destination);
+            decoder.Decode(CspFormat.EncodingZstd, entry.Frame, entry.Dictionary.AsMemory(), destination);
             Assert.Equal(entry.Chunk, destination);
             output.WriteLine(
                 $"{entry.Name}: chunk={entry.Chunk.Length} frame={entry.Frame.Length} " +
@@ -133,7 +126,7 @@ public sealed class ZstdFrameFuzzTests(ITestOutputHelper output)
 
             try
             {
-                decoder.Decode(CspFormat.EncodingZstd, frame, entry.Dictionary, destination);
+                decoder.Decode(CspFormat.EncodingZstd, frame, entry.Dictionary.AsMemory(), destination);
                 verdict = "ok:" + Convert.ToHexStringLower(SHA256.HashData(destination));
                 decoded++;
             }
@@ -508,7 +501,7 @@ public sealed class ZstdFrameFuzzTests(ITestOutputHelper output)
     }
 
     private static void Add(List<FrameEntry> corpus, CspPayloadEncoder encoder, string name, byte[] chunk, byte[] dictionary) =>
-        corpus.Add(new FrameEntry(name, chunk, dictionary, encoder.EncodeZstd(chunk, dictionary).ToArray()));
+        corpus.Add(new FrameEntry(name, chunk, dictionary, encoder.EncodeZstd(chunk, dictionary.AsMemory()).ToArray()));
 
 #if NET11_0_OR_GREATER
     private static byte[] CompressWithChecksum(byte[] source)
