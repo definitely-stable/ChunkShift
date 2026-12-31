@@ -7,6 +7,7 @@ import struct
 import unittest
 
 import v1_first as first
+import v1_first_fit as fit
 from v1_first_map import ordinals
 
 DATA = Path(__file__).resolve().parents[2] / "docs/research/results/data"
@@ -75,3 +76,36 @@ class FirstReadRecordTests(unittest.TestCase):
         for start, count in ((0, 4000), (3999, 2), (4000, 4001), (12_345, 16_900)):
             expected = b"".join(struct.pack("<I", i // 4000 - start // 4000) for i in range(start, start + count))
             self.assertEqual(expected, b"".join(ordinals(start, count)))
+
+
+class WindowReplayTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.records = [json.loads((DATA / f"REPO-INDEX-002-20261231-{n}/results.json").read_bytes())
+                       for n in ("002", "003")]
+
+    def test_both_orders_and_the_exact_control_binary(self):
+        for record in self.records:
+            fit.audit(record)
+            self.assertEqual(fit.reference()[0]["binariesSha256"][first.ASSEMBLY], record["exactSha256"])
+        for left, right in zip(*(record["cases"] for record in self.records), strict=True):
+            self.assertNotEqual(left["mode"], right["mode"])
+            for field in ("catalog", "keys", "digest", "opens", "bytes"):
+                self.assertEqual(left[field], right[field])
+
+    def test_cannot_charge_only_the_final_short_object(self):
+        bad = deepcopy(self.records[-1])
+        w = next(w for w in bad["cases"] if w["name"] == "spread" and w["mode"] == "capacity")
+        w["resident"] = fit.capacities("100M", "spread", 1)[0]
+        with self.assertRaisesRegex(ValueError, "storage"):
+            fit.audit(bad)
+
+    def test_wrong_loaded_binary_and_order_rejected(self):
+        bad = deepcopy(self.records[-1])
+        bad["cases"][0]["repositorySha256"] = bad["cases"][1]["repositorySha256"]
+        with self.assertRaisesRegex(ValueError, "binary"):
+            fit.audit(bad)
+        bad = deepcopy(self.records[-1])
+        bad["cases"][0], bad["cases"][1] = bad["cases"][1], bad["cases"][0]
+        with self.assertRaisesRegex(ValueError, "order"):
+            fit.audit(bad)

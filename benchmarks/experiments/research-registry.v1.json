@@ -572,9 +572,11 @@
         145
       ],
       "area": "repository-index",
-      "status": "PLANNED",
+      "status": "RUNNING",
       "question": "intra-segment partitioned index",
-      "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md"
+      "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
+      "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
+      "decision": "ADOPT verified buffer reuse and optional smaller stable whole objects for sparse local batches in the private A candidate. DEFER the intra-segment format and any global target. The 1 MiB comparator reduces first reads at 100M but can increase opens and duplicate pack rows."
     },
     {
       "id": "REPO-INDEX-003",

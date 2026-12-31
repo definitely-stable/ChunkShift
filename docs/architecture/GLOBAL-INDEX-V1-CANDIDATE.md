@@ -264,10 +264,11 @@ The process test uses `index-advance` only for the local index head.
 | Segment, catalog and exact lookup | [Repository tests](../../tests/ChunkShift.Repository.Tests/Indexes) and [independent decoder](../../tools/repository-pack-lab/v1_segment_oracle.py) |
 | Concurrent writers, stale rebase and eight actual process exits | [Process test](../../tools/repository-pack-lab/v1_index_process.py) |
 | Rebuild, compaction, 100M physical and 1B projected | [Run 001](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md) |
+| Distributed first batches, verified storage reuse and optional size targets | [Whole-object comparator and paired replays](../research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md) |
 | Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
 | Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
 
-Final local validation at `c79170c` built the Release solution without
+Earlier local validation at `c79170c` built the Release solution without
 warnings. All 613 Repository tests passed, including 32 index cases. A
 separate run without hardware intrinsics passed 127 pack and index cases.
 The lab passed 80 Python tests, 44 Fixed24 vectors and 3,797 cross-language
@@ -283,3 +284,15 @@ byte. These are correctness checks. The recorded timings still belong
 to the revisions in each evidence record. Unrelated long-running solution
 tests, additional operating systems, remote storage and power-loss tests
 are outside this local screen.
+
+Local first-read validation at `9d8c810` built the Release solution with
+zero warnings. The Repository suite passed 625 cases including 44 index
+tests. The portable Pack and Index subset passed 139 without hardware
+intrinsics. Linux x64 JIT and NativeAOT matched all 12 normalized cases,
+including a refill into larger storage. The lab passed 97 Python tests
+with the retained replay checks, 44 unchanged Fixed24 vectors, 3,797
+cross-language verdicts, eight process exits and the writer race. The
+100M child passed complete coverage in run 001. Independent reconstruction
+of all eight synthetic catalogs used the original pinned images. No
+full-solution test sweep, device-cache eviction or remote trial was part
+of this short first-read study.
