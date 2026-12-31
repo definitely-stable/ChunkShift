@@ -207,6 +207,41 @@ public sealed partial class IndexRecoveryTests
     }
 
     [Fact]
+    public async Task LayeredCopiesMustStayRebuildableWithinTheSameLimits()
+    {
+        var a = await WriteAsync(1, Sha, [[1]]);
+        var b = await WriteAsync(2, Sha, [[1]]);
+        var store = Store();
+        var basis = (await IndexRebuilder.RebuildAsync(store, [a])).Catalog;
+        var extra = (await IndexRebuilder.RebuildAsync(store, [b])).Catalog;
+        var next = IndexRebuilder.AddDelta(store, basis.Id, extra.Id);
+        Assert.True(store.TryAdvance(basis.Id));
+        foreach (var limits in new IndexLimits[]
+        {
+            new() { MaxSegmentPacks = 1 }, new() { MaxSegmentLocations = 1 }, new() { MaxSegmentBytes = 343 }
+        })
+        {
+            Assert.Throws<IndexLimitException>(() => Store(limits).TryAdvance(next.Id));
+            Assert.Equal(basis.Id, store.HeadId());
+        }
+        Assert.True(Store(new() { MaxSegmentBytes = 344 }).TryAdvance(next.Id));
+    }
+
+    [Fact]
+    public async Task ViewBudgetDrivesOutputCutsBeforeAnyGenerationIsSelected()
+    {
+        var source = await WriteAsync(1, Sha, [[1], [2]]);
+        var store = Store(new() { MaxViewBytes = 234 });
+        var result = await IndexRebuilder.RebuildAsync(store, [source]);
+        Assert.Equal(2, result.Catalog.Entries.Length);
+        Assert.Equal(234, Read(store, result.Catalog).MaximumResidentBytes);
+        Assert.True(store.TryAdvance(result.Catalog.Id));
+        var narrow = Store(new() { MaxViewBytes = 233 });
+        await Assert.ThrowsAsync<IndexLimitException>(() => IndexRebuilder.RebuildAsync(narrow, [source]));
+        Assert.Equal(result.Catalog.Id, store.HeadId());
+    }
+
+    [Fact]
     public async Task StableLevelsAndDeltaResolveAllCopiesInDeterministicOrder()
     {
         var store = Store();

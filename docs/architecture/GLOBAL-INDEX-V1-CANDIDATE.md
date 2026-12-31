@@ -19,6 +19,9 @@ An exact hit is a candidate for reading. At the point of use check the
 descriptor against the retained pack, verify the frame and logical key and
 check the expected logical length. Structural validation alone cannot prove
 that a correctly resealed, untrusted key points to the right payload.
+Use IndexSource.Expected whenever the root supplies trusted descriptors.
+The repository must prevent PackId reuse across history. A rebuild detects
+collisions within the retained set without walking lost or retired generations.
 Checksums and a local pointer confer no authority. A catalog of the wrong
 retained set cannot authorize deletion or manufacture repository membership.
 

@@ -74,8 +74,8 @@ internal sealed record IndexLimits
             payload > (long)pack.FrameCount * uint.MaxValue)
             throw new InvalidDataException("Invalid pack geometry.");
         if (pack.FrameCount > Pack.MaxFrames || pack.PhysicalBytes > Pack.MaxPhysicalBytes ||
-            payload > (long)pack.FrameCount * Pack.MaxStoredBytes ||
-            (long)pack.FrameCount * PackLayout.IndexStride > Pack.MaxIndexBytes ||
+            payload > (long)pack.FrameCount * Math.Min(Pack.MaxStoredBytes, Array.MaxLength) ||
+            (long)pack.FrameCount * PackLayout.IndexStride > Math.Min(Pack.MaxIndexBytes, Array.MaxLength) ||
             PackLayout.FixedBytes + (long)pack.FrameCount * (PackLayout.IndexStride + 4) > Pack.MaxMetadataBytes)
             throw new IndexLimitException("Referenced pack exceeds its budget.");
     }

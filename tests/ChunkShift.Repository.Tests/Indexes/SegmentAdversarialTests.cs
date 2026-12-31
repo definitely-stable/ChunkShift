@@ -224,6 +224,31 @@ public sealed class SegmentAdversarialTests
     }
 
     [Fact]
+    public void RelaxedPackPolicyCannotBypassRuntimeArrayLimits()
+    {
+        var large = new IndexLimits
+        {
+            Pack = new()
+            {
+                MaxFrames = int.MaxValue, MaxIndexBytes = int.MaxValue, MaxStoredBytes = int.MaxValue,
+                MaxPhysicalBytes = long.MaxValue, MaxMetadataBytes = long.MaxValue
+            }
+        };
+        var (rows, table) = Input();
+        var id = rows[0].PackId;
+        int maximum = Array.MaxLength / 60;
+        table[id] = table[id] with { FrameCount = maximum, PhysicalBytes = 168L + maximum * 60L };
+        var valid = IndexSegment.Create([rows[0]], table, large);
+        var bytes = Serialize(valid.WriteTo);
+        WriteInt64LittleEndian(bytes.AsSpan(126 + 64), 168L + (maximum + 1L) * 60);
+        WriteInt32LittleEndian(bytes.AsSpan(126 + 72), maximum + 1);
+        var pin = new SegmentId(Reseal(bytes));
+        Assert.Throws<IndexLimitException>(() => Open(bytes, pin, large));
+        table[id] = table[id] with { FrameCount = 2, PhysicalBytes = 288L + Array.MaxLength + 1 };
+        Assert.Throws<IndexLimitException>(() => IndexSegment.Create([rows[0]], table, large));
+    }
+
+    [Fact]
     public void ExactLimitsAndCancellation()
     {
         var (rows, table) = Input();

@@ -160,6 +160,9 @@ internal sealed class GlobalIndex
                 _matches.Add(hit);
             }
         }
+        // A complete key must fit in one segment after compaction or
+        // a full rebuild, including copies found on different levels.
+        if (_matches.Count > 1) _limits.CheckSegment(1, _matches.Count - 1, _matches.Count);
         foreach (var hit in _matches)
         {
             ct.ThrowIfCancellationRequested();

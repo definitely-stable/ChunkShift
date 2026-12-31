@@ -115,7 +115,9 @@ internal static class IndexRebuilder
 
         var input = new GlobalIndex(store, IndexCatalog.Create(merge.ToArray(), null, store.Limits));
         var packs = new Dictionary<PackId, PackDescriptor>();
-        var output = new SegmentOutput(store, packs, ct);
+        long reserved = keep.Where(entry => entry.Level > 1).GroupBy(entry => entry.Level)
+            .Sum(level => level.Max(entry => entry.Segment.Bytes));
+        var output = new SegmentOutput(store, packs, ct, reserved);
         int fence = 0;
         input.VisitAll(hit =>
         {

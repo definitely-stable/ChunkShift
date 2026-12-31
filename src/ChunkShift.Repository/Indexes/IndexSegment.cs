@@ -233,9 +233,10 @@ internal sealed class IndexSegment
             long suffix = end - offset - stored;
             if (offset - lastEnd > gap * uint.MaxValue || suffix > remaining * uint.MaxValue)
                 throw new InvalidDataException("Extent cannot be covered by omitted frames.");
-            if (offset - lastEnd > gap * limits.MaxStoredBytes || suffix > remaining * limits.MaxStoredBytes ||
+            int maxStored = Math.Min(limits.MaxStoredBytes, Array.MaxLength);
+            if (offset - lastEnd > gap * maxStored || suffix > remaining * maxStored ||
                 raw > Math.Min(limits.MaxRawBytes, Array.MaxLength) ||
-                stored > Math.Min(limits.MaxStoredBytes, Array.MaxLength) || raw > limits.MaxDecodedBytes - decoded)
+                stored > maxStored || raw > limits.MaxDecodedBytes - decoded)
                 throw new IndexLimitException("Frame exceeds the configured budget.");
             if (Encoding(row) switch
                 {

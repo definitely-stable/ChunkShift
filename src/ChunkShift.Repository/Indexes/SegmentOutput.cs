@@ -5,8 +5,10 @@ namespace ChunkShift.Repository.Indexes;
 
 /// <summary>Cut at complete logical-key boundaries. One pending key and one output segment.</summary>
 internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId, PackDescriptor> descriptors,
-    CancellationToken ct)
+    CancellationToken ct, long reservedViewBytes = 0)
 {
+    private readonly long _imageBudget = Math.Min(store.Limits.MaxSegmentBytes,
+        store.Limits.MaxViewBytes - reservedViewBytes);
     private readonly List<SegmentSlot> _segments = [];
     private readonly List<RebuiltLocation> _rows = [];
     private readonly List<RebuiltLocation> _group = [];
@@ -48,11 +50,16 @@ internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId
         int locations = _rows.Count + _group.Count;
         if (_rows.Count > 0 && (_rows[0].Frame.Key.HashSuite != _group[0].Frame.Key.HashSuite ||
             locations > limits.MaxSegmentLocations || packs > limits.MaxSegmentPacks ||
-            IndexWire.SegmentBytes(_keys + 1, locations - _keys - 1, packs) > limits.MaxSegmentBytes))
+            IndexWire.SegmentBytes(_keys + 1, locations - _keys - 1, packs) > _imageBudget))
         {
             Flush();
         }
-        if (_rows.Count == 0) limits.CheckSegment(1, _group.Count - 1, _group.Count);
+        if (_rows.Count == 0)
+        {
+            limits.CheckSegment(1, _group.Count - 1, _group.Count);
+            if (IndexWire.SegmentBytes(1, _group.Count - 1, _group.Count) > _imageBudget)
+                throw new IndexLimitException("A single key cannot fit in the active view.");
+        }
         foreach (var row in _group) _packs.Add(row.PackId);
         _rows.AddRange(_group);
         ++_keys;
