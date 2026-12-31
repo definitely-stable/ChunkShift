@@ -5,11 +5,14 @@ from datetime import datetime, timezone
 from functools import cache
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from statistics import median
 import struct
+import subprocess
+from tempfile import TemporaryFile
 
-from v1_scale import REPO, fingerprint, launch, metadata, require
+from v1_scale import DLL, REPO, fingerprint, metadata, require
 from v1_segments import EXPERIMENT, PART, cost, memory, sources, token
 from v1_vectors import encode
 
@@ -70,7 +73,9 @@ def audit(data):
     require(data["dirty"] is False and data["experiment"] == EXPERIMENT and data["issues"] == [145]
             and data["referenceSha256"] == fingerprint(REFERENCE) == REFERENCE_PIN, "Provenance")
     start = datetime.fromisoformat(data["startedUtc"])
-    require(data["runId"] == f'{EXPERIMENT}/RUN-{start:%Y%m%d}-002-{data["commit"][:7]}-linux-x64'
+    legacy = data["commit"] == "65f517d84840a08a3599d28e90017c44019fbae9"
+    sequence = "002" if legacy else "003"
+    require(data["runId"] == f'{EXPERIMENT}/RUN-{start:%Y%m%d}-{sequence}-{data["commit"][:7]}-linux-x64'
             and datetime.fromisoformat(data["finishedUtc"]) > start, "Run identity")
     require(sha256(json.dumps(data["sourceSha256"], sort_keys=True).encode()).hexdigest() ==
             data["definitionSha256"], "Source identity")
@@ -91,21 +96,50 @@ def audit(data):
             for i, sample in enumerate(worker["samples"]):
                 require(sample["round"] == i and sample["digest"] == witness, "Answer mismatch")
                 expected = 0 if i and limit >= touched * size else touched
+                if i and not legacy and name == "cycle" and mode == "spares":
+                    expected = 2
                 require((sample["opens"], sample["bytes"], sample["reused"], sample["resident"]) ==
                         (expected, expected * size, touched - expected, min(touched, limit // size) * size),
                         "Cache accounting")
                 cost(sample["cost"])
-                memory(sample["memory"], prior)
-                prior = sample["memory"]
-            memory(worker["finish"], prior)
-            require(worker["finish"]["peak"] <= 1 << 30, "RSS gate")
+                prior = check_memory(sample["memory"], prior, legacy)
+            last = check_memory(worker["finish"], prior, legacy)
+            if not legacy:
+                require(worker["exitPeak"] > 0 and
+                        worker["peakBound"] == max(last["peak"], worker["exitPeak"]), "Independent peak RSS")
+            require((last["peak"] if legacy else worker["peakBound"]) <= 1 << 30, "RSS gate")
         medians = {mode: median(s["cost"]["ms"] for s in w["samples"][1:]) for mode, w in modes.items()}
         print(name, "repeat medians (ms)", medians)
 
 
+def check_memory(raw, prior, legacy):
+    require(raw["peak"] >= raw["rss"] > 0, "Inconsistent raw RSS")
+    # Keep every OS sample. Never let a later lower reading erase the
+    # highest observed RSS. The original run deliberately fails its old rule.
+    observation = raw if legacy else dict(raw, peak=max(raw["peak"], prior["peak"]))
+    memory(observation, prior)
+    return observation
+
+
+def worker_sample(directory, pin, query, mode):
+    # wait4 returns the exit high-water mark for this specific Linux PID.
+    with TemporaryFile() as output:
+        with subprocess.Popen(["dotnet", DLL, "index-reuse", directory, pin, query, mode],
+                              stdout=output, cwd=REPO, env={**os.environ, "DOTNET_TieredCompilation": "0"}) as proc:
+            _, status, usage = os.wait4(proc.pid, 0)
+            proc.returncode = os.waitstatus_to_exitcode(status)
+            require(proc.returncode == 0, "Replay worker failed")
+        output.seek(0)
+        data = json.load(output)
+    data["exitPeak"] = 1024 * usage.ru_maxrss
+    readings = [data["start"], data["finish"], *(s["memory"] for s in data["samples"])]
+    data["peakBound"] = max(data["exitPeak"], *(m["peak"] for m in readings), *(m["rss"] for m in readings))
+    return data
+
+
 def run(root, images):
     root.mkdir(exist_ok=False, parents=True)
-    data = metadata(EXPERIMENT, "002", [145], sources() + [
+    data = metadata(EXPERIMENT, "003", [145], sources() + [
         "V1SegmentReuse.cs", "v1_segment_reuse.py", "V1-SEGMENT-REUSE.md", "v1_vectors.py"])
     require(not data["dirty"] and not root.is_relative_to(REPO), "Start clean and write outside Git")
     require(fingerprint(REFERENCE) == REFERENCE_PIN, "Unexpected input manifest")
@@ -118,7 +152,7 @@ def run(root, images):
         query.write_bytes(keys)
         modes = data["cases"][name] = {}
         for mode in MODES[::(-1 if i % 2 else 1)]:
-            modes[mode] = launch("index-reuse", directory, pin, query, mode)
+            modes[mode] = worker_sample(directory, pin, query, mode)
         print(name, "complete", flush=True)
     data["finishedUtc"] = datetime.now(timezone.utc).isoformat()
     (root / "results.json").write_text(json.dumps(data, indent=2) + "\n")

@@ -96,7 +96,7 @@ internal sealed class GlobalIndex
             for (int i = 0; i < queries.Length; ++i)
             {
                 ct.ThrowIfCancellationRequested();
-                Resolve(queries[i], i, emit, ct);
+                Resolve(queries[i], i, emit, queries[(i + 1)..], ct);
             }
             ct.ThrowIfCancellationRequested();
         }
@@ -125,7 +125,7 @@ internal sealed class GlobalIndex
                         key = first;
                 }
                 if (!key.HasValue) break;
-                Resolve(key.Value, -1, accept, ct);
+                Resolve(key.Value, -1, accept, default, ct);
             }
         }
         finally
@@ -142,7 +142,8 @@ internal sealed class GlobalIndex
         foreach (var layer in _layers) layer.Reset();
     }
 
-    private void Resolve(ChunkObjectKey key, int query, Action<int, IndexHit> emit, CancellationToken ct)
+    private void Resolve(ChunkObjectKey key, int query, Action<int, IndexHit> emit,
+        ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
     {
         if (_layers.Length > 1)
         {
@@ -151,7 +152,7 @@ internal sealed class GlobalIndex
         }
         foreach (var layer in _layers)
         {
-            var matches = layer.Locate(key, ct);
+            var matches = layer.Locate(key, remaining, ct);
             for (int i = 0; i < matches.Count; ++i)
             {
                 ct.ThrowIfCancellationRequested();
@@ -193,7 +194,8 @@ internal sealed class GlobalIndex
         internal long Bytes { get; private set; }
         internal long Hits { get; private set; }
 
-        internal IndexSegment? Exchange(int target, int previous, IndexSegment? image)
+        internal IndexSegment? Exchange(int target, int end, int previous, IndexSegment? image,
+            ReadOnlySpan<ChunkObjectKey> remaining)
         {
             IndexSegment? result = null;
             if (_nodes.Remove(target, out var node))
@@ -207,6 +209,10 @@ internal sealed class GlobalIndex
             while (image.Descriptor.Bytes > capacity - Bytes)
             {
                 var old = _lru.First!.Value;
+                // Do not evict a verified range needed later in this
+                // sorted batch just to retain a range we are leaving.
+                if (old.Slot > target && old.Slot < end && Needed(old.Image.Descriptor, remaining))
+                    return result;
                 _lru.RemoveFirst();
                 _nodes.Remove(old.Slot);
                 Bytes -= old.Image.Descriptor.Bytes;
@@ -214,6 +220,20 @@ internal sealed class GlobalIndex
             _nodes.Add(previous, _lru.AddLast((previous, image)));
             Bytes += image.Descriptor.Bytes;
             return result;
+        }
+
+        private static bool Needed(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
+        {
+            var first = new ChunkObjectKey(d.Suite, new(d.First));
+            int lo = 0, hi = queries.Length;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (IndexOrder.Compare(queries[mid], first) < 0) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo < queries.Length && queries[lo].HashSuite == d.Suite &&
+                IndexOrder.Compare(queries[lo].ChunkId.Value, d.Last) <= 0;
         }
     }
 
@@ -237,10 +257,10 @@ internal sealed class GlobalIndex
             _consecutive = false;
         }
 
-        private IndexSegment Load(CancellationToken ct)
+        private IndexSegment Load(ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
         {
             if (_loaded == _slot) return _segment!;
-            _segment = Spares?.Exchange(_slot, _loaded, _segment);
+            _segment = Spares?.Exchange(_slot, end, _loaded, _segment, remaining);
             _loaded = -1;
             if (_segment == null)
             {
@@ -257,7 +277,7 @@ internal sealed class GlobalIndex
         {
             while (_slot < end)
             {
-                var segment = Load(ct);
+                var segment = Load(default, ct);
                 if (_next < segment.Descriptor.Keys)
                 {
                     key = segment.Key(_next);
@@ -269,7 +289,8 @@ internal sealed class GlobalIndex
             return false;
         }
 
-        internal IndexSegment.Matches Locate(ChunkObjectKey key, CancellationToken ct)
+        internal IndexSegment.Matches Locate(ChunkObjectKey key,
+            ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
         {
             if (_slot == end) return default;
             var entries = catalog.Entries;
@@ -287,7 +308,7 @@ internal sealed class GlobalIndex
             }
             var d = entries[_slot].Segment;
             if (key.HashSuite != d.Suite || IndexOrder.Compare(key.ChunkId.Value, d.First) < 0) return default;
-            var result = Load(ct).Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
+            var result = Load(remaining, ct).Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
             _consecutive = true;
             return result;
         }

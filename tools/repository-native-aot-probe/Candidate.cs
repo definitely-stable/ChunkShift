@@ -80,7 +80,7 @@ internal static partial class Program
         Require(generation.Catalog.Entries.Length == 2 && generation.Runs > 2 &&
             store.TryAdvance(generation.Catalog.Id) && store.HeadId() == generation.Catalog.Id,
             "Segmented rebuild or ref selection differs.");
-        var global = new GlobalIndex(store, store.OpenCatalog(generation.Catalog.Id));
+        var global = new GlobalIndex(store, store.OpenCatalog(generation.Catalog.Id), reuseImages: true);
         ChunkObjectKey[] keys = [a, b];
         Array.Sort(keys, IndexOrder.Compare);
         var locations = new List<RebuiltLocation>();
@@ -90,7 +90,8 @@ internal static partial class Program
             locations.Add(new(hit.Pack.PackId, hit.Frame));
         });
         Require(locations.Count == 4 && rebuilt.Locations.All(locations.Contains) &&
-            global.Locate(a).Length == 2 && global.Locate(b).Length == 2,
+            global.Locate(a).Length == 2 && global.Locate(b).Length == 2 &&
+            global.SegmentsOpened == 2 && global.SpareHits > 0 && global.ResidentImageBytes <= global.MaximumResidentBytes,
             "Segmented A lookup lost or changed a location.");
         Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);

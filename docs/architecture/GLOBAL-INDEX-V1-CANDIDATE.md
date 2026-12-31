@@ -119,8 +119,10 @@ reserving the maximum active image for each layer, the view may keep
 verified inactive images in an LRU up to the remaining byte budget.
 Slots have meaning only within that pinned view. An image hit can survive
 loss of its backing file. A fresh reader and full admission always start
-from the store. A cyclic scan larger than the budget can still miss on
-every range. Recovery, admission and compaction leave this option off.
+from the store. Under pressure, skip admission of a departing image if
+eviction would discard a later range of the same layer that has a query
+in the remaining sorted batch. This lower-bound check never authorizes
+a hit. Recovery, admission and compaction leave this option off.
 
 ## Lookup and change
 

@@ -268,6 +268,30 @@ public sealed partial class IndexRecoveryTests
     }
 
     [Fact]
+    public async Task AnOverBudgetScanPreservesTheNeededMiddleRange()
+    {
+        var store = Store(new() { MaxSegmentLocations = 1, MaxViewBytes = 468 });
+        var a = await WriteAsync(1, Sha, [[1], [2], [3]]);
+        var generation = (await IndexRebuilder.RebuildAsync(store, [a])).Catalog;
+        var keys = generation.Entries.ToArray()
+            .Select(s => new ChunkObjectKey(Sha, new(s.Segment.First))).ToArray();
+        var view = new GlobalIndex(store, generation, reuseImages: true);
+        for (int i = 0; i < 4; ++i)
+        {
+            var seen = new List<ChunkObjectKey>();
+            view.BatchLocate(keys, (_, hit) => seen.Add(hit.Frame.Key));
+            Assert.Equal(keys, seen);
+            Assert.Equal(3 + 2 * i, view.SegmentsOpened);
+            Assert.Equal(i, view.SpareHits);
+            Assert.Equal(468, view.ResidentImageBytes);
+        }
+        // A sparse request skipping the middle range must let it go.
+        view.BatchLocate([keys[0], keys[2]], (_, _) => { });
+        Assert.Equal(10, view.SegmentsOpened);
+        Assert.Equal(4, view.SpareHits);
+    }
+
+    [Fact]
     public async Task CachedImagesArePrivateToOnePinAndNeverUsedForAdmission()
     {
         var writer = Store(new() { MaxSegmentLocations = 1 });

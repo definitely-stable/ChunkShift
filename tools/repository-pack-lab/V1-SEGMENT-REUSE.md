@@ -64,3 +64,27 @@ dest=$(mktemp -d)
 python3.14 -B "$lab/v1_segment_reuse.py" "$dest/reuse" --images "$images"
 python3.14 -B "$lab/v1_segment_reuse.py" "$dest/reuse" --audit
 ```
+
+## Predeclared replay 003 after the rejected 002
+
+[Run 002](../../docs/research/results/data/REPO-INDEX-006-20261231-002/results.json)
+is retained and excluded from the timing decision. Its audit rejected two
+decreases in Linux peak readings on the single-image cycle control. Reproduce
+that rejection with the run's source or the legacy branch in the checker.
+No sample from that run can establish an improvement.
+
+For 003 preserve all raw memory observations and calculate a running maximum
+over all observed RSS and peak RSS readings. Independently collect
+`wait4` process exit peak RSS in KiB per child, convert it to bytes and
+apply the unchanged 1 GiB gate to the larger of those two maxima. Require
+consistent RSS within each observation and monotone fault counts.
+
+The spare cache now bypasses insertion if the oldest victim is a later
+range in the same level with a query still pending. On eviction pressure,
+lower-bound the remaining sorted keys at that range's first key and compare
+with its last key. The cycle control should keep its middle image and open
+two of three ranges per repeat. Require that exact count, full answer
+identity and the original budget and timing rules. This is a new revision
+and comparison against single. It cannot isolate the effect of this change
+against plain LRU. The execution order, catalog pins, queries and six calls
+per worker stay fixed.
