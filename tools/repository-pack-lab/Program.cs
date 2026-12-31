@@ -21,6 +21,8 @@ internal static class Program
                 "Usage:\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
+                "  index-e2-build <privateDir> <catalog> <freshDir>\n" +
+                "  index-dense <privateDir> <catalog> <queryFile> <split|e2Pin> <single|spares>\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
@@ -55,6 +57,12 @@ internal static class Program
             case "index-partition" when args.Length == 4:
                 int target = int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture);
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Partition(args[1], args[2], target), JsonOptions));
+                return 0;
+            case "index-e2-build" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.BuildE2(args[1], args[2], args[3]), JsonOptions));
+                return 0;
+            case "index-dense" when args.Length == 6:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Dense(args), JsonOptions));
                 return 0;
             case "index-first" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.FirstRead(args[1], args[2], args[3]), JsonOptions));

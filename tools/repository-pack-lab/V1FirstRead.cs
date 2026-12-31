@@ -43,7 +43,7 @@ internal static partial class V1Segments
 
     // Exercise both physical orders on unrelated tiny images before opening
     // any measured catalog. No objects or readers survive the warm-up.
-    private static void WarmFirst()
+    private static void WarmFirst(Action<IndexStore, IndexCatalog>? extra = null)
     {
         var temp = Directory.CreateTempSubdirectory("index-warm-");
         try
@@ -64,6 +64,7 @@ internal static partial class V1Segments
             var catalog = IndexCatalog.Create(slots, null, Policy);
             store.Put(catalog);
             _ = MeasureFirst(store, catalog.Id, [Key(0), Key(0, true), Key(1), Key(3)], "");
+            extra?.Invoke(store, catalog);
         }
         finally
         {

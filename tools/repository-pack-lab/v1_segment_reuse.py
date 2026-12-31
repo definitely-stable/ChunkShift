@@ -35,11 +35,12 @@ def reference(name):
 
 @cache
 def oracle(name, *, count=1000):
-    require(0 < count <= 1000 and (count == 1000 or name == "real"), "Unsupported query count")
+    require(0 < count <= 10_000 and (count == 1000 or name == "real"), "Unsupported query count")
     rows = []
     if name == "real":
-        # Reconstruct the two original raw packs independently, including their physical digests.
-        for p in (0, 1):
+        # The first 576 packs have 977 rows. Reconstruct only the complete
+        # packs needed for the query prefix, including their physical digests.
+        for p in range((count + 976) // 977):
             pack_id = sha256(f"scale-v1/ceiling/{p}".encode()).digest()
             raw = [(struct.pack("<Q", 977 * p + i), None) for i in range(977)]
             pack = encode("raw", 2, pack_id, raw)

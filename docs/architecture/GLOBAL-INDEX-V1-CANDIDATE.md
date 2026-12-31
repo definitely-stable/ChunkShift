@@ -127,6 +127,9 @@ leaves no readable partial image. Retained LRU images never lend storage.
 A caller expecting repeated windows may opt into `reuseImages`. After
 reserving the maximum active image for each layer, the view may keep
 verified inactive images in an LRU up to the remaining byte budget.
+If the entire generation fits, charge each distinct slot once instead.
+An active slot is never in the LRU and each cached window has its exact
+logical size. A short last range can then retain a larger predecessor.
 Slots have meaning only within that pinned view. An image hit can survive
 loss of its backing file. A fresh reader and full admission always start
 from the store. Under pressure, skip admission of a departing image if
@@ -134,13 +137,21 @@ eviction would discard a later range of the same layer that has a query
 in the remaining sorted batch. This lower-bound check never authorizes
 a hit. Recovery, admission and compaction leave this option off.
 
+The [E2 experiment](../../tools/repository-pack-lab/V1-SECTIONS.md)
+can also supply exact pinned GIX images from bounded ranges of a single
+file. Its envelope is private lab input. Readers never infer it from a
+GIC, traverse it from a head or use it to bypass full admission.
+
 ## Lookup and change
 
 * Point lookup uses exact binary search. BatchLocate accepts sorted distinct
   keys, checks that precondition before emission, and streams hits with
   their input positions. It advances monotone cursors using a scan of up to
   32 keys, exponential bracketing and lower bound for longer gaps. A missing
-  key emits nothing. Discard partial output on cancellation or any error.
+  key emits nothing. A single layer can find the end of each run of
+  queries within an inclusive range once and reuse the verified window
+  throughout that run. Multiple layers keep the normal per-key merge.
+  Discard partial output on cancellation or any error.
 * Resolve L0 in catalog order, then stable levels ascending. Within each
   segment visit primary then extras. Collapse identical descriptor/frame
   pairs. Reject divergent metadata for one PackId or different raw lengths
@@ -218,9 +229,16 @@ An individual count must fit Int32, a position Int64, and materialized
 images and frame lengths the runtime array bounds. Apply PackLimits too.
 Charge each L0 image and the largest image per stable level before opening
 a view. Ordered physical validation needs no permutation. On inversion
-check every pack and frame ordinal, then stably sort row numbers by the
-varying little-endian bytes of frame followed by pack. Scratch payload
-is 8L bytes plus 1,024 stack bytes for bucket offsets. Refinement holds
+check all ordinals, then stably sort row numbers by frame followed by
+pack. If the pack count plus the largest pack frame count fits both L
+and 8,192 counters, use two histograms collected together. Otherwise
+use varying little-endian bytes. The sorted walk checks every pack's own
+ordinal bound, extent, encoding and adjacency. One scratch array shared by
+all layers of a single-consumer operation needs at most 8L + min(4L, 32 KiB)
+bytes for the largest segment visited, plus 1,024 stack bytes for radix
+buckets. Release it on success, error or cancellation. These are live
+payload bounds, separate from the image budget and cumulative allocation.
+Refinement holds
 one source, one output, O(P) remapping state and O(S) slot state. A
 concurrent or existing installation can require a second output-sized
 image for verification. A view also owns O(S) catalog
