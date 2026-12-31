@@ -152,13 +152,15 @@ jobs:
           # (docs/architecture/CSP-V1-FORWARD-ONLY-APPLY.md).
           python tools/csp-fixtures/forward_apply.py --vectors tests/ChunkShift.Patching.Tests/Fixtures/CspV1
 
-      - name: Decode created patches with the independent decoder
+      - name: Decode created patches with Python and the other .NET backend
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
           set -euo pipefail
           # Absolute: the test process runs in its own output directory.
           for tfm in net10.0 net11.0; do
+            reader=net11.0
+            if [[ "$tfm" == net11.0 ]]; then reader=net10.0; fi
             dump="$PWD/artifacts/csp-dump/$tfm"
             mkdir -p "$dump"
             CHUNKSHIFT_CSP_DUMP="$dump" dotnet test tests/ChunkShift.Patching.Tests/ChunkShift.Patching.Tests.csproj \
@@ -168,11 +170,18 @@ jobs:
               name="${patch%.csp}"
               actual=$(python tools/csp-fixtures/decode.py "$patch" --base-manifest "$name.base.csm" --base "$name.base.bin" \
                 | python -c 'import json, sys; v = json.load(sys.stdin); assert v["verdict"] == "valid", v; print(v["outputSha256"])')
-              test "$actual" = "$(cat "$name.target.sha256")"
+              expected=$(cat "$name.target.sha256")
+              test "$actual" = "$expected"
+              # Each codec must also accept the other codec's output, even
+              # when their compressed bytes differ (PATCHING-DECISIONS D7).
+              dotnet "src/ChunkShift.Cli/bin/Release/$reader/ChunkShift.Cli.dll" \
+                patch apply "$patch" --base-manifest "$name.base.csm" --base "$name.base.bin" \
+                -o "$name.applied" > "$name.apply.txt"
+              echo "$expected  $name.applied" | sha256sum --check --status
               count=$((count + 1))
             done
-            test "$count" -gt 0
-            echo "$tfm: $count created patches reconstruct their targets"
+            test "$count" -eq 16  # Eight creation scenarios under both hash suites.
+            echo "$tfm: $count created patches reconstruct their targets via Python and $reader"
           done
 
       - name: CLI CSM round-trip
