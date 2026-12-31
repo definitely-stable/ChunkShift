@@ -643,7 +643,7 @@ internal static partial class CspPatchBuilder
                 continue;
             }
 
-            ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary.Span);
+            ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary);
             int cost = dictionaryFrame.Length + (count * CspFormat.DictionaryReferenceSize);
 
             if (cost < bestCost)
@@ -751,7 +751,7 @@ internal static partial class CspPatchBuilder
             }
 
             long encodeStart = Stopwatch.GetTimestamp();
-            ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary.Span);
+            ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary);
             probe.AddDictionaryEncode(encodeStart);
             int cost = dictionaryFrame.Length + (count * CspFormat.DictionaryReferenceSize);
 
@@ -874,7 +874,7 @@ internal static partial class CspPatchBuilder
                     continue;
                 }
 
-                ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary.Span);
+                ReadOnlySpan<byte> dictionaryFrame = encoder.EncodeZstd(bytes.Span, dictionary);
                 int cost = DictionaryCandidateCost(dictionaryFrame.Length, count);
                 expensiveTrials++;
 
@@ -1012,7 +1012,7 @@ internal static partial class CspPatchBuilder
                     candidateOrdinal = ordinal++;
                 }
 
-                ReadOnlySpan<byte> cheapFrame = cheapEncoder.EncodeZstd(bytes.Span, dictionary.Span);
+                ReadOnlySpan<byte> cheapFrame = cheapEncoder.EncodeZstd(bytes.Span, dictionary);
                 int cheapCost = DictionaryCandidateCost(cheapFrame.Length, count);
                 cheapTrials++;
 
@@ -1056,7 +1056,7 @@ internal static partial class CspPatchBuilder
         {
             ReadOnlySpan<byte> firstFrame = encoder.EncodeZstd(
                 bytes.Span,
-                buffers.Rank1.AsSpan(0, firstCandidate.Length));
+                buffers.Rank1.AsMemory(0, firstCandidate.Length));
             int firstCost = DictionaryCandidateCost(firstFrame.Length, firstCandidate.RecordCount);
             expensiveTrials++;
             SetFinalTrace(traceCandidates, firstCandidate.Ordinal, firstFrame.Length, firstCost, finalLevel: 19);
@@ -1078,7 +1078,7 @@ internal static partial class CspPatchBuilder
             {
                 ReadOnlySpan<byte> secondFrame = encoder.EncodeZstd(
                     bytes.Span,
-                    buffers.Rank2.AsSpan(0, secondCandidate.Length));
+                    buffers.Rank2.AsMemory(0, secondCandidate.Length));
                 int secondCost = DictionaryCandidateCost(secondFrame.Length, secondCandidate.RecordCount);
                 expensiveTrials++;
                 SetFinalTrace(traceCandidates, secondCandidate.Ordinal, secondFrame.Length, secondCost, finalLevel: 19);

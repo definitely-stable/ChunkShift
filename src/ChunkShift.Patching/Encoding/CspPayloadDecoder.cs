@@ -1,7 +1,12 @@
+#if NET11_0_OR_GREATER
+using System.Buffers;
+using System.IO.Compression;
+#else
 using System.Runtime.InteropServices;
-using ChunkShift.Patching.Format;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
+#endif
+using ChunkShift.Patching.Format;
 
 namespace ChunkShift.Patching.Encoding;
 
@@ -27,7 +32,12 @@ internal sealed class CspPayloadDecoder : IDisposable
 {
     private const int MaximumWindowLog = 20;
 
+#if NET11_0_OR_GREATER
+    private ZstandardDecoder? _decoder;
+    private byte[] _prefixBuffer = [];
+#else
     private DecoderContext? _context;
+#endif
     private bool _disposed;
 
     /// <summary>
@@ -69,6 +79,40 @@ internal sealed class CspPayloadDecoder : IDisposable
                 return;
 
             case CspFormat.EncodingZstd:
+#if NET11_0_OR_GREATER
+                DecodeZstdSpan(stored, dictionary, destination);
+#else
+                DecodeZstd(stored, dictionary, destination);
+#endif
+                return;
+
+            default:
+                throw new NotSupportedException(
+                    $"CSP payload encoding {encoding} is not implemented.");
+        }
+    }
+
+    /// <summary>
+    /// Reconstructs the entry's target chunk bytes into
+    /// <paramref name="destination"/> using a caller-owned dictionary memory
+    /// slice without copying the dictionary.
+    /// </summary>
+    internal void Decode(
+        byte encoding,
+        ReadOnlySpan<byte> stored,
+        ReadOnlyMemory<byte> dictionary,
+        Span<byte> destination)
+    {
+#if NET11_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        switch (encoding)
+        {
+            case CspFormat.EncodingRaw:
+                DecodeRaw(stored, dictionary.Span, destination);
+                return;
+
+            case CspFormat.EncodingZstd:
                 DecodeZstd(stored, dictionary, destination);
                 return;
 
@@ -76,6 +120,9 @@ internal sealed class CspPayloadDecoder : IDisposable
                 throw new NotSupportedException(
                     $"CSP payload encoding {encoding} is not implemented.");
         }
+#else
+        Decode(encoding, stored, dictionary.Span, destination);
+#endif
     }
 
     /// <inheritdoc cref="Decode(byte, ReadOnlySpan{byte}, ReadOnlySpan{byte}, Span{byte})" />
@@ -87,7 +134,11 @@ internal sealed class CspPayloadDecoder : IDisposable
         }
 
         _disposed = true;
+#if NET11_0_OR_GREATER
+        _decoder?.Dispose();
+#else
         _context?.Dispose();
+#endif
     }
 
     private static void DecodeRaw(
@@ -110,6 +161,100 @@ internal sealed class CspPayloadDecoder : IDisposable
         stored.CopyTo(destination);
     }
 
+#if NET11_0_OR_GREATER
+    private void DecodeZstdSpan(
+        ReadOnlySpan<byte> stored,
+        ReadOnlySpan<byte> dictionary,
+        Span<byte> destination)
+    {
+        if (dictionary.IsEmpty)
+        {
+            DecodeZstd(stored, ReadOnlyMemory<byte>.Empty, destination);
+            return;
+        }
+
+        if (!CspDictionary.IsUsable(dictionary))
+        {
+            throw new InvalidOperationException(
+                "The CSP dictionary cannot be used: it exceeds 1 MiB or starts "
+                + "with the zstd dictionary magic.");
+        }
+
+        ZstdFrameEnvelope.Validate(stored, destination.Length);
+
+        if (_prefixBuffer.Length < dictionary.Length)
+        {
+            _prefixBuffer = new byte[Math.Min(
+                CspDictionary.MaximumBytes,
+                Math.Max(dictionary.Length, _prefixBuffer.Length * 2))];
+        }
+
+        dictionary.CopyTo(_prefixBuffer);
+        DecodeZstdValidated(stored, _prefixBuffer.AsMemory(0, dictionary.Length), destination);
+    }
+
+    private void DecodeZstd(
+        ReadOnlySpan<byte> stored,
+        ReadOnlyMemory<byte> dictionary,
+        Span<byte> destination)
+    {
+        if (!CspDictionary.IsUsable(dictionary.Span))
+        {
+            throw new InvalidOperationException(
+                "The CSP dictionary cannot be used: it exceeds 1 MiB or starts "
+                + "with the zstd dictionary magic.");
+        }
+
+        ZstdFrameEnvelope.Validate(stored, destination.Length);
+        DecodeZstdValidated(stored, dictionary, destination);
+    }
+
+    private void DecodeZstdValidated(
+        ReadOnlySpan<byte> stored,
+        ReadOnlyMemory<byte> dictionary,
+        Span<byte> destination)
+    {
+        _decoder ??= new ZstandardDecoder(MaximumWindowLog);
+
+        OperationStatus status;
+        int consumed;
+        int written;
+
+        try
+        {
+            if (!dictionary.IsEmpty)
+            {
+                _decoder.SetPrefix(dictionary);
+            }
+
+            status = _decoder.Decompress(stored, destination, out consumed, out written);
+        }
+        catch (IOException exception)
+        {
+            throw new InvalidDataException(
+                "The zstd frame is corrupt or does not decode into the target chunk length.",
+                exception);
+        }
+        finally
+        {
+            // Releases any pinned SetPrefix handle and resets the decoder so a
+            // failed frame cannot poison subsequent decodes.
+            _decoder.Reset();
+        }
+
+        if (status != OperationStatus.Done || consumed != stored.Length)
+        {
+            throw new InvalidDataException(
+                "The zstd frame is corrupt or does not decode into the target chunk length.");
+        }
+
+        if (written != destination.Length)
+        {
+            throw new InvalidDataException(
+                "The zstd frame decoded to a length other than the target chunk length.");
+        }
+    }
+#else
     private void DecodeZstd(
         ReadOnlySpan<byte> stored,
         ReadOnlySpan<byte> dictionary,
@@ -205,4 +350,5 @@ internal sealed class CspPayloadDecoder : IDisposable
         protected override bool ReleaseHandle() =>
             Methods.ZSTD_freeDCtx((ZSTD_DCtx_s*)handle) == 0;
     }
+#endif
 }

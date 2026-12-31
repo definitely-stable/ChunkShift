@@ -36,6 +36,9 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Verify human and machine research registry consistency
         if: matrix.os == 'ubuntu-24.04'
@@ -74,13 +77,15 @@ jobs:
         run: |
           set -euo pipefail
           # One run per test project and target framework so each report is
-          # attributable. ChunkShift.Patching targets net10.0 only.
-          for tfm in net8.0 net10.0; do
+          # attributable.
+          for tfm in net8.0 net10.0 net11.0; do
             dotnet test tests/ChunkShift.Tests/ChunkShift.Tests.csproj -c Release --no-build --no-restore \
               -f "$tfm" --collect "XPlat Code Coverage" --results-directory "artifacts/coverage/$tfm"
           done
-          dotnet test tests/ChunkShift.Patching.Tests/ChunkShift.Patching.Tests.csproj -c Release --no-build --no-restore \
-            --collect "XPlat Code Coverage" --results-directory "artifacts/coverage/patching-net10.0"
+          for tfm in net10.0 net11.0; do
+            dotnet test tests/ChunkShift.Patching.Tests/ChunkShift.Patching.Tests.csproj -c Release --no-build --no-restore \
+              -f "$tfm" --collect "XPlat Code Coverage" --results-directory "artifacts/coverage/patching-$tfm"
+          done
           # Process-level CLI contracts are exercised by the solution-wide Windows test,
           # but Linux invokes test projects explicitly in this coverage step.
           dotnet test tests/ChunkShift.Cli.Tests/ChunkShift.Cli.Tests.csproj -c Release --no-build --no-restore
@@ -153,19 +158,22 @@ jobs:
         run: |
           set -euo pipefail
           # Absolute: the test process runs in its own output directory.
-          dump="$PWD/artifacts/csp-dump"
-          CHUNKSHIFT_CSP_DUMP="$dump" dotnet test tests/ChunkShift.Patching.Tests/ChunkShift.Patching.Tests.csproj \
-            -c Release --no-build --no-restore --filter "FullyQualifiedName~ScenarioPatches_AreDumped"
-          count=0
-          for patch in "$dump"/*.csp; do
-            name="${patch%.csp}"
-            actual=$(python tools/csp-fixtures/decode.py "$patch" --base-manifest "$name.base.csm" --base "$name.base.bin" \
-              | python -c 'import json, sys; v = json.load(sys.stdin); assert v["verdict"] == "valid", v; print(v["outputSha256"])')
-            test "$actual" = "$(cat "$name.target.sha256")"
-            count=$((count + 1))
+          for tfm in net10.0 net11.0; do
+            dump="$PWD/artifacts/csp-dump/$tfm"
+            mkdir -p "$dump"
+            CHUNKSHIFT_CSP_DUMP="$dump" dotnet test tests/ChunkShift.Patching.Tests/ChunkShift.Patching.Tests.csproj \
+              -c Release --no-build --no-restore -f "$tfm" --filter "FullyQualifiedName~ScenarioPatches_AreDumped"
+            count=0
+            for patch in "$dump"/*.csp; do
+              name="${patch%.csp}"
+              actual=$(python tools/csp-fixtures/decode.py "$patch" --base-manifest "$name.base.csm" --base "$name.base.bin" \
+                | python -c 'import json, sys; v = json.load(sys.stdin); assert v["verdict"] == "valid", v; print(v["outputSha256"])')
+              test "$actual" = "$(cat "$name.target.sha256")"
+              count=$((count + 1))
+            done
+            test "$count" -gt 0
+            echo "$tfm: $count created patches reconstruct their targets"
           done
-          test "$count" -gt 0
-          echo "$count created patches reconstruct their targets"
 
       - name: CLI CSM round-trip
         if: matrix.os == 'ubuntu-24.04'
@@ -192,15 +200,15 @@ jobs:
           path.write_bytes(data)
           PY
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             create artifacts/cli-smoke/content.bin artifacts/cli-smoke/content.csm --bidx --sha256 \
             > artifacts/cli-smoke/create.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             inspect artifacts/cli-smoke/content.csm \
             > artifacts/cli-smoke/inspect.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             verify artifacts/cli-smoke/content.csm artifacts/cli-smoke/content.bin \
             > artifacts/cli-smoke/verify.txt
 
@@ -219,7 +227,7 @@ jobs:
           PY
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             verify artifacts/cli-smoke/content.csm artifacts/cli-smoke/wrong.bin \
             > artifacts/cli-smoke/mismatch.txt
           status=$?
@@ -237,7 +245,7 @@ jobs:
           for target in artifacts/cli-smoke/self.bin artifacts/cli-smoke/self-link.csm
           do
             set +e
-            dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+            dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
               create artifacts/cli-smoke/self.bin "$target" \
               > artifacts/cli-smoke/self.txt 2>&1
             status=$?
@@ -259,11 +267,11 @@ jobs:
           path.write_bytes(data[:300000] + b"\x5a" * 4096 + data[300000:])
           PY
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             create artifacts/cli-smoke/edited.bin artifacts/cli-smoke/edited.csm --bidx --sha256 \
             > artifacts/cli-smoke/create-edited.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             plan --base artifacts/cli-smoke/content.csm --target artifacts/cli-smoke/content.csm \
             > artifacts/cli-smoke/plan-self.txt
 
@@ -271,7 +279,7 @@ jobs:
           grep -q '^missing-bytes=0$' artifacts/cli-smoke/plan-self.txt
           grep -q '^reused-bytes=1048576$' artifacts/cli-smoke/plan-self.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             plan --base artifacts/cli-smoke/content.csm --target artifacts/cli-smoke/edited.csm \
             > artifacts/cli-smoke/plan-edited.txt
 
@@ -293,12 +301,12 @@ jobs:
           test "$unique_missing_bytes" -le "$missing_bytes"
 
           # Chunk ids from different hash suites are not comparable.
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             create artifacts/cli-smoke/content.bin artifacts/cli-smoke/content-blake3.csm \
             > artifacts/cli-smoke/create-blake3.txt
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             plan --base artifacts/cli-smoke/content.csm --target artifacts/cli-smoke/content-blake3.csm \
             > artifacts/cli-smoke/plan-suite.txt 2> artifacts/cli-smoke/plan-suite.err
           status=$?
@@ -309,7 +317,7 @@ jobs:
           grep -q 'different hash suites' artifacts/cli-smoke/plan-suite.err
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             plan --base artifacts/cli-smoke/content.csm \
             > artifacts/cli-smoke/plan-usage.txt 2>&1
           status=$?
@@ -321,7 +329,7 @@ jobs:
           # patch create/apply. edited.csp reconstructs edited.bin over
           # content.bin; edited.csm embeds it as TCSM and the patch carries one
           # payload entry for every distinct target chunk the base lacks.
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch create --base-manifest artifacts/cli-smoke/content.csm --base artifacts/cli-smoke/content.bin \
             --target-manifest artifacts/cli-smoke/edited.csm --target artifacts/cli-smoke/edited.bin \
             -o artifacts/cli-smoke/edited.csp \
@@ -335,7 +343,7 @@ jobs:
           grep -q '^patch-bytes=' artifacts/cli-smoke/create-patch.txt
           grep -q '^file-digest=' artifacts/cli-smoke/create-patch.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/edited.csp -o artifacts/cli-smoke/applied.bin \
             --base-manifest artifacts/cli-smoke/content.csm --base artifacts/cli-smoke/content.bin \
             > artifacts/cli-smoke/apply.txt
@@ -363,7 +371,7 @@ jobs:
           path.write_bytes(data)
           PY
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             create artifacts/cli-smoke/other.bin artifacts/cli-smoke/other.csm --bidx --sha256 \
             > artifacts/cli-smoke/create-other.txt
 
@@ -371,7 +379,7 @@ jobs:
           rm artifacts/cli-smoke/wrong.bin
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/edited.csp -o artifacts/cli-smoke/wrong.bin \
             --base-manifest artifacts/cli-smoke/other.csm --base artifacts/cli-smoke/other.bin \
             > artifacts/cli-smoke/apply-wrong-base.txt 2>&1
@@ -396,7 +404,7 @@ jobs:
           PY
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/corrupt.csp -o artifacts/cli-smoke/corrupt.bin \
             --base-manifest artifacts/cli-smoke/content.csm --base artifacts/cli-smoke/content.bin \
             > artifacts/cli-smoke/apply-corrupt.txt 2>&1
@@ -422,7 +430,7 @@ jobs:
           PY
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/bad-digest.csp -o artifacts/cli-smoke/bad-digest.bin \
             --base-manifest artifacts/cli-smoke/content.csm --base artifacts/cli-smoke/content.bin \
             > artifacts/cli-smoke/apply-bad-digest.txt 2>&1
@@ -435,14 +443,14 @@ jobs:
           test ! -e artifacts/cli-smoke/bad-digest.bin
 
           # A patch created without a base is self-contained.
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch create --target-manifest artifacts/cli-smoke/edited.csm --target artifacts/cli-smoke/edited.bin \
             -o artifacts/cli-smoke/self.csp \
             > artifacts/cli-smoke/create-patch-self.txt
 
           ! grep -q '^base-manifest-id=' artifacts/cli-smoke/create-patch-self.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/self.csp -o artifacts/cli-smoke/self-applied.bin \
             > artifacts/cli-smoke/apply-self.txt
 
@@ -451,11 +459,11 @@ jobs:
 
           # The output may be the base content itself (an in-place update).
           cp artifacts/cli-smoke/content.bin artifacts/cli-smoke/inplace.bin
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             create artifacts/cli-smoke/inplace.bin artifacts/cli-smoke/inplace.csm --bidx --sha256 \
             > artifacts/cli-smoke/create-inplace.txt
 
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/edited.csp -o artifacts/cli-smoke/inplace.bin \
             --base-manifest artifacts/cli-smoke/inplace.csm --base artifacts/cli-smoke/inplace.bin --in-place \
             > artifacts/cli-smoke/apply-inplace.txt
@@ -480,7 +488,7 @@ jobs:
           printf 'previous' > "$full/target.bin"
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch apply artifacts/cli-smoke/edited.csp -o "$full/target.bin" --overwrite \
             --base-manifest artifacts/cli-smoke/content.csm --base artifacts/cli-smoke/content.bin \
             > artifacts/cli-smoke/apply-full.txt 2>&1
@@ -493,7 +501,7 @@ jobs:
           test "$(cat "$full/target.bin")" = previous
 
           set +e
-          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release --no-build -- \
+          dotnet run --project src/ChunkShift.Cli/ChunkShift.Cli.csproj -c Release -f net11.0 --no-build -- \
             patch create --target-manifest artifacts/cli-smoke/edited.csm --target artifacts/cli-smoke/edited.bin \
             -o "$full/self.csp" \
             > artifacts/cli-smoke/create-full.txt 2>&1
@@ -523,6 +531,7 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
 
       - name: Restore
         run: dotnet restore ChunkShift.slnx
@@ -542,30 +551,52 @@ jobs:
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.${PACKAGE_VERSION}.nupkg"
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.Patching.${PACKAGE_VERSION}.nupkg"
 
-      - name: Consume produced package
+      - name: Consume produced package (net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts/package-smoke
           dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence artifacts/package-smoke/jit-linux-x64.txt
+          dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence artifacts/package-smoke/jit-net11-linux-x64.txt
+          diff -u artifacts/package-smoke/jit-linux-x64.txt artifacts/package-smoke/jit-net11-linux-x64.txt
 
-      - name: Consume produced Patching package
+      - name: Consume produced Patching package (net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence artifacts/package-smoke/patching-jit-linux-x64.txt
           # The same packed Patching package over the published Core 0.1.0.
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.0 \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence artifacts/package-smoke/patching-core-0.1.0.txt
+          # net11.0 consumer exercises the inbox System.IO.Compression Zstandard backend.
+          dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence artifacts/package-smoke/patching-jit-net11-linux-x64.txt
+          dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net11.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.0 \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence artifacts/package-smoke/patching-net11-core-0.1.0.txt
           diff -u artifacts/package-smoke/patching-jit-linux-x64.txt artifacts/package-smoke/patching-core-0.1.0.txt
+          diff -u artifacts/package-smoke/patching-jit-linux-x64.txt artifacts/package-smoke/patching-jit-net11-linux-x64.txt
+          diff -u artifacts/package-smoke/patching-jit-net11-linux-x64.txt artifacts/package-smoke/patching-net11-core-0.1.0.txt
 
       - name: Build and run samples against produced package
         shell: bash
@@ -687,6 +718,7 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
 
       - name: Restore
         run: dotnet restore ChunkShift.slnx
@@ -708,21 +740,25 @@ jobs:
           dotnet pack src/ChunkShift.Patching/ChunkShift.Patching.csproj -c Release --no-build --no-restore -o artifacts/packages "-p:PackageVersion=$env:PACKAGE_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Consume Patching NuGet with packed Core and published Core 0.1.0
+      - name: Consume Patching NuGet with packed Core and published Core 0.1.0 (net10.0 and net11.0)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $feed = Join-Path $env:GITHUB_WORKSPACE 'artifacts/packages'
           $evidence = Join-Path $env:GITHUB_WORKSPACE 'artifacts/package-smoke'
           New-Item -ItemType Directory -Force -Path $evidence | Out-Null
-          $packed = Join-Path $evidence 'patching-windows-packed-core.txt'
-          $released = Join-Path $evidence 'patching-windows-published-core-0.1.0.txt'
           $project = 'tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj'
-          dotnet run --project $project -c Release "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $packed
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --project $project -c Release "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:ChunkShiftCoreVersion=0.1.0" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $released
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($path in @($packed, $released)) {
+          $paths = @()
+          foreach ($tfm in @('net10.0', 'net11.0')) {
+            $packed = Join-Path $evidence "patching-windows-$tfm-packed-core.txt"
+            $released = Join-Path $evidence "patching-windows-$tfm-published-core-0.1.0.txt"
+            dotnet run --project $project -c Release "-p:ChunkShiftTargetFramework=$tfm" "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $packed
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            dotnet run --project $project -c Release "-p:ChunkShiftTargetFramework=$tfm" "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:ChunkShiftCoreVersion=0.1.0" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $released
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $paths += @($packed, $released)
+          }
+          foreach ($path in $paths) {
             $lines = Get-Content -LiteralPath $path
             if ($lines -cnotcontains 'suite=chunkshift.sha256.v1 public-facade-contract=pass') {
               throw "Missing SHA-256 public-facade contract evidence: $path"
@@ -731,12 +767,14 @@ jobs:
               throw "Missing BLAKE3 public-facade contract evidence: $path"
             }
           }
-          $h1 = (Get-FileHash -LiteralPath $packed -Algorithm SHA256).Hash
-          $h2 = (Get-FileHash -LiteralPath $released -Algorithm SHA256).Hash
-          if ($h1 -ne $h2) {
-            throw 'Patching public facade evidence differs between packed and published Core'
+          $expectedHash = (Get-FileHash -LiteralPath $paths[0] -Algorithm SHA256).Hash
+          foreach ($path in $paths[1..($paths.Length - 1)]) {
+            $actualHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($actualHash -ne $expectedHash) {
+              throw "Patching public facade evidence differs: $path"
+            }
           }
-          Write-Host 'Windows packed Patching + published Core 0.1.0: identical public-facade evidence'
+          Write-Host 'Windows packed Patching + published Core 0.1.0 (net10.0 and net11.0): identical public-facade evidence'
 
       - name: Upload Windows NuGet consumer evidence
         if: always()

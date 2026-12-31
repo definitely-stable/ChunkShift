@@ -1,6 +1,11 @@
+#if NET11_0_OR_GREATER
+using System.Buffers;
+using System.IO.Compression;
+#else
 using System.Runtime.InteropServices;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
+#endif
 
 namespace ChunkShift.Patching.Encoding;
 
@@ -31,6 +36,234 @@ namespace ChunkShift.Patching.Encoding;
 /// and D17). They change the frame bytes, never what a frame decodes to.
 /// </para>
 /// </remarks>
+#if NET11_0_OR_GREATER
+internal sealed class CspPayloadEncoder : IDisposable
+{
+    private const int MaximumWindowLog = 20;
+
+    private readonly ZstandardEncoder _encoder;
+    private byte[] _frameBuffer = [];
+    private byte[] _prefixBuffer = [];
+    private bool _dictionaryWorkspacePrewarmed;
+    private bool _disposed;
+
+    /// <param name="level">Zstd compression level, 1..22.</param>
+    internal CspPayloadEncoder(int level)
+        : this(level, CspDictionaryLoad.Copy, dictionaryHashLog: 0, dictionaryChainLog: 0)
+    {
+    }
+
+    /// <param name="level">Zstd compression level, 1..22.</param>
+    /// <param name="load">How a dictionary is handed to zstd.</param>
+    /// <param name="dictionaryHashLog">
+    /// The largest zstd hash log of an entry with a dictionary, or zero for no
+    /// cap. The inbox .NET 11 codec does not expose hash/chain log tuning; the
+    /// window log cap still bounds the window and table sizes.
+    /// </param>
+    /// <param name="dictionaryChainLog">
+    /// The largest zstd chain log of an entry with a dictionary, or zero for no
+    /// cap.
+    /// </param>
+    internal CspPayloadEncoder(
+        int level,
+        CspDictionaryLoad load,
+        int dictionaryHashLog,
+        int dictionaryChainLog)
+    {
+        _ = load;
+        _ = dictionaryHashLog;
+        _ = dictionaryChainLog;
+
+        // WindowLog2 = 20 satisfies CSP section 5.2 (<= 1 MiB) for every chunk
+        // size while keeping single-segment headers for <= 1 MiB chunks, and
+        // caps libzstd's internal chainLog on dictionary entries (D17).
+        _encoder = new ZstandardEncoder(new ZstandardCompressionOptions
+        {
+            Quality = level,
+            WindowLog2 = MaximumWindowLog,
+            AppendChecksum = false,
+        });
+    }
+
+    /// <summary>
+    /// Compresses <paramref name="chunk"/> into exactly one zstd frame that
+    /// decodes to the chunk bytes.
+    /// </summary>
+    /// <param name="chunk">The target chunk bytes.</param>
+    /// <param name="dictionary">
+    /// Concatenated raw dictionary content of the entry's named base chunks, or
+    /// an empty span for no dictionary.
+    /// </param>
+    /// <returns>
+    /// The stored bytes of one encoding-1 payload entry, valid until the next
+    /// call.
+    /// </returns>
+    /// <exception cref="ObjectDisposedException">The encoder has been disposed.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="dictionary"/> exceeds 1 MiB or starts with the zstd
+    /// dictionary magic.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The backend produced a frame that <see cref="ZstdFrameEnvelope"/> rejects.
+    /// </exception>
+    internal ReadOnlySpan<byte> EncodeZstd(ReadOnlySpan<byte> chunk, ReadOnlySpan<byte> dictionary)
+    {
+        if (dictionary.IsEmpty)
+        {
+            return EncodeZstd(chunk, ReadOnlyMemory<byte>.Empty);
+        }
+
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (!CspDictionary.IsUsable(dictionary))
+        {
+            throw new ArgumentException(
+                "The CSP dictionary cannot be used: it exceeds 1 MiB or starts "
+                + "with the zstd dictionary magic.",
+                nameof(dictionary));
+        }
+
+        if (_prefixBuffer.Length < dictionary.Length)
+        {
+            _prefixBuffer = new byte[Math.Min(
+                CspDictionary.MaximumBytes,
+                Math.Max(dictionary.Length, _prefixBuffer.Length * 2))];
+        }
+
+        dictionary.CopyTo(_prefixBuffer);
+        return EncodeZstd(chunk, _prefixBuffer.AsMemory(0, dictionary.Length));
+    }
+
+    /// <summary>
+    /// Compresses <paramref name="chunk"/> into exactly one zstd frame using a
+    /// caller-owned raw prefix memory slice without copying the dictionary.
+    /// </summary>
+    internal ReadOnlySpan<byte> EncodeZstd(ReadOnlySpan<byte> chunk, ReadOnlyMemory<byte> dictionary)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (!CspDictionary.IsUsable(dictionary.Span))
+        {
+            throw new ArgumentException(
+                "The CSP dictionary cannot be used: it exceeds 1 MiB or starts "
+                + "with the zstd dictionary magic.",
+                nameof(dictionary));
+        }
+
+        if (!_dictionaryWorkspacePrewarmed && !dictionary.IsEmpty)
+        {
+            if (dictionary.Length < CspDictionary.MaximumBytes)
+            {
+                PrewarmDictionaryWorkspace();
+            }
+
+            _dictionaryWorkspacePrewarmed = true;
+        }
+
+        int bound = checked((int)ZstandardEncoder.GetMaxCompressedLength(chunk.Length));
+
+        if (_frameBuffer.Length < bound)
+        {
+            _frameBuffer = new byte[Math.Max(bound, _frameBuffer.Length * 2)];
+        }
+
+        OperationStatus status;
+        int consumed;
+        int written;
+
+        try
+        {
+            if (!dictionary.IsEmpty)
+            {
+                _encoder.SetPrefix(dictionary);
+            }
+
+            _encoder.SetSourceLength(chunk.Length);
+            status = _encoder.Compress(
+                chunk,
+                _frameBuffer,
+                out consumed,
+                out written,
+                isFinalBlock: true);
+        }
+        catch (IOException exception)
+        {
+            throw new InvalidOperationException(
+                $"The zstd backend failed: {exception.Message}",
+                exception);
+        }
+        finally
+        {
+            // Releases any pinned SetPrefix handle and clears session state
+            // before returning control to the caller.
+            _encoder.Reset();
+        }
+
+        if (status != OperationStatus.Done || consumed != chunk.Length)
+        {
+            throw new InvalidOperationException(
+                $"The zstd backend did not complete the frame in one pass ({status}).");
+        }
+
+        ReadOnlySpan<byte> frame = _frameBuffer.AsSpan(0, written);
+
+        try
+        {
+            ZstdFrameEnvelope.Validate(frame, chunk.Length);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new InvalidOperationException(
+                "The zstd backend produced a frame the CSP format rejects.",
+                exception);
+        }
+
+        return frame;
+    }
+
+    /// <inheritdoc cref="EncodeZstd(ReadOnlySpan{byte}, ReadOnlySpan{byte})" />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _encoder.Dispose();
+    }
+
+    /// <summary>
+    /// Pre-allocates libzstd's full <see cref="MaximumWindowLog"/> dictionary
+    /// workspace in one call before incremental <c>ZSTD_CCtx</c> growth across
+    /// ThreadPool hops can trap multiple ~18-20 MiB allocations below glibc's
+    /// 32 MiB <c>M_MMAP_THRESHOLD_MAX</c> in per-thread arenas (D17). A single
+    /// allocation at the 1 MiB dictionary ceiling lands via <c>mmap</c> and is
+    /// returned to the OS by <see cref="Dispose"/>.
+    /// </summary>
+    private void PrewarmDictionaryWorkspace()
+    {
+        byte[] prefix = ArrayPool<byte>.Shared.Rent(CspDictionary.MaximumBytes);
+        try
+        {
+            // Clear the first 4 bytes so the pooled buffer can never start with
+            // the zstd dictionary magic (37 A4 30 EC).
+            prefix.AsSpan(0, 4).Clear();
+            ReadOnlySpan<byte> sample = [0];
+            Span<byte> output = stackalloc byte[128];
+
+            _encoder.SetPrefix(prefix.AsMemory(0, CspDictionary.MaximumBytes));
+            _encoder.SetSourceLength(sample.Length);
+            _ = _encoder.Compress(sample, output, out _, out _, isFinalBlock: true);
+        }
+        finally
+        {
+            _encoder.Reset();
+            ArrayPool<byte>.Shared.Return(prefix);
+        }
+    }
+}
+#else
 internal sealed unsafe class CspPayloadEncoder : IDisposable
 {
     private const int MaximumWindowLog = 20;
@@ -89,6 +322,13 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
                 (int)ZSTD_dictAttachPref_e.ZSTD_dictForceAttach);
         }
     }
+
+    /// <summary>
+    /// Compresses <paramref name="chunk"/> into exactly one zstd frame using a
+    /// caller-owned raw prefix memory slice.
+    /// </summary>
+    internal ReadOnlySpan<byte> EncodeZstd(ReadOnlySpan<byte> chunk, ReadOnlyMemory<byte> dictionary) =>
+        EncodeZstd(chunk, dictionary.Span);
 
     /// <summary>
     /// Compresses <paramref name="chunk"/> into exactly one zstd frame that
@@ -358,3 +598,4 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
         }
     }
 }
+#endif

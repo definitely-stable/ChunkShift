@@ -339,7 +339,7 @@ internal static class CspApplier
 
                             if (!raw)
                             {
-                                decoder.Decode(entry.Encoding, stored.Span, dictionary.Span, chunk.Span);
+                                decoder.Decode(entry.Encoding, stored.Span, dictionary, chunk.Span);
                             }
 
                             if (PatchHashing.Hash(hashSuite, chunk.Span) != record.Id.Value)

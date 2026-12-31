@@ -286,6 +286,104 @@ public sealed class CspPayloadCodecTests
         });
     }
 
+    [Fact]
+    public void MemoryPrefixOverloads_ReuseAcrossDictionaryAndEmptyFramesAndRecoverAfterError()
+    {
+        byte[] backing = new byte[CspDictionary.MaximumBytes + 64];
+        RandomBytes(backing.Length, 0xA11CEu).CopyTo(backing, 0);
+        ReadOnlyMemory<byte> dictionary = backing.AsMemory(31, 256 * 1024);
+
+        byte[] chunk = dictionary.Span.Slice(128 * 1024, 64 * 1024).ToArray();
+        chunk[512] ^= 0x5A;
+        chunk[32_000] ^= 0xA5;
+
+        using var encoder = new CspPayloadEncoder(19, CspDictionaryLoad.Prefix, 20, 20);
+        using var decoder = new CspPayloadDecoder();
+        byte[] output = new byte[chunk.Length];
+
+        byte[] withDict = encoder.EncodeZstd(chunk, dictionary).ToArray();
+        Assert.InRange(withDict.Length, 1, 1024);
+
+        // Encoding without a dictionary after a memory prefix must clear it.
+        byte[] withoutDict = encoder.EncodeZstd(chunk, ReadOnlyMemory<byte>.Empty).ToArray();
+        Assert.True(withoutDict.Length > chunk.Length / 2);
+
+        decoder.Decode(CspFormat.EncodingZstd, withDict, dictionary, output);
+        Assert.Equal(chunk, output);
+
+        // Trigger a decode error (missing prefix), then verify full recovery on
+        // both empty-prefix and memory-prefix frames.
+        Assert.Throws<InvalidDataException>(() =>
+            decoder.Decode(CspFormat.EncodingZstd, withDict, ReadOnlyMemory<byte>.Empty, output));
+
+        decoder.Decode(CspFormat.EncodingZstd, withoutDict, ReadOnlyMemory<byte>.Empty, output);
+        Assert.Equal(chunk, output);
+
+        decoder.Decode(CspFormat.EncodingZstd, withDict, dictionary, output);
+        Assert.Equal(chunk, output);
+    }
+
+    [Fact]
+    public void ChunkLargerThanOneMiBWithDictionary_ProducesBoundedWindowAndDecodes()
+    {
+        byte[] dictionary = RandomBytes(256 * 1024, 0xD1C701u);
+        byte[] chunk = new byte[ZstdFrameEnvelope.MaximumWindowBytes + 1024];
+        Compressible(chunk.Length).CopyTo(chunk, 0);
+        dictionary.AsSpan(0, 64 * 1024).CopyTo(chunk.AsSpan(0, 64 * 1024));
+
+        using var encoder = new CspPayloadEncoder(3, CspDictionaryLoad.Prefix, 20, 20);
+        byte[] frame = encoder.EncodeZstd(chunk, dictionary.AsMemory()).ToArray();
+
+        ZstdFrameEnvelope.Validate(frame, chunk.Length);
+
+        (ulong contentSize, ulong window) = ZstdFrameHeader.Read(frame);
+        Assert.Equal((ulong)chunk.Length, contentSize);
+        Assert.InRange(window, 1UL, (ulong)ZstdFrameEnvelope.MaximumWindowBytes);
+
+        byte[] destination = new byte[chunk.Length];
+        using var decoder = new CspPayloadDecoder();
+        decoder.Decode(CspFormat.EncodingZstd, frame, dictionary.AsMemory(), destination);
+        Assert.Equal(chunk, destination);
+    }
+
+    [Fact]
+    public void TrailingBytesAndCorruptChecksum_AreRejectedWithInvalidDataException()
+    {
+        byte[] chunk = Compressible(4096);
+        using var encoder = new CspPayloadEncoder(3);
+        byte[] frame = encoder.EncodeZstd(chunk, ReadOnlyMemory<byte>.Empty).ToArray();
+
+        using var decoder = new CspPayloadDecoder();
+        byte[] output = new byte[chunk.Length];
+
+        // Trailing byte after a valid frame must throw InvalidDataException.
+        byte[] trailing = [.. frame, 0x00];
+        Assert.Throws<InvalidDataException>(() =>
+            decoder.Decode(CspFormat.EncodingZstd, trailing, ReadOnlyMemory<byte>.Empty, output));
+
+        // Valid single-segment RLE frame of 4 x 'A' without a content checksum.
+        byte[] validRleNoChecksum = [0x28, 0xB5, 0x2F, 0xFD, 0x20, 0x04, 0x23, 0x00, 0x00, (byte)'A'];
+        byte[] rleOutput = new byte[4];
+        decoder.Decode(CspFormat.EncodingZstd, validRleNoChecksum, ReadOnlyMemory<byte>.Empty, rleOutput);
+        Assert.Equal("AAAA"u8.ToArray(), rleOutput);
+
+        // Same frame with Content_Checksum_Flag (bit 2 -> 0x24) and valid xxHash64 low-32 checksum of "AAAA" (0x2BC43E77 LE).
+        byte[] validRleWithChecksum = [0x28, 0xB5, 0x2F, 0xFD, 0x24, 0x04, 0x23, 0x00, 0x00, (byte)'A', 0x77, 0x3E, 0xC4, 0x2B];
+        rleOutput.AsSpan().Clear();
+        decoder.Decode(CspFormat.EncodingZstd, validRleWithChecksum, ReadOnlyMemory<byte>.Empty, rleOutput);
+        Assert.Equal("AAAA"u8.ToArray(), rleOutput);
+
+        // Flip one checksum byte and confirm the decoder rejects it and stays reusable.
+        byte[] badChecksum = [.. validRleWithChecksum];
+        badChecksum[^1] ^= 0xFF;
+        Assert.Throws<InvalidDataException>(() =>
+            decoder.Decode(CspFormat.EncodingZstd, badChecksum, ReadOnlyMemory<byte>.Empty, rleOutput));
+
+        rleOutput.AsSpan().Clear();
+        decoder.Decode(CspFormat.EncodingZstd, validRleWithChecksum, ReadOnlyMemory<byte>.Empty, rleOutput);
+        Assert.Equal("AAAA"u8.ToArray(), rleOutput);
+    }
+
     private static byte[] Compressible(int length)
     {
         const string line = "ChunkShift declarative patch payload, ";

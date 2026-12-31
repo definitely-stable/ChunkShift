@@ -1,3 +1,17 @@
+#if NET11_0_OR_GREATER
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ChunkShift.Patching.Creation;
+using ChunkShift.Patching.Encoding;
+using ChunkShift.Patching.Format;
+using ChunkShift.Patching.Tests.Format;
+using Xunit.Abstractions;
+#else
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -10,6 +24,7 @@ using ChunkShift.Patching.Tests.Format;
 using Xunit.Abstractions;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
+#endif
 
 namespace ChunkShift.Patching.Tests.Fuzzing;
 
@@ -430,12 +445,17 @@ public sealed class ZstdFrameFuzzTests(ITestOutputHelper output)
         }
 
         // The CSP encoder writes no checksum; a decoder must still verify one.
+#if NET11_0_OR_GREATER
+        corpus.Add(new FrameEntry("text-checksum", text, [], CompressWithChecksum(text)));
+        corpus.Add(new FrameEntry("mixed-checksum", mixed, [], CompressWithChecksum(mixed)));
+#else
         using (var compressor = new Compressor(3))
         {
             compressor.SetParameter(ZSTD_cParameter.ZSTD_c_checksumFlag, 1);
             corpus.Add(new FrameEntry("text-checksum", text, [], compressor.Wrap(text).ToArray()));
             corpus.Add(new FrameEntry("mixed-checksum", mixed, [], compressor.Wrap(mixed).ToArray()));
         }
+#endif
 
         // No encoder here emits an RLE block; these frames are assembled from
         // RFC 8878 fields: one RLE block, and raw, RLE and raw blocks in one frame.
@@ -489,6 +509,24 @@ public sealed class ZstdFrameFuzzTests(ITestOutputHelper output)
 
     private static void Add(List<FrameEntry> corpus, CspPayloadEncoder encoder, string name, byte[] chunk, byte[] dictionary) =>
         corpus.Add(new FrameEntry(name, chunk, dictionary, encoder.EncodeZstd(chunk, dictionary).ToArray()));
+
+#if NET11_0_OR_GREATER
+    private static byte[] CompressWithChecksum(byte[] source)
+    {
+        using var encoder = new ZstandardEncoder(new ZstandardCompressionOptions
+        {
+            Quality = 3,
+            WindowLog2 = 20,
+            AppendChecksum = true,
+        });
+        byte[] destination = new byte[checked((int)ZstandardEncoder.GetMaxCompressedLength(source.Length))];
+        encoder.SetSourceLength(source.Length);
+        OperationStatus status = encoder.Compress(source, destination, out int consumed, out int written, isFinalBlock: true);
+        Assert.Equal(OperationStatus.Done, status);
+        Assert.Equal(source.Length, consumed);
+        return destination.AsSpan(0, written).ToArray();
+    }
+#endif
 
     private static byte[] RepeatedText(int length)
     {
