@@ -23,6 +23,12 @@ The [matched HTTP session trial](V1-HTTP-SESSION.md) separates connection
 reuse from pinned-directory hits at a fixed payload memory budget.
 The [session evidence](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md)
 includes both K=2 and K=4 and the full four-way comparison.
+The [shared link trial](V1-BANDWIDTH.md) compares E2 2×8 and 4×4 MiB
+with A on [dense and mixed inputs](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-006.md).
+The [lifecycle protocol](V1-LIFECYCLE.md) measures [recovery, broad and localized compaction](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-007.md)
+with independent pack and section checks. The [replication trial](V1-REPLICATION.md)
+separates [create-only PUTs from complete GETs](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-008.md)
+on the resulting snapshots.
 Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).

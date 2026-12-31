@@ -155,6 +155,21 @@ Only the lab stages a wave of responses before ordered consumption. Its
 strong ETag keeps retries on the same representation. Every resumed image
 still requires the independent catalog pin and complete GIX verification.
 
+The [lifecycle experiment](../../tools/repository-pack-lab/V1-LIFECYCLE.md)
+builds the same catalog and segment bytes directly from verified packs.
+E2 can hold one nonempty, single-suite L1 with up to 4,096 sections of
+at most 64 MiB each, 128 MiB total including the header and directory.
+Use the tighter of these ceilings and the caller's limits. For compaction
+combine the two pinned directories in memory under the usual L0 and L1
+rules. Keep the same parent identity as the split layout. Merge selected
+sections directly from the envelopes. No loose GIX or payload access is
+needed. The writer spools new segments until it knows the directory,
+charging their disk bytes together with live external sort runs. It
+rereads each spooled image under its pin and rechecks every retained
+section while copying it into the new immutable file. Admit the result
+separately. This may rewrite many more bytes than installing changed GIX
+files on A. The envelope never participates in head selection.
+
 ## Lookup and change
 
 * Point lookup uses exact binary search. BatchLocate accepts sorted distinct
@@ -195,7 +210,9 @@ still requires the independent catalog pin and complete GIX verification.
   More slots, repeated descriptors and peak space while both generations
   exist can outweigh first-read savings.
 * AddDelta prepends new immutable slots to a specific parent, skipping
-  already active segments. An entirely repeated addition returns that parent
+  already active segments with identical descriptors. Reject a repeated
+  identifier with conflicting bounds, counts or suite during overlay,
+  partitioning or merge. An entirely repeated addition returns that parent
   as a no-op. On conflict re-read the winner and re-evaluate additions,
   including whether the packs remain retained. Do not retry stale replacements
   blindly. Retire a pack through a replacement snapshot rebuilt from the
@@ -291,6 +308,15 @@ python3.14 -B "$lab/v1_segment_oracle.py" "$directory/$catalog.gic" "$firstPack"
 The example verifies the explicitly supplied pack files. Use the internal
 IndexSource overload with expected descriptors to check trusted pins.
 The process test uses `index-advance` only for the local index head.
+For an independent E2 recovery supply a new directory, a positive
+per-section location cap and a nonempty explicit set of final packs
+of one suite. The command reopens the envelope under both pins, validates
+complete coverage and reports the catalog, header pin, counts and bytes.
+With identical cut limits and parent, compare the catalog to A.
+
+```sh
+dotnet "$dll" index-e2-rebuild "$freshDirectory" 1000000 "$secondPack" "$firstPack"
+```
 
 | Checkpoint | Evidence |
 |---|---|
@@ -302,6 +328,9 @@ The process test uses `index-advance` only for the local index head.
 | Adjacent E2 responses, cache boundaries and modeled GET costs | [Trace replay and remote projections](../research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md) |
 | Loopback HTTP Range, bounded parallel reads, cancellation and retry | [HTTP evidence and limits](../research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md) |
 | Matched HTTP sessions, pinned directories and parallelism | [Connection and directory reuse](../research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md) |
+| Shared HTTP rate, both E2 schedules and local mixed batches | [Alternating trials](../research/results/REPO-INDEX-002-EVIDENCE-20261231-006.md) |
+| Equivalent build, pack-only recovery and metadata-only merges | [Verified snapshots and scratch accounting](../research/results/REPO-INDEX-002-EVIDENCE-20261231-007.md) |
+| Serial HTTP uploads and complete reads of the resulting metadata | [New and retained objects](../research/results/REPO-INDEX-002-EVIDENCE-20261231-008.md) |
 | Repeated lookups and byte-bounded image retention | [Runs 002 and 003](../research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md) |
 | Trimmed native verification | [JIT and NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs) |
 
@@ -333,3 +362,39 @@ cross-language verdicts, eight process exits and the writer race. The
 of all eight synthetic catalogs used the original pinned images. No
 full-solution test sweep, device-cache eviction or remote trial was part
 of this short first-read study.
+
+## #145 review boundary
+
+Direct A is ready for review as a private, rebuildable index. E2 remains a
+delivery experiment for bounded stable data. Both use the same direct
+locations. Choosing a request cap or connection count is a reader policy.
+A directory cache is scoped to the pinned representation.
+
+| Acceptance area | Implementation and evidence |
+|---|---|
+| Binary identity, interned pack references, fixed columns and sparse copies | The segment and catalog layouts above define the digests. A primary uses 62 B, each extra 34 B and each segment-local pack row 76 B. The independent decoder compares full physical locations. |
+| Immutable bounded topology, exact point and batch lookup | L0 and non-overlapping stable ranges obey the limits above. Tests cover overlap, suite boundaries, alternate locations, missing keys and exact batch order. |
+| Metadata-only compaction and rebuilding | Rebuild verifies complete packs and uses bounded external sorting. Compaction retains unrelated ranges without opening payloads. Run 009 checks every selected pack and the results of both merge shapes. |
+| Generation selection and writer conflicts | The 72-byte local ref changes only after admission. The process probe tests eight abrupt exits, one winner from a shared parent and a successful rebase. |
+| Physical scale, projection and budgets | The scale study wrote and verified 1M, 10M and 100M synthetic entries. At 100M it recorded 6,201,941,696 B and peak RSS of 593.48 MiB under a 1 GiB worker budget. Local placement stayed under 72 B/key through 10% extra copies in the 1M copy study. |
+
+The permitted 1B **projection** ranges from 62,019,416,096 to
+100,000,416,096 B for the two measured pack-table geometries with
+zero copies. High fan-out can exceed 72 B/key. The physical 100M result
+does not establish 1B RSS or latency. The [scale study](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md)
+gives the formula and placement assumptions.
+
+The lifecycle revision passed a Release solution build with no warnings,
+4,264 tests including 657 Repository cases and 171 portable Pack and Index
+cases in a separate run. Linux x64 JIT and NativeAOT agreed in all 12
+probe cases, including recovery and E2 compaction. The lab passed 154
+Python tests, 44 unchanged Fixed24 vectors and 3,797 cross-language
+verdicts. Fresh E2 rebuilds from 4k, 64k and 1M real locations in reverse
+pack order matched the original direct catalog pins. Reopening the
+physical 1M, 10M and 100M synthetic generations verified full coverage
+without advancing a head. Timings belong to the commits in the records.
+
+The trusted repository root and retained pack selection remain integration
+work under #11. The HTTP client and fixtures live only in the lab. Provider
+semantics, durable remote ref replacement, cold devices, power loss and a
+public format commitment remain outside these results.

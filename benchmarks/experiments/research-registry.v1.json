@@ -572,19 +572,25 @@
         145
       ],
       "area": "repository-index",
-      "status": "RUNNING",
+      "status": "EVIDENCE_READY",
       "question": "intra-segment partitioned index",
       "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
       "sectionsProtocol": "tools/repository-pack-lab/V1-SECTIONS.md",
       "rangesProtocol": "tools/repository-pack-lab/V1-RANGES.md",
       "httpProtocol": "tools/repository-pack-lab/V1-HTTP.md",
       "sessionProtocol": "tools/repository-pack-lab/V1-HTTP-SESSION.md",
+      "bandwidthProtocol": "tools/repository-pack-lab/V1-BANDWIDTH.md",
+      "lifecycleProtocol": "tools/repository-pack-lab/V1-LIFECYCLE.md",
+      "replicationProtocol": "tools/repository-pack-lab/V1-REPLICATION.md",
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
       "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",
       "httpEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md",
       "sessionEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md",
-      "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. Keep A as default. At a fixed 16 MiB response budget, pooled joined E2 with a pinned directory passed the dense 4 MiB range screen at K=2 and K=4. The 8 MiB variant could use only two concurrent transfers. Connection and directory reuse remove setup work. Short loopback trials do not select a universal policy."
+      "bandwidthEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-006.md",
+      "lifecycleEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-007.md",
+      "replicationEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-008.md",
+      "decision": "ADOPT direct A, bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional stable size targets in the private candidate. DEFER general E2 storage and a universal transfer schedule. With a pooled connection set, pinned directory and shared 100 MiB/s link, only dense E2 2x8 cleared the paired same-concurrency screen. E2 4x4 led 2x8 on both mixtures. A4 led the gapped case. E2 reproduced the canonical bytes and reduced serial whole-snapshot transfers, but needs 3.82x the new immutable bytes on the localized update and supports one homogeneous L1."
     },
     {
       "id": "REPO-INDEX-003",
