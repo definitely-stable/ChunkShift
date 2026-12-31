@@ -1,4 +1,5 @@
 using ChunkShift.Primitives;
+using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.NativeAotProbe;
@@ -73,6 +74,25 @@ internal static partial class Program
             PackReader.VerifyAsync(source, limits, expected with { PackDigest = default }));
         await ExpectAsync<PackLimitException>(() =>
             PackReader.VerifyAsync(source, limits with { MaxDecodedBytes = first.Length }));
+        var store = new IndexStore(Path.Combine(parent, "segments"),
+            new() { SortRows = 1, MergeFanIn = 2, MaxSegmentLocations = 2 });
+        var generation = await IndexRebuilder.RebuildAsync(store, [new(path, expected), new(replacement, fresh)]);
+        Require(generation.Catalog.Entries.Length == 2 && generation.Runs > 2 &&
+            store.TryAdvance(generation.Catalog.Id) && store.HeadId() == generation.Catalog.Id,
+            "Segmented rebuild or ref selection differs.");
+        var global = new GlobalIndex(store, store.OpenCatalog(generation.Catalog.Id));
+        ChunkObjectKey[] keys = [a, b];
+        Array.Sort(keys, IndexOrder.Compare);
+        var locations = new List<RebuiltLocation>();
+        global.BatchLocate(keys, (i, hit) =>
+        {
+            Require(hit.Frame.Key == keys[i], "Segment query position differs.");
+            locations.Add(new(hit.Pack.PackId, hit.Frame));
+        });
+        Require(locations.Count == 4 && rebuilt.Locations.All(locations.Contains) &&
+            global.Locate(a).Length == 2 && global.Locate(b).Length == 2,
+            "Segmented A lookup lost or changed a location.");
+        Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);
         string physical = Hex(image);
         image[64] ^= 1;

@@ -1,0 +1,247 @@
+using ChunkShift.Primitives;
+using ChunkShift.Repository.Packs;
+
+namespace ChunkShift.Repository.Indexes;
+
+internal readonly record struct IndexHit(PackDescriptor Pack, PackLocation Frame);
+
+/// <summary>
+/// A single-consumer cursor over a pinned generation. One active segment
+/// per stable level, one per overlapping delta. No PackIndex cache or payload reads.
+/// </summary>
+internal sealed class GlobalIndex
+{
+    private readonly Layer[] _layers;
+    private readonly IndexLimits _limits;
+    private readonly List<IndexHit> _matches = [];
+    private readonly Dictionary<PackId, int> _seen = [];
+    private int _busy;
+
+    internal IndexCatalog Catalog { get; }
+    internal long MaximumResidentBytes { get; }
+    internal long SegmentsOpened => _layers.Sum(layer => layer.Opens);
+    internal long BytesOpened => _layers.Sum(layer => layer.Bytes);
+
+    internal GlobalIndex(IndexStore store, IndexCatalog catalog)
+    {
+        Catalog = catalog;
+        _limits = store.Limits;
+        var entries = catalog.Entries;
+        if (entries.Length > _limits.MaxSegments || catalog.Locations > _limits.MaxLocations)
+            throw new IndexLimitException("Catalog exceeds reader limits.");
+        var layers = new List<Layer>();
+        int start = 0;
+        while (start < entries.Length)
+        {
+            int level = entries[start].Level;
+            if (level > _limits.MaxLevel || level == 0 && start >= _limits.MaxDeltas)
+                throw new IndexLimitException("Index layer count exceeds limits.");
+            long peak = 0;
+            int end = start;
+            do
+            {
+                var d = entries[end++].Segment;
+                _limits.CheckSegment(d.Keys, d.Extras, d.Packs);
+                peak = Math.Max(peak, d.Bytes);
+            }
+            while (level > 0 && end < entries.Length && entries[end].Level == level);
+            MaximumResidentBytes += peak;
+            if (MaximumResidentBytes > _limits.MaxViewBytes)
+                throw new IndexLimitException("Simultaneous segment images exceed the read-view budget.");
+            layers.Add(new(store, catalog, start, end));
+            start = end;
+        }
+        _layers = layers.ToArray();
+    }
+
+    internal IndexHit[] Locate(ChunkObjectKey key, CancellationToken ct = default)
+    {
+        var result = new List<IndexHit>();
+        BatchLocate([key], (_, hit) => result.Add(hit), ct);
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// Validate the query contract before output. Stream all physical matches
+    /// in query order. A caller must discard partial output on any failure.
+    /// </summary>
+    internal void BatchLocate(ReadOnlySpan<ChunkObjectKey> queries, Action<int, IndexHit> emit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(emit);
+        Enter(ct);
+        try
+        {
+            for (int i = 0; i < queries.Length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                _ = PackLayout.SuiteCode(queries[i].HashSuite);
+                if (i > 0 && IndexOrder.Compare(queries[i - 1], queries[i]) >= 0)
+                    throw new ArgumentException("Expected sorted, distinct suite and ChunkId keys.", nameof(queries));
+            }
+            for (int i = 0; i < queries.Length; ++i)
+            {
+                ct.ThrowIfCancellationRequested();
+                Resolve(queries[i], i, emit, ct);
+            }
+            ct.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            Volatile.Write(ref _busy, 0);
+        }
+    }
+
+    // Merge fronts by logical key. Repeated physical locations from a
+    // rebase collapse. Different representations remain independently addressable.
+    internal void VisitAll(Action<IndexHit> emit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(emit);
+        Enter(ct);
+        try
+        {
+            Action<int, IndexHit> accept = (_, hit) => emit(hit);
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                ChunkObjectKey? key = null;
+                foreach (var layer in _layers)
+                {
+                    if (layer.TryFront(out var first, ct) && (!key.HasValue || IndexOrder.Compare(first, key.Value) < 0))
+                        key = first;
+                }
+                if (!key.HasValue) break;
+                Resolve(key.Value, -1, accept, ct);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _busy, 0);
+        }
+    }
+
+    private void Enter(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Interlocked.Exchange(ref _busy, 1) != 0)
+            throw new InvalidOperationException("Use an independent view for concurrent readers.");
+        foreach (var layer in _layers) layer.Reset();
+    }
+
+    private void Resolve(ChunkObjectKey key, int query, Action<int, IndexHit> emit, CancellationToken ct)
+    {
+        if (_layers.Length > 1)
+        {
+            _matches.Clear();
+            _seen.Clear();
+        }
+        foreach (var layer in _layers)
+        {
+            var matches = layer.Locate(key, ct);
+            for (int i = 0; i < matches.Count; ++i)
+            {
+                ct.ThrowIfCancellationRequested();
+                var hit = layer.Hit(matches.Row(i));
+                if (_layers.Length == 1)
+                {
+                    emit(query, hit);
+                    continue;
+                }
+                if (_seen.TryGetValue(hit.Pack.PackId, out int index))
+                {
+                    if (_matches[index] != hit) throw new InvalidDataException("Conflicting physical copies.");
+                    continue;
+                }
+                if (_matches.Count != 0 && _matches[0].Frame.RawLength != hit.Frame.RawLength)
+                    throw new InvalidDataException("Conflicting logical lengths across segments.");
+                if (_matches.Count >= _limits.MaxCopiesPerKey)
+                    throw new IndexLimitException("Too many active copies of one key.");
+                _seen.Add(hit.Pack.PackId, _matches.Count);
+                _matches.Add(hit);
+            }
+        }
+        foreach (var hit in _matches)
+        {
+            ct.ThrowIfCancellationRequested();
+            emit(query, hit);
+        }
+    }
+
+    private sealed class Layer(IndexStore store, IndexCatalog catalog, int start, int end)
+    {
+        private int _slot, _next, _extra;
+        private int _loaded = -1;
+        private IndexSegment? _segment;
+        private bool _consecutive;
+        internal long Opens { get; private set; }
+        internal long Bytes { get; private set; }
+
+        internal void Reset() => Move(start);
+
+        private void Move(int slot)
+        {
+            _slot = slot;
+            _next = _extra = 0;
+            _consecutive = false;
+        }
+
+        private IndexSegment Load(CancellationToken ct)
+        {
+            if (_loaded == _slot) return _segment!;
+            _segment = null;
+            _loaded = -1;
+            var expected = catalog.Entries[_slot].Segment;
+            _segment = store.OpenSegment(expected, ct);
+            _loaded = _slot;
+            ++Opens;
+            Bytes += expected.Bytes;
+            return _segment;
+        }
+
+        internal bool TryFront(out ChunkObjectKey key, CancellationToken ct)
+        {
+            while (_slot < end)
+            {
+                var segment = Load(ct);
+                if (_next < segment.Descriptor.Keys)
+                {
+                    key = segment.Key(_next);
+                    return true;
+                }
+                Move(_slot + 1);
+            }
+            key = default;
+            return false;
+        }
+
+        internal IndexSegment.Matches Locate(ChunkObjectKey key, CancellationToken ct)
+        {
+            if (_slot == end) return default;
+            var entries = catalog.Entries;
+            if (After(entries[_slot].Segment, key))
+            {
+                int lo = _slot + 1, hi = end;
+                while (lo < hi)
+                {
+                    int mid = lo + (hi - lo) / 2;
+                    if (After(entries[mid].Segment, key)) lo = mid + 1;
+                    else hi = mid;
+                }
+                Move(lo);
+                if (_slot == end) return default;
+            }
+            var d = entries[_slot].Segment;
+            if (key.HashSuite != d.Suite || IndexOrder.Compare(key.ChunkId.Value, d.First) < 0) return default;
+            var result = Load(ct).Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
+            _consecutive = true;
+            return result;
+        }
+
+        private static bool After(SegmentDescriptor segment, ChunkObjectKey key) =>
+            segment.Suite == key.HashSuite
+                ? IndexOrder.Compare(key.ChunkId.Value, segment.Last) > 0
+                : PackLayout.SuiteCode(key.HashSuite) > PackLayout.SuiteCode(segment.Suite);
+
+        internal IndexHit Hit(int row) => new(_segment!.PackForRow(row), _segment.Frame(row));
+    }
+}

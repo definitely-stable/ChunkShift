@@ -1,0 +1,307 @@
+using System.Security.Cryptography;
+using ChunkShift.Primitives;
+using ChunkShift.Repository.Indexes;
+using ChunkShift.Repository.Packs;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+namespace ChunkShift.Repository.Tests.Indexes;
+
+public sealed class SegmentAdversarialTests
+{
+    // Independent wire coordinates: N=3, C=2, L=5, P=2. The physical order
+    // of pack A differs from key order. Frame 2 belongs to another segment.
+    private const int Parents = 160, Packs = 168, Frames = 188, Offsets = 208;
+    private const int Raw = 248, Stored = 268, Encodings = 308, Table = 318;
+
+    private static Hash256 Id(byte first, byte second = 0)
+    {
+        byte[] bytes = new byte[32];
+        bytes[0] = first;
+        bytes[1] = second;
+        return Hash256.FromBytes(bytes);
+    }
+
+    private static (RebuiltLocation[] Rows, Dictionary<PackId, PackDescriptor> Table) Input(bool blake = false)
+    {
+        var suite = blake ? HashSuiteIds.Blake3256V1 : HashSuiteIds.Sha256V1;
+        var a = new PackId(Id(0, 255));
+        var b = new PackId(Id(128));
+        var empty = new ChunkObjectKey(suite, new(Id(0, 255)));
+        var shared = new ChunkObjectKey(suite, new(Id(127)));
+        var single = new ChunkObjectKey(suite, new(Id(128)));
+        RebuiltLocation[] rows =
+        [
+            new(a, new(empty, 0, 64, 0, 0, 0, PackEncoding.Raw)),
+            new(b, new(empty, 0, 64, 0, 0, 0, PackEncoding.Raw)),
+            new(a, new(shared, 3, 70, 3, 3, 0x80000000, PackEncoding.Raw)),
+            new(b, new(shared, 1, 64, 3, 9, 1, PackEncoding.ZstdSingleChunk)),
+            new(a, new(single, 1, 64, 4, 4, uint.MaxValue, PackEncoding.Raw))
+        ];
+        return (rows, new()
+        {
+            [b] = new(b, new(Id(2)), suite, 297, 2),
+            [a] = new(a, new(Id(1)), suite, 417, 4)
+        });
+    }
+
+    private static IndexSegment Fixture()
+    {
+        var (rows, table) = Input();
+        return IndexSegment.Create(rows, table, new());
+    }
+
+    private static byte[] Serialize(Action<Stream> write)
+    {
+        using var target = new MemoryStream();
+        write(target);
+        return target.ToArray();
+    }
+
+    private static Hash256 Reseal(byte[] image)
+    {
+        var digest = SHA256.HashData(image.AsSpan(..^32));
+        digest.CopyTo(image.AsSpan(^32));
+        return Hash256.FromBytes(digest);
+    }
+
+    private static IndexSegment Open(byte[] image, SegmentId id, IndexLimits? limits = null)
+    {
+        using var input = new MemoryStream(image);
+        return IndexSegment.Open(input, id, limits ?? new());
+    }
+
+    // Digests from an independent struct.pack encoding of the five rows.
+    [Theory]
+    [InlineData(true, "77483ca8f19e3e8faf2cdb794a077977f4d6f255a65e3ca56f6e1c11538ed479")]
+    [InlineData(false, "245e2687f2ddf9a514ee74e455231939de9df45884b9775d6cdfebe5b277a0ad")]
+    public void ImagesAreCanonicalAndPrivate(bool blake, string expected)
+    {
+        var (rows, table) = Input(blake);
+        var segment = IndexSegment.Create(rows, table, new());
+        Assert.Equal(expected, segment.Descriptor.Id.Value.ToHexLower());
+        var bytes = Serialize(segment.WriteTo);
+        Assert.Equal(502, bytes.Length);
+        using var source = new ShortReads(bytes);
+        var copy = IndexSegment.Open(source, segment.Descriptor.Id, new());
+        Array.Clear(bytes);
+        table.Clear();
+        Assert.Equal(Serialize(segment.WriteTo), Serialize(copy.WriteTo));
+        Assert.Equal(segment.Descriptor, copy.Descriptor);
+        int next = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            var key = copy.Key(i);
+            var matches = copy.Locate(key);
+            Assert.Equal(i == 2 ? 1 : 2, matches.Count);
+            for (int j = 0; j < matches.Count; j++)
+                Assert.Equal(rows[next++], copy.Location(matches.Row(j)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => matches.Row(matches.Count));
+            Assert.Throws<ArgumentOutOfRangeException>(() => matches.Row(-1));
+            var other = blake ? HashSuiteIds.Sha256V1 : HashSuiteIds.Blake3256V1;
+            Assert.Equal(0, copy.Locate(new(other, key.ChunkId)).Count);
+        }
+    }
+
+    [Fact]
+    public void DigestIdentityAndExactLengthAreMandatory()
+    {
+        var segment = Fixture();
+        var id = segment.Descriptor.Id;
+        var bytes = Serialize(segment.WriteTo);
+        for (int i = 0; i < bytes.Length; i++)
+            Assert.Throws<InvalidDataException>(() => Open(bytes[..i], id));
+        Assert.Throws<InvalidDataException>(() => Open([.. bytes, 0], id));
+        Assert.Throws<InvalidDataException>(() => Open(bytes, new(Id(99))));
+        bytes[^1] ^= 1;
+        Assert.Throws<InvalidDataException>(() => Open(bytes, id));
+        bytes[^1] ^= 1;
+        bytes[288] ^= 1; // CRC column, no effect on structural validation.
+        Assert.Throws<InvalidDataException>(() => Open(bytes, id));
+        Reseal(bytes);
+        Assert.Throws<InvalidDataException>(() => Open(bytes, id));
+    }
+
+    [Fact]
+    public void ImpossibleDimensionsStopAtTheHeader()
+    {
+        var data = Serialize(Fixture().WriteTo);
+        foreach (int field in new[] { 16, 20, 24 })
+        {
+            byte[] copy = data.ToArray();
+            WriteUInt32LittleEndian(copy.AsSpan(field), uint.MaxValue);
+            using var source = new MemoryStream(copy);
+            var id = new SegmentId(Reseal(copy));
+            Assert.Throws<IndexLimitException>(() => IndexSegment.Open(source, id, new()));
+            Assert.Equal(64, source.Position);
+        }
+
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(16), 0));
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(24), 6));
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(20), 1));
+        Reject<InvalidDataException>(b => b[0] ^= 1);
+        Reject<InvalidDataException>(b => b[10] ^= 1);
+        foreach (int at in new[] { 8, 12, 14, 28, 63 })
+            Reject<NotSupportedException>(b => b[at] = 0xff);
+    }
+
+    private static void Reject<T>(Action<byte[]> mutate) where T : Exception
+    {
+        var bytes = Serialize(Fixture().WriteTo);
+        mutate(bytes);
+        var id = new SegmentId(Reseal(bytes));
+        Assert.Throws<T>(() => Open(bytes, id));
+    }
+
+    [Fact]
+    public void RejectsResealedKeyParentAndPackCorruption()
+    {
+        Reject<InvalidDataException>(b => b[64] = 255);
+        Reject<InvalidDataException>(b => b.AsSpan(64, 32).CopyTo(b.AsSpan(96)));
+        Reject<InvalidDataException>(b => b[Parents] = 3);
+        Reject<InvalidDataException>(b => b[Parents] = 2);
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(Parents), -1));
+        Reject<InvalidDataException>(b => b[Packs + 12] = 0);
+        Reject<InvalidDataException>(b => b[Packs] = 2);
+        Reject<InvalidDataException>(b => b[Raw + 16] = 4);
+        Reject<InvalidDataException>(b => b.AsSpan(Table, 32).CopyTo(b.AsSpan(Table + 76)));
+        Reject<InvalidDataException>(b => b[Table] = 255);
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(Table + 72), 0));
+        Reject<InvalidDataException>(b => WriteInt64LittleEndian(b.AsSpan(Table + 64), 407));
+        Reject<IndexLimitException>(b => WriteUInt64LittleEndian(b.AsSpan(Table + 64), ulong.MaxValue));
+        Reject<IndexLimitException>(b => WriteUInt32LittleEndian(b.AsSpan(Table + 72), uint.MaxValue));
+    }
+
+    [Fact]
+    public void RejectsResealedFrameAliasesAndRangesInPhysicalOrder()
+    {
+        Reject<InvalidDataException>(b => b[Frames + 4] = 1); // ordinal reused by another key
+        Reject<InvalidDataException>(b => b[Frames + 4] = 4);
+        Reject<InvalidDataException>(b => WriteInt32LittleEndian(b.AsSpan(Frames), -1));
+        Reject<InvalidDataException>(b => b[Offsets] = 63);
+        Reject<InvalidDataException>(b => b[Offsets + 16] = 65); // gap after empty frame
+        Reject<InvalidDataException>(b => b[Offsets + 8] = 69); // last end short
+        Reject<InvalidDataException>(b => b[Offsets + 8] = 71); // last end long
+        Reject<InvalidDataException>(b => b[Stored + 8] = 3);
+        Reject<InvalidDataException>(b => b[Encodings] = 1); // zero stored zstd
+        Reject<NotSupportedException>(b => b[Encodings] = 2);
+        Reject<InvalidDataException>(b => WriteUInt64LittleEndian(b.AsSpan(Offsets + 8), ulong.MaxValue));
+        Reject<InvalidDataException>(b =>
+        {
+            // Ordinals 1 and 3 overlap by one byte. Both still end within the payload.
+            b[Offsets + 8] = 67;
+            WriteInt64LittleEndian(b.AsSpan(Table + 64), 414);
+        });
+    }
+
+    [Fact]
+    public void MissingFrameCannotAccountForAnUnrepresentableGap()
+    {
+        var limits = new IndexLimits { Pack = new() { MaxStoredBytes = 9 } };
+        IndexSegment WithGap(long gap, IndexLimits policy)
+        {
+            var bytes = Serialize(Fixture().WriteTo);
+            WriteInt64LittleEndian(bytes.AsSpan(Offsets + 8), 68 + gap);
+            WriteInt64LittleEndian(bytes.AsSpan(Table + 64), 415 + gap);
+            return Open(bytes, new(Reseal(bytes)), policy);
+        }
+
+        Assert.Equal(77, WithGap(9, limits).Location(1).Frame.Offset);
+        Assert.Throws<IndexLimitException>(() => WithGap(10, limits));
+        // One referenced frame. Its prefix (ordinal 1) or suffix (ordinal 2)
+        // has exactly one omitted frame available for a 2^32-byte gap.
+        var large = new IndexLimits { Pack = new() { MaxPhysicalBytes = long.MaxValue, MaxStoredBytes = int.MaxValue } };
+        var (rows, table) = Input();
+        foreach (bool prefix in new[] { true, false })
+        {
+            var bytes = Serialize(IndexSegment.Create([rows[4]], table, new()).WriteTo);
+            const long gap = 1L << 32;
+            WriteInt32LittleEndian(bytes.AsSpan(100), prefix ? 1 : 2);
+            WriteInt64LittleEndian(bytes.AsSpan(104), prefix ? 64 + gap : 64);
+            WriteInt64LittleEndian(bytes.AsSpan(126 + 64), 412 + gap);
+            var id = new SegmentId(Reseal(bytes));
+            Assert.Throws<InvalidDataException>(() => Open(bytes, id, large));
+        }
+    }
+
+    [Fact]
+    public void ExactLimitsAndCancellation()
+    {
+        var (rows, table) = Input();
+        var exact = new IndexLimits
+        {
+            MaxSegmentBytes = 502, MaxSegmentLocations = 5, MaxSegmentPacks = 2, MaxCopiesPerKey = 2
+        };
+        var segment = IndexSegment.Create(rows, table, exact);
+        var image = Serialize(segment.WriteTo);
+        foreach (var cap in new[]
+        {
+            exact with { MaxSegmentBytes = 501 }, exact with { MaxSegmentLocations = 4 },
+            exact with { MaxSegmentPacks = 1 }, exact with { MaxCopiesPerKey = 1 },
+            exact with { Pack = new() { MaxDecodedBytes = 6 } }
+        })
+        {
+            Assert.Throws<IndexLimitException>(() => Open(image, segment.Descriptor.Id, cap));
+            Assert.Throws<IndexLimitException>(() => IndexSegment.Create(rows, table, cap));
+        }
+
+        using var cts = new CancellationTokenSource();
+        using var slow = new ShortReads(image, cts);
+        Assert.Throws<OperationCanceledException>(() => IndexSegment.Open(slow, segment.Descriptor.Id, exact, cts.Token));
+        Assert.Throws<OperationCanceledException>(() => IndexSegment.Create(rows, table, exact, cts.Token));
+    }
+
+    private sealed class ShortReads(byte[] image, CancellationTokenSource? cancel = null) : MemoryStream(image)
+    {
+        public override int Read(Span<byte> buffer)
+        {
+            int read = base.Read(buffer[..Math.Min(buffer.Length, 7)]);
+            if (Position > 64) cancel?.Cancel();
+            return read;
+        }
+    }
+
+    [Fact]
+    public void RejectsMisorderedDuplicateAndForeignRowsAtCreation()
+    {
+        var (rows, table) = Input();
+        Assert.Throws<InvalidDataException>(() => IndexSegment.Create([rows[1], rows[0]], table, new()));
+        Assert.Throws<InvalidDataException>(() => IndexSegment.Create([rows[4], rows[0]], table, new()));
+        Assert.Throws<InvalidDataException>(() => IndexSegment.Create([rows[0], rows[0]], table, new()));
+        var foreign = Input(true).Rows[4];
+        Assert.Throws<InvalidDataException>(() => IndexSegment.Create([rows[0], foreign], table, new()));
+        table.Remove(rows[0].PackId);
+        Assert.Throws<InvalidDataException>(() => IndexSegment.Create(rows, table, new()));
+    }
+
+    [Fact]
+    public void CatalogChecksHeaderAndCompleteRangeOrderingAfterResealing()
+    {
+        var descriptor = Fixture().Descriptor;
+        var second = descriptor with { Id = new(Id(99)), First = Id(129), Last = Id(255) };
+        var catalog = IndexCatalog.Create([new(1, descriptor), new(1, second)], null, new());
+        var data = Serialize(catalog.WriteTo);
+        Assert.Equal(320, data.Length);
+        using var source = new MemoryStream(data);
+        Assert.Throws<InvalidDataException>(() => IndexCatalog.Open(source, new(Id(99)), new()));
+
+        void Bad<T>(Action<byte[]> mutate) where T : Exception
+        {
+            var copy = data.ToArray();
+            mutate(copy);
+            var pin = new CatalogId(Reseal(copy));
+            using var stream = new ShortReads(copy);
+            Assert.Throws<T>(() => IndexCatalog.Open(stream, pin, new()));
+        }
+
+        Bad<InvalidDataException>(b => b[32] = 1); // parent absent
+        Bad<NotSupportedException>(b => b[12] = 2);
+        Bad<NotSupportedException>(b => b[31] = 1);
+        Bad<NotSupportedException>(b => b[66] = 3);
+        Bad<IndexLimitException>(b => WriteUInt32LittleEndian(b.AsSpan(16), uint.MaxValue));
+        Bad<IndexLimitException>(b => WriteUInt32LittleEndian(b.AsSpan(68), uint.MaxValue));
+        Bad<InvalidDataException>(b => b[192] = 128); // next first equals preceding last
+        Bad<InvalidDataException>(b => b[176] = 0); // L0 after L1
+        Bad<InvalidDataException>(b => b.AsSpan(144, 32).CopyTo(b.AsSpan(256)));
+        Bad<InvalidDataException>(b => b[76] = 1); // five locations cannot fit three keys in one pack
+    }
+}
