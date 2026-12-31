@@ -100,13 +100,17 @@ internal static class IndexWire
     {
         if (source.Length != bytes || source.Position != Header)
             throw new InvalidDataException("Index object length mismatch.");
-        byte[] image = buffer?.Length == bytes ? buffer : GC.AllocateUninitializedArray<byte>(checked((int)bytes));
+        // An exclusively owned window can be larger than this object.
+        // Never read, authenticate or interpret its unused suffix.
+        int length = checked((int)bytes);
+        byte[] storage = buffer ?? GC.AllocateUninitializedArray<byte>(length);
+        var image = storage.AsSpan(0, length);
         header.CopyTo(image);
-        ReadExactly(source, image.AsSpan(Header), ct);
+        ReadExactly(source, image[Header..], ct);
         if (source.Length != bytes || source.Position != bytes) throw new InvalidDataException("Unstable index object.");
         CheckDigest(image, expected);
         ct.ThrowIfCancellationRequested();
-        return image;
+        return storage;
     }
 
     private static void ReadExactly(Stream stream, Span<byte> remaining, CancellationToken ct)

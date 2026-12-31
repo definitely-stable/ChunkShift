@@ -99,3 +99,48 @@ git worktree remove "$dest/parent"
 
 Record a new sequence for every retained run. Source and binary hashes,
 platform, order, raw workers and the input reference belong in the record.
+
+## Capacity replay 002
+
+Run 001's exact-length reader allocated 362 MiB to fetch 958 MB of GIX
+in the random 100M case with 1 MiB targets. Neighboring objects often
+differ by just 14 bytes. Compare it to retaining the largest **touched**
+private buffer, refilling only the current file length. Charge the actual
+capacity. A larger incoming object releases an undersized buffer first.
+
+Reuse the first run's immutable files, input pins and exact query files
+regenerated from the same functions. In a common new harness compare
+the Repository assembly built at `ea545bec3f78b86a4d992a3f4bb9de271159870e`
+with the candidate. Verify the SHA-256 of the assembly loaded in each
+process after the timer. Use three consecutive pairs per cell, alternating
+which goes first within and across cells. Keep all samples. The cells
+are real 8 and 1k each at original and 1 MiB, original synthetic 1M
+cluster and 1 MiB synthetic 100M random and spread. All other measurement
+boundaries and correctness and resource gates above still apply.
+
+Require the final retained bytes to equal the last image for exact and
+the largest image touched for capacity. Require identical answers, bytes
+and opens. Retain the capacity optimization if **each** 100M layout
+has at least 10× lower median total allocation with median elapsed time
+no more than 20% above the paired exact control. Report the other cells.
+No change to the default segment target follows.
+
+Use the saved Release Repository assembly from 001 as `exact` or build
+that revision in a separate clean checkout. Use the directory containing
+001's staged child files as `previous`. Use a new directory for the replay.
+
+```sh
+python3.14 -B "$lab/v1_first_fit.py" "$dest/replay" --images "$previous" --exact "$exact" --sequence 002
+python3.14 -B "$lab/v1_first_fit.py" "$dest/replay" --audit
+```
+
+As a separate untimed check, [v1_first_map.py](v1_first_map.py) derives
+all eight synthetic child catalog digests solely from the original
+authenticated images and expected distribution. It checks every source
+PackOrdinal run, hashes each expected child column and remapped table,
+and binds all those digests, projections and the parent into the expected
+catalog. It needs the original scale directory and the retained record.
+
+```sh
+python3.14 -B "$lab/v1_first_map.py" docs/research/results/data/REPO-INDEX-002-20261231-001 "$images"
+```

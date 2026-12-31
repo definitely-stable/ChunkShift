@@ -244,7 +244,7 @@ internal sealed class GlobalIndex
         private IndexSegment.Window? _segment;
         private bool _consecutive;
         internal ImageCache? Spares { private get; set; }
-        internal long ActiveBytes => _segment?.Descriptor.Bytes ?? 0;
+        internal long ActiveBytes => _segment?.Capacity ?? 0;
         internal long Opens { get; private set; }
         internal long Bytes { get; private set; }
 

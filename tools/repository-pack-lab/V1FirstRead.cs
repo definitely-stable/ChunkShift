@@ -90,9 +90,11 @@ internal static partial class V1Segments
         });
         var batch = timer.Stop();
         var finish = Memory.Read();
+        using var assembly = File.OpenRead(typeof(IndexStore).Assembly.Location);
         Check(view.ResidentImageBytes <= view.MaximumResidentBytes && view.SpareHits == 0, "First-read budget.");
         return new
         {
+            repositorySha256 = Convert.ToHexStringLower(SHA256.HashData(assembly)),
             catalog = pin.Value.ToHexLower(), catalogBytes = catalog.Bytes, keys, hits, count = queries.Length,
             digest = Witness(queries, answers), budget = Policy.MaxViewBytes, view.MaximumResidentBytes,
             opens = view.SegmentsOpened, bytes = view.BytesOpened, resident = view.ResidentImageBytes,

@@ -84,6 +84,13 @@ internal static partial class Program
         var split = IndexRebuilder.Partition(target, generation.Catalog.Id);
         Require(split.Outputs == 2 && split.Catalog.Parent == generation.Catalog.Id &&
             store.TryAdvance(split.Catalog.Id), "Stable partition or ref selection differs.");
+        var window = new IndexSegment.Window();
+        store.LoadSegment(window, generation.Catalog.Entries[0].Segment, default);
+        int capacity = window.Capacity;
+        var smaller = split.Catalog.Entries[0].Segment;
+        store.LoadSegment(window, smaller, default);
+        Require(window.Descriptor == smaller && capacity > smaller.Bytes && window.Capacity == capacity,
+            "Refilling a larger window changed a pinned image.");
         var global = new GlobalIndex(store, store.OpenCatalog(split.Catalog.Id), reuseImages: true);
         ChunkObjectKey[] keys = [a, b];
         Array.Sort(keys, IndexOrder.Compare);

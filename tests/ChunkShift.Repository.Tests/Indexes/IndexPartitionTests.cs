@@ -124,6 +124,57 @@ public sealed partial class IndexRecoveryTests
         Assert.Equal(expected, Read(target, compact.Catalog).Locate(Key([2])));
     }
 
+    private static ChunkObjectKey Between(Hash256 lower, Hash256 upper)
+    {
+        Span<byte> bytes = stackalloc byte[32];
+        lower.CopyTo(bytes);
+        for (int i = bytes.Length - 1; i >= 0; --i)
+            if (++bytes[i] != 0) break;
+        var id = Hash256.FromBytes(bytes);
+        Assert.True(IndexOrder.Compare(lower, id) < 0 && IndexOrder.Compare(id, upper) < 0);
+        return new(Sha, new(id));
+    }
+
+    [Fact]
+    public async Task WindowChargesRetainedCapacityAndChecksTheShorterImagesOwnFooter()
+    {
+        var limits = new IndexLimits { MaxViewBytes = 296, StableTargetBytes = 296 };
+        var store = Store(limits);
+        var pack = await WriteAsync(1, Sha, [[1], [2], [3]]);
+        var catalog = (await IndexRebuilder.RebuildAsync(store, [pack])).Catalog;
+        Assert.True(store.TryAdvance(catalog.Id));
+        var larger = catalog.Entries[0].Segment;
+        var smaller = catalog.Entries[1].Segment;
+        Assert.Equal(296, larger.Bytes);
+        Assert.Equal(234, smaller.Bytes);
+        var big = new ChunkObjectKey(Sha, new(larger.First));
+        var small = new ChunkObjectKey(Sha, new(smaller.First));
+        var view = Read(store, catalog);
+        var expected = Assert.Single(view.Locate(small));
+        Assert.Equal(234, view.ResidentImageBytes);
+        Assert.Single(view.Locate(big));
+        Assert.Equal(expected, Assert.Single(view.Locate(small)));
+        Assert.Equal(296, view.ResidentImageBytes);
+        Assert.Equal(view.MaximumResidentBytes, view.ResidentImageBytes);
+        Assert.Equal(234 + 296 + 234, view.BytesOpened);
+        Assert.Single(view.Locate(big));
+
+        var path = store.PathOf(smaller.Id);
+        var valid = File.ReadAllBytes(path);
+        var damaged = valid.ToArray();
+        damaged[^1] ^= 1;
+        File.WriteAllBytes(path, damaged);
+        Assert.Throws<InvalidDataException>(() => view.Locate(small));
+        Assert.Equal(0, view.ResidentImageBytes);
+        Assert.Single(view.Locate(big));
+        File.WriteAllBytes(path, [.. valid, .. new byte[62]]);
+        Assert.Throws<InvalidDataException>(() => view.Locate(small));
+        File.WriteAllBytes(path, valid);
+        Assert.Equal(expected, Assert.Single(view.Locate(small)));
+        Assert.Equal(234, view.ResidentImageBytes);
+        Assert.Throws<IndexLimitException>(() => Read(Store(limits with { MaxViewBytes = 295 }), catalog));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -148,9 +199,13 @@ public sealed partial class IndexRecoveryTests
         File.WriteAllBytes(path, altered);
         var before = Read(store, parent);
         var reader = new GlobalIndex(store, child, spares);
+        Assert.Empty(reader.Locate(Between(first.Last, second.First)));
+        Assert.Equal(0, reader.SegmentsOpened);
         Assert.Equal(before.Locate(a), reader.Locate(a));
+        Assert.Throws<InvalidDataException>(() => reader.Locate(Between(second.First, second.Last)));
         Assert.Equal(1, reader.SegmentsOpened);
         Assert.Equal(296, reader.BytesOpened);
+        Assert.Equal(before.Locate(a), reader.Locate(a));
         Assert.Throws<InvalidDataException>(() => reader.BatchLocate([b], (_, _) => Assert.Fail()));
         Assert.Equal(before.Locate(a), reader.Locate(a));
         Assert.Throws<InvalidDataException>(() => store.TryAdvance(child.Id));

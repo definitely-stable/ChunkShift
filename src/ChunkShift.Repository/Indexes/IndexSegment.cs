@@ -9,12 +9,14 @@ namespace ChunkShift.Repository.Indexes;
 internal sealed class IndexSegment
 {
     private readonly byte[] _image;
+    private readonly int _length;
     private readonly int _parents, _packs, _frames, _offsets, _raw, _stored, _crc, _encodings, _table;
     internal SegmentDescriptor Descriptor { get; }
 
-    private IndexSegment(byte[] image, HashSuiteId suite, int keys, int extras, int packs)
+    private IndexSegment(byte[] image, HashSuiteId suite, int keys, int extras, int packs, int length)
     {
         _image = image;
+        _length = length;
         checked
         {
             int rows = keys + extras;
@@ -27,11 +29,11 @@ internal sealed class IndexSegment
             _crc = _stored + 4 * rows;
             _encodings = _crc + 4 * rows;
             _table = _encodings + 2 * rows;
-            if (_table + PackBytes * packs + Footer != image.Length)
+            if (_table + PackBytes * packs + Footer != length || length > image.Length)
                 throw new InvalidDataException("Incorrect column dimensions.");
         }
-        Descriptor = new(new(Hash(image.AsSpan(^Footer))), suite, Hash(KeyBytes(0)), Hash(KeyBytes(keys - 1)),
-            keys, extras, packs);
+        Descriptor = new(new(Hash(image.AsSpan(length - Footer, Footer))), suite,
+            Hash(KeyBytes(0)), Hash(KeyBytes(keys - 1)), keys, extras, packs);
     }
 
     private ReadOnlySpan<byte> KeyBytes(int key) => _image.AsSpan(Header + 32 * key, 32);
@@ -62,6 +64,7 @@ internal sealed class IndexSegment
         private IndexSegment? _current;
 
         internal SegmentDescriptor Descriptor => _current!.Descriptor;
+        internal int Capacity => _current!._image.Length;
         internal ChunkObjectKey Key(int key) => _current!.Key(key);
         internal IndexHit Hit(int row) => new(_current!.PackForRow(row), _current.Frame(row));
         internal Matches Find(Hash256 id, ref int next, ref int extra, bool consecutive) =>
@@ -69,7 +72,7 @@ internal sealed class IndexSegment
 
         internal void Load(Stream source, SegmentDescriptor expected, IndexLimits limits, CancellationToken ct)
         {
-            var buffer = _current?.Descriptor.Bytes == expected.Bytes ? _current._image : null;
+            var buffer = _current?._image.Length >= expected.Bytes ? _current._image : null;
             _current = null;
             _current = ReadPinned(source, expected, limits, buffer, ct);
         }
@@ -108,8 +111,9 @@ internal sealed class IndexSegment
         // admitted geometry before allocating or overwriting its image.
         if (slot is { } d && (d.Suite != suite || d.Keys != n || d.Extras != c || d.Packs != p))
             throw new InvalidDataException("Segment header disagrees with catalog.");
-        byte[] image = ReadBody(source, h, SegmentBytes(n, c, p), expected.Value, buffer, ct);
-        var segment = new IndexSegment(image, suite, n, c, p);
+        int length = checked((int)SegmentBytes(n, c, p));
+        byte[] image = ReadBody(source, h, length, expected.Value, buffer, ct);
+        var segment = new IndexSegment(image, suite, n, c, p, length);
         segment.Validate(limits, ct);
         return segment;
     }
@@ -190,16 +194,16 @@ internal sealed class IndexSegment
         WriteInt32LittleEndian(image.AsSpan(16), keys);
         WriteInt32LittleEndian(image.AsSpan(20), extras);
         WriteInt32LittleEndian(image.AsSpan(24), packs);
-        return new(image, suite, keys, extras, packs);
+        return new(image, suite, keys, extras, packs, image.Length);
     }
 
     // The unpublished layout has no key bounds or digest until every column is filled.
     private IndexSegment Finish(IndexLimits limits, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        Seal(_image);
+        Seal(_image.AsSpan(0, _length));
         var d = Descriptor;
-        var segment = new IndexSegment(_image, d.Suite, d.Keys, d.Extras, d.Packs);
+        var segment = new IndexSegment(_image, d.Suite, d.Keys, d.Extras, d.Packs, _length);
         segment.Validate(limits, ct);
         return segment;
     }
@@ -282,7 +286,7 @@ internal sealed class IndexSegment
         }
     }
 
-    internal void WriteTo(Stream output) => output.Write(_image);
+    internal void WriteTo(Stream output) => output.Write(_image.AsSpan(0, _length));
 
     private void Validate(IndexLimits limits, CancellationToken ct)
     {

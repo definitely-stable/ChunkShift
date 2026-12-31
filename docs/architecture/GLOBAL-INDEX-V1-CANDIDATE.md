@@ -115,7 +115,9 @@ views. An open verifies the entire segment. The baseline uses buffered
 private images, with no mmap or unverified partial reads.
 
 Without a spare cache, the layer may overwrite its evicted private storage
-on a same-length transition. Invalidate the slot first. Check length and
+when the next image fits. Count the entire retained capacity against the
+view, including any unused suffix. Limit all reads, digest checks and the
+footer to the exact file length. Invalidate the slot first. Check length and
 header dimensions against the pinned projection before allocating or
 refilling. Only install the new slot after a complete read, SHA-256 against
 the footer and catalog pin, structural validation and exact descriptor
