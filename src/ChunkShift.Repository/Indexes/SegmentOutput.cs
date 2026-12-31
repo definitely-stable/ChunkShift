@@ -47,10 +47,11 @@ internal sealed class SegmentOutput(IndexStore store, IReadOnlyDictionary<PackId
         int packs = _packs.Count;
         foreach (var row in _group) if (!_packs.Contains(row.PackId)) ++packs;
         var limits = store.Limits;
+        long target = Math.Min(_imageBudget, limits.StableTargetBytes ?? int.MaxValue);
         int locations = _rows.Count + _group.Count;
         if (_rows.Count > 0 && (_rows[0].Frame.Key.HashSuite != _group[0].Frame.Key.HashSuite ||
             locations > limits.MaxSegmentLocations || packs > limits.MaxSegmentPacks ||
-            IndexWire.SegmentBytes(_keys + 1, locations - _keys - 1, packs) > _imageBudget))
+            IndexWire.SegmentBytes(_keys + 1, locations - _keys - 1, packs) > target))
         {
             Flush();
         }

@@ -94,7 +94,7 @@ internal sealed class IndexCatalog
         CatalogId? parent = flags == 1 ? new CatalogId(Hash(h[32..])) : null;
         int n = Count(h[16..]);
         if (n > limits.MaxSegments) throw new IndexLimitException("Too many catalog entries.");
-        var image = ReadBody(source, h, Header + Footer + (long)SlotBytes * n, expected.Value, ct);
+        var image = ReadBody(source, h, Header + Footer + (long)SlotBytes * n, expected.Value, null, ct);
         var entries = new SegmentSlot[n];
         for (int i = 0; i < n; ++i)
         {

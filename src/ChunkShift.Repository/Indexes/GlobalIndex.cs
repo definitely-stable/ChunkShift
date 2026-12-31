@@ -189,15 +189,15 @@ internal sealed class GlobalIndex
     // previously validated image. No sharing across generations or readers.
     private sealed class ImageCache(long capacity)
     {
-        private readonly LinkedList<(int Slot, IndexSegment Image)> _lru = [];
-        private readonly Dictionary<int, LinkedListNode<(int Slot, IndexSegment Image)>> _nodes = [];
+        private readonly LinkedList<(int Slot, IndexSegment.Window Image)> _lru = [];
+        private readonly Dictionary<int, LinkedListNode<(int Slot, IndexSegment.Window Image)>> _nodes = [];
         internal long Bytes { get; private set; }
         internal long Hits { get; private set; }
 
-        internal IndexSegment? Exchange(int target, int end, int previous, IndexSegment? image,
+        internal IndexSegment.Window? Exchange(int target, int end, int previous, IndexSegment.Window? image,
             ReadOnlySpan<ChunkObjectKey> remaining)
         {
-            IndexSegment? result = null;
+            IndexSegment.Window? result = null;
             if (_nodes.Remove(target, out var node))
             {
                 _lru.Remove(node);
@@ -241,7 +241,7 @@ internal sealed class GlobalIndex
     {
         private int _slot, _next, _extra;
         private int _loaded = -1;
-        private IndexSegment? _segment;
+        private IndexSegment.Window? _segment;
         private bool _consecutive;
         internal ImageCache? Spares { private get; set; }
         internal long ActiveBytes => _segment?.Descriptor.Bytes ?? 0;
@@ -257,15 +257,20 @@ internal sealed class GlobalIndex
             _consecutive = false;
         }
 
-        private IndexSegment Load(ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
+        private IndexSegment.Window Load(ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
         {
             if (_loaded == _slot) return _segment!;
+            // Cached windows may be retained by the LRU. Only an uncached
+            // predecessor is exclusively owned by this layer.
+            var reusable = Spares == null ? _segment : null;
             _segment = Spares?.Exchange(_slot, end, _loaded, _segment, remaining);
             _loaded = -1;
             if (_segment == null)
             {
                 var expected = catalog.Entries[_slot].Segment;
-                _segment = store.OpenSegment(expected, ct);
+                reusable ??= new();
+                store.LoadSegment(reusable, expected, ct);
+                _segment = reusable;
                 ++Opens;
                 Bytes += expected.Bytes;
             }
@@ -318,6 +323,6 @@ internal sealed class GlobalIndex
                 ? IndexOrder.Compare(key.ChunkId.Value, segment.Last) > 0
                 : PackLayout.SuiteCode(key.HashSuite) > PackLayout.SuiteCode(segment.Suite);
 
-        internal IndexHit Hit(int row) => new(_segment!.PackForRow(row), _segment.Frame(row));
+        internal IndexHit Hit(int row) => _segment!.Hit(row);
     }
 }

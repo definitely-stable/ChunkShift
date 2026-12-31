@@ -102,6 +102,63 @@ public sealed class SegmentAdversarialTests
         }
     }
 
+    private sealed class ChangingLength(byte[] bytes, long initial) : MemoryStream(bytes)
+    {
+        private bool _first = true;
+
+        public override long Length
+        {
+            get
+            {
+                if (!_first) return base.Length;
+                _first = false;
+                return initial;
+            }
+        }
+    }
+
+    [Fact]
+    public void PinnedReaderChecksGeometryBeforeReadingAnUnexpectedlyLargerBody()
+    {
+        var image = Fixture();
+        var expected = image.Descriptor with { Keys = 1, Extras = 0, Packs = 1 };
+        using var stream = new ChangingLength(Serialize(image.WriteTo), expected.Bytes);
+        Assert.Throws<InvalidDataException>(() => IndexSegment.OpenPinned(stream, expected, new(), default));
+        Assert.Equal(64, stream.Position);
+    }
+
+    [Fact]
+    public void PhysicalOrderingChecksHighBytesAndTheEntireUnsortedTail()
+    {
+        const int packs = 257;
+        const int length = packs * 3;
+        var rows = new RebuiltLocation[length];
+        var table = new Dictionary<PackId, PackDescriptor>();
+        var suite = HashSuiteIds.Sha256V1;
+        for (int i = 0; i < length; ++i)
+        {
+            int p = (i * 13 + 19) % packs;
+            int frame = (i / packs) switch { 0 => 256, 1 => 0, _ => 1 };
+            var id = new PackId(Id((byte)(p >> 8), (byte)p));
+            var key = new ChunkObjectKey(suite, new(Id((byte)(i >> 8), (byte)i)));
+            rows[i] = new(id, new(key, frame, 64 + frame, 1, 1, (uint)i, PackEncoding.Raw));
+            table[id] = new(id, new(Id(12)), suite, 168 + 257 * 61, 257);
+        }
+        var segment = IndexSegment.Create(rows, table, new());
+        var valid = Serialize(segment.WriteTo);
+        var reopened = Open(valid, segment.Descriptor.Id);
+        for (int i = 0; i < length; ++i) Assert.Equal(rows[i], reopened.Location(i));
+        const int lastPack = 64 + 32 * length + (length - 1) * 4;
+        const int lastFrame = lastPack + length * 4;
+        foreach (var (position, value) in new[] { (lastPack, packs), (lastFrame, -1), (lastFrame, 256) })
+        {
+            var bad = valid.ToArray();
+            WriteInt32LittleEndian(bad.AsSpan(position), value);
+            var pin = new SegmentId(Reseal(bad));
+            Assert.Throws<InvalidDataException>(() => Open(bad, pin));
+        }
+    }
+
     [Fact]
     public void DigestIdentityAndExactLengthAreMandatory()
     {

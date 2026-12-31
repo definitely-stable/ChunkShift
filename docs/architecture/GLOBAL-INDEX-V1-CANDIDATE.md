@@ -114,6 +114,14 @@ and at most one authenticated image per layer. Separate readers use separate
 views. An open verifies the entire segment. The baseline uses buffered
 private images, with no mmap or unverified partial reads.
 
+Without a spare cache, the layer may overwrite its evicted private storage
+on a same-length transition. Invalidate the slot first. Check length and
+header dimensions against the pinned projection before allocating or
+refilling. Only install the new slot after a complete read, SHA-256 against
+the footer and catalog pin, structural validation and exact descriptor
+comparison. No lookup exposes an image reference. A failed transition
+leaves no readable partial image. Retained LRU images never lend storage.
+
 A caller expecting repeated windows may opt into `reuseImages`. After
 reserving the maximum active image for each layer, the view may keep
 verified inactive images in an LRU up to the remaining byte budget.
@@ -141,6 +149,23 @@ a hit. Recovery, admission and compaction leave this option off.
   externally sorts by suite, key and PackId. Cut L1 segments at whole keys.
   Changing pack order, run sizes or merge fan-in leaves the result unchanged
   under the same segment limits, parent and inputs.
+* An optional writer policy, `StableTargetBytes`, asks rebuild and
+  compaction to cut before adding a complete key would exceed the goal.
+  Charge the full local pack table. A single key may exceed the goal
+  within all hard limits. The default has no extra cut. Staging additions
+  for L0 can use the default writer to avoid exhausting the delta budget.
+* Partition applies the same goal to existing stable ranges. Keep L0,
+  single-key and already small slots. Fully verify each selected source,
+  cut only inside its bounds, rebase alternate parents, densely renumber
+  referenced packs in PackId order and copy every frame column. Seal and
+  validate each child as a complete GIX. Identical slices keep the first
+  priority in the catalog. No changed ranges means no new generation.
+  Otherwise stage a child catalog for normal admission and conditional
+  selection. The new directory is the ordinary pinned GIC. It can skip
+  whole disjoint children at lookup. Each selected file is verified in
+  full. This layout neither changes old files nor adds sub-file trust.
+  More slots, repeated descriptors and peak space while both generations
+  exist can outweigh first-read savings.
 * AddDelta prepends new immutable slots to a specific parent, skipping
   already active segments. An entirely repeated addition returns that parent
   as a no-op. On conflict re-read the winner and re-evaluate additions,
@@ -190,8 +215,13 @@ Current defaults are local policy. Limit changes never widen the wire.
 An individual count must fit Int32, a position Int64, and materialized
 images and frame lengths the runtime array bounds. Apply PackLimits too.
 Charge each L0 image and the largest image per stable level before opening
-a view. Out-of-order physical validation uses up to 12L additional bytes
-for paired numeric arrays for one segment. A view also owns O(S) catalog
+a view. Ordered physical validation needs no permutation. On inversion
+check every pack and frame ordinal, then stably sort row numbers by the
+varying little-endian bytes of frame followed by pack. Scratch payload
+is 8L bytes plus 1,024 stack bytes for bucket offsets. Refinement holds
+one source, one output, O(P) remapping state and O(S) slot state. A
+concurrent or existing installation can require a second output-sized
+image for verification. A view also owns O(S) catalog
 data and O(copies) merge state. A rebuild holds one verified pack, a
 bounded output segment plus pending key, O(packs) descriptors, O(S)
 slots, a sort buffer and bounded run state. Admission holds one cursor

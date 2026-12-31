@@ -82,6 +82,57 @@ internal static class IndexRebuilder
         return result;
     }
 
+    // Refine stable ranges in place in the ordering, never in the store.
+    // Leave L0 alone: each additional delta would consume a live reader.
+    internal static IndexCompaction Partition(IndexStore store, CatalogId parent, CancellationToken ct = default)
+    {
+        var current = store.OpenCatalog(parent, ct);
+        if (store.Limits.StableTargetBytes is not { } target) return new(current, 0, 0, 0, 0);
+        var slots = new List<SegmentSlot>();
+        var seen = new Dictionary<SegmentId, SegmentDescriptor>();
+        long read = 0, written = 0;
+        int inputs = 0, outputs = 0;
+        foreach (var slot in current.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            var d = slot.Segment;
+            if (slot.Level == 0 || d.Keys == 1 || d.Bytes <= target)
+            {
+                Add(slot);
+                continue;
+            }
+
+            var source = store.OpenSegment(d, ct);
+            read += d.Bytes;
+            ++inputs;
+            source.Partition(target, store.Limits, segment =>
+            {
+                if (!Add(new(slot.Level, segment.Descriptor))) return;
+                ++outputs;
+                if (store.Put(segment, ct)) written += segment.Descriptor.Bytes;
+            }, ct);
+        }
+        if (inputs == 0) return new(current, 0, 0, 0, 0);
+        var next = IndexCatalog.Create(slots.ToArray(), parent, store.Limits);
+        store.Put(next, ct);
+        return new(next, inputs, outputs, read, written);
+
+        bool Add(SegmentSlot slot)
+        {
+            // An identical slice on an earlier level already has priority.
+            var d = slot.Segment;
+            if (!seen.TryAdd(d.Id, d))
+            {
+                if (seen[d.Id] != d) throw new InvalidDataException("Conflicting segment descriptors.");
+                return false;
+            }
+            if (slots.Count == store.Limits.MaxSegments)
+                throw new IndexLimitException("Partitioning exceeds the catalog slot budget.");
+            slots.Add(slot);
+            return true;
+        }
+    }
+
     // Merge the deltas and only the L1 ranges that intersect them. Unrelated
     // stable segments and every sealed payload pack retain their identity.
     internal static IndexCompaction Compact(IndexStore store, CatalogId parent, CancellationToken ct = default)

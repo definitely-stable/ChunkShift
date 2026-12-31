@@ -55,7 +55,45 @@ internal sealed class IndexSegment
             ReadUInt32LittleEndian(_image.AsSpan(_crc + 4 * row)), Encoding(row));
     }
 
-    internal static IndexSegment Open(Stream source, SegmentId expected, IndexLimits limits, CancellationToken ct = default)
+    // A window exclusively owns its current private image. It exposes values
+    // only, so loading a new slot can overwrite the old storage after eviction.
+    internal sealed class Window
+    {
+        private IndexSegment? _current;
+
+        internal SegmentDescriptor Descriptor => _current!.Descriptor;
+        internal ChunkObjectKey Key(int key) => _current!.Key(key);
+        internal IndexHit Hit(int row) => new(_current!.PackForRow(row), _current.Frame(row));
+        internal Matches Find(Hash256 id, ref int next, ref int extra, bool consecutive) =>
+            _current!.Find(id, ref next, ref extra, consecutive);
+
+        internal void Load(Stream source, SegmentDescriptor expected, IndexLimits limits, CancellationToken ct)
+        {
+            var buffer = _current?.Descriptor.Bytes == expected.Bytes ? _current._image : null;
+            _current = null;
+            _current = ReadPinned(source, expected, limits, buffer, ct);
+        }
+    }
+
+    internal static IndexSegment OpenPinned(Stream source, SegmentDescriptor expected, IndexLimits limits,
+        CancellationToken ct) => ReadPinned(source, expected, limits, null, ct);
+
+    private static IndexSegment ReadPinned(Stream source, SegmentDescriptor expected, IndexLimits limits,
+        byte[]? buffer, CancellationToken ct)
+    {
+        if (source.Length != expected.Bytes)
+            throw new InvalidDataException("Segment length disagrees with catalog.");
+        var segment = Read(source, expected.Id, expected, limits, buffer, ct);
+        if (segment.Descriptor != expected)
+            throw new InvalidDataException("Segment disagrees with catalog bounds or dimensions.");
+        return segment;
+    }
+
+    internal static IndexSegment Open(Stream source, SegmentId expected, IndexLimits limits,
+        CancellationToken ct = default) => Read(source, expected, null, limits, null, ct);
+
+    private static IndexSegment Read(Stream source, SegmentId expected, SegmentDescriptor? slot,
+        IndexLimits limits, byte[]? buffer, CancellationToken ct)
     {
         limits.Validate();
         Span<byte> h = stackalloc byte[Header];
@@ -66,7 +104,11 @@ internal sealed class IndexSegment
             throw new NotSupportedException("Unsupported segment flags or reserved fields.");
         int n = Count(h[16..]), c = Count(h[20..]), p = Count(h[24..]);
         limits.CheckSegment(n, c, p);
-        byte[] image = ReadBody(source, h, SegmentBytes(n, c, p), expected.Value, ct);
+        // File length can change after the first check. Enforce the layer's
+        // admitted geometry before allocating or overwriting its image.
+        if (slot is { } d && (d.Suite != suite || d.Keys != n || d.Extras != c || d.Packs != p))
+            throw new InvalidDataException("Segment header disagrees with catalog.");
+        byte[] image = ReadBody(source, h, SegmentBytes(n, c, p), expected.Value, buffer, ct);
         var segment = new IndexSegment(image, suite, n, c, p);
         segment.Validate(limits, ct);
         return segment;
@@ -100,23 +142,17 @@ internal sealed class IndexSegment
         limits.CheckSegment(keys, extras, numbers.Count);
         var ids = numbers.Keys.ToArray();
         Array.Sort(ids, static (a, b) => IndexOrder.Compare(a.Value, b.Value));
-        byte[] image = new byte[checked((int)SegmentBytes(keys, extras, ids.Length))];
-        Prefix(image, SegmentMagic);
-        WriteUInt16LittleEndian(image.AsSpan(12), PackLayout.SuiteCode(suite));
-        WriteInt32LittleEndian(image.AsSpan(16), keys);
-        WriteInt32LittleEndian(image.AsSpan(20), extras);
-        WriteInt32LittleEndian(image.AsSpan(24), ids.Length);
-        int packTable = image.Length - Footer - PackBytes * ids.Length;
+        var layout = Allocate(suite, keys, extras, ids.Length);
+        var image = layout._image;
         for (int i = 0; i < ids.Length; ++i)
         {
             if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
             if (!descriptors.TryGetValue(ids[i], out var pack) || pack.PackId != ids[i] || pack.HashSuite != suite)
                 throw new InvalidDataException("Missing or conflicting pack descriptor.");
             limits.CheckPack(pack);
-            PackRow(image.AsSpan(packTable + PackBytes * i), pack);
+            PackRow(image.AsSpan(layout._table + PackBytes * i), pack);
             numbers[ids[i]] = i;
         }
-        var layout = new IndexSegment(image, suite, keys, extras, ids.Length);
         int primary = 0, extra = 0, packNumber = 0;
         for (int i = 0; i < rows.Length; ++i)
         {
@@ -143,10 +179,107 @@ internal sealed class IndexSegment
             WriteUInt32LittleEndian(image.AsSpan(layout._crc + 4 * target), frame.Crc32C);
             WriteUInt16LittleEndian(image.AsSpan(layout._encodings + 2 * target), (ushort)frame.Encoding);
         }
-        Seal(image);
-        var segment = new IndexSegment(image, suite, keys, extras, ids.Length);
+        return layout.Finish(limits, ct);
+    }
+
+    private static IndexSegment Allocate(HashSuiteId suite, int keys, int extras, int packs)
+    {
+        byte[] image = new byte[checked((int)SegmentBytes(keys, extras, packs))];
+        Prefix(image, SegmentMagic);
+        WriteUInt16LittleEndian(image.AsSpan(12), PackLayout.SuiteCode(suite));
+        WriteInt32LittleEndian(image.AsSpan(16), keys);
+        WriteInt32LittleEndian(image.AsSpan(20), extras);
+        WriteInt32LittleEndian(image.AsSpan(24), packs);
+        return new(image, suite, keys, extras, packs);
+    }
+
+    // The unpublished layout has no key bounds or digest until every column is filled.
+    private IndexSegment Finish(IndexLimits limits, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Seal(_image);
+        var d = Descriptor;
+        var segment = new IndexSegment(_image, d.Suite, d.Keys, d.Extras, d.Packs);
         segment.Validate(limits, ct);
         return segment;
+    }
+
+    // Split a verified image without materializing another set of wide location
+    // records. Each key and all its copies stay together, even above the goal.
+    internal void Partition(int target, IndexLimits limits, Action<IndexSegment> emit, CancellationToken ct)
+    {
+        var d = Descriptor;
+        var map = new int[d.Packs];
+        var used = new List<int>();
+        int start = 0, startExtra = 0, extra = 0;
+        for (int key = 0; key < d.Keys; ++key)
+        {
+            if ((key & 4095) == 0) ct.ThrowIfCancellationRequested();
+            int end = extra;
+            while (end < d.Extras && Parent(end) == key) ++end;
+            var group = new Matches(key, d.Keys + extra, 1 + end - extra);
+            // Pack ordinals within a validated key are strictly increasing.
+            int packs = used.Count;
+            for (int i = 0; i < group.Count; ++i)
+                if (map[PackNumber(group.Row(i))] == 0) ++packs;
+            if (key > start && SegmentBytes(key + 1 - start, end - startExtra, packs) > target)
+            {
+                Flush(key);
+                start = key;
+                startExtra = extra;
+            }
+            for (int i = 0; i < group.Count; ++i)
+            {
+                int pack = PackNumber(group.Row(i));
+                if (map[pack] != 0) continue;
+                map[pack] = 1;
+                used.Add(pack);
+            }
+            extra = end;
+        }
+        Flush(d.Keys);
+
+        void Flush(int end)
+        {
+            ct.ThrowIfCancellationRequested();
+            int keys = end - start, copies = extra - startExtra;
+            limits.CheckSegment(keys, copies, used.Count);
+            var child = Allocate(d.Suite, keys, copies, used.Count);
+            var image = child._image;
+            _image.AsSpan(Header + 32 * start, 32 * keys).CopyTo(image.AsSpan(Header));
+            for (int i = 0; i < copies; ++i)
+                WriteInt32LittleEndian(image.AsSpan(child._parents + 4 * i), Parent(startExtra + i) - start);
+
+            used.Sort();
+            for (int i = 0; i < used.Count; ++i)
+            {
+                int pack = used[i];
+                map[pack] = i;
+                _image.AsSpan(_table + PackBytes * pack, PackBytes).CopyTo(image.AsSpan(child._table + PackBytes * i));
+            }
+            for (int i = 0; i < keys + copies; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                int row = i < keys ? start + i : d.Keys + startExtra + i - keys;
+                WriteInt32LittleEndian(image.AsSpan(child._packs + 4 * i), map[PackNumber(row)]);
+            }
+            Copy(_frames, child._frames, 4);
+            Copy(_offsets, child._offsets, 8);
+            Copy(_raw, child._raw, 4);
+            Copy(_stored, child._stored, 4);
+            Copy(_crc, child._crc, 4);
+            Copy(_encodings, child._encodings, 2);
+            emit(child.Finish(limits, ct));
+            foreach (int pack in used) map[pack] = 0;
+            used.Clear();
+
+            void Copy(int source, int destination, int width)
+            {
+                _image.AsSpan(source + start * width, keys * width).CopyTo(image.AsSpan(destination));
+                _image.AsSpan(source + (d.Keys + startExtra) * width, copies * width)
+                    .CopyTo(image.AsSpan(destination + keys * width));
+            }
+        }
     }
 
     internal void WriteTo(Stream output) => output.Write(_image);
@@ -263,15 +396,44 @@ internal sealed class IndexSegment
 
     private int[] PhysicalOrder(int length, CancellationToken ct)
     {
-        var physical = GC.AllocateUninitializedArray<ulong>(length);
+        // The columns are already little endian. Stable least-significant-byte
+        // passes over frame, then pack, produce exactly (pack, frame) order.
+        // Validate every ordinal, including the tail after the first inversion.
         var rows = GC.AllocateUninitializedArray<int>(length);
+        var scratch = GC.AllocateUninitializedArray<int>(length);
+        ulong first = PhysicalKey(0), varying = 0;
         for (int i = 0; i < length; ++i)
         {
             if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
-            physical[i] = PhysicalKey(i);
+            varying |= first ^ PhysicalKey(i);
             rows[i] = i;
         }
-        Array.Sort(physical, rows);
+        Span<int> buckets = stackalloc int[256];
+        for (int pass = 0; pass < 8; ++pass, varying >>= 8)
+        {
+            if ((varying & 255) == 0) continue;
+            int column = (pass < 4 ? _frames : _packs) + (pass & 3);
+            buckets.Clear();
+            for (int i = 0; i < length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                ++buckets[_image[column + 4 * i]];
+            }
+            int next = 0;
+            for (int i = 0; i < buckets.Length; ++i)
+            {
+                int count = buckets[i];
+                buckets[i] = next;
+                next += count;
+            }
+            for (int i = 0; i < length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                int row = rows[i];
+                scratch[buckets[_image[column + 4 * row]]++] = row;
+            }
+            (rows, scratch) = (scratch, rows);
+        }
         return rows;
     }
 

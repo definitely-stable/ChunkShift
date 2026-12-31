@@ -75,12 +75,16 @@ internal static partial class Program
         await ExpectAsync<PackLimitException>(() =>
             PackReader.VerifyAsync(source, limits with { MaxDecodedBytes = first.Length }));
         var store = new IndexStore(Path.Combine(parent, "segments"),
-            new() { SortRows = 1, MergeFanIn = 2, MaxSegmentLocations = 2 });
+            new() { SortRows = 1, MergeFanIn = 2, MaxSegmentLocations = 4 });
         var generation = await IndexRebuilder.RebuildAsync(store, [new(path, expected), new(replacement, fresh)]);
-        Require(generation.Catalog.Entries.Length == 2 && generation.Runs > 2 &&
+        Require(generation.Catalog.Entries.Length == 1 && generation.Runs > 2 &&
             store.TryAdvance(generation.Catalog.Id) && store.HeadId() == generation.Catalog.Id,
             "Segmented rebuild or ref selection differs.");
-        var global = new GlobalIndex(store, store.OpenCatalog(generation.Catalog.Id), reuseImages: true);
+        var target = new IndexStore(store.DirectoryPath, store.Limits with { StableTargetBytes = 344 });
+        var split = IndexRebuilder.Partition(target, generation.Catalog.Id);
+        Require(split.Outputs == 2 && split.Catalog.Parent == generation.Catalog.Id &&
+            store.TryAdvance(split.Catalog.Id), "Stable partition or ref selection differs.");
+        var global = new GlobalIndex(store, store.OpenCatalog(split.Catalog.Id), reuseImages: true);
         ChunkObjectKey[] keys = [a, b];
         Array.Sort(keys, IndexOrder.Compare);
         var locations = new List<RebuiltLocation>();
@@ -93,6 +97,12 @@ internal static partial class Program
             global.Locate(a).Length == 2 && global.Locate(b).Length == 2 &&
             global.SegmentsOpened == 2 && global.SpareHits > 0 && global.ResidentImageBytes <= global.MaximumResidentBytes,
             "Segmented A lookup lost or changed a location.");
+        var once = new GlobalIndex(store, split.Catalog);
+        int seen = 0;
+        once.BatchLocate(keys, (i, hit) => Require(hit.Frame.Key == keys[i] && seen < locations.Count &&
+            locations[seen++] == new RebuiltLocation(hit.Pack.PackId, hit.Frame), "Single-window lookup differs."));
+        Require(seen == locations.Count && once.SegmentsOpened == 2 && once.BytesOpened == 688,
+            "Unexpected first read.");
         Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);
         string physical = Hex(image);

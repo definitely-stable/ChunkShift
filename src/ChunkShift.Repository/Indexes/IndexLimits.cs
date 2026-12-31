@@ -19,6 +19,8 @@ internal sealed class IndexLimitException(string message) : InvalidOperationExce
 /// <summary>Local policy. None of these ceilings is a format constant.</summary>
 internal sealed record IndexLimits
 {
+    // Optional writer goal for stable ranges. Never an admission limit.
+    internal int? StableTargetBytes { get; init; }
     internal int MaxSegmentBytes { get; init; } = 64 << 20;
     internal int MaxSegmentLocations { get; init; } = 1_000_000;
     internal int MaxSegmentPacks { get; init; } = 262_144;
@@ -41,7 +43,7 @@ internal sealed record IndexLimits
     {
         ArgumentNullException.ThrowIfNull(Pack);
         Pack.Validate();
-        if (MaxSegmentBytes < 0 || MaxSegmentBytes > Array.MaxLength ||
+        if (StableTargetBytes is <= 0 || MaxSegmentBytes < 0 || MaxSegmentBytes > Array.MaxLength ||
             MaxSegmentLocations < 1 || MaxSegmentLocations > Array.MaxLength / 34 ||
             MaxSegmentPacks < 1 || MaxSegmentPacks > Array.MaxLength / 76 ||
             MaxCopiesPerKey < 1 || MaxCopiesPerKey > Array.MaxLength / 104 ||

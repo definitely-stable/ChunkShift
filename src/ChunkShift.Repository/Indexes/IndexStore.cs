@@ -36,12 +36,14 @@ internal sealed class IndexStore
     {
         ct.ThrowIfCancellationRequested();
         using var file = Read(PathOf(expected.Id));
-        if (file.Length != expected.Bytes)
-            throw new InvalidDataException("Segment length disagrees with catalog.");
-        var segment = IndexSegment.Open(file, expected.Id, Limits, ct);
-        if (segment.Descriptor != expected)
-            throw new InvalidDataException("Segment disagrees with catalog bounds or dimensions.");
-        return segment;
+        return IndexSegment.OpenPinned(file, expected, Limits, ct);
+    }
+
+    internal void LoadSegment(IndexSegment.Window window, SegmentDescriptor expected, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var file = Read(PathOf(expected.Id));
+        window.Load(file, expected, Limits, ct);
     }
 
     internal IndexCatalog OpenCatalog(CatalogId id, CancellationToken ct = default)

@@ -96,11 +96,11 @@ internal static class IndexWire
     // Only after checking all dimensions against the physical length and
     // policy. Keep private bytes rather than exposing a mutable backing file.
     internal static byte[] ReadBody(Stream source, ReadOnlySpan<byte> header, long bytes, Hash256 expected,
-        CancellationToken ct)
+        byte[]? buffer, CancellationToken ct)
     {
         if (source.Length != bytes || source.Position != Header)
             throw new InvalidDataException("Index object length mismatch.");
-        byte[] image = GC.AllocateUninitializedArray<byte>(checked((int)bytes));
+        byte[] image = buffer?.Length == bytes ? buffer : GC.AllocateUninitializedArray<byte>(checked((int)bytes));
         header.CopyTo(image);
         ReadExactly(source, image.AsSpan(Header), ct);
         if (source.Length != bytes || source.Position != bytes) throw new InvalidDataException("Unstable index object.");
