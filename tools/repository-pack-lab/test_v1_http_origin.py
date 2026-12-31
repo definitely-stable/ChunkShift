@@ -21,12 +21,14 @@ def connect(origin):
     return HTTPConnection("127.0.0.1", origin.server_port, timeout=2)
 
 
-def request(client, name=E2, span="bytes=8-71", tag=TAG):
+def request(client, name=E2, span="bytes=8-71", tag=TAG, phase=None):
     headers = {}
     if span is not None:
         headers["Range"] = span
     if tag is not None:
         headers["If-Match"] = tag
+    if phase is not None:
+        headers["X-CS-Phase"] = str(phase)
     client.request("GET", "/" + name, headers=headers)
     return client.getresponse()
 
@@ -59,6 +61,77 @@ class OriginTests(unittest.TestCase):
             self.assertEqual([e["name"] for e in events], [E2, GIC, GIX])
             events[0]["sent"] = 0
             self.assertEqual(origin.events[0]["sent"], 64)
+
+    def test_connections_across_phases(self):
+        with Origin(FILES) as origin:
+            with closing(connect(origin)) as a, closing(connect(origin)) as b:
+                # The first TCP accept need not be the first observed GET.
+                a.connect()
+                for client, phase in ((b, 0), (a, 0), (a, 1), (b, 1)):
+                    with request(client, GIC, None, None, phase) as response:
+                        self.assertEqual(response.read(), PAYLOAD)
+                self.assertEqual(origin.connections, 2)
+            with closing(connect(origin)) as c, request(c, phase=2) as response:
+                self.assertEqual(response.read(), PAYLOAD[8:72])
+            self.assertEqual(origin.connections, 3)
+            self.assertEqual([(e["phase"], e["connection"]) for e in origin.events],
+                             [(0, 2), (0, 1), (1, 1), (1, 2), (2, 3)])
+
+    def test_phase_fault_on_reused_connection(self):
+        for fault in ("drop-before-headers-once", "drop-once", "drop-always"):
+            with self.subTest(fault=fault), Origin(FILES, fault=fault, target=TARGET, target_phase=1) as origin:
+                with closing(connect(origin)) as client:
+                    with request(client, phase=0) as warm:
+                        self.assertEqual(warm.read(), PAYLOAD[8:72])
+                    if fault == "drop-before-headers-once":
+                        with self.assertRaises(RemoteDisconnected):
+                            request(client, phase=1)
+                        start = 8
+                    else:
+                        with request(client, phase=1) as response, self.assertRaises(IncompleteRead) as first:
+                            response.read()
+                        self.assertEqual(first.exception.partial, PAYLOAD[8:40])
+                        start = 40
+                with closing(connect(origin)) as retry, request(retry, span=f"bytes={start}-71", phase=1) as response:
+                    if fault == "drop-always":
+                        with self.assertRaises(IncompleteRead) as second:
+                            response.read()
+                        self.assertEqual(second.exception.partial, PAYLOAD[40:56])
+                    else:
+                        self.assertEqual(response.read(), PAYLOAD[start:72])
+                with closing(connect(origin)) as later, request(later, span="bytes=40-71", phase=2) as response:
+                    self.assertEqual(response.read(), PAYLOAD[40:72])
+                self.assertTrue(origin.wait_idle())
+                self.assertEqual([e["connection"] for e in origin.events], [1, 1, 2, 3])
+                self.assertEqual([e["fault"] for e in origin.events],
+                                 ["none", fault, "drop-always" if fault == "drop-always" else "none", "none"])
+                self.assertEqual(origin.connections, 3)
+
+    def test_phase_validation_and_absent_header(self):
+        for phase in (-1, True, "1", 10**19):
+            with self.assertRaises(ValueError):
+                Origin(FILES, target_phase=phase)
+        with Origin(FILES, fault="precondition", target=TARGET, target_phase=0) as origin:
+            with closing(connect(origin)) as client, request(client) as response:
+                self.assertEqual(response.read(), PAYLOAD[8:72])
+            self.assertNotIn("phase", origin.events[0])
+            self.assertNotIn("connection", origin.events[0])
+            with closing(connect(origin)) as client, request(client, phase=0) as response:
+                self.assertEqual(response.status, 412)
+                self.assertEqual(response.read(), b"")
+            for value in ("", "-1", "1.5", "1, 1", "9" * 20):
+                with closing(connect(origin)) as client, request(client, phase=value) as response:
+                    self.assertEqual(response.status, 400)
+                    self.assertEqual(response.read(), b"")
+            with closing(connect(origin)) as client:
+                client.putrequest("GET", "/" + E2)
+                client.putheader("Range", "bytes=8-71")
+                client.putheader("X-CS-Phase", "1")
+                client.putheader("X-CS-Phase", "1")
+                client.endheaders()
+                with client.getresponse() as response:
+                    self.assertEqual(response.status, 400)
+                    self.assertEqual(response.read(), b"")
 
     def test_reject_unsafe_and_invalid(self):
         with self.assertRaises(ValueError):

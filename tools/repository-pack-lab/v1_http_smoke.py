@@ -13,7 +13,7 @@ from v1_scale import DLL, require
 from v1_vectors import encode
 
 
-def smoke(root):
+def fixtures(root):
     pack = encode("raw", 2, b"x" * 32, [(bytes([i]), None) for i in range(17)])
     rows = {bytes.fromhex(f["chunkId"]): f for f in pack["frames"]}
     parts = [segment(2, [pack], {key}) for key in sorted(rows)]
@@ -39,11 +39,16 @@ def smoke(root):
             answer.update(b"\1" + table + struct.pack("<IQIIIH", f["ordinal"], f["offset"], 1, 1,
                                                        int(f["crc32c"], 16), f["encoding"]))
     expected = dict(hits=17, digest=answer.hexdigest())
+    return files, keys, expected, pin, identity, 64 + len(gic), len(parts[0][1])
+
+
+def smoke(root):
+    files, keys, expected, pin, identity, offset, size = fixtures(root)
 
     def run(mode, fault="none", query=keys, catalog_id=identity, action="once", k=2):
         path = root / "queries"
         path.write_bytes(b"".join(query))
-        with Origin(files, 3, fault, (pin + ".e2", 64 + len(gic))) as origin:
+        with Origin(files, 3, fault, (pin + ".e2", offset)) as origin:
             w = worker(DLL, "index-http", origin.url, catalog_id, mode, "-" if mode == "direct" else pin,
                        str(k), action, path)
             require(origin.wait_idle() and w["active"] == 0 and max(origin.peak, w["peak"]) <= k, "Transfer leak")
@@ -54,9 +59,9 @@ def smoke(root):
         w, events = run(mode)
         require(len(events) == count and w["result"] == expected and w["opens"] == 17, "Boundary keys or hits")
     w, events = run("joined", "drop-once")
-    retry = next(e for e in events if e["offset"] == 64 + len(gic) + 4 * len(parts[0][1]))
+    retry = next(e for e in events if e["offset"] == offset + 4 * size)
     require(w["result"] == expected and len(events) == 6 and retry["ifMatch"] == f'"{pin}"'
-            and retry["bytes"] == 4 * len(parts[0][1]), "Suffix or byte witness")
+            and retry["bytes"] == 4 * size, "Suffix or byte witness")
     for fault, status in (("drop-then-change", "rejected"), ("drop-then-corrupt", "invalid")):
         w, _ = run("joined", fault, k=1)
         require(w["result"] is None and w["outcome"] == status, "Untrusted partial answer")

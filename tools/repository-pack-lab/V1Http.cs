@@ -15,6 +15,8 @@ internal static partial class V1Segments
         var section = default(Hash256);
         Check(mode == "direct" ? args[4] == "-" : Hash256.TryParseHexLower(args[4], out section), "Invalid E2 pin.");
         int parallel = int.Parse(args[5], CultureInfo.InvariantCulture);
+        if (args[0] == "index-http-session")
+            return await SessionAsync(args, new(identity), new(section), parallel);
         Check(probe is "measure" or "once" or "cancel-before" or "cancel-body" or "cancel-backoff" or "timeout",
             "Unknown HTTP probe.");
         var input = LoadRangeInput(args[7]);
@@ -35,21 +37,44 @@ internal static partial class V1Segments
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
+        using var http = new V1HttpTransport(args[1], parallel) { AttemptMs = probe == "timeout" ? 350 : 3000 };
+        var reader = new V1HttpReader(http, parallel, mode);
+        var s = await ReadBatchAsync(http, reader, new(identity), new(section), input, false, probe);
+        Check(s.Peak <= parallel, "Too many active HTTP transfers.");
+        return new
+        {
+            repositorySha256 = RepositoryDigest(), catalog = args[2], mode, pin = args[4], parallel, probe,
+            input.Keys, count = input.Queries.Length, warm, s.Outcome, s.Result, s.DirectoryBytes, s.Ranges, s.Waves,
+            s.Staging, s.Resident, s.Verified, s.Opens, s.Attempts, s.Peak, s.Active, http.AttemptMs,
+            s.Start, s.Finish, s.Batch
+        };
+    }
+
+    private static string RepositoryDigest()
+    {
+        using var assembly = File.OpenRead(typeof(IndexStore).Assembly.Location);
+        return Convert.ToHexStringLower(SHA256.HashData(assembly));
+    }
+
+    private sealed record Answer(int Hits, string Digest);
+    private sealed record HttpSample(string Outcome, Answer? Result, bool DirectoryHit, long DirectoryBytes,
+        SectionRange[] Ranges, V1HttpReader.Wave[] Waves, int Staging, long Resident, long Verified, long Opens,
+        V1HttpTransport.Attempt[] Attempts, int Peak, int Active, int Connections, Memory Start, Memory Finish, Cost Batch);
+
+    private static async Task<HttpSample> ReadBatchAsync(V1HttpTransport http, V1HttpReader reader,
+        CatalogId id, SectionId pin, RangeInput input, bool reuse, string probe)
+    {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
         bool fired = false;
-        using var http = new V1HttpTransport(args[1], parallel)
+        http.Probe = (slot, backoff) =>
         {
-            AttemptMs = probe == "timeout" ? 350 : 3000,
-            Probe = (slot, backoff) =>
-            {
-                if (slot != 0 || fired || probe != (backoff ? "cancel-backoff" : "cancel-body")) return;
-                fired = true;
-                if (backoff) cancel.Cancel();
-                else cancel.CancelAfter(15);
-            }
+            if (slot != 0 || fired || probe != (backoff ? "cancel-backoff" : "cancel-body")) return;
+            fired = true;
+            if (backoff) cancel.Cancel();
+            else cancel.CancelAfter(15);
         };
-        var reader = new V1HttpReader(http, parallel, mode);
+        int before = http.Connections;
         var answers = new IndexHit?[input.Queries.Length];
         int hits = 0, previous = -1;
         string outcome = "ok";
@@ -58,14 +83,14 @@ internal static partial class V1Segments
         var timer = new Timer();
         try
         {
-            await reader.BatchLocateAsync(new CatalogId(identity), new SectionId(section), input.Queries, (i, hit) =>
+            await reader.BatchLocateAsync(id, pin, input.Queries, (i, hit) =>
             {
                 if (i <= previous || hit.Frame.Key != input.Queries[i] || hit.Pack.HashSuite != Suite)
                     throw new InvalidOperationException("Unexpected hit order, duplicate or key mismatch.");
                 previous = i;
                 answers[i] = hit;
                 ++hits;
-            }, cancel.Token);
+            }, cancel.Token, reuse);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested && !limit.IsCancellationRequested)
         {
@@ -78,17 +103,12 @@ internal static partial class V1Segments
         catch (IndexLimitException) { outcome = "limit"; }
         var batch = timer.Stop();
         var finish = Memory.Read();
-        Check(http.Active == 0 && http.Peak <= parallel, "Transfers survived the batch or exceeded the limit.");
+        http.Probe = null;
+        Check(http.Active == 0, "Transfers survived the batch.");
         // A failed batch has no publishable prefix, even if an earlier wave finished.
-        var result = outcome == "ok" ? new { hits, digest = Witness(input.Queries, answers) } : null;
-        using var assembly = File.OpenRead(typeof(IndexStore).Assembly.Location);
-        return new
-        {
-            repositorySha256 = Convert.ToHexStringLower(SHA256.HashData(assembly)),
-            catalog = args[2], mode, pin = args[4], parallel, probe, input.Keys, count = input.Queries.Length,
-            warm, outcome, result, reader.DirectoryBytes, reader.Ranges, reader.Waves, reader.Staging,
-            reader.Resident, reader.Verified, reader.Opens, http.Attempts, http.Peak, http.Active,
-            http.AttemptMs, start, finish, batch
-        };
+        var result = outcome == "ok" ? new Answer(hits, Witness(input.Queries, answers)) : null;
+        return new(outcome, result, reader.DirectoryHit, reader.DirectoryBytes, reader.Ranges.ToArray(),
+            reader.Waves.ToArray(), reader.Staging, reader.Resident, reader.Verified, reader.Opens,
+            http.Attempts.ToArray(), http.Peak, http.Active, http.Connections - before, start, finish, batch);
     }
 }

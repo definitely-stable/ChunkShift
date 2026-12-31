@@ -11,11 +11,12 @@ from threading import Condition, Event, Thread
 
 _NAME = re.compile(r"[0-9a-f]{64}\.(?:e2|gic|gix)")
 _RANGE = re.compile(r"bytes=([0-9]{1,19})-([0-9]{1,19})")
+_PHASE = re.compile(r"[0-9]{1,19}")
 FAULTS = frozenset("""
     none drop-once drop-always drop-before-headers-once wrong-range wrong-total wrong-length
     ignore-range encoded changed-etag weak-etag precondition corrupt stall redirect forbidden
     missing-range duplicate-range multipart drop-then-change drop-then-corrupt
-    drop-before-headers-always drop-each-once stall-peer missing-etag duplicate-etag
+    drop-before-headers-always drop-each-once stall-peer missing-etag duplicate-etag precondition-open
     wrong-unit unknown-total missing-length duplicate-length oversized-headers transfer-coded
 """.split())
 
@@ -26,7 +27,7 @@ class Origin(ThreadingHTTPServer):
     daemon_threads = False  # server_close joins handlers after sockets have been shut down
     request_queue_size = 32
 
-    def __init__(self, files, delay_ms=0, fault="none", target=None):
+    def __init__(self, files, delay_ms=0, fault="none", target=None, *, target_phase=None):
         self._files = {name: Path(path).resolve(strict=True) for name, path in files.items()}
         if not self._files or any(not _NAME.fullmatch(n) or not p.is_file() for n, p in self._files.items()):
             raise ValueError("Expected explicit index object basenames and files")
@@ -35,13 +36,17 @@ class Origin(ThreadingHTTPServer):
         if target is not None and (not isinstance(target, tuple) or len(target) != 2 or
                                    target[0] not in self._files or type(target[1]) is not int or target[1] < 0):
             raise ValueError("Invalid fault target")
+        if target_phase is not None and (type(target_phase) is not int or not 0 <= target_phase < 10**19):
+            raise ValueError("Invalid fault phase")
         self._delay = delay_ms / 1000
         self._fault = fault
         self._target = target
+        self._target_phase = target_phase
         self._retry_end = None
         self._interrupted = set()
         self._stalled = Event()
-        self._clients = set()
+        self._clients = {}
+        self._connections = 0
         self._events = []
         self._active = self._peak = 0
         self._changed = Condition()
@@ -67,13 +72,20 @@ class Origin(ThreadingHTTPServer):
     def get_request(self):
         client, address = super().get_request()
         with self._changed:
-            self._clients.add(client)
+            # Count physical accepts even if the client never sends a GET.
+            self._connections += 1
+            self._clients[client] = self._connections
         return client, address
 
     def shutdown_request(self, request):
         with self._changed:
-            self._clients.discard(request)
+            self._clients.pop(request, None)
         super().shutdown_request(request)
+
+    @property
+    def connections(self):
+        with self._changed:
+            return self._connections
 
     @property
     def events(self):
@@ -95,6 +107,8 @@ class Origin(ThreadingHTTPServer):
             return self._changed.wait_for(lambda: self._active == 0, timeout)
 
     def _next_fault(self, event):
+        if self._target_phase is not None and event.get("phase") != self._target_phase:
+            return "none"
         if self._target is None or self._target[0] != event["name"]:
             return "none"
         offset, end = event["offset"], event["offset"] + event["bytes"]
@@ -120,13 +134,15 @@ class Origin(ThreadingHTTPServer):
                 return "drop-once"
         return fault
 
-    def _begin(self, event):
+    def _begin(self, event, client):
         with self._changed:
+            if "phase" in event:
+                event["connection"] = self._clients[client]
             self._active += 1
             self._peak = max(self._peak, self._active)
             if event["status"] in (200, 206):
                 fault = event["fault"] = self._next_fault(event)
-                event["status"] = {"forbidden": 403, "precondition": 412, "redirect": 302,
+                event["status"] = {"forbidden": 403, "precondition": 412, "precondition-open": 412, "redirect": 302,
                                    "ignore-range": 200, "drop-before-headers-once": 0,
                                    "drop-before-headers-always": 0}.get(fault, event["status"])
             self._events.append(event)
@@ -150,6 +166,7 @@ class _Handler(BaseHTTPRequestHandler):
         source = origin._files.get(name)
         ranges = self.headers.get_all("Range", [])
         matches = self.headers.get_all("If-Match", [])
+        phases = self.headers.get_all("X-CS-Phase", [])
         tag = f'"{name[:64]}"'
         size = source.stat().st_size if source else 0
         offset, length = 0, size
@@ -170,7 +187,12 @@ class _Handler(BaseHTTPRequestHandler):
             status = 412
         event = dict(name=name, offset=offset, bytes=length, range=bool(ranges),
                      ifMatch=self.headers.get("If-Match"), status=status, sent=0, fault="none")
-        origin._begin(event)
+        if phases:
+            if len(phases) == 1 and _PHASE.fullmatch(phases[0]):
+                event["phase"] = int(phases[0])
+            else:
+                event["status"] = 400
+        origin._begin(event, self.connection)
         try:
             if origin._stopping.wait(origin._delay) or event["status"] == 0:
                 self.close_connection = True
@@ -195,7 +217,8 @@ class _Handler(BaseHTTPRequestHandler):
             if status == 416:
                 self.send_header("Content-Range", f"bytes */{size}")
             self.send_header("Content-Length", "0")
-            self.send_header("Connection", "close")
+            if fault != "precondition-open":
+                self.send_header("Connection", "close")
             self.end_headers()
             return
 

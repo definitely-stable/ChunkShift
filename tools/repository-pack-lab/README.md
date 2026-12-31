@@ -19,6 +19,8 @@ The [loopback HTTP trial](V1-HTTP.md) exercises checked HTTP/1.1 ranges,
 bounded concurrency, cancellation and conditional suffix retries.
 See [HTTP results and offline audit](../../docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md)
 for response validation, retry budgets and memory costs.
+The [matched HTTP session trial](V1-HTTP-SESSION.md) separates connection
+reuse from pinned-directory hits at a fixed payload memory budget.
 Earlier work includes the [four-way BatchLocate comparison](V1-LAYOUTS.md),
 [original 1M replay](V1-REPLAY.md) and
 [results with offline audit commands](../../docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md).

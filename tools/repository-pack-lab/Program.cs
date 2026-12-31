@@ -23,6 +23,7 @@ internal static class Program
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
                 "  index-e2-build <privateDir> <catalog> <freshDir>\n" +
                 "  index-dense <privateDir> <catalog> <queryFile> <split|e2Pin> <single|spares>\n" +
+                "  index-http-session <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <capMiB> <fresh|pool> <profile> <queryFile>\n" +
                 "  index-http <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <probe> <queryFile>\n" +
                 "  index-ranges <dir> <catalog> <direct|e2|joined> <-|pin> <rangeBytes> <sections> <cacheBytes> <queryFile> ...\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
@@ -63,6 +64,7 @@ internal static class Program
             case "index-e2-build" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.BuildE2(args[1], args[2], args[3]), JsonOptions));
                 return 0;
+            case "index-http-session" when args.Length == 10:
             case "index-http" when args.Length == 8:
                 var http = await V1Segments.HttpAsync(args).ConfigureAwait(false);
                 Console.WriteLine(JsonSerializer.Serialize(http, JsonOptions));
