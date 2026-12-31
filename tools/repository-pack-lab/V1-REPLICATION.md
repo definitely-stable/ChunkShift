@@ -22,8 +22,10 @@ receiver and 201 responses. Reject a repeated creation. Use buffered
 filesystem writes. The measured server never handles concurrent writers.
 
 Separately time a cold client downloading **all** snapshot objects, including
-retained children. Use the same validators, 206 for a complete E2 range
-and 200 for each A object. Check every received byte against the originals
+retained children. The read origin uses the run 009 validators derived
+from object names, 206 for a complete E2 range and 200 for each A object.
+The separate PUT sink returns a full-body SHA-256 tag. Neither fixture
+passes its ETag to the other. Check every received byte against the originals
 outside timing. Reject any discrepancy. Exclude fixture startup and cleanup.
 Report all samples, medians and paired wins. These sequential timings
 cannot establish optimal concurrency or overturn the topology and 2× new

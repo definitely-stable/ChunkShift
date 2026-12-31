@@ -113,7 +113,8 @@ validators and bytes, matched the immutable files. The cost of **new**
 objects in the table assumes an object store can retain unchanged objects.
 The GETs cover **all** snapshot objects. PUTs, provider-specific ref updates,
 external network throughput, directory durability and power loss were
-outside the experiment.
+outside the experiment. [Run 010](REPO-INDEX-002-EVIDENCE-20261231-008.md)
+separately measures serial HTTP PUTs and full downloads of these outputs.
 
 Python checked the source pack digests before and after the workers.
 It independently reconstructed both overlay identities, parsed the
