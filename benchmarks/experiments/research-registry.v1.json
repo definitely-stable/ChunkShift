@@ -576,6 +576,7 @@
       "question": "intra-segment partitioned index",
       "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
       "sectionsProtocol": "tools/repository-pack-lab/V1-SECTIONS.md",
+      "rangesProtocol": "tools/repository-pack-lab/V1-RANGES.md",
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
       "decision": "ADOPT bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional smaller stable files in the private A candidate. DEFER the E2 envelope and any universal size. E2 retained all repeated descriptors and missed the local dense latency screen."

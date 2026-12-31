@@ -23,6 +23,7 @@ internal static class Program
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
                 "  index-e2-build <privateDir> <catalog> <freshDir>\n" +
                 "  index-dense <privateDir> <catalog> <queryFile> <split|e2Pin> <single|spares>\n" +
+                "  index-ranges <dir> <catalog> <direct|e2|joined> <-|pin> <rangeBytes> <sections> <cacheBytes> <queryFile> ...\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
@@ -60,6 +61,9 @@ internal static class Program
                 return 0;
             case "index-e2-build" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.BuildE2(args[1], args[2], args[3]), JsonOptions));
+                return 0;
+            case "index-ranges" when args.Length is >= 9 and <= 11:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Ranges(args), JsonOptions));
                 return 0;
             case "index-dense" when args.Length == 6:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Dense(args), JsonOptions));
