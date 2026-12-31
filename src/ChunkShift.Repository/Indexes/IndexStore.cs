@@ -32,17 +32,19 @@ internal sealed class IndexStore
     internal string PathOf(SegmentId id) => Path.Combine(DirectoryPath, id.Value.ToHexLower() + ".gix");
     internal string PathOf(CatalogId id) => Path.Combine(DirectoryPath, id.Value.ToHexLower() + ".gic");
 
+    internal FileStream OpenImage(SegmentId id) => Read(PathOf(id));
+
     internal IndexSegment OpenSegment(SegmentDescriptor expected, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        using var file = Read(PathOf(expected.Id));
+        using var file = OpenImage(expected.Id);
         return IndexSegment.OpenPinned(file, expected, Limits, ct);
     }
 
     internal void LoadSegment(IndexSegment.Window window, SegmentDescriptor expected, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var file = Read(PathOf(expected.Id));
+        using var file = OpenImage(expected.Id);
         window.Load(file, expected, Limits, ct);
     }
 
@@ -180,7 +182,19 @@ internal sealed class IndexStore
     internal IndexCoverage Validate(IndexCatalog catalog, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var view = new GlobalIndex(this, catalog);
+        return ValidateView(new GlobalIndex(this, catalog), ct);
+    }
+
+    internal IndexCoverage ValidateSections(IndexCatalog catalog, Func<int, Stream> openImage,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return ValidateView(new GlobalIndex(Limits, catalog, openImage), ct);
+    }
+
+    private IndexCoverage ValidateView(GlobalIndex view, CancellationToken ct)
+    {
+        var catalog = view.Catalog;
         var coverage = new Dictionary<PackId, Coverage>();
         long physical = 0, decoded = 0, frames = 0, actual = 0;
         LocationSort? pending = null;

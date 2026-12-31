@@ -57,9 +57,28 @@ internal sealed class IndexSegment
             ReadUInt32LittleEndian(_image.AsSpan(_crc + 4 * row)), Encoding(row));
     }
 
+    // Owned by one single-consumer view during one operation. Active
+    // windows and LRU entries never acquire separate permutation buffers.
+    internal sealed class OrderScratch
+    {
+        private int[] _values = [];
+
+        internal Span<int> Acquire(int count)
+        {
+            if (_values.Length < count)
+            {
+                _values = [];
+                _values = GC.AllocateUninitializedArray<int>(count);
+            }
+            return _values.AsSpan(0, count);
+        }
+
+        internal void Release() => _values = [];
+    }
+
     // A window exclusively owns its current private image. It exposes values
     // only, so loading a new slot can overwrite the old storage after eviction.
-    internal sealed class Window
+    internal sealed class Window(OrderScratch? order = null)
     {
         private IndexSegment? _current;
 
@@ -96,29 +115,29 @@ internal sealed class IndexSegment
         {
             var buffer = _current?._image.Length >= expected.Bytes ? _current._image : null;
             _current = null;
-            _current = ReadPinned(source, expected, limits, buffer, ct);
+            _current = ReadPinned(source, expected, limits, buffer, order, ct);
         }
     }
 
     internal static IndexSegment OpenPinned(Stream source, SegmentDescriptor expected, IndexLimits limits,
-        CancellationToken ct) => ReadPinned(source, expected, limits, null, ct);
+        CancellationToken ct) => ReadPinned(source, expected, limits, null, null, ct);
 
     private static IndexSegment ReadPinned(Stream source, SegmentDescriptor expected, IndexLimits limits,
-        byte[]? buffer, CancellationToken ct)
+        byte[]? buffer, OrderScratch? order, CancellationToken ct)
     {
         if (source.Length != expected.Bytes)
             throw new InvalidDataException("Segment length disagrees with catalog.");
-        var segment = Read(source, expected.Id, expected, limits, buffer, ct);
+        var segment = Read(source, expected.Id, expected, limits, buffer, order, ct);
         if (segment.Descriptor != expected)
             throw new InvalidDataException("Segment disagrees with catalog bounds or dimensions.");
         return segment;
     }
 
     internal static IndexSegment Open(Stream source, SegmentId expected, IndexLimits limits,
-        CancellationToken ct = default) => Read(source, expected, null, limits, null, ct);
+        CancellationToken ct = default) => Read(source, expected, null, limits, null, null, ct);
 
     private static IndexSegment Read(Stream source, SegmentId expected, SegmentDescriptor? slot,
-        IndexLimits limits, byte[]? buffer, CancellationToken ct)
+        IndexLimits limits, byte[]? buffer, OrderScratch? order, CancellationToken ct)
     {
         limits.Validate();
         Span<byte> h = stackalloc byte[Header];
@@ -136,7 +155,7 @@ internal sealed class IndexSegment
         int length = checked((int)SegmentBytes(n, c, p));
         byte[] image = ReadBody(source, h, length, expected.Value, buffer, ct);
         var segment = new IndexSegment(image, suite, n, c, p, length);
-        segment.Validate(limits, ct);
+        segment.Validate(limits, order, ct);
         return segment;
     }
 
@@ -226,7 +245,7 @@ internal sealed class IndexSegment
         Seal(_image.AsSpan(0, _length));
         var d = Descriptor;
         var segment = new IndexSegment(_image, d.Suite, d.Keys, d.Extras, d.Packs, _length);
-        segment.Validate(limits, ct);
+        segment.Validate(limits, null, ct);
         return segment;
     }
 
@@ -310,7 +329,7 @@ internal sealed class IndexSegment
 
     internal void WriteTo(Stream output) => output.Write(_image.AsSpan(0, _length));
 
-    private void Validate(IndexLimits limits, CancellationToken ct)
+    private void Validate(IndexLimits limits, OrderScratch? order, CancellationToken ct)
     {
         var d = Descriptor;
         for (int i = 1; i < d.Keys; ++i)
@@ -335,23 +354,26 @@ internal sealed class IndexSegment
                 throw new IndexLimitException("Too many locations for one key.");
             previous = parent;
         }
+        int maxFrames = 0;
         for (int p = 0; p < d.Packs; ++p)
         {
             if ((p & 4095) == 0) ct.ThrowIfCancellationRequested();
             var pack = PackAt(p);
             limits.CheckPack(pack);
-            if (p > 0 && IndexOrder.Compare(PackAt(p - 1).PackId.Value, pack.PackId.Value) >= 0)
+            maxFrames = Math.Max(maxFrames, pack.FrameCount);
+            int start = _table + PackBytes * p;
+            if (p > 0 && _image.AsSpan(start - PackBytes, 32).SequenceCompareTo(_image.AsSpan(start, 32)) >= 0)
                 throw new InvalidDataException("Pack table is not strictly ordered.");
         }
-        ValidateFrames(limits.Pack, ct);
+        ValidateFrames(limits.Pack, maxFrames, order, ct);
     }
 
     // Sort only two numeric arrays. Ordinals in a segment can be sparse
     // when other frames of this pack live in disjoint key ranges.
-    private void ValidateFrames(PackLimits limits, CancellationToken ct)
+    private void ValidateFrames(PackLimits limits, int maxFrames, OrderScratch? order, CancellationToken ct)
     {
         int length = Descriptor.Keys + Descriptor.Extras;
-        int[]? rows = null;
+        ReadOnlySpan<int> rows = default;
         ulong previous = 0;
         for (int i = 0; i < length; ++i)
         {
@@ -359,7 +381,7 @@ internal sealed class IndexSegment
             ulong key = PhysicalKey(i);
             if (i != 0 && previous >= key)
             {
-                rows = PhysicalOrder(length, ct);
+                rows = PhysicalOrder(length, maxFrames, order ?? new OrderScratch(), ct);
                 break;
             }
             previous = key;
@@ -370,7 +392,7 @@ internal sealed class IndexSegment
         for (int i = 0; i < length; ++i)
         {
             if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
-            int row = rows == null ? i : rows[i], pack = PackNumber(row), ordinal = FrameNumber(row);
+            int row = rows.IsEmpty ? i : rows[i], pack = PackNumber(row), ordinal = FrameNumber(row);
             if (current != pack)
             {
                 if (pack != ++current) throw new InvalidDataException("Unreferenced pack.");
@@ -420,13 +442,53 @@ internal sealed class IndexSegment
         return ((ulong)pack << 32) | (uint)frame;
     }
 
-    private int[] PhysicalOrder(int length, CancellationToken ct)
+    private ReadOnlySpan<int> PhysicalOrder(int length, int maxFrames, OrderScratch order, CancellationToken ct)
     {
+        // Count both ordinals together when the histograms fit 32 KiB and
+        // their combined length is no larger than the number of rows.
+        int packs = Descriptor.Packs;
+        if (maxFrames <= Math.Min(8192, length) - packs)
+        {
+            var work = order.Acquire(2 * length + maxFrames + packs);
+            var frames = work.Slice(2 * length, maxFrames);
+            var groups = work[^packs..];
+            frames.Clear();
+            groups.Clear();
+            for (int i = 0; i < length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                int pack = PackNumber(i), frame = FrameNumber(i);
+                if ((uint)pack >= packs || (uint)frame >= maxFrames)
+                    throw new InvalidDataException("Invalid pack or frame ordinal.");
+                ++frames[frame];
+                ++groups[pack];
+            }
+            PrefixSums(frames);
+            PrefixSums(groups);
+            var byFrame = work.Slice(length, length);
+            var sorted = work[..length];
+            for (int i = 0; i < length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                byFrame[frames[FrameNumber(i)]++] = i;
+            }
+            for (int i = 0; i < length; ++i)
+            {
+                if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
+                int row = byFrame[i];
+                sorted[groups[PackNumber(row)]++] = row;
+            }
+            // ValidateFrames still checks every pack-specific bound and
+            // physical extent, including duplicate (pack, frame) pairs.
+            return sorted;
+        }
+
         // The columns are already little endian. Stable least-significant-byte
         // passes over frame, then pack, produce exactly (pack, frame) order.
         // Validate every ordinal, including the tail after the first inversion.
-        var rows = GC.AllocateUninitializedArray<int>(length);
-        var scratch = GC.AllocateUninitializedArray<int>(length);
+        var permutation = order.Acquire(2 * length);
+        var rows = permutation[..length];
+        var scratch = permutation[length..];
         ulong first = PhysicalKey(0), varying = 0;
         for (int i = 0; i < length; ++i)
         {
@@ -445,22 +507,29 @@ internal sealed class IndexSegment
                 if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
                 ++buckets[_image[column + 4 * i]];
             }
-            int next = 0;
-            for (int i = 0; i < buckets.Length; ++i)
-            {
-                int count = buckets[i];
-                buckets[i] = next;
-                next += count;
-            }
+            PrefixSums(buckets);
             for (int i = 0; i < length; ++i)
             {
                 if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
                 int row = rows[i];
                 scratch[buckets[_image[column + 4 * row]]++] = row;
             }
-            (rows, scratch) = (scratch, rows);
+            var prior = rows;
+            rows = scratch;
+            scratch = prior;
         }
         return rows;
+    }
+
+    private static void PrefixSums(Span<int> counts)
+    {
+        int next = 0;
+        for (int i = 0; i < counts.Length; ++i)
+        {
+            int count = counts[i];
+            counts[i] = next;
+            next += count;
+        }
     }
 
     internal readonly record struct Matches(int Primary, int FirstExtra, int Count)

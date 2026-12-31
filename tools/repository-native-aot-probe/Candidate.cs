@@ -1,5 +1,6 @@
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Indexes;
+using ChunkShift.Repository.Indexes.Experimental;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.NativeAotProbe;
@@ -110,6 +111,16 @@ internal static partial class Program
             locations[seen++] == new RebuiltLocation(hit.Pack.PackId, hit.Frame), "Single-window lookup differs."));
         Require(seen == locations.Count && once.SegmentsOpened == 2 && once.BytesOpened == 688,
             "Unexpected first read.");
+        var pin = SectionFile.Create(store, split.Catalog.Id, store.DirectoryPath);
+        using (var sections = SectionFile.Open(store, pin, split.Catalog.Id))
+        {
+            seen = 0;
+            var sectionView = sections.View();
+            sectionView.BatchLocate(keys, (i, hit) => Require(hit.Frame.Key == keys[i] && seen < locations.Count &&
+                locations[seen++] == new RebuiltLocation(hit.Pack.PackId, hit.Frame), "E2 location differs."));
+            Require(seen == locations.Count && sectionView.BytesOpened == once.BytesOpened &&
+                sections.Validate().Locations == seen && store.HeadId() == split.Catalog.Id, "E2 coverage differs.");
+        }
         Console.WriteLine($"{name} index segments=2 locations={locations.Count} runs={generation.Runs}");
         using var bad = new MemoryStream(image, writable: false);
         string physical = Hex(image);

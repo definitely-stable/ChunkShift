@@ -16,6 +16,7 @@ internal sealed class GlobalIndex
     private readonly ImageCache? _spares;
     private readonly List<IndexHit> _matches = [];
     private readonly Dictionary<PackId, int> _seen = [];
+    private readonly IndexSegment.OrderScratch _order = new();
     private int _busy;
 
     internal IndexCatalog Catalog { get; }
@@ -26,9 +27,19 @@ internal sealed class GlobalIndex
     internal long SpareHits => _spares?.Hits ?? 0;
 
     internal GlobalIndex(IndexStore store, IndexCatalog catalog, bool reuseImages = false)
+        : this(store.Limits, catalog, slot => store.OpenImage(catalog.Entries[slot].Segment.Id), reuseImages)
     {
+    }
+
+    // A provider supplies only seekable bytes for a slot. Every provider
+    // passes through the same complete, catalog-pinned window validation.
+    internal GlobalIndex(IndexLimits limits, IndexCatalog catalog, Func<int, Stream> openImage,
+        bool reuseImages = false)
+    {
+        ArgumentNullException.ThrowIfNull(openImage);
+        limits.Validate();
         Catalog = catalog;
-        _limits = store.Limits;
+        _limits = limits;
         var entries = catalog.Entries;
         if (entries.Length > _limits.MaxSegments || catalog.Locations > _limits.MaxLocations)
             throw new IndexLimitException("Catalog exceeds reader limits.");
@@ -53,7 +64,7 @@ internal sealed class GlobalIndex
             MaximumResidentBytes += peak;
             if (MaximumResidentBytes > _limits.MaxViewBytes)
                 throw new IndexLimitException("Simultaneous segment images exceed the read-view budget.");
-            layers.Add(new(store, catalog, start, end));
+            layers.Add(new(limits, catalog, start, end, _order, openImage));
             start = end;
         }
         _layers = layers.ToArray();
@@ -62,7 +73,10 @@ internal sealed class GlobalIndex
         long spare = Math.Min(total, _limits.MaxViewBytes) - MaximumResidentBytes;
         if (reuseImages && spare > 0)
         {
-            _spares = new ImageCache(spare);
+            // Exact-sized cached windows move between active and spare,
+            // never both. If every slot fits, their sum bounds residency
+            // even when a short last slot displaces a larger predecessor.
+            _spares = new ImageCache(total <= _limits.MaxViewBytes ? total : spare);
             MaximumResidentBytes += spare;
             foreach (var layer in _layers) layer.Spares = _spares;
         }
@@ -93,15 +107,23 @@ internal sealed class GlobalIndex
                 if (i > 0 && IndexOrder.Compare(queries[i - 1], queries[i]) >= 0)
                     throw new ArgumentException("Expected sorted, distinct suite and ChunkId keys.", nameof(queries));
             }
-            for (int i = 0; i < queries.Length; ++i)
+            if (_layers.Length == 1)
             {
-                ct.ThrowIfCancellationRequested();
-                Resolve(queries[i], i, emit, queries[(i + 1)..], ct);
+                _layers[0].Batch(queries, emit, ct);
+            }
+            else
+            {
+                for (int i = 0; i < queries.Length; ++i)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Resolve(queries[i], i, emit, queries[(i + 1)..], ct);
+                }
             }
             ct.ThrowIfCancellationRequested();
         }
         finally
         {
+            _order.Release();
             Volatile.Write(ref _busy, 0);
         }
     }
@@ -130,6 +152,7 @@ internal sealed class GlobalIndex
         }
         finally
         {
+            _order.Release();
             Volatile.Write(ref _busy, 0);
         }
     }
@@ -237,7 +260,8 @@ internal sealed class GlobalIndex
         }
     }
 
-    private sealed class Layer(IndexStore store, IndexCatalog catalog, int start, int end)
+    private sealed class Layer(IndexLimits limits, IndexCatalog catalog, int start, int end,
+        IndexSegment.OrderScratch order, Func<int, Stream> openImage)
     {
         private int _slot, _next, _extra;
         private int _loaded = -1;
@@ -268,8 +292,9 @@ internal sealed class GlobalIndex
             if (_segment == null)
             {
                 var expected = catalog.Entries[_slot].Segment;
-                reusable ??= new();
-                store.LoadSegment(reusable, expected, ct);
+                reusable ??= new(order);
+                ct.ThrowIfCancellationRequested();
+                using (var file = openImage(_slot)) reusable.Load(file, expected, limits, ct);
                 _segment = reusable;
                 ++Opens;
                 Bytes += expected.Bytes;
@@ -294,10 +319,51 @@ internal sealed class GlobalIndex
             return false;
         }
 
-        internal IndexSegment.Matches Locate(ChunkObjectKey key,
-            ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
+        // With one layer a complete range can be consumed without the
+        // cross-layer merge. The next key tests the sparse case in O(1).
+        internal void Batch(ReadOnlySpan<ChunkObjectKey> queries, Action<int, IndexHit> emit, CancellationToken ct)
         {
-            if (_slot == end) return default;
+            int i = 0;
+            while (i < queries.Length)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!Select(queries[i]))
+                {
+                    if (_slot == end) break;
+                    ++i;
+                    continue;
+                }
+                var image = Load(queries[(i + 1)..], ct);
+                var d = image.Descriptor;
+                int stop = i + 1;
+                if (stop < queries.Length && !After(d, queries[stop]))
+                {
+                    int high = queries.Length;
+                    ++stop;
+                    while (stop < high)
+                    {
+                        int mid = stop + (high - stop) / 2;
+                        if (After(d, queries[mid])) high = mid;
+                        else stop = mid + 1;
+                    }
+                }
+                for (; i < stop; ++i)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var matches = image.Find(queries[i].ChunkId.Value, ref _next, ref _extra, _consecutive);
+                    _consecutive = true;
+                    for (int j = 0; j < matches.Count; ++j)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        emit(i, image.Hit(matches.Row(j)));
+                    }
+                }
+            }
+        }
+
+        private bool Select(ChunkObjectKey key)
+        {
+            if (_slot == end) return false;
             var entries = catalog.Entries;
             if (After(entries[_slot].Segment, key))
             {
@@ -309,10 +375,16 @@ internal sealed class GlobalIndex
                     else hi = mid;
                 }
                 Move(lo);
-                if (_slot == end) return default;
+                if (_slot == end) return false;
             }
             var d = entries[_slot].Segment;
-            if (key.HashSuite != d.Suite || IndexOrder.Compare(key.ChunkId.Value, d.First) < 0) return default;
+            return key.HashSuite == d.Suite && IndexOrder.Compare(key.ChunkId.Value, d.First) >= 0;
+        }
+
+        internal IndexSegment.Matches Locate(ChunkObjectKey key,
+            ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
+        {
+            if (!Select(key)) return default;
             var result = Load(remaining, ct).Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
             _consecutive = true;
             return result;

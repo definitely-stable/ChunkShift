@@ -267,6 +267,31 @@ public sealed partial class IndexRecoveryTests
         Assert.True(view.ResidentImageBytes <= budget);
     }
 
+    [Theory]
+    [InlineData(529, 4, 0)]
+    [InlineData(530, 2, 2)]
+    public async Task LastShortSlotCanRetainTheLargerPredecessorWhenTheGenerationFits(int budget, int opens, int hits)
+    {
+        var store = Store(new() { MaxSegmentLocations = 2, MaxViewBytes = budget });
+        var pack = await WriteAsync(1, Sha, [[1], [2], [3]]);
+        var catalog = (await IndexRebuilder.RebuildAsync(store, [pack])).Catalog;
+        Assert.Equal([296L, 234L], catalog.Entries.ToArray().Select(e => e.Segment.Bytes));
+        var view = new GlobalIndex(store, catalog, reuseImages: true);
+        var keys = catalog.Entries.ToArray().Select(e => new ChunkObjectKey(Sha, new(e.Segment.First))).ToArray();
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            int emitted = 0;
+            view.BatchLocate(keys, (i, hit) =>
+            {
+                Assert.Equal(keys[emitted++], hit.Frame.Key);
+                Assert.True(view.ResidentImageBytes <= budget);
+            });
+            Assert.Equal(2, emitted);
+        }
+        Assert.Equal(opens, view.SegmentsOpened);
+        Assert.Equal(hits, view.SpareHits);
+    }
+
     [Fact]
     public async Task AnOverBudgetScanPreservesTheNeededMiddleRange()
     {

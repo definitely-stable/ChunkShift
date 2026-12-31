@@ -342,6 +342,47 @@ public sealed class SegmentAdversarialTests
         }
     }
 
+    [Theory]
+    [InlineData(3)]    // P + maxFrames == locations
+    [InlineData(8190)] // P + maxFrames == 8192
+    [InlineData(8191)] // first byte-radix fallback
+    public void InvertedPhysicalOrderChecksEveryOrdinalBeforeAndAfterGrouping(int frames)
+    {
+        var suite = HashSuiteIds.Sha256V1;
+        var rows = new RebuiltLocation[2 * frames - 1];
+        var table = new Dictionary<PackId, PackDescriptor>();
+        int i = 0;
+        for (byte p = 1; p <= 2; ++p)
+        {
+            var id = new PackId(Id(p));
+            int count = frames + p - 2;
+            table.Add(id, new(id, new(Id(p)), suite, 168 + 61L * count, count));
+            for (int ordinal = count - 1; ordinal >= 0; --ordinal, ++i)
+            {
+                var key = new ChunkObjectKey(suite, new(Id((byte)(i >> 8), (byte)i)));
+                rows[i] = new(id, new(key, ordinal, 64 + ordinal, 1, 1, 0, PackEncoding.Raw));
+            }
+        }
+        var original = IndexSegment.Create(rows, table, new());
+        var bytes = Serialize(original.WriteTo);
+        Assert.Equal(original.Descriptor, Open(bytes, original.Descriptor.Id).Descriptor);
+        int packColumn = 64 + 32 * rows.Length, frameColumn = packColumn + 4 * rows.Length;
+        int tail = (rows.Length - 1) * 4;
+        void Corrupt(int offset, int value)
+        {
+            var damaged = (byte[])bytes.Clone();
+            WriteInt32LittleEndian(damaged.AsSpan(offset), value);
+            var pin = new SegmentId(Reseal(damaged));
+            Assert.Throws<InvalidDataException>(() => Open(damaged, pin));
+        }
+        Corrupt(frameColumn, frames - 1); // in the histogram but outside pack 0
+        Corrupt(frameColumn + tail, 1); // duplicate
+        Corrupt(frameColumn + tail, frames);
+        Corrupt(frameColumn + tail, -1);
+        Corrupt(packColumn + tail, -1);
+        Corrupt(packColumn + tail, 2);
+    }
+
     [Fact]
     public void RejectsMisorderedDuplicateAndForeignRowsAtCreation()
     {
