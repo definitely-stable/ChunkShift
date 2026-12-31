@@ -4,6 +4,24 @@ internal readonly record struct SectionRange(int First, int Count, long Offset, 
 
 internal sealed partial class SectionFile
 {
+    // Called on a known miss. L1 is monotone. A gap or a later hit in the LRU ends the request.
+    internal static SectionRange Plan(GlobalIndex view, ReadOnlySpan<long> starts, int slot,
+        ReadOnlySpan<ChunkObjectKey> queries, int maxBytes, int maxSections)
+    {
+        var entries = view.Catalog.Entries;
+        long total = entries[slot].Segment.Bytes;
+        if (total > maxBytes) throw new IndexLimitException("Section exceeds the range budget.");
+        int end = slot + 1;
+        while (end < entries.Length && end - slot < maxSections)
+        {
+            long next = entries[end].Segment.Bytes;
+            if (next > maxBytes - total || !view.NeedsLaterImage(end, queries)) break;
+            total += next;
+            ++end;
+        }
+        return new(slot, end - slot, starts[slot], total);
+    }
+
     // One sequential response per requested span. The existing GIX verifier
     // sees one bounded child at a time and still owns the only active image.
     internal sealed class RangeReader
@@ -50,24 +68,6 @@ internal sealed partial class SectionFile
             }
         }
 
-        // Called only on a real miss, after the view exchanged its old slot.
-        // L1 is monotone. A gap or a later hit in the LRU ends the request.
-        private SectionRange Plan(int slot, ReadOnlySpan<ChunkObjectKey> queries)
-        {
-            var entries = _file.Catalog.Entries;
-            long total = entries[slot].Segment.Bytes;
-            if (total > _maxBytes) throw new IndexLimitException("Section exceeds the range budget.");
-            int end = slot + 1;
-            while (end < entries.Length && end - slot < _maxSections)
-            {
-                long next = entries[end].Segment.Bytes;
-                if (next > _maxBytes - total || !_view.NeedsLaterImage(end, queries)) break;
-                total += next;
-                ++end;
-            }
-            return new(slot, end - slot, _file._starts[slot], total);
-        }
-
         // This scope owns the current response. Neither a partial response
         // nor a reference to the query memory survives return or failure.
         private sealed class Batch(RangeReader owner, ReadOnlyMemory<ChunkObjectKey> queries) : IDisposable
@@ -89,7 +89,8 @@ internal sealed partial class SectionFile
                     CheckComplete();
                     _response?.Dispose();
                     _response = null;
-                    var request = owner.Plan(slot, queries.Span);
+                    var request = Plan(owner._view, file._starts, slot, queries.Span,
+                        owner._maxBytes, owner._maxSections);
                     owner._trace?.Invoke(request);
                     _next = slot;
                     _end = slot + request.Count;

@@ -577,6 +577,7 @@
       "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
       "sectionsProtocol": "tools/repository-pack-lab/V1-SECTIONS.md",
       "rangesProtocol": "tools/repository-pack-lab/V1-RANGES.md",
+      "httpProtocol": "tools/repository-pack-lab/V1-HTTP.md",
       "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
       "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
       "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",

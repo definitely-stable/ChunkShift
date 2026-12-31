@@ -15,7 +15,7 @@ internal readonly record struct SectionId(Hash256 Value);
 internal sealed partial class SectionFile : IDisposable
 {
     private static ReadOnlySpan<byte> Magic => "CSGE2D01"u8;
-    private const int MaxSections = 4096;
+    internal const int MaxSections = 4096;
     private const long MaxBytes = 128L << 20;
     private readonly SafeFileHandle _file;
     private readonly IndexStore _store;
@@ -34,7 +34,7 @@ internal sealed partial class SectionFile : IDisposable
         if (Layout(catalog, _starts) != total) throw new InvalidDataException("Incorrect E2 extent.");
     }
 
-    private static long Layout(IndexCatalog catalog, Span<long> starts)
+    internal static long Layout(IndexCatalog catalog, Span<long> starts)
     {
         var entries = catalog.Entries;
         if (entries.IsEmpty) throw new InvalidDataException("Empty E2 directory.");
@@ -92,6 +92,23 @@ internal sealed partial class SectionFile : IDisposable
         }
     }
 
+    // Identical pin and extent checks before requesting or allocating the GIC, on disk or over HTTP.
+    internal static int DirectorySize(ReadOnlySpan<byte> h, long length, SectionId pin, CatalogId expected)
+    {
+        if (h.Length != Header || length < Header) throw new InvalidDataException("Invalid E2 header length.");
+        if (length > MaxBytes) throw new IndexLimitException("E2 file exceeds byte limit.");
+        if (!Hash(SHA256.HashData(h)).FixedTimeEquals(pin.Value) || !Hash(h[32..]).FixedTimeEquals(expected.Value))
+            throw new InvalidDataException("E2 pin mismatch.");
+        CheckHeader(h, Magic);
+        if (ReadUInt32LittleEndian(h[12..]) != 0) throw new NotSupportedException("Unsupported E2 flags.");
+        long bytes = IndexWire.Position(h[16..]);
+        if (IndexWire.Position(h[24..]) != length || bytes > length - Header ||
+            bytes < Header + Footer + SlotBytes || bytes > Header + Footer + MaxSections * SlotBytes ||
+            (bytes - Header - Footer) % SlotBytes != 0)
+            throw new InvalidDataException("Invalid E2 directory or file length.");
+        return checked((int)bytes);
+    }
+
     internal static SectionFile Open(IndexStore store, SectionId pin, CatalogId expected, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -105,15 +122,7 @@ internal sealed partial class SectionFile : IDisposable
             Span<byte> h = stackalloc byte[Header];
             using var head = new Slice(file, length, 0, Header);
             head.ReadExactly(h);
-            if (!Hash(SHA256.HashData(h)).FixedTimeEquals(pin.Value) || !Hash(h[32..]).FixedTimeEquals(expected.Value))
-                throw new InvalidDataException("E2 pin mismatch.");
-            CheckHeader(h, Magic);
-            if (ReadUInt32LittleEndian(h[12..]) != 0) throw new NotSupportedException("Unsupported E2 flags.");
-            long bytes = IndexWire.Position(h[16..]);
-            if (IndexWire.Position(h[24..]) != length || bytes > length - Header ||
-                bytes < Header + Footer + SlotBytes || bytes > Header + Footer + MaxSections * SlotBytes ||
-                (bytes - Header - Footer) % SlotBytes != 0)
-                throw new InvalidDataException("Invalid E2 directory or file length.");
+            int bytes = DirectorySize(h, length, pin, expected);
             using var directory = new Slice(file, length, Header, bytes);
             var catalog = IndexCatalog.Open(directory, expected, store.Limits, ct);
             return new(store, file, catalog, length);

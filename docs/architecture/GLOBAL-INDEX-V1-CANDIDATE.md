@@ -149,6 +149,12 @@ length, digest and structural checks. Release the response on failure
 or cancellation. The owner must keep the file open and query memory
 unchanged throughout the batch. The direct A reader remains the default.
 
+The [loopback HTTP trial](../../tools/repository-pack-lab/V1-HTTP.md) uses
+this same range plan and verification path with bounded parallel downloads.
+Only the lab stages a wave of responses before ordered consumption. Its
+strong ETag keeps retries on the same representation. Every resumed image
+still requires the independent catalog pin and complete GIX verification.
+
 ## Lookup and change
 
 * Point lookup uses exact binary search. BatchLocate accepts sorted distinct
