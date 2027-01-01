@@ -90,3 +90,67 @@ Transfer bytes are successful transport reads, distinct from an endpoint's
 actual body traffic including partial attempts. `RestoreSummary` sums
 window counters. Its key and pack counts can include the same key or
 pack in more than one window.
+
+## Placement and transport
+
+Choose the comparison policy before measuring or restoring. For static
+inputs, primary-only preserves the caller's endpoint order. For dynamic
+catalog binding, primary-only records the eligible hits from BatchLocate
+in per-key order. An earlier key cannot grant its pack priority over
+another key's first hit. A rejected pack is excluded from all keys in
+the retry. This requires at most one extra key and PackId per candidate
+in this comparison mode. The normal greedy algorithm favors useful key
+count, then bytes plus the configured per-request penalty, then PackId.
+An optional local-first policy ranks local packs ahead of remote packs
+before applying the same greedy criteria. It may make more requests or
+exceed a window that a different plan could fit. These are bounded
+heuristics. They do not prove global optimality.
+
+A RangeEndpoint can implement an exact batch read. Group consecutive
+intervals of one pack, up to eight and at most the configured request
+budget (4 MiB maximum). A large individual interval is split into
+ordinary reads at the request cap. HttpRangeSource.Endpoint and BindPack
+mark their endpoints remote and share admission, connection reuse and
+the smaller per-endpoint read cap. The pinned object identity and any
+outboard are unchanged. Each read is snapshotted before verification.
+The plan contains no HTTP headers, credentials or capabilities.
+
+### Optional HTTP multipart
+
+The caller opts in. A single pinned origin remembers observed support.
+A 200 with a matching validator and consistent object extent, an exact
+single requested interval or their single envelope, 416 with no
+contradictory size or 501 disables batching for that session. Discard
+the response and release admission before retrying singles. The first
+request may race a concurrent downgrade. A successful multipart request
+cannot undo it. A smaller endpoint byte limit may also select singles
+without disabling multipart.
+
+Require the same strong ETag, optional provider version, identity coding
+and exact length checks as for an individual request. This reader accepts
+a strict subset of multipart/byteranges. One ASCII boundary of up to
+70 characters, CRLF framing, one exact Content-Range per part, optional
+matching Content-Length and optional application/octet-stream. Headers
+are bounded by 1,024 bytes per line and 2,048 bytes per part. Payload
+lengths come from the original requests. Only complete, disjoint,
+one-to-one responses qualify, in any order. Unexpected preamble, epilogue,
+coding, entity headers, trailers, overlapping or duplicate parts and
+surplus bytes are failures. Failures never prove a capability mismatch.
+Check the entire framing before copying. The private MIME buffer is
+bounded by requested bytes plus 2,124 bytes per part and 77 bytes
+for the closing boundary and overrun check. It is separate from the
+range destinations, verification snapshot and bounded reorder buffer.
+
+### Attempts and cancellation
+
+One endpoint shares its connection pool and additive increase /
+multiplicative decrease budget across bound objects. A 401 or 403 can
+request one new URL per request within the existing attempt and timeout
+limits. Reauthorize only the same origin and absolute path, retaining
+the original ETag and version. Keep query strings private. Per-attempt
+observations report count, concurrency, current limit, duration and
+outcome. Callbacks run after admission is released and may run on
+different threads. A thrown observation aborts that request. Cancellation
+and malformed responses have no ordinary transport retry. Only a
+verified new key resets the reconstruction watchdog. Permanent failure
+of the stream or staging sink never installs a target.

@@ -3,7 +3,7 @@ using ChunkShift.Primitives;
 
 namespace ChunkShift.Repository.Tests;
 
-public sealed class VerifiedRangeTests
+public sealed partial class VerifiedRangeTests
 {
     private static readonly Hash256 Generation = Hash256.FromBytes(SHA256.HashData("range"u8));
     private static readonly HashSuiteId Suite = HashSuiteIds.Sha256V1;
@@ -342,7 +342,7 @@ public sealed class VerifiedRangeTests
             Assert.Throws<InvalidDataException>(() =>
                 VerifiedRangeReader.FromRaw(Generation, [(pack.Index, new(stale, pack.Read))]));
         foreach (var bad in new FetchPolicy[] { new(Parallelism: 9), new(GapBytes: int.MaxValue),
-            new(RequestBytes: 1), new(Alternates: 3), new(NoProgress: TimeSpan.Zero) })
+            new(PrimaryOnly: true, PreferLocal: true), new(RequestBytes: 1), new(Alternates: 3), new(NoProgress: TimeSpan.Zero) })
             Assert.Throws<ArgumentOutOfRangeException>(() => pack.Reader(bad));
     }
 
