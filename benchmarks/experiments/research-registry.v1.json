@@ -537,6 +537,16 @@
       "question": "similarity-aware bounded dictionary/group selection"
     },
     {
+      "id": "REPO-COMP-004",
+      "issues": [138, 10, 144],
+      "area": "repository-compression",
+      "status": "DEFER",
+      "question": "What do opt-in L1/L3, fallback, transfer and restore cost on Fixed24 after deduplication?",
+      "protocol": "tools/repository-codec-screen/PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-001.md",
+      "decision": "DEFER a default change. Verify Raw fallback and byte accounting on the actual writer independently of timing and A2.4d."
+    },
+    {
       "id": "REPO-INDEX-005",
       "issues": [
         145,
