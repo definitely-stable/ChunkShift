@@ -289,23 +289,86 @@ public sealed class HttpRangeSourceTests
     }
 
     [Fact]
+    public async Task SystemClockExpiresAStalledGetWithoutRetrying()
+    {
+        await using var server = new RangeLoopback((_, _, ct) => Task.Delay(Timeout.Infinite, ct));
+        using var source = new HttpRangeSource(server.Uri, Tag, maxAttempts: 1, timeout: TimeSpan.FromSeconds(1));
+        await Assert.ThrowsAsync<TimeoutException>(() => ReadAsync(source)).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, source.ReceivedBytes);
+        Assert.Equal(0, source.Retries);
+    }
+
+    [Fact]
     public async Task TimeoutContinuesThroughTheBodyAndReleasesCapacity()
     {
+        var clock = new AttemptClock();
+        var permitHeaders = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var server = new RangeLoopback(async (request, stream, ct) =>
         {
             if (request.Number == 1)
             {
+                await permitHeaders.Task.WaitAsync(ct);
                 await WriteAsync(stream, Headers + "Content-Length: 3\r\n\r\nb", ct);
                 await Task.Delay(Timeout.Infinite, ct);
             }
             else await WriteAsync(stream, Good, ct);
         });
         using var source = new HttpRangeSource(server.Uri, Tag, maxConcurrency: 1, maxAttempts: 1,
-            timeout: TimeSpan.FromSeconds(1));
-        await Assert.ThrowsAsync<TimeoutException>(() => ReadAsync(source));
-        await ReadAsync(source);
+            timeout: TimeSpan.FromSeconds(1)) { AttemptClock = clock };
+
+        // This wall-clock guard can only fail the test, never supply the expected timeout.
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var first = ReadAsync(source);
+        var original = Assert.Single(clock.Timers);
+        permitHeaders.SetResult();
+        while (source.ReceivedBytes == 0 && !first.IsCompleted) await Task.Delay(1, guard.Token);
+        Assert.Equal(1, source.ReceivedBytes);
+        Assert.False(first.IsCompleted);
+
+        // A queued GET has its own deadline before admission. Expire the original
+        // pre-header timer only once the client has consumed the first body byte.
+        var recovery = ReadAsync(source);
+        Assert.Equal(2, clock.Timers.Count);
+        Assert.Equal(1, source.Requests);
+        original.Expire();
+        await Assert.ThrowsAsync<TimeoutException>(() => first).WaitAsync(guard.Token);
+        await recovery.WaitAsync(guard.Token);
+        Assert.Equal(1, source.PeakConcurrency);
+        Assert.Equal(2, server.Requests);
         Assert.Equal(2, source.Requests);
+        Assert.Equal(0, source.Retries);
         Assert.Equal(4, source.ReceivedBytes);
+        Assert.Equal(2, clock.Timers.Count);
+        Assert.All(clock.Timers, timer => Assert.True(timer.Disposed));
+    }
+
+    private sealed class AttemptClock : TimeProvider
+    {
+        internal readonly List<Deadline> Timers = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.Equal(TimeSpan.FromSeconds(1), dueTime);
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
+            var timer = new Deadline(callback, state);
+            Timers.Add(timer);
+            return timer;
+        }
+
+        internal sealed class Deadline(TimerCallback callback, object? state) : ITimer
+        {
+            internal bool Disposed { get; private set; }
+
+            internal void Expire()
+            {
+                Assert.False(Disposed);
+                callback(state);
+            }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
+            public void Dispose() => Disposed = true;
+            public ValueTask DisposeAsync() { Dispose(); return default; }
+        }
     }
 
     [Fact]
