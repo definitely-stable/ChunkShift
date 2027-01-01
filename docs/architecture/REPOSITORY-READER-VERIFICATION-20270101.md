@@ -153,6 +153,13 @@ The latter is absent from the main base. Its adapter and additional
 tests compile when those catalog types are present. No stack history
 or fixed format implementation is imported into this change.
 
+[REPO-VERIFY-002](../research/results/REPO-VERIFY-002-EVIDENCE-20270101-001.md)
+supports opt-in reuse on repeated SHA-256 and compressed BLAKE3 reads
+for the tested data. Keep automatic admission, raw BLAKE3 performance
+recommendations and one-pass adoption deferred. See the
+[review of prior work](../research/REPOSITORY-VERIFICATION-PRACTICE-20261231.md)
+for the storage and failure precedents.
+
 Reject persistent or process-global verification authority for this
 prototype. A bitmap or set alone loses the byte witness. A future
 resident-page or authenticated-range design must prove input immutability,

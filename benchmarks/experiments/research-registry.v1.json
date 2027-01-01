@@ -554,9 +554,11 @@
         148
       ],
       "area": "repository-verification",
-      "status": "RUNNING",
+      "status": "ADOPT",
       "question": "exact physical verification reuse within one open reader",
-      "protocol": "tools/repository-verification-lab/README.md"
+      "protocol": "tools/repository-verification-lab/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-002-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT opt-in exact witnesses for repeated SHA-256 and Zstd reads. DEFER raw BLAKE3 and automatic or sequential admission. REJECT ordinal-only trust."
     },
     {
       "id": "REPO-LOC-001",
