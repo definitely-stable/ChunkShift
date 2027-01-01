@@ -68,6 +68,10 @@ immutability and directory trust assumptions of the generation layer apply.
    strong parent validator. A successful compare-and-swap is the remote
    visibility point. Read the ref back and require the exact candidate
    and a fresh strong validator before returning confirmed success.
+   An observed change of head under the same validator is a contract
+   violation. After an accepted write the outcome is uncertain. After a
+   412 the new observation is invalid even if the body matches the desired
+   head. Stop using the endpoint for writes until requalified.
    Another writer that selected the identical head converges on replay.
    Never fall back to an unconditional write or roll back the ref.
 
@@ -87,6 +91,25 @@ a trusted reconciliation of the lineage. A stale writer cannot derive a
 trusted winner from the HTTP status or merge independently selected roots.
 The publisher accepts one transition per call. Selection of a trusted
 successor and the decision to retry belong to its caller.
+
+### Reapplying a losing writer's changes
+
+1. Obtain the winning head and the corresponding verified local root from
+   a trusted peer or local replication. A conflict response cannot supply
+   this authority. When using the metadata cache, pin that exact winning
+   head before reading the winner.
+2. Reapply the original logical input using `PublishIngestAsync` or the
+   managed equivalent on this local basis. Preserve the winner's manifests
+   and their pack dependencies. The new candidate must be its direct child.
+   A divergent local head alone cannot be used as the new parent.
+3. Publish the new candidate against the trusted winner. Any further
+   conflict requires a new decision. Never remove the other writer's
+   objects or drop a previously pinned snapshot.
+
+The [two-publisher regression](../../tests/ChunkShift.Repository.Tests/Remote/RemotePublicationTests.cs)
+replays this sequence with distinct local repositories and a conditional
+conflict while authorizing the last PUT. It restores all three logical
+inputs and rereads the second generation after the third is current.
 
 ## Budgets and costs
 

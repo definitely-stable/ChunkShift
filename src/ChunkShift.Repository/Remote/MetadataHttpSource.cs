@@ -127,7 +127,11 @@ internal sealed partial class MetadataHttpSource : IDisposable
         {
             throw new HttpRequestException(error.HttpRequestError, "Remote GET failed.", null, error.StatusCode);
         }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(ct);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
             throw new TimeoutException("Timed out reading the remote object.");
         }

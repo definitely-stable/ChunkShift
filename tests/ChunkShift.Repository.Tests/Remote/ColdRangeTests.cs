@@ -41,6 +41,32 @@ public sealed partial class RemoteMetadataTests
         });
     }
 
+    [Fact]
+    public async Task ColdValidatorsScopeToAnEndpointAndRevalidateEveryWindow()
+    {
+        byte[] image = new byte[(9 << 20) + 71];
+        var (head, pack) = await PublishAsync(image);
+        int windows = 0;
+        await using var server = ColdOrigin(_ => Volatile.Read(ref windows) == 1 ? Tag : "\"v2\"");
+        var origin = Origin(server);
+        using var remote = HttpRangeSource.ForRepository(origin, maxConcurrency: 1);
+        using var cache = new RemoteMetadataCache(_cache, origin);
+        using var pin = await cache.PinAsync("main", head);
+        using var output = new MemoryStream();
+        int metadata = server.Requests;
+        var summary = await pin.ToStreamAsync(0, 0, image.Length, output, descriptor =>
+        {
+            Assert.Equal(pack.PackId.Value, descriptor.Id);
+            Interlocked.Increment(ref windows);
+            return remote.BindRepositoryPack(descriptor);
+        }, new(Parallelism: 1));
+        Assert.True(windows >= 2);
+        Assert.Equal(windows, summary.Windows);
+        Assert.Equal(image, output.ToArray());
+        var requests = _requests.Skip(metadata).ToArray();
+        Assert.Equal(windows, requests.Count(r => !r.Headers.ContainsKey("If-Match")));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
