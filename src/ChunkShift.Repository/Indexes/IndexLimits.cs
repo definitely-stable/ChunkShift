@@ -47,6 +47,14 @@ internal sealed record IndexLimits
     internal long MaxTemporaryBytes { get; init; } = 256L << 30;
     internal PackLimits Pack { get; init; } = new();
 
+    // The logical count can exceed Int32.MaxValue. Narrow only after
+    // checking against the validated run capacity. Empty input never spills.
+    internal IndexLimits ForSort(long locations)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(locations);
+        return locations >= SortRows ? this : this with { SortRows = Math.Max(1, (int)locations) };
+    }
+
     internal void Validate()
     {
         ArgumentNullException.ThrowIfNull(Pack);
