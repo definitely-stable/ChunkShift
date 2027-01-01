@@ -39,7 +39,7 @@ internal sealed partial class HttpRangeSource
             ReadPartAsync(pin, offset, total, output, ct);
         ValueTask Batch(long total, ReadOnlyMemory<TransferPart> requests, CancellationToken ct) =>
             ReadManyAsync(pin, total, requests, ct);
-        return new(pack, Read, proof) { Batch = multipart ? Batch : null, Remote = true };
+        return new(pack, Read, proof) { Batch = multipart ? Batch : null, Remote = true, MaxReadBytes = _maxBytes };
     }
 
     private async ValueTask ReadManyAsync(Pin pin, long total, ReadOnlyMemory<TransferPart> requests,
@@ -89,9 +89,11 @@ internal sealed partial class HttpRangeSource
             if (uri != null && uri.IsAbsoluteUri && uri.AbsolutePath == pin.Uri.AbsolutePath)
                 return Related(uri, pin.ETag.Tag, pin.Version);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) when (ex is ArgumentException or IOException or HttpRequestException or
-            UnauthorizedAccessException or InvalidOperationException or FormatException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(ct);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Callers can put credentials in the exception text.
         }

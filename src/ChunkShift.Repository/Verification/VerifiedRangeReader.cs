@@ -60,7 +60,7 @@ internal sealed partial class VerifiedRangeReader : IDisposable
     {
         var pack = endpoint.Pack;
         if (pack.Generation != generation || pack.Bytes <= 0 || pack.Frames < 0 ||
-            pack.Suite == null || endpoint.Read == null || !active.TryAdd(pack.Id, endpoint))
+            pack.Suite == null || endpoint.MaxReadBytes <= 0 || endpoint.Read == null || !active.TryAdd(pack.Id, endpoint))
             throw new InvalidDataException("Invalid, stale or duplicate range source.");
         if (endpoint.Proof is { } proof)
         {
@@ -114,7 +114,7 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 !seen.Add((id, frame.Key)) || seen.Count > FetchPolicy.MaximumCandidates)
                 throw new InvalidDataException("Inconsistent range lookup or candidate limit exceeded.");
             if (!candidates.TryGetValue(id, out var candidate))
-                candidates.Add(id, candidate = new(pack, source.Proof, [], source.Remote));
+                candidates.Add(id, candidate = new(pack, source.Proof, [], source.Remote, source.MaxReadBytes));
             if (_policy.PrimaryOnly && _perWindow) window.RememberHit(frame.Key, id);
             candidate.Frames.Add(frame);
         }
@@ -207,7 +207,7 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                         for (int i = 0; i < received.Length;)
                         {
                             token.ThrowIfCancellationRequested();
-                            int take = Math.Min(received.Length - i, _policy.RequestBytes);
+                            int take = Math.Min(received.Length - i, Math.Min(_policy.RequestBytes, source.MaxReadBytes));
                             await source.Read(range.Offset + i, source.Pack.Bytes, received.AsMemory(i, take), token)
                                 .ConfigureAwait(false);
                             Interlocked.Add(ref transfers, take);
@@ -334,6 +334,17 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                         throw new InvalidDataException("Alternate location budget exhausted.", fault);
                 }
                 timeout.Token.ThrowIfCancellationRequested();
+                if (progress.Count != required) throw new InvalidDataException("Incomplete restoration.");
+                // All rejected packs have now been replaced. A subsequent
+                // failure belongs to the output, not the original transfer.
+                fault = null;
+                if (buffer is { Length: > 0 })
+                {
+                    // The sink can stall too. It receives only verified bytes
+                    // and must honor the same cooperative cancellation token.
+                    await stream!.WriteAsync(buffer, timeout.Token).ConfigureAwait(false);
+                    timeout.Token.ThrowIfCancellationRequested();
+                }
                 timeout.CancelAfter(Timeout.InfiniteTimeSpan);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -353,8 +364,6 @@ internal sealed partial class VerifiedRangeReader : IDisposable
             }
 
             ct.ThrowIfCancellationRequested();
-            if (progress.Count != required) throw new InvalidDataException("Incomplete restoration.");
-            if (buffer is { Length: > 0 }) await stream!.WriteAsync(buffer, ct).ConfigureAwait(false);
             return new(window.OutputBytes, progress.Count, packs, ranges, transfers, authenticated, first,
                 rejected.OrderBy(id => id.ToHexLower(), StringComparer.Ordinal).ToArray())
             {

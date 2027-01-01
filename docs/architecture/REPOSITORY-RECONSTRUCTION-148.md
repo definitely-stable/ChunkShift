@@ -75,6 +75,9 @@ The limits exclude memory retained independently by the caller.
 Input discovery is sequential. Independent fetches are bounded by the
 window policy and by endpoint admission. A new verified key advances
 the timeout once, even if it is fetched again in a recovery pass.
+The watchdog also covers the final stream write. All sources and sinks
+must honor cancellation. A stalled or failing sink may already contain
+a verified prefix and cannot provide transactional rollback.
 At most two additional pack plans may be attempted. Do not retain
 borrowed slice arrays beyond their callback. The reader and manifest
 sessions each have a single consumer.
@@ -102,7 +105,12 @@ the retry. This requires at most one extra key and PackId per candidate
 in this comparison mode. The normal greedy algorithm favors useful key
 count, then bytes plus the configured per-request penalty, then PackId.
 An optional local-first policy ranks local packs ahead of remote packs
-before applying the same greedy criteria. It may make more requests or
+before applying the same greedy criteria. Merge a positive gap only when
+it fits the configured penalty and reduces the number of transfers after
+splitting at the lower of the policy and endpoint caps. Count requests
+using ceiling division, before any optional multipart grouping. Adjacent
+and overlapping intervals always share their union. Greedy selection
+may make more requests or
 exceed a window that a different plan could fit. These are bounded
 heuristics. They do not prove global optimality.
 

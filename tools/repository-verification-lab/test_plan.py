@@ -41,7 +41,7 @@ class ReconstructionTests(unittest.TestCase):
         lines = self.raw.decode().splitlines()
         idx = next(i for i, line in enumerate(lines) if line.startswith("restore\t0\tbatch\t0\t"))
         for key in ("seed", "cache", "bytes", "candidates", "selected", "ranges", "packs", "gets",
-                    "reorder", "verified", "payload", "opened", "retries", "digest", "trace"):
+                    "reorder", "verified", "payload", "entity", "opened", "retries", "digest", "trace"):
             with self.subTest(key=key):
                 fields = lines[idx].split("\t")
                 if key == "digest":

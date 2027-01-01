@@ -57,6 +57,22 @@ def shape(name, raw, stored):
                 ranges=ranges, gets=requests, packs=packs)
 
 
+def multipart_overhead(stored):
+    # Fixed24 directory plus the per-frame hash table. Each pack alternates
+    # a requested frame with a gap. MIME part order does not affect the size.
+    overhead = 0
+    for pack in range(8):
+        offset = 64
+        total = offset + sum(stored[pack::8]) + 8 * (24 + 36) + 104
+        for index in range(pack, 32, 8):
+            end = offset + stored[index] - 1
+            header = f"--chunks\r\nContent-Range: bytes {offset}-{end}/{total}\r\n\r\n"
+            overhead += len(header.encode("ascii")) + 2
+            offset = end + 1 + stored[index + 32]
+        overhead += len(b"--chunks--\r\n")
+    return overhead
+
+
 def audit(text):
     lines = iter(text.splitlines())
     marker, physical, lengths, digest = next(lines).split("\t")
@@ -98,7 +114,8 @@ def audit(text):
                     require(metrics[key] == value, f"{name} {phase} {key} {metrics[key]} != {value}")
                 crossed = target["payload"] - target["local_bytes"]
                 grouped = name in ("batch", "batch4", "throttle")
-                require(metrics["entity"] > crossed if grouped else metrics["entity"] == crossed, "entity accounting")
+                expected_entity = crossed + (multipart_overhead(stored) if grouped else 0)
+                require(metrics["entity"] == expected_entity, "entity accounting")
                 require(all(x >= 0 for x in metrics.values()) and 0 < metrics["first"] <= metrics["total"]
                         and metrics["allocated"] > 0, "time or footprint")
                 trace = [] if not row[-1] else row[-1].split(",")
