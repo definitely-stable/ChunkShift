@@ -677,6 +677,7 @@ internal sealed class V1PhysicalRepository
         var store = new IndexStore(Space(view), _limits.Index);
         var catalog = store.OpenCatalog(view.Generation.Catalog);
         var point = new GlobalIndex(store, catalog);
+        IndexHit[]? zero = null;
         foreach (int value in new[] { 0, 0, _distinct })
         {
             long prior = point.SegmentsOpened, bytes = point.BytesOpened;
@@ -685,6 +686,12 @@ internal sealed class V1PhysicalRepository
             var hits = point.Locate(key);
             double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             Require(hits.Length == (value == 0 ? 2 : 0) && hits.All(h => CheckLocation(h) == value));
+            if (value == 0)
+            {
+                Require(IndexOrder.Compare(hits[0].Pack.PackId.Value, hits[1].Pack.PackId.Value) < 0);
+                zero ??= hits;
+                Require(zero.AsSpan().SequenceEqual(hits));
+            }
             _queries.Add(new
             {
                 operation = "point", value, elapsedMs, matches = hits.Length,
@@ -709,11 +716,14 @@ internal sealed class V1PhysicalRepository
             Array.Sort(queries, values, Comparer<ChunkObjectKey>.Create(IndexOrder.Compare));
             var cursor = new GlobalIndex(store, catalog);
             var seen = new byte[count];
-            int matches = 0;
+            int matches = 0, previous = -1;
             long start = Stopwatch.GetTimestamp();
             cursor.BatchLocate(queries, (i, hit) =>
             {
+                Require((uint)i < (uint)count && i >= previous);
                 Require(hit.Frame.Key == queries[i] && CheckLocation(hit) == values[i]);
+                if (values[i] == 0) Require(zero![i == previous ? 1 : 0] == hit);
+                previous = i;
                 byte bit = hit.Pack == _blocks[^1].Pack && values[i] == 0 ? (byte)2 : (byte)1;
                 Require((seen[i] & bit) == 0);
                 seen[i] |= bit;
