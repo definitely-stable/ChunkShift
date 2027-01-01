@@ -1,6 +1,7 @@
 # REPO-VERIFY-001 event effects and recovery ownership
 
-**DEFER** pending hosted evidence and independent review of v3.
+**DEFER** pending hosted evidence. The [independent review](data/REPO-VERIFY-001-20270101-003/review/README.md)
+confirmed the graph, witnesses and rejection of 75,797 target substitutions.
 Local candidate `REPO-VERIFY-001/EVIDENCE-20270101-003` covers
 [#11](https://github.com/definitely-stable/ChunkShift/issues/11),
 [#139](https://github.com/definitely-stable/ChunkShift/issues/139) and
