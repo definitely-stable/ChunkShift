@@ -93,7 +93,7 @@ def signed(session, parts, grants):
     return target
 
 
-def exchange(proc, session, lane):
+def exchange(proc, session, lane, *, handoff=None, reader=False):
     uri = urlsplit(session.origin)
     require(uri.scheme == "http" and uri.hostname == "127.0.0.1" and uri.port and not
             (uri.username or uri.password or uri.query or uri.fragment) and uri.path.endswith("/"))
@@ -106,6 +106,11 @@ def exchange(proc, session, lane):
         proc.stdin.flush()
 
     reply(session.origin)
+    schema, parse = FIELDS, parse_row
+    if reader:
+        from cold_audit import FIELDS as schema, parse_row as parse
+        require(len(handoff) == 1)
+        reply(handoff[0])
     for _ in range(160):
         line = proc.stdout.readline(MAX_LINE + 1)
         require(len(line) <= MAX_LINE and line.endswith("\n"))
@@ -114,17 +119,44 @@ def exchange(proc, session, lane):
         if fields == ["OK"]:
             require(proc.wait(timeout=10) == 0 and not proc.stdout.read(1))
             return True
-        if kind == "D":
-            parse_row(rows, fields[1:])
+        if kind == "H" and handoff is not None and not reader:
+            require(not handoff and set(rows) == set(FIELDS) and len(fields) == 4 and
+                    fields[1:3] == ["main", "2"] and re.fullmatch(r"[a-f0-9]{64}", fields[3]))
+            handoff.append("\t".join(fields[1:]))
+        elif kind == "D":
+            parse(rows, fields[1:])
         elif kind == "F":
-            require(len(fields) == 4 and fields[1] in {"startup", *FIELDS})
+            require(len(fields) == 4 and fields[1] in {"startup", *schema})
             category, status = int(fields[2]), int(fields[3])
             require(1 <= category <= 10 and (status == 0 or 100 <= status <= 599))
             lane["failure"] = dict(phase=fields[1], category=category, status=status)
             return False
         else:
+            if reader:
+                require(kind == "G" and len(fields) == 2)
+                if fields[1].endswith(".pack"):
+                    grants["pack_gets"] += 1
             reply(signed(session, fields, grants))
     raise RuntimeError("Too many messages")
+
+
+def worker(work, mode, session, revision, lane, *, handoff=None):
+    space = str(work.parent)
+    env = dict(PATH=os.environ["PATH"], HOME=space, TMPDIR=space, DOTNET_CLI_HOME=space,
+               DOTNET_EnableDiagnostics="0", DOTNET_PROCESSOR_COUNT="2",
+               DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1",
+               CHUNKSHIFT_REMOTE_REVISION=revision)
+    with subprocess.Popen(["dotnet", str(BIN / DLL), mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, encoding="ascii", env=env, cwd=work) as proc:
+        watchdog = Timer(170, proc.kill)
+        watchdog.start()
+        try:
+            return exchange(proc, session, lane, handoff=handoff, reader=mode.startswith("--cold-"))
+        finally:
+            watchdog.cancel()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
 
 
 def exercise(provider, tools, revision):
@@ -137,22 +169,8 @@ def exercise(provider, tools, revision):
             root = Path(space)
             work = root / "work"
             work.mkdir()
-            env = dict(PATH=os.environ["PATH"], HOME=space, TMPDIR=space, DOTNET_CLI_HOME=space,
-                       DOTNET_EnableDiagnostics="0", DOTNET_PROCESSOR_COUNT="2",
-                       DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1",
-                       CHUNKSHIFT_REMOTE_REVISION=revision)
-            with subprocess.Popen(["dotnet", str(BIN / DLL), "--pipe"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, encoding="ascii", env=env, cwd=work) as proc:
-                watchdog = Timer(170, proc.kill)
-                watchdog.start()
-                try:
-                    if not exchange(proc, session, lane):
-                        return lane
-                finally:
-                    watchdog.cancel()
-                    if proc.poll() is None:
-                        proc.kill()
-                        proc.wait()
+            if not worker(work, "--pipe", session, revision, lane):
+                return lane
             phase = "audit"
             audit(lane["rows"], lane["grants"])
             phase = "files"
