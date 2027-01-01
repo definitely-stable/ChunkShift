@@ -14,11 +14,13 @@
     <InternalsVisibleTo Include="ChunkShift.Repository.LocalityLab.Tests" />
     <InternalsVisibleTo Include="ChunkShift.Repository.CrashLab" />
     <InternalsVisibleTo Include="ChunkShift.Repository.PackLab" />
+    <InternalsVisibleTo Include="ChunkShift.Repository.PackV1Bench" />
     <InternalsVisibleTo Include="ChunkShift.Repository.NativeAotProbe" />
     <InternalsVisibleTo Include="ChunkShift.Repository.VerificationLab" />
     <!-- #645 supplies the catalog and Fixed24 types. Build the adapter automatically with that stack. -->
     <Compile Remove="Verification/CatalogPackSession.cs;Verification/CatalogRangeReader.cs;Verification/CatalogSnapshot.cs" Condition="!Exists('Catalogs/RepositoryReadView.cs')" />
     <ProjectReference Include="..\ChunkShift\ChunkShift.csproj" />
     <PackageReference Include="Blake3" />
+    <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
 </Project>

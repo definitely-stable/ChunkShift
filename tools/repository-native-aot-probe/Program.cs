@@ -6,7 +6,7 @@ using ChunkShift.Repository;
 
 namespace ChunkShift.Repository.NativeAotProbe;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Name = "0123456789abcdef0123456789abcdef.prepare";
     private static readonly RawPackReadLimits Limits = new(1024 * 1024, 8, 544, 512 * 1024);
@@ -30,6 +30,14 @@ internal static class Program
             rows.Add(await ReplacementAsync(fixture.Case("replacement")));
             rows.Add(await CancellationAsync(fixture.Case("cancel")));
             rows.Add(NativeOpenFailure(fixture.Case("native")));
+            foreach (bool accelerated in new[] { false, true })
+            {
+                foreach (bool blake in new[] { false, true })
+                {
+                    string name = $"v1-{(blake ? "blake3" : "sha256")}-{(accelerated ? "optin" : "portable")}";
+                    rows.Add(await CandidateAsync(fixture.Case(name), name, blake, accelerated));
+                }
+            }
         }
 
         // No success evidence is written until every case and fixture cleanup

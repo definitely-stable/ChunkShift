@@ -1,0 +1,1952 @@
+{
+  "experiment": "REPO-INDEX-002",
+  "issues": [
+    145
+  ],
+  "startedUtc": "2026-12-31T07:19:20.856475+00:00",
+  "runId": "REPO-INDEX-002/RUN-20261231-003-9d8c810-linux-x64",
+  "commit": "9d8c81000574ea5b68ff8ef5183ed0ff6aefb218",
+  "dirty": false,
+  "definitionSha256": "3d1bf6e5fef01a2e9dd3b157ec843fc3fe8c474dba04b3a8b4d7d8807c93e224",
+  "sourceSha256": {
+    "../../docs/architecture/GLOBAL-INDEX-V1-CANDIDATE.md": "0c07d4f9c60aa9e5cbb9c3d4ab9d4a82e35755e76dfc215bc96c42e382899cea",
+    "../../src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "ec3ade02017a82fcc1abcf2b623cddc0e0fd13990c94f7eae1d784c88ea806e0",
+    "../../src/ChunkShift.Repository/Indexes/IndexCatalog.cs": "900dd873c4bd62851052bd1fb533d9d71cf64fe09540cc495daa305ea5ecdb10",
+    "../../src/ChunkShift.Repository/Indexes/IndexLimits.cs": "a74edd4d4bef6c3a61e9e9dd53d622d55876cf22a7b5689f06317cf0fdee929e",
+    "../../src/ChunkShift.Repository/Indexes/IndexRebuilder.cs": "dd7a697c091fd74cf703991faedfc7a7b958f2164079a498827c522524a95a1c",
+    "../../src/ChunkShift.Repository/Indexes/IndexSegment.cs": "54ff99e34251c12695cddde84de06343ec9406b8738379ece755b81a95ceecb6",
+    "../../src/ChunkShift.Repository/Indexes/IndexStore.cs": "545becbef5d37d3752b6385c0c45de921324d59d595fc193a173c5bf17ec0a01",
+    "../../src/ChunkShift.Repository/Indexes/IndexWire.cs": "f24484c142a3e2fc9382bd468b960152b4a76ebffb5bee143331fd80d8dc7fff",
+    "../../src/ChunkShift.Repository/Indexes/LocationSort.cs": "a07c903c447bba145768636e4e1aa57197d7d6f2434dc1545ce2ef611527c7e0",
+    "../../src/ChunkShift.Repository/Indexes/SegmentOutput.cs": "242c8a33ee1cf40d663b63049a666be85f6fbf26439225ceaa1ea9bacfd535a5",
+    "../../src/ChunkShift.Repository/Packs/PackDecoder.cs": "ecd1da756d9781f1f47d4b31001ff5f405aff16c9add2439cf912dedba93d6cf",
+    "../../src/ChunkShift.Repository/Packs/PackEncoder.cs": "f4e40ea607faf97a7d2511e757f43e256fb73a7f853daa76fc97625a302f187d",
+    "../../src/ChunkShift.Repository/Packs/PackFile.cs": "449276857ee9e590eb9f6d841335ae6d1f3bf762baf6cb946ba79948187abedb",
+    "../../src/ChunkShift.Repository/Packs/PackIndex.cs": "74a416eeb3829418718f36c69ba6863a92fbf2151f40fad779bdbfa6c9e4911f",
+    "../../src/ChunkShift.Repository/Packs/PackIngest.cs": "1ca64152b73b5eef35a4f956d4f930ce6ad688c5b029cc26d2f74292fa1cb988",
+    "../../src/ChunkShift.Repository/Packs/PackLayout.cs": "b53165d66b04c0cf0fccc0d036cac937ddd49b23831e852658b872ec3cf0ad5d",
+    "../../src/ChunkShift.Repository/Packs/PackReader.cs": "1ffb94748cbf540c33da8784109487bcad4601127f8ca1d24921b908cb6d8966",
+    "../../src/ChunkShift.Repository/Packs/PackRebuilder.cs": "f81c0976f29a4b4dc5f754a9e78bebf959fa9e22160a3cfe5829248185d0bc9a",
+    "../../src/ChunkShift.Repository/Packs/PackVerification.cs": "b0bce72dd66a9f4a2affd0822d843ea23e0842e23b1f0bd7e3b4984db38fa57a",
+    "../../src/ChunkShift.Repository/Packs/PackWire.cs": "8e814284b1b270beffbab0bd9666459d9affa5dc6f16c1f61ccb5e42b148dfcf",
+    "../../src/ChunkShift.Repository/Packs/PackWriter.cs": "0535cb6aa4a6fcf3e67396676017b5414f7ab76624d96b0511bbaefac1080cc2",
+    "../../src/ChunkShift.Repository/Packs/ZstdWindowGuard.cs": "0ce5bfef3c701fccb31004029709e64b477899fe54ce695b038e63a943737a5d",
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "Program.cs": "d728e0124f2870aa0385f94b113b6c5505d0ecefe331a9407c4a0cceed61a629",
+    "V1-FIRST-READ.md": "35ca6543c446cf2edcaec924feca9c11c812323a50b95f8ca062272119b72f34",
+    "V1-SEGMENTS.md": "039b1caeefcd0abdbeeabf05219fa9853fdf807c2ec3af12cdbe1ec51c0a1f03",
+    "V1FirstRead.cs": "200d7768f643861e0f8ea959c9f9ddd990070524e60b4ba7e33a673e5e6ed285",
+    "V1IndexCommands.cs": "19335f8b120b2a8b3140e6829910b87ed0ab30e0b3a731c64a0d2366097d805c",
+    "V1Scale.cs": "c9c155ffabd4fafbd1311d48506cfdb99856bd3c009227ec15a57f246c3a8f31",
+    "V1SegmentQueries.cs": "8674a48fda88d147a2465695577ace550174a0104bfe0df37707ae27b8aaf096",
+    "V1SegmentReuse.cs": "83b63d196a73a1125f2894dca4ea6721bc16c2ff67617ccad903266c6ca148c2",
+    "V1SegmentScale.cs": "409ef3a3640aafcfe5217486dcdef6fcb70e74d85ff4354f515a01c8560d2043",
+    "V1Segments.cs": "75f5a0cfd4c4d6f53cb16ad023e12a8ea2686fa503246a5ed260efe07a9b05b8",
+    "v1_first.py": "f38c87879a56235752060d4365f61913f13e3bc7fb42c845201d33e1d8f9275e",
+    "v1_first_fit.py": "cea88796303e86352f012792fc8819ca4c66c81425a26b0d07d4c41791b5ba34",
+    "v1_first_map.py": "622fc63106be4aed9687be55c9974c8ab870664584c172b6cbfabda9403cf430",
+    "v1_first_oracle.py": "95eaf65feb0eced3cbc403e28297cafc9122d3a91b779e548449967acd657c5f",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_segment_oracle.py": "75162e9de4c96a49a948e2e11859c267d26f474582f8065684a045ab8e77e97b",
+    "v1_segment_reuse.py": "dc85d0059fc7a2b5f668dd37d2db8b1b316eaffdf6f8d5f1c5bd7b2a20d4abfa",
+    "v1_segments.py": "d408288a11809fe6f0ad96d60dc0d90f09858fab6df71803907bbb81adb79fa7",
+    "v1_vectors.py": "64dbdc7e51ec31a6b65b9539a635a318910c9ba637ddc5e64001dcf6399cb6ff",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "b4cf6217a561f63af3198f084dc57a1a3ba2bcb3a21b5d1b1e3a674be0682cde",
+    "ChunkShift.Repository.dll": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+    "ChunkShift.dll": "a985aef7b6b3cbf6ba568282628957ab022ec24dab8f15279aa32f441eca694b",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "10.0.204",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.0",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "tools/repository-pack-lab/v1_first_fit.py",
+    "/workspace/scratch/145/first/run-003",
+    "--images",
+    "/workspace/scratch/145/first/run-001",
+    "--exact",
+    "/workspace/scratch/145/first/reader-001/ChunkShift.Repository.dll",
+    "--sequence",
+    "003"
+  ],
+  "raw": "results.json",
+  "sequence": "003",
+  "referenceSha256": "9b1621cb5433a03cda6bb67fa53cceed9c7f0b98b68cf6581bd65f7e8078c644",
+  "exactCommit": "ea545bec3f78b86a4d992a3f4bb9de271159870e",
+  "exactSha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+  "cases": [
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 0.7526,
+        "cpuMs": 0.755,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 223.5252,
+        "cpuMs": 226.356,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33202176,
+        "peak": 33202176,
+        "managed": 184408,
+        "minor": 8415,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57143296,
+        "peak": 57143296,
+        "managed": 23692496,
+        "minor": 14274,
+        "major": 0
+      },
+      "exitPeak": 60407808
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 1.7405,
+        "cpuMs": 1.746,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 375.6445,
+        "cpuMs": 376.507,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33206272,
+        "peak": 33206272,
+        "managed": 184408,
+        "minor": 8416,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57135104,
+        "peak": 57135104,
+        "managed": 23692112,
+        "minor": 14271,
+        "major": 0
+      },
+      "exitPeak": 60272640
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 1.0509,
+        "cpuMs": 1.054,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 205.0492,
+        "cpuMs": 205.934,
+        "allocated": 23583344
+      },
+      "start": {
+        "rss": 33206272,
+        "peak": 33206272,
+        "managed": 184408,
+        "minor": 8419,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57143296,
+        "peak": 57143296,
+        "managed": 23704976,
+        "minor": 14270,
+        "major": 0
+      },
+      "exitPeak": 60669952
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 0.664,
+        "cpuMs": 0.667,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 215.4675,
+        "cpuMs": 216.791,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33210368,
+        "peak": 33210368,
+        "managed": 190168,
+        "minor": 8419,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57147392,
+        "peak": 57147392,
+        "managed": 23698432,
+        "minor": 14277,
+        "major": 0
+      },
+      "exitPeak": 60534784
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 1.6025,
+        "cpuMs": 1.606,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 248.7437,
+        "cpuMs": 249.592,
+        "allocated": 23583344
+      },
+      "start": {
+        "rss": 33206272,
+        "peak": 33206272,
+        "managed": 190216,
+        "minor": 8421,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57151488,
+        "peak": 57151488,
+        "managed": 23708416,
+        "minor": 14275,
+        "major": 0
+      },
+      "exitPeak": 60485632
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 0,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 0.9127,
+        "cpuMs": 0.917,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 219.0262,
+        "cpuMs": 220.627,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33202176,
+        "peak": 33202176,
+        "managed": 184408,
+        "minor": 8416,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57131008,
+        "peak": 57131008,
+        "managed": 23692104,
+        "minor": 14271,
+        "major": 0
+      },
+      "exitPeak": 60239872
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.0929,
+        "cpuMs": 1.097,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 135.4524,
+        "cpuMs": 134.958,
+        "allocated": 3995680
+      },
+      "start": {
+        "rss": 33210368,
+        "peak": 33210368,
+        "managed": 184408,
+        "minor": 8417,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37253120,
+        "peak": 37253120,
+        "managed": 4227392,
+        "minor": 9404,
+        "major": 0
+      },
+      "exitPeak": 40611840
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.2375,
+        "cpuMs": 1.243,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 24.0614,
+        "cpuMs": 24.066,
+        "allocated": 1928320
+      },
+      "start": {
+        "rss": 33202176,
+        "peak": 33202176,
+        "managed": 184408,
+        "minor": 8427,
+        "major": 0
+      },
+      "finish": {
+        "rss": 35192832,
+        "peak": 35192832,
+        "managed": 2160424,
+        "minor": 8914,
+        "major": 0
+      },
+      "exitPeak": 38219776
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 0.8685,
+        "cpuMs": 0.873,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 24.5369,
+        "cpuMs": 24.542,
+        "allocated": 1928320
+      },
+      "start": {
+        "rss": 33202176,
+        "peak": 33202176,
+        "managed": 184408,
+        "minor": 8415,
+        "major": 0
+      },
+      "finish": {
+        "rss": 35192832,
+        "peak": 35192832,
+        "managed": 2160424,
+        "minor": 8902,
+        "major": 0
+      },
+      "exitPeak": 38645760
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 0.7267,
+        "cpuMs": 0.73,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 19.6537,
+        "cpuMs": 19.657,
+        "allocated": 3995680
+      },
+      "start": {
+        "rss": 33206272,
+        "peak": 33206272,
+        "managed": 184408,
+        "minor": 8416,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37249024,
+        "peak": 37249024,
+        "managed": 4227344,
+        "minor": 9403,
+        "major": 0
+      },
+      "exitPeak": 40710144
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.3518,
+        "cpuMs": 1.356,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 12.4031,
+        "cpuMs": 12.409,
+        "allocated": 3995680
+      },
+      "start": {
+        "rss": 33214464,
+        "peak": 33214464,
+        "managed": 184408,
+        "minor": 8422,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37257216,
+        "peak": 37257216,
+        "managed": 4227344,
+        "minor": 9409,
+        "major": 0
+      },
+      "exitPeak": 40611840
+    },
+    {
+      "profile": "real",
+      "name": "8",
+      "goal": 1,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "2d8247ae86443bde79f3d6113d24d6a464c384456e067efb51573658f9e0e184",
+      "hits": 6,
+      "count": 8,
+      "digest": "080ae1ab3ce8d5390be712a30ec269fb9970d8df9dfc388cba0d72eb11480327",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 7,
+      "bytes": 7309950,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.0003,
+        "cpuMs": 1.004,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 12.8474,
+        "cpuMs": 12.853,
+        "allocated": 1928320
+      },
+      "start": {
+        "rss": 33202176,
+        "peak": 33202176,
+        "managed": 184408,
+        "minor": 8430,
+        "major": 0
+      },
+      "finish": {
+        "rss": 35192832,
+        "peak": 35192832,
+        "managed": 2160424,
+        "minor": 8917,
+        "major": 0
+      },
+      "exitPeak": 38645760
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 1.7949,
+        "cpuMs": 1.799,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 357.5578,
+        "cpuMs": 358.982,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 424136,
+        "minor": 8435,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57380864,
+        "peak": 57380864,
+        "managed": 23899976,
+        "minor": 14373,
+        "major": 0
+      },
+      "exitPeak": 60534784
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 0.7144,
+        "cpuMs": 0.718,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 419.9062,
+        "cpuMs": 421.144,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 417968,
+        "minor": 8442,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57380864,
+        "peak": 57380864,
+        "managed": 23906624,
+        "minor": 14377,
+        "major": 0
+      },
+      "exitPeak": 60612608
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 0.6883,
+        "cpuMs": 0.691,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 361.107,
+        "cpuMs": 361.926,
+        "allocated": 23583344
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 423696,
+        "minor": 8432,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57389056,
+        "peak": 57389056,
+        "managed": 23910272,
+        "minor": 14363,
+        "major": 0
+      },
+      "exitPeak": 60928000
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 2.1126,
+        "cpuMs": 2.118,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 338.8063,
+        "cpuMs": 339.485,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 426192,
+        "minor": 8434,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57376768,
+        "peak": 57376768,
+        "managed": 23899976,
+        "minor": 14372,
+        "major": 0
+      },
+      "exitPeak": 60616704
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 2.6666,
+        "cpuMs": 2.673,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 477.6946,
+        "cpuMs": 477.62,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 424136,
+        "minor": 8434,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57380864,
+        "peak": 57380864,
+        "managed": 23899976,
+        "minor": 14371,
+        "major": 0
+      },
+      "exitPeak": 60616704
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 0,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+      "catalogBytes": 544,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 15577920,
+      "opens": 4,
+      "bytes": 62311680,
+      "resident": 15577920,
+      "open": {
+        "ms": 1.0409,
+        "cpuMs": 1.044,
+        "allocated": 2968
+      },
+      "batch": {
+        "ms": 211.4875,
+        "cpuMs": 212.62,
+        "allocated": 23583296
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 417968,
+        "minor": 8431,
+        "major": 0
+      },
+      "finish": {
+        "rss": 57368576,
+        "peak": 57368576,
+        "managed": 23906616,
+        "minor": 14366,
+        "major": 0
+      },
+      "exitPeak": 60747776
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1018770,
+      "open": {
+        "ms": 0.8868,
+        "cpuMs": 0.89,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 139.3902,
+        "cpuMs": 140.729,
+        "allocated": 16334416
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 426192,
+        "minor": 8432,
+        "major": 0
+      },
+      "finish": {
+        "rss": 43114496,
+        "peak": 43114496,
+        "managed": 1476624,
+        "minor": 11618,
+        "major": 0
+      },
+      "exitPeak": 46301184
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.929,
+        "cpuMs": 1.932,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 181.8011,
+        "cpuMs": 181.778,
+        "allocated": 9111112
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 417968,
+        "minor": 8438,
+        "major": 0
+      },
+      "finish": {
+        "rss": 42643456,
+        "peak": 42643456,
+        "managed": 9581288,
+        "minor": 10744,
+        "major": 0
+      },
+      "exitPeak": 45985792
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1048530,
+      "open": {
+        "ms": 2.336,
+        "cpuMs": 2.329,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 298.5036,
+        "cpuMs": 297.978,
+        "allocated": 9111112
+      },
+      "start": {
+        "rss": 33271808,
+        "peak": 33271808,
+        "managed": 417968,
+        "minor": 8437,
+        "major": 0
+      },
+      "finish": {
+        "rss": 42635264,
+        "peak": 42635264,
+        "managed": 9581360,
+        "minor": 10743,
+        "major": 0
+      },
+      "exitPeak": 45924352
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1018770,
+      "open": {
+        "ms": 1.0001,
+        "cpuMs": 1.003,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 142.4423,
+        "cpuMs": 147.737,
+        "allocated": 16334416
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 423720,
+        "minor": 8438,
+        "major": 0
+      },
+      "finish": {
+        "rss": 43114496,
+        "peak": 43114496,
+        "managed": 1476768,
+        "minor": 11623,
+        "major": 0
+      },
+      "exitPeak": 46272512
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1018770,
+      "open": {
+        "ms": 1.5972,
+        "cpuMs": 1.602,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 226.2664,
+        "cpuMs": 228.399,
+        "allocated": 16334416
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 423696,
+        "minor": 8436,
+        "major": 0
+      },
+      "finish": {
+        "rss": 43114496,
+        "peak": 43114496,
+        "managed": 1476624,
+        "minor": 11623,
+        "major": 0
+      },
+      "exitPeak": 46178304
+    },
+    {
+      "profile": "real",
+      "name": "1000",
+      "goal": 1,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "7eeebd113bbbbf77e23816ff14f5340ab14eb42526e867504c4d95accbd35ddb",
+      "catalogBytes": 7264,
+      "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+      "hits": 750,
+      "count": 1000,
+      "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048530,
+      "opens": 64,
+      "bytes": 66986880,
+      "resident": 1048530,
+      "open": {
+        "ms": 1.3953,
+        "cpuMs": 1.399,
+        "allocated": 23816
+      },
+      "batch": {
+        "ms": 161.695,
+        "cpuMs": 161.687,
+        "allocated": 9111112
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 417968,
+        "minor": 8434,
+        "major": 0
+      },
+      "finish": {
+        "rss": 42639360,
+        "peak": 42639360,
+        "managed": 9581288,
+        "minor": 10740,
+        "major": 0
+      },
+      "exitPeak": 46084096
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 0.113,
+        "cpuMs": 0.115,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 59.4741,
+        "cpuMs": 59.472,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33267712,
+        "peak": 33267712,
+        "managed": 417968,
+        "minor": 8428,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64466944,
+        "peak": 64466944,
+        "managed": 31460232,
+        "minor": 16047,
+        "major": 0
+      },
+      "exitPeak": 68005888
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 0.2092,
+        "cpuMs": 0.211,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 114.5257,
+        "cpuMs": 113.84,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 417968,
+        "minor": 8437,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64483328,
+        "peak": 64483328,
+        "managed": 31460232,
+        "minor": 16056,
+        "major": 0
+      },
+      "exitPeak": 67715072
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 0.0612,
+        "cpuMs": 0.064,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 122.541,
+        "cpuMs": 122.039,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 417968,
+        "minor": 8435,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64475136,
+        "peak": 64475136,
+        "managed": 31460232,
+        "minor": 16054,
+        "major": 0
+      },
+      "exitPeak": 67874816
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 2.1405,
+        "cpuMs": 2.143,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 62.9387,
+        "cpuMs": 62.944,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33271808,
+        "peak": 33271808,
+        "managed": 417968,
+        "minor": 8436,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64471040,
+        "peak": 64471040,
+        "managed": 31460232,
+        "minor": 16055,
+        "major": 0
+      },
+      "exitPeak": 67878912
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 0.0637,
+        "cpuMs": 0.066,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 53.0279,
+        "cpuMs": 53.011,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 424136,
+        "minor": 8438,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64483328,
+        "peak": 64483328,
+        "managed": 31460232,
+        "minor": 16057,
+        "major": 0
+      },
+      "exitPeak": 67952640
+    },
+    {
+      "profile": "1M",
+      "name": "cluster",
+      "goal": 0,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+      "catalogBytes": 320,
+      "keys": "defee915ef76c1de28a36ac17e6679577fffd627888503ceebf2968f3b58494d",
+      "hits": 1000,
+      "count": 1000,
+      "digest": "0d24d53b7cd4595f447c221b0432499c27deae66c1573aa07c604eda1a025216",
+      "budget": 67108864,
+      "maximumResidentBytes": 31009596,
+      "opens": 1,
+      "bytes": 31009596,
+      "resident": 31009596,
+      "open": {
+        "ms": 0.0556,
+        "cpuMs": 0.058,
+        "allocated": 2120
+      },
+      "batch": {
+        "ms": 88.943,
+        "cpuMs": 88.941,
+        "allocated": 31010624
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 417968,
+        "minor": 8437,
+        "major": 0
+      },
+      "finish": {
+        "rss": 64483328,
+        "peak": 64483328,
+        "managed": 31460232,
+        "minor": 16056,
+        "major": 0
+      },
+      "exitPeak": 67973120
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048524,
+      "open": {
+        "ms": 11.8006,
+        "cpuMs": 11.777,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 4798.8881,
+        "cpuMs": 4920.007,
+        "allocated": 377519096
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 417968,
+        "minor": 8432,
+        "major": 0
+      },
+      "finish": {
+        "rss": 40013824,
+        "peak": 41648128,
+        "managed": 6185968,
+        "minor": 22179,
+        "major": 0
+      },
+      "exitPeak": 43012096
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048538,
+      "open": {
+        "ms": 13.9412,
+        "cpuMs": 13.94,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1824.6609,
+        "cpuMs": 1811.194,
+        "allocated": 1895056
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 424136,
+        "minor": 8432,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37429248,
+        "peak": 37429248,
+        "managed": 4494856,
+        "minor": 9458,
+        "major": 0
+      },
+      "exitPeak": 40579072
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048538,
+      "open": {
+        "ms": 11.3702,
+        "cpuMs": 11.376,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1838.6225,
+        "cpuMs": 1816.941,
+        "allocated": 1895056
+      },
+      "start": {
+        "rss": 33275904,
+        "peak": 33275904,
+        "managed": 424160,
+        "minor": 8438,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37429248,
+        "peak": 37429248,
+        "managed": 4494856,
+        "minor": 9464,
+        "major": 0
+      },
+      "exitPeak": 40562688
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048524,
+      "open": {
+        "ms": 27.1138,
+        "cpuMs": 27.121,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1783.0534,
+        "cpuMs": 1841.931,
+        "allocated": 377512496
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 417968,
+        "minor": 8440,
+        "major": 0
+      },
+      "finish": {
+        "rss": 41553920,
+        "peak": 41553920,
+        "managed": 4058120,
+        "minor": 21389,
+        "major": 0
+      },
+      "exitPeak": 44544000
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048524,
+      "open": {
+        "ms": 8.4175,
+        "cpuMs": 8.425,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1860.052,
+        "cpuMs": 1927.116,
+        "allocated": 377522168
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 417968,
+        "minor": 8440,
+        "major": 0
+      },
+      "finish": {
+        "rss": 41558016,
+        "peak": 41558016,
+        "managed": 4084896,
+        "minor": 21793,
+        "major": 0
+      },
+      "exitPeak": 44560384
+    },
+    {
+      "profile": "100M",
+      "name": "1000",
+      "goal": 1,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b97ab67509256abeff8de678910f9d66d4ad3457f998df953524af4b3886974c",
+      "hits": 750,
+      "count": 1000,
+      "digest": "262cf3a7421c77bbda6aad81a79c0c27bddf5ada21a5f7ed00ee836882d23e04",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 920,
+      "bytes": 958467632,
+      "resident": 1048538,
+      "open": {
+        "ms": 3.49,
+        "cpuMs": 3.495,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1413.3629,
+        "cpuMs": 1385.531,
+        "allocated": 1895056
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 424136,
+        "minor": 8433,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37433344,
+        "peak": 37433344,
+        "managed": 4494856,
+        "minor": 9459,
+        "major": 0
+      },
+      "exitPeak": 40611840
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 0,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 1048524,
+      "open": {
+        "ms": 5.5491,
+        "cpuMs": 5.557,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 3014.4312,
+        "cpuMs": 2996.349,
+        "allocated": 1784640
+      },
+      "start": {
+        "rss": 33267712,
+        "peak": 33267712,
+        "managed": 417968,
+        "minor": 8426,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37310464,
+        "peak": 37310464,
+        "managed": 4378688,
+        "minor": 9422,
+        "major": 0
+      },
+      "exitPeak": 40615936
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 0,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 607304,
+      "open": {
+        "ms": 8.9031,
+        "cpuMs": 8.909,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1415.1582,
+        "cpuMs": 1466.705,
+        "allocated": 332016216
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 417968,
+        "minor": 8435,
+        "major": 0
+      },
+      "finish": {
+        "rss": 40665088,
+        "peak": 40906752,
+        "managed": 5077872,
+        "minor": 19547,
+        "major": 0
+      },
+      "exitPeak": 43454464
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 1,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 607304,
+      "open": {
+        "ms": 8.6435,
+        "cpuMs": 8.65,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1235.8125,
+        "cpuMs": 1312.822,
+        "allocated": 332034328
+      },
+      "start": {
+        "rss": 33288192,
+        "peak": 33288192,
+        "managed": 417968,
+        "minor": 8437,
+        "major": 0
+      },
+      "finish": {
+        "rss": 40665088,
+        "peak": 41619456,
+        "managed": 3571488,
+        "minor": 19727,
+        "major": 0
+      },
+      "exitPeak": 43433984
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 1,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 1048524,
+      "open": {
+        "ms": 3.7143,
+        "cpuMs": 3.72,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1202.19,
+        "cpuMs": 1175.052,
+        "allocated": 1784640
+      },
+      "start": {
+        "rss": 33284096,
+        "peak": 33284096,
+        "managed": 417968,
+        "minor": 8438,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37326848,
+        "peak": 37326848,
+        "managed": 4378688,
+        "minor": 9434,
+        "major": 0
+      },
+      "exitPeak": 40583168
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 2,
+      "mode": "capacity",
+      "repositorySha256": "62c6ecbab0b1c64396fb2f5540d5a86e6eb96a4e86d5b227ed1ef44df05bb9a6",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 1048524,
+      "open": {
+        "ms": 5.5104,
+        "cpuMs": 5.481,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 978.1575,
+        "cpuMs": 974.834,
+        "allocated": 1784640
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 417968,
+        "minor": 8428,
+        "major": 0
+      },
+      "finish": {
+        "rss": 37322752,
+        "peak": 37322752,
+        "managed": 4378688,
+        "minor": 9424,
+        "major": 0
+      },
+      "exitPeak": 40484864
+    },
+    {
+      "profile": "100M",
+      "name": "spread",
+      "goal": 1,
+      "round": 2,
+      "mode": "exact",
+      "repositorySha256": "c38f0b131d1a4dd00d5b5e47c5d8087805291754fe615784fd122c0a35a65627",
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "catalogBytes": 672096,
+      "keys": "b9e29e5b481b10ca05fb462ca6c7f3b835dbead5c0b5131ae4a929ef95d5409b",
+      "hits": 800,
+      "count": 1000,
+      "digest": "ec6c693af6e1fbed30aff8ae7240e816b6a8a9494d7c539cca9b74affe35fc27",
+      "budget": 67108864,
+      "maximumResidentBytes": 1048538,
+      "opens": 800,
+      "bytes": 750575200,
+      "resident": 607304,
+      "open": {
+        "ms": 5.0346,
+        "cpuMs": 5.041,
+        "allocated": 2150392
+      },
+      "batch": {
+        "ms": 1131.1515,
+        "cpuMs": 1202.865,
+        "allocated": 332044216
+      },
+      "start": {
+        "rss": 33280000,
+        "peak": 33280000,
+        "managed": 417968,
+        "minor": 8451,
+        "major": 0
+      },
+      "finish": {
+        "rss": 40677376,
+        "peak": 42323968,
+        "managed": 3561512,
+        "minor": 20449,
+        "major": 0
+      },
+      "exitPeak": 43708416
+    }
+  ],
+  "finishedUtc": "2026-12-31T07:20:11.712942+00:00"
+}

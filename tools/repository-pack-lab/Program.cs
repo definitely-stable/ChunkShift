@@ -19,6 +19,40 @@ internal static class Program
         {
             Console.Error.WriteLine(
                 "Usage:\n" +
+                "  repo-publish <dir> <name> <generation|-> <attempts> <cut|none> [<pack|csm> ...]\n" +
+                "  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\n" +
+                "  repo-check <dir> <name> <generation|->\n" +
+                "  repo-reconcile <dir> <name> <generation>\n" +
+                "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
+                "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
+                "  index-partition <privateDir> <parent> <targetBytes>\n" +
+                "  index-first <privateDir> <catalog> <queryFile>\n" +
+                "  index-lifecycle <direct|e2> <mixed|blake> <packDir> <copyDir> <freshDir>\n" +
+                "  index-e2-build <privateDir> <catalog> <freshDir>\n" +
+                "  index-dense <privateDir> <catalog> <queryFile> <split|e2Pin> <single|spares>\n" +
+                "  index-http-session <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <capMiB> <fresh|pool> <profile> <queryFile>\n" +
+                "  index-http <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <probe> <queryFile>\n" +
+                "  index-ranges <dir> <catalog> <direct|e2|joined> <-|pin> <rangeBytes> <sections> <cacheBytes> <queryFile> ...\n" +
+                "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
+                "  index-scale|index-copies|index-fanout <freshDir>\n" +
+                "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
+                "  index-e2-rebuild <freshDir> <maxSectionRows> <pack> ...\n" +
+                "  index-rebuild <privateDir> [<pack> ...]\n" +
+                "  index-verify <privateDir> <catalog>\n" +
+                "  index-delta <privateDir> <parent> <additions>\n" +
+                "  index-advance <privateDir> <catalog>\n" +
+                "  index-compact-probe <privateDir> <parent> <cut|none>\n" +
+                "  v1-verify-lines\n" +
+                "  v1-scale <prepare|measure|limits> <profile> <directory>\n" +
+                "  v1-locations <profile> <directory>\n" +
+                "  v1-cache <profile> <directory>\n" +
+                "  v1-batch <profile> <directory>\n" +
+                "  v1-threshold|v1-gaps|v1-fanout ceiling <directory>\n" +
+                "  v1-stages|v1-ordinals|v1-compact <ceiling|mixed> <directory>\n" +
+                "  v1-layouts <layout64|layout128|layout256|layout512|layout1024|ceiling> <directory>\n" +
+                "  v1-emit <outJson>\n" +
+                "  v1-reproduce <fixturesJson> <outJson>\n" +
+                "  v1-install-probe <privateDir> <cut> <stop|fault|control>\n" +
                 "  export-cross-lang <outDir>\n" +
                 "  pack-size-matrix <outJson> [--total-mib N] [--samples N]\n" +
                 "  directory-encoding <outJson>\n" +
@@ -31,6 +65,78 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-series" when args.Length == 7:
+                Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "repo-append-trial" when args.Length == 5:
+                Console.WriteLine(JsonSerializer.Serialize(await V1Publication.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "repo-publish" or "repo-compact" or "repo-rebuild" or "repo-check" or "repo-reconcile":
+                return await V1RepositoryCommands.ExecuteAsync(args, JsonOptions).ConfigureAwait(false);
+            case "index-partition" when args.Length == 4:
+                int target = int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture);
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Partition(args[1], args[2], target), JsonOptions));
+                return 0;
+            case "index-lifecycle" when args.Length == 6:
+                var stages = await V1Segments.LifecycleAsync(args).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(stages, JsonOptions));
+                return 0;
+            case "index-e2-build" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.BuildE2(args[1], args[2], args[3]), JsonOptions));
+                return 0;
+            case "index-http-session" when args.Length == 10:
+            case "index-http" when args.Length == 8:
+                var http = await V1Segments.HttpAsync(args).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(http, JsonOptions));
+                return 0;
+            case "index-ranges" when args.Length is >= 9 and <= 11:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Ranges(args), JsonOptions));
+                return 0;
+            case "index-dense" when args.Length == 6:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Dense(args), JsonOptions));
+                return 0;
+            case "index-first" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.FirstRead(args[1], args[2], args[3]), JsonOptions));
+                return 0;
+            case "index-reuse" when args.Length == 5:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Replay(args[1], args[2], args[3], args[4]), JsonOptions));
+                return 0;
+            case "index-scale" or "index-copies" or "index-fanout" or "index-recover":
+                var segments = await V1Segments.RunAsync(args).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(segments, JsonOptions));
+                return 0;
+            case "index-e2-rebuild" when args.Length >= 4:
+            case "index-rebuild" or "index-verify" or "index-delta" or "index-advance" or "index-compact-probe"
+                when args.Length >= 2:
+                try
+                {
+                    var status = await V1IndexCommands.RunAsync(args).ConfigureAwait(false);
+                    Console.WriteLine(JsonSerializer.Serialize(status, JsonOptions));
+                    return 0;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException
+                    or Indexes.IndexLimitException or Packs.PackLimitException or ArgumentException or FormatException)
+                {
+                    Console.Error.WriteLine($"{cmd}: {e.Message}");
+                    return 1;
+                }
+            case "v1-cache" or "v1-locations" or "v1-batch" or "v1-threshold" or "v1-gaps"
+                or "v1-fanout" or "v1-stages" or "v1-ordinals" or "v1-compact" or "v1-layouts" when args.Length == 3:
+                var study = await V1Locations.RunAsync(cmd, args[1], args[2]).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(study, JsonOptions));
+                return 0;
+            case "v1-scale" when args.Length == 4:
+                var sample = await V1Scale.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+                Console.WriteLine(JsonSerializer.Serialize(sample, JsonOptions));
+                return 0;
+            case "v1-install-probe" when args.Length == 4:
+                return await V1InstallProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+            case "v1-verify-lines" when args.Length == 1:
+                return await V1Conformance.VerifyLinesAsync().ConfigureAwait(false);
+            case "v1-emit" when args.Length == 2:
+                return await V1Conformance.EmitAsync(args[1]).ConfigureAwait(false);
+            case "v1-reproduce" when args.Length == 3:
+                return await V1Conformance.ReproduceAsync(args[1], args[2]).ConfigureAwait(false);
             case "export-cross-lang":
                 if (args.Length < 2) return 2;
                 await ExportCrossLanguageFixturesAsync(args[1]).ConfigureAwait(false);
