@@ -30,6 +30,7 @@ internal sealed class ManifestWindows : IDisposable
     }
 
     internal ManifestInfo Manifest { get; }
+    internal RepositoryHead Head => _head;
 
     internal static async Task<ManifestWindows> OpenAsync(RepositoryReadView view, int ordinal,
         CancellationToken ct = default)
@@ -57,6 +58,31 @@ internal sealed class ManifestWindows : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _busy, 2) == 0) _stream.Dispose();
+    }
+
+    // A structural CSM and matching per-frame digests do not prove that
+    // this profile cut the file at the recorded boundaries. A complete
+    // staged file allows one strict forward check before installation.
+    internal async Task VerifyCompleteAsync(Stream staged, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        int state = Interlocked.CompareExchange(ref _busy, 1, 0);
+        ObjectDisposedException.ThrowIf(state == 2, this);
+        if (state != 0) throw new InvalidOperationException("Use one consumer per manifest session.");
+        try
+        {
+            _stream.Position = 0;
+            var result = await ChunkManifest.VerifyAsync(staged, _stream, ct).ConfigureAwait(false);
+            if (!result.IsValid || !result.ContentBoundariesVerified ||
+                result.Manifest.ManifestId != Manifest.ManifestId || result.Manifest.FileDigest != Manifest.FileDigest ||
+                result.Manifest.PhysicalLength != Manifest.PhysicalLength)
+                throw new InvalidDataException("Staged content differs from the admitted profile or manifest.");
+            Check(ct);
+        }
+        finally
+        {
+            if (Interlocked.CompareExchange(ref _busy, 0, 1) == 2) _stream.Dispose();
+        }
     }
 
     internal async Task ReadAsync(long start, long length, ManifestWindowHandler accept,
