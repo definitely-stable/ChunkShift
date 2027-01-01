@@ -36,6 +36,17 @@ These experiments use verified Fixed24 packs and preserve direct addressing as t
 
 ## Local repository generations
 
+See [REPO-PUBLISH-001](V1-PUBLICATION.md) for the matched fresh and
+repeated append protocol and the [short Linux x64 results](../../docs/research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md).
+Replay the generation pins and decision from the repository root with
+
+```sh
+python3.14 -B tools/repository-pack-lab/v1_publication.py \
+  docs/research/results/data/REPO-PUBLISH-001-20270101-001/results.json --audit
+```
+
+Add `--verify-source` when the measured commit is available locally.
+
 The [#11 protocol](../../docs/architecture/REPOSITORY-GENERATIONS-CANDIDATE.md)
 publishes a retained root and direct A projection with one conditional ref
 replacement. Use disposable private directories. Run the independent Python

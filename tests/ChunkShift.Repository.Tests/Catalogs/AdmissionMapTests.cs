@@ -106,7 +106,7 @@ public sealed class AdmissionMapTests : IDisposable
         Assert.Equal(12, partial.DecodedBytes);
         Assert.Equal(8, partial.Locations);
 
-        // A missing physical ordinal in the overflow pack must still fail.
+        // An offset overlapping the previous frame in the overflow pack must still fail.
         var bad = store.OpenSegment(right[1].Segment).Frame(0) with { Offset = 66 };
         var broken = IndexSegment.Create([new(otherId, bad)], descriptors, Policy);
         store.Put(broken);

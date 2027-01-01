@@ -202,6 +202,51 @@ call fails.
   view with missing data is still damaged. Recovery publishes a **new**
   complete view. Existing healthy pins remain usable.
 
+## Admission of small additions
+
+Every attempt opens the candidate through its generation, root and GIC
+pins. A fresh writer proves coverage across the entire index. For each
+retained pack it checks the exact descriptor, frame count, ordinal order,
+contiguous offsets, decoded length and final physical extent. It consumes
+ordered frames directly. At the first inversion it can reserve a slice of
+a bounded table for the whole pack. Each entry holds the offset, stored
+length and raw length. Offset zero marks an absent row since even an empty
+frame starts after the pack header. Reject repeated ordinals and replay
+the deferred suffix in ordinal order through the same checks. A pack that
+does not fit uses the existing bounded sorter. Capacity only decreases
+during a pass. Setting `MaxAdmissionMapBytes` to zero disables the table.
+
+A writer retains one in-memory receipt for the exact accepted head and
+its decoded byte total. It records the receipt after acknowledgement, or
+after validating an already satisfied publication and rechecking the
+named ref. Readers, loose files, failed attempts and uncertain outcomes
+cannot produce one. Races can evict a usable receipt. A rebase checks the
+current parent again. No segment images survive in the receipt.
+
+An append may inherit the parent's coverage proof only under the same
+writer's limits, with a matching nonempty parent and the following checks.
+
+1. Reopen the parent by pin. Require the exact ordered parent slot suffix
+   including levels and segment descriptors, with only L0 slots in front.
+   Require every old pack descriptor in the strictly ordered new root.
+2. Prove complete physical coverage of the new slots against the additional
+   packs. Reject any old PackId there. Add the decoded byte total to the
+   parent's total under the same limit. The full root still enforces the
+   pack, physical byte and location budgets.
+3. Probe every changed key and the first key of **each** slot together in
+   sorted order on a fresh direct A view. The normal merge checks logical
+   lengths and the combined copy limit across all levels. Require every
+   probe to resolve and every active GIX to open through full pinned
+   digest and structural verification, even for disjoint ranges.
+4. Apply the same file extent, incoming pack, CSM dependency, cancellation
+   and conditional replacement checks as on a full pass.
+
+Only the previous cross-segment coverage work is reusable. The writer
+still reads all active GIX bytes. Missing receipts, larger additions and
+layout changes take the full path, as do compaction and rebuild. A failed
+integrity check aborts publication. A full scrub always compares against
+the retained pack data independently of this receipt.
+
 ## Budgets and scale boundary
 
 These are local defaults. Counts and byte limits apply independently.
@@ -214,6 +259,8 @@ These are local defaults. Counts and byte limits apply independently.
 | Ancestor walk including current generation | 4,096 generations |
 | Attempts including initial attempt | 8 by default, configurable from 1 to 64 |
 | Segment images per view | 256 MiB |
+| Admission extent array payload per pass | 16 MiB, at most 1,048,576 entries |
+| Eligibility for inherited coverage | At most 4,096 added physical locations and 65,536 active slots |
 | Physical and decoded pack bytes | 128 TiB each |
 | Sort buffer, fan-in, live scratch | 65,536 rows, 16 inputs, 256 GiB |
 
@@ -221,6 +268,9 @@ The [A limits](GLOBAL-INDEX-V1-CANDIDATE.md#local-selection-and-limits)
 and Pack limits apply as well. A root holds its bounded byte image and
 decoded arrays. Admission, rebase and sorting can also hold descriptor
 maps, input and output roots, and one pack verification at a time.
+The admission table and sorter can be live together. Inherited coverage
+uses at most 69,632 probe keys before deduplication. Only the proposed
+delta requires a separate coverage pass.
 Concurrent readers and a scrub's fresh verification view have separate
 image budgets. Total process RSS can exceed any individual budget.
 Peak disk planning must include staging, spill runs, retained generations,
@@ -238,11 +288,12 @@ worker RSS. The original 1B **projection** spans 62,019,416,096 to
 192 B and the single live ref 128 B. Reusing an identical root avoids
 another root file.
 
-These figures describe earlier index measurements and exact byte arithmetic.
-The new publication pass still scans all active index rows and checks all
-retained paths. Its latency, temporary space and RSS at 100M or 1B have
-not been measured. A short correctness run cannot qualify production
-scale or make a durability claim.
+The [small-append study](../research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md)
+measures local publication through 1,064,000 physical locations. It
+distinguishes fresh and repeated writes, including the cost of checking
+all active segment bytes and retained paths. Publication latency,
+temporary space and RSS at 100M or 1B remain unmeasured. The study does
+not qualify production scale or durability.
 
 ## Reproduction and review
 
