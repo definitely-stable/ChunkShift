@@ -51,13 +51,23 @@ def metadata(rows):
     return sum(r["size"] for r in meta[:-2])
 
 
+def nginx_body(parts, length):
+    """nginx 1.26.3 on 64-bit Linux uses a 20-digit decimal MIME boundary."""
+    boundary = "0" * 20
+    suffix = f"\r\n--{boundary}--\r\n"
+    return len(suffix) + sum(
+        b - a + 1 + len(f"\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n"
+                        f"Content-Range: bytes {a}-{b}/{length}\r\n\r\n")
+        for a, b in parts)
+
+
 def intervals(row):
     value = row["ranges"]
     require(re.fullmatch(r"bytes=\d+-\d+(?:, *\d+-\d+){0,7}", value) is not None, "invalid Range")
     return [tuple(map(int, item.split("-"))) for item in value[6:].split(",")]
 
 
-def audit(data):
+def audit(data, *, rejected=False):
     require(re.fullmatch("[a-f0-9]{40}", data["revision"]) and
             re.fullmatch(r"REPO-REMOTE-009/RUN-\d{8}-\d{3}-" + data["revision"][:7] + "-linux-x64",
                          data["run"]), "bad revision or run")
@@ -66,15 +76,17 @@ def audit(data):
             all(re.fullmatch("[a-f0-9]{64}", s) for s in [data["nginx"], *data["inputs"].values()]),
             "missing pins")
     jobs = data["cells"]
-    require([(cell["service"], cell["mode"]) for cell in jobs] == cells(), "incomplete matrix")
+    expected = cells()[:-1] if rejected else cells()
+    require([(cell["service"], cell["mode"]) for cell in jobs] == expected, "incomplete matrix")
     fixture = data["fixture"]
+    require(re.fullmatch("[0-9a-f]{64}", fixture["head"]), "missing trusted head")
     frames = shape(fixture)
     digest = sha256(logical()).hexdigest()
     for item in jobs:
-        verify_case(item, fixture, frames, digest)
+        verify_case(item, fixture, frames, digest, rejected)
 
 
-def verify_case(item, fixture, frames, digest):
+def verify_case(item, fixture, frames, digest, rejected):
     service, mode, reader = item["service"], item["mode"], item["client"]
     require(item["elapsedNs"] > 0, "client duration")
     calls = item["direct"]
@@ -83,12 +95,24 @@ def verify_case(item, fixture, frames, digest):
     first, rest = calls[:count], calls[count:]
     client(service, mode, fixture, frames, digest, reader, first, False)
     if edge:
-        client(service, "multipart", fixture, frames, digest, item["restart"], rest, True)
+        if rejected:
+            require(not rest and "restart" not in item and
+                    reader["reads"][0]["MultipartAvailable"] is False, "lost original rejection")
+        else:
+            client(service, "multipart", fixture, frames, digest, item["restart"], rest, True)
         back = item["origin"]
+        # Immutable keys reach the origin only on initial fills. Two full
+        # admissions per reader each cost a pair of mutable ref GETs.
+        require(Counter((r["key"], r["size"]) for r in back if not r["key"].endswith(".pack")) ==
+                Counter((r["key"], r["size"]) for r in calls
+                        if not r["key"].endswith(".pack") and r["cache"] != "HIT"),
+                "mutable/immutable traffic mismatch")
+        if not rejected:
+            require(len(back) >= 4 and all(r["key"].endswith(".head") and r["size"] == 128
+                                           for r in back[-4:]), "restart admission")
+            back = back[:-4]
         require(all(r["method"] == "GET" and r["ranges"] in ("", "-") and r["code"] == 200
-                    for r in back) and all(r["key"].endswith(".head") and r["size"] == 128
-                                           for r in back[-4:]) and
-                metadata(back[:-4]) == metadata(first), "edge origin traffic")
+                    for r in item["origin"]) and metadata(back) == metadata(first), "edge origin traffic")
         packs = [r["size"] for r in back if r["key"].endswith(".pack")]
         require(packs == [fixture["physical"]], "expected one full immutable fill")
     else:
@@ -102,6 +126,12 @@ def client(service, mode, fixture, frames, digest, reader, calls, warm):
     whole = [(frames[0][0], frames[-1][1])]
     require(all(r["method"] == "GET" for r in calls), "unexpected client method")
     cold = metadata(calls)
+    require(len({r["key"] for r in calls}) == 7, "object inventory")
+    for r in calls:
+        if not r["key"].endswith(".pack"):
+            expected = ("HIT" if warm else "MISS") if service == "edge" else ""
+            if not r["key"].endswith(".head"):
+                require(r["cache"] == expected, "metadata cache traffic")
     target = whole if mode == "join" else frames
     size = sum(b - a + 1 for a, b in target)
     rows = [r for r in calls if r["key"].endswith(".pack")]
@@ -115,6 +145,12 @@ def client(service, mode, fixture, frames, digest, reader, calls, warm):
                 == ((0, 5, cold) if not index else (5, 0, 256)), "pin accounting")
         require(read["MultipartAvailable"] is (multi if mode == "multipart" else None), "capability")
         ok = [r for r in batch if r["code"] == 206]
+        # One validator discovery per pin/pack with up to two concurrent
+        # initial requests. Log timestamps reflect completion order.
+        require(all(type(r["conditional"]) is bool for r in batch) and
+                1 <= sum(not r["conditional"] for r in batch) <= 2, "validator coverage")
+        if service != "edge":
+            require(all(r["cache"] in ("-", "") for r in batch), "unexpected proxy")
         if not (cold_edge and index == 0):
             require(len(ok) == ((len(frames) + 7) // 8 if multi else len(target)), "request shape")
         else:
@@ -134,6 +170,11 @@ def client(service, mode, fixture, frames, digest, reader, calls, warm):
         else:
             require(not failures, "unexpected fallback")
         require(sorted(pair for r in ok for pair in intervals(r)) == target, "missing or extra range")
+        if failures:
+            probes = [tuple(intervals(r)) for r in failures]
+            require(len(set(probes)) == len(probes) and
+                    all(list(p) in (frames[:8], frames[8:16]) for p in probes),
+                    "unexpected capability probe")
         for r in ok:
             parts = intervals(r)
             raw = sum(b - a + 1 for a, b in parts)
@@ -142,6 +183,8 @@ def client(service, mode, fixture, frames, digest, reader, calls, warm):
             else:
                 require((multi or cold_edge and not index) and r["content"] == "multipart/byteranges" and
                         raw < r["size"] <= raw + 2124 * len(parts) + 78, "multipart response")
+                require(parts in [frames[k:k+8] for k in range(0, len(frames), 8)] and
+                        r["size"] == nginx_body(parts, fixture["physical"]), "multipart framing")
         require(sum(r["size"] for r in ok) == read["received"], "client byte ledger")
         if service == "edge":
             require(sum(r["cache"] == "MISS" for r in batch) == (0 if warm or index else 1)
