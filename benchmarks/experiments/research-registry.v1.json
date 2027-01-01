@@ -957,7 +957,7 @@
       "status": "ADOPT",
       "question": "Can a verified publisher read one exact range on both local object services, reject an intervening ref change and resume from a fresh receipt?",
       "protocol": "tools/repository-remote-range-lab/README.md",
-      "evidence": "docs/research/results/REPO-REMOTE-011-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-REMOTE-011-EVIDENCE-20270101-002.md",
       "decision": "Adopt only this local test for positive reads in the publisher process. Independent clients require full admission. Hosted qualification and production performance remain open."
     },
     {

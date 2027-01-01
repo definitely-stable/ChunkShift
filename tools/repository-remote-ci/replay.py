@@ -45,6 +45,7 @@ PINS = {
     "cache-path-rejection": (7, "438454f6e6d14e5bc6dc3fac68a623c64306857f44b3936c54a9db5da2306b92"),
     "cold-readers": (7, "f1ad984d41cd50ff728a195a1fd810065ceaf1539c8b509c04c798221a7d5750"),
     ("cold-readers", 2): (7, "b16366a79e089edad9a505734dc6862ff1455be61e709d528f56008d8f34b0c4"),
+    ("receipt-range", 2): (11, "67a2359ffcc25164cc0783b0faa9ba7c1364d3bacc1aab4222087cd254ec0556"),
     "receipt-range": (11, "58cbaa48e1e00a307aa50d1c86c1c73cff1c8c6a0d8bca58aecbd02da3b52bfe"),
     "costs": (8, "440b6b9e234665ef65823ebdaf152e224c8027cdfb78723fac1e2d4b6b1390dd"),
 }
@@ -249,6 +250,25 @@ class Captures(unittest.TestCase):
             self.assertEqual(stable(before["control"]), stable(after["control"]))
             for case in cold_audit.CAPS:
                 self.assertEqual(stable(before["readers"][case]), stable(after["readers"][case]))
+
+    def test_011_replay_after_provider_update(self):
+        providers = load("local-s3", 2)
+        original = load("receipt-range")
+        updated = load("receipt-range", 2)
+        scope.decision(updated)
+        self.assertEqual(updated["providers_sha256"], providers["definition_sha256"])
+        for key, value in providers["environment"].items():
+            if key != "cpus":  # Same host, two different two-CPU sets.
+                self.assertEqual(updated["environment"][key], value)
+
+        def stable(lane):
+            return lane["grants"], {
+                k: {n: v for n, v in row.items() if n != "elapsed_us"}
+                for k, row in lane["rows"].items()
+            }
+
+        for name in audit.LANES:
+            self.assertEqual(stable(original["lanes"][name]), stable(updated["lanes"][name]))
 
     def test_007_failed_reader_is_excluded_and_never_used_a_grant(self):
         rejected = load("cache-path-rejection")
