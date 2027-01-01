@@ -24,6 +24,9 @@ internal static class Program
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
                 "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
+                "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
+                "  gc-cost <freshDir>\n" +
+                "  gc-mark <freshDir> <1|10|100>\n" +
                 "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
                 "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
@@ -70,6 +73,14 @@ internal static class Program
         {
             case "repo-lifecycle" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Lifecycle.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "gc-probe" when args.Length == 4:
+                return await V1CollectionProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+            case "gc-cost" when args.Length == 2:
+                Console.WriteLine(JsonSerializer.Serialize(await V1RepackCost.RunAsync(args[1]).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "gc-mark" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(V1GarbageMark.Measure(args), JsonOptions));
                 return 0;
             case "index-billion" when args.Length == 3:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Billion(args), JsonOptions));

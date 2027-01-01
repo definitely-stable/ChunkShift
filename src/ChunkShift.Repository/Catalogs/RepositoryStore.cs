@@ -13,10 +13,10 @@ internal sealed class PublicationConflictException(string message) : IOException
 internal enum PublicationStatus { Current, Historical, Unknown }
 
 /// <summary>
-/// Append-only repository generations. The caller owns a trusted, stable directory
-/// and explicitly selects sealed Pack v1 objects. No deletion, GC or LIST discovery.
+/// Immutable repository generations. The caller owns a trusted, stable directory
+/// and explicitly selects sealed Pack v1 objects. Only a fresh managed domain enables reclamation.
 /// </summary>
-internal sealed class RepositoryStore
+internal sealed partial class RepositoryStore
 {
     private readonly PublicationFiles _files;
     private RepositoryLimits Limits => _files.Limits;
@@ -56,13 +56,40 @@ internal sealed class RepositoryStore
     internal RepositoryReadView Open(string name, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return Open(Head(name) ?? throw new FileNotFoundException("No published ref."), ct);
+        return OpenPinned(name, null, ct);
     }
 
     internal RepositoryReadView Open(RepositoryHead head, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return new(_files, _files.Generation(head), ct);
+        return OpenPinned(null, head, ct);
+    }
+
+    private RepositoryReadView OpenPinned(string? name, RepositoryHead? head, CancellationToken ct)
+    {
+        var pin = _files.Pin(name);
+        try
+        {
+            var selected = head ?? Head(name!) ?? throw new FileNotFoundException("No published ref.");
+            var view = new RepositoryReadView(_files, _files.Generation(selected), ct, pin);
+            if (pin != null && name == null)
+            {
+                // A formerly published head can outlive its retired payload.
+                // Never hand out a new historical pin over a partial sweep.
+                foreach (var pack in view.Root.Packs)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (new FileInfo(_files.PackPath(pack.PackId)).Length != pack.PhysicalBytes)
+                        throw new InvalidDataException("Historical pack extent changed.");
+                }
+            }
+            return view;
+        }
+        catch
+        {
+            pin?.Dispose();
+            throw;
+        }
     }
 
     // Only the current ref and its authenticated lineage establish publication.
@@ -145,6 +172,7 @@ internal sealed class RepositoryStore
         Change change, AppendPlan? plan, int maxAttempts, CancellationToken ct)
     {
         CheckAttempts(maxAttempts);
+        using var session = _files.Pin(name);
         int rebases = 0;
         CatalogGeneration? staged = null;
         for (int attempt = 0; attempt < maxAttempts; ++attempt)
@@ -374,7 +402,7 @@ internal sealed class RepositoryStore
 
     private async Task<Admission> AdmitAsync(CatalogGeneration candidate, Change change, AppendPlan? plan, CancellationToken ct)
     {
-        var view = Open(candidate.Head, ct);
+        using var view = Open(candidate.Head, ct);
         _files.Signal(PublicationPoint.CandidateOpened);
         var (decoded, inherited) = view.ValidateIndex(ct, plan?.Parent, plan?.Fold);
         _files.Signal(PublicationPoint.IndexAdmitted);

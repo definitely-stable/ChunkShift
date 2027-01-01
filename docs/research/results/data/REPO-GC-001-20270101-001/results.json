@@ -1,0 +1,135 @@
+{
+  "experiment": "REPO-GC-001",
+  "evidenceId": "REPO-GC-001/EVIDENCE-20270101-001",
+  "revision": "db31e3b5de8aee384003b6a57cecb246d42075f8",
+  "sdk": "11.0.101",
+  "machine": "x86_64",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "quota": "400000 100000",
+  "files": {
+    "src/ChunkShift.Repository/Collection/LiveKeySet.cs": "ab66498d7714d19b0b7e455d904eb83e862b59236546afd535dcf24d0b50aca1",
+    "tools/repository-pack-lab/Program.cs": "c100f647336c66c47398ebd9f72f8df08ffd63bf96af05e17deacba67cb748f2",
+    "tools/repository-pack-lab/V1GarbageMark.cs": "baf53de5fdfe2acda4f83b3576b944b069c31e6cc5e5d75a4979809c4cfb43da"
+  },
+  "driverSha256": "85c6fb371d04b9822261261c686e2a6aceba3fa0ff5b7f6eb30c7313144f8f8f",
+  "binary": {
+    "ChunkShift": "96ffc71bc578f94336e257603431ba6e037e2e0b0c1c3ff90aa1259565695d81",
+    "ChunkShift.Repository": "94d05a24f4478a217368ea03d907d6d34ecb5c7698015acf6f537bc8bafba28e",
+    "ChunkShift.Repository.PackLab": "73dcd8528708342859a2e20e817e25c8769ea9d6cc3c9586ac582f924c7b8d78"
+  },
+  "runs": [
+    {
+      "runId": "REPO-GC-001/RUN-20270101-001-db31e3b-linux-x64",
+      "argv": [
+        "timeout",
+        "120s",
+        "dotnet",
+        "tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll",
+        "gc-mark",
+        "/workspace/scratch/next147/mark/../mark-results/temp-1",
+        "1"
+      ],
+      "elapsed": 1.8962377490024664,
+      "started": "2027-01-01T16:11:18.656608+00:00",
+      "status": 0,
+      "result": {
+        "started": "2027-01-01T16:11:18.7823841+00:00",
+        "runtime": "10.0.16",
+        "count": 1000000,
+        "verified": 1000000,
+        "runKeys": 1000000,
+        "passes": 1,
+        "bytesWritten": 34000000,
+        "peakTempBytes": 34000000,
+        "finalBytes": 34000000,
+        "allocated": 40107528,
+        "peakRss": 84733952,
+        "rssLimit": 268435456,
+        "markSeconds": 1.2210666,
+        "markCpuSeconds": 1.237347,
+        "keysPerSecond": 818956.1486654374,
+        "checkSeconds": 0.26445010000000013,
+        "checkCpuSeconds": 0.32128500000000004,
+        "cleanupSeconds": 0.016425300000000087
+      }
+    },
+    {
+      "runId": "REPO-GC-001/RUN-20270101-002-db31e3b-linux-x64",
+      "argv": [
+        "timeout",
+        "120s",
+        "dotnet",
+        "tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll",
+        "gc-mark",
+        "/workspace/scratch/next147/mark/../mark-results/temp-2",
+        "10"
+      ],
+      "elapsed": 8.9707689450006,
+      "started": "2027-01-01T16:11:20.553975+00:00",
+      "status": 0,
+      "result": {
+        "started": "2027-01-01T16:11:20.683136+00:00",
+        "runtime": "10.0.16",
+        "count": 10000000,
+        "verified": 10000000,
+        "runKeys": 1000000,
+        "passes": 2,
+        "bytesWritten": 680000000,
+        "peakTempBytes": 680000000,
+        "finalBytes": 340000000,
+        "allocated": 40470360,
+        "peakRss": 85639168,
+        "rssLimit": 268435456,
+        "markSeconds": 7.826947,
+        "markCpuSeconds": 7.97937,
+        "keysPerSecond": 1277637.3725285223,
+        "checkSeconds": 0.8074475000000012,
+        "checkCpuSeconds": 0.8517330000000003,
+        "cleanupSeconds": 0.06245009999999951
+      }
+    },
+    {
+      "runId": "REPO-GC-001/RUN-20270101-003-db31e3b-linux-x64",
+      "argv": [
+        "timeout",
+        "120s",
+        "dotnet",
+        "tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll",
+        "gc-mark",
+        "/workspace/scratch/next147/mark/../mark-results/temp-3",
+        "100"
+      ],
+      "elapsed": 94.37256642300053,
+      "started": "2027-01-01T16:11:29.525299+00:00",
+      "status": 0,
+      "result": {
+        "started": "2027-01-01T16:11:29.5953993+00:00",
+        "runtime": "10.0.16",
+        "count": 100000000,
+        "verified": 100000000,
+        "runKeys": 1000000,
+        "passes": 3,
+        "bytesWritten": 10200000000,
+        "peakTempBytes": 6800000000,
+        "finalBytes": 3400000000,
+        "allocated": 43988792,
+        "peakRss": 91164672,
+        "rssLimit": 268435456,
+        "markSeconds": 84.7191102,
+        "markCpuSeconds": 83.989614,
+        "keysPerSecond": 1180371.2263257457,
+        "checkSeconds": 8.412306999999998,
+        "checkCpuSeconds": 8.391553000000002,
+        "cleanupSeconds": 0.32782129999999654
+      }
+    }
+  ]
+}

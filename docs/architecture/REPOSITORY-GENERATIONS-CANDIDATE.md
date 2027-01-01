@@ -316,8 +316,8 @@ physical hits during verification.
 Concurrent readers and a scrub's fresh verification view have separate
 image budgets. Total process RSS can exceed any individual budget.
 Peak disk planning must include staging, spill runs, retained generations,
-unreferenced attempts and both namespaces during repair. No collector
-runs in this layer.
+unreferenced attempts and both namespaces during repair. Collection requires the separate
+[managed retention protocol](REPOSITORY-COLLECTION-147.md).
 
 The [#145 scale evidence](../research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md)
 records the direct index at 1M, 10M and 100M synthetic rows with actual

@@ -1,0 +1,20 @@
+{
+  "started": "2027-01-01T16:27:10.9484938+00:00",
+  "runtime": "10.0.16",
+  "count": 1000000,
+  "verified": 1000000,
+  "runKeys": 1000000,
+  "passes": 1,
+  "bytesWritten": 34000000,
+  "peakTempBytes": 34000000,
+  "finalBytes": 34000000,
+  "allocated": 40107112,
+  "peakRss": 84320256,
+  "rssLimit": 268435456,
+  "markSeconds": 0.504629,
+  "markCpuSeconds": 0.504548,
+  "keysPerSecond": 1981653.8486690223,
+  "checkSeconds": 0.28560189999999996,
+  "checkCpuSeconds": 0.27212400000000003,
+  "cleanupSeconds": 0.018684400000000045
+}
