@@ -121,6 +121,10 @@ internal static class V1RepositoryCommands
     private static string Label(PublicationPoint point) => point switch
     {
         PublicationPoint.PacksReady => "packs-ready",
+        PublicationPoint.IndexReady => "index-ready",
+        PublicationPoint.CandidateOpened => "candidate-opened",
+        PublicationPoint.IndexAdmitted => "index-admitted",
+        PublicationPoint.DependenciesChecked => "dependencies-checked",
         PublicationPoint.SegmentStaged => "gix-staged",
         PublicationPoint.SegmentInstalled => "gix-installed",
         PublicationPoint.CatalogInstalled => "gic-installed",

@@ -21,8 +21,9 @@ from v1_vectors import encode
 NAME = "main"
 ROW = struct.Struct("<HH32s32sQI")
 CSM = struct.Struct("<HH32s32sQ")
-CUTS = ("packs-ready", "gix-staged", "gix-installed", "gic-installed", "root-installed",
-        "generation-installed", "ref-staged", "ref-swapped", "ref-synced")
+CUTS = ("packs-ready", "gix-staged", "gix-installed", "gic-installed", "index-ready", "root-installed",
+        "generation-installed", "ref-staged", "candidate-opened", "index-admitted",
+        "dependencies-checked", "ref-swapped", "ref-synced")
 COMPACT_CUTS = ("gix-staged", "gix-installed", "ref-swapped")
 
 

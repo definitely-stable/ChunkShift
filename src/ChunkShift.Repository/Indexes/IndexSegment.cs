@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Packs;
 using static System.Buffers.Binary.BinaryPrimitives;
@@ -139,6 +140,8 @@ internal sealed class IndexSegment
     private static IndexSegment Read(Stream source, SegmentId expected, SegmentDescriptor? slot,
         IndexLimits limits, byte[]? buffer, OrderScratch? order, CancellationToken ct)
     {
+        var metrics = limits.ReadMetrics;
+        long start = metrics == null ? 0 : Stopwatch.GetTimestamp();
         limits.Validate();
         Span<byte> h = stackalloc byte[Header];
         ReadHeader(source, h, limits.MaxSegmentBytes, ct);
@@ -153,9 +156,20 @@ internal sealed class IndexSegment
         if (slot is { } d && (d.Suite != suite || d.Keys != n || d.Extras != c || d.Packs != p))
             throw new InvalidDataException("Segment header disagrees with catalog.");
         int length = checked((int)SegmentBytes(n, c, p));
-        byte[] image = ReadBody(source, h, length, expected.Value, buffer, ct);
+        byte[] image = ReadBody(source, h, length, expected.Value, buffer, ct, metrics);
+        if (metrics != null)
+        {
+            long now = Stopwatch.GetTimestamp();
+            metrics.ReadTicks += now - start;
+            start = now;
+        }
         var segment = new IndexSegment(image, suite, n, c, p, length);
         segment.Validate(limits, order, ct);
+        if (metrics != null)
+        {
+            metrics.StructureTicks += Stopwatch.GetTimestamp() - start;
+            metrics.ParsedBytes += length;
+        }
         return segment;
     }
 

@@ -9,7 +9,8 @@ namespace ChunkShift.Repository.Catalogs;
 internal enum PublicationPoint
 {
     PacksReady, SegmentStaged, SegmentInstalled, CatalogInstalled, ManifestInstalled, RootInstalled,
-    GenerationInstalled, RefStaged, RefSwapped, RefSynced
+    GenerationInstalled, RefStaged, RefSwapped, RefSynced,
+    IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)

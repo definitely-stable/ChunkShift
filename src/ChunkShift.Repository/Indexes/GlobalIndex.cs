@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Packs;
 
@@ -301,7 +302,13 @@ internal sealed class GlobalIndex
                 var expected = catalog.Entries[_slot].Segment;
                 reusable ??= new(order);
                 ct.ThrowIfCancellationRequested();
-                using (var file = openImage(_slot)) reusable.Load(file, expected, limits, ct);
+                var metrics = limits.ReadMetrics;
+                long start = metrics == null ? 0 : Stopwatch.GetTimestamp();
+                using (var file = openImage(_slot))
+                {
+                    if (metrics != null) metrics.OpenTicks += Stopwatch.GetTimestamp() - start;
+                    reusable.Load(file, expected, limits, ct);
+                }
                 _segment = reusable;
                 ++Opens;
                 Bytes += expected.Bytes;

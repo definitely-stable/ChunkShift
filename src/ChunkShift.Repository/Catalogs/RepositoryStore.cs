@@ -203,6 +203,7 @@ internal sealed class RepositoryStore
         }
         new NativeDirectoryBarrier().Execute(store.DirectoryPath, ct);
         _files.Barrier(ct);
+        _files.Signal(PublicationPoint.IndexReady);
 
         if (plan != null)
         {
@@ -344,7 +345,9 @@ internal sealed class RepositoryStore
     private async Task<Admission> AdmitAsync(CatalogGeneration candidate, Change change, AppendPlan? plan, CancellationToken ct)
     {
         var view = Open(candidate.Head, ct);
+        _files.Signal(PublicationPoint.CandidateOpened);
         var (decoded, inherited) = view.ValidateIndex(ct, plan?.Parent);
+        _files.Signal(PublicationPoint.IndexAdmitted);
         // A new manifest may rely entirely on accepted older packs. Include
         // those exact dependencies in the final physical check as well.
         var dependencies = plan == null ? null : new HashSet<PackId>(plan.Inputs.Keys);
@@ -370,6 +373,7 @@ internal sealed class RepositoryStore
                     throw new PackDescriptorMismatchException();
             }
         }
+        _files.Signal(PublicationPoint.DependenciesChecked);
         return new(candidate.Head, decoded, inherited);
     }
 }
