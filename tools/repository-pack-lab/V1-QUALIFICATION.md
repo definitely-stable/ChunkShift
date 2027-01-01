@@ -77,3 +77,23 @@ every column of the retained sample images. Temporary GIX files are removed
 as the reader advances. This is a scale check of indexed metadata.
 It has no retained pack payload and leaves an intentionally incomplete
 index directory.
+
+## Short alternating probes for REPO-LOC-002
+
+Use the paired build recipe above at db31e3b and 24bd28c. In a disposable
+candidate checkout apply the overlay once, then rebuild only the lab. Keep
+the two original Repository binaries. The driver starts two workers with
+identical lab code, primes both and alternates 256-call probes on one CPU.
+It retains the original full descriptor check and measures only BatchLocate
+and the accumulator. Do not use the overlaid checkout for the normal matrix.
+
+```bash
+driver="$PWD/tools/repository-pack-lab/v1_sparse_pairs.py"
+python3.14 -B "$driver" --overlay "$candidate/$lab/V1Multilayer.cs"
+(cd "$candidate" && dotnet build "$lab" -c Release --artifacts-path "$out/candidate" --no-restore --no-dependencies)
+d=bin/ChunkShift.Repository.PackLab/release
+taskset -c 0 python3.14 -B "$driver" --compare "$out/candidate/$d" \
+    "$out/base/$d/ChunkShift.Repository.dll" "$out/candidate/$d/ChunkShift.Repository.dll" \
+    --output "$out/pairs.json"
+python3.14 -B "$driver" --audit "$out/pairs.json"
+```

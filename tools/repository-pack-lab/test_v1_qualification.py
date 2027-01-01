@@ -71,7 +71,15 @@ class QualificationTests(unittest.TestCase):
     def test_multilayer_counts_and_negative_controls(self):
         path = DATA / "REPO-LOC-002-20270101-001"
         files = sorted(path.glob("*.json"))
-        self.assertEqual({f.stem for f in files}, {"initial", "groups", "quiet"})
+        self.assertEqual({f.stem for f in files}, {"initial", "groups", "quiet", "suffix", "suffix-quiet", "bounded"})
+        pairs = json.loads((path / "interleaved/sparse.json").read_bytes())
+        row = pairs["rows"][0]
+        self.assertEqual((row["profile"], row["length"], row["expected"], row["oracle"]),
+                         ("sparse", 64, 58, 3219848))
+        self.assertEqual(len(pairs["pairs"]), 26)
+        for i, pair in enumerate(pairs["pairs"]):
+            self.assertEqual(list(pair), ["candidate", "base"] if i % 2 else ["base", "candidate"])
+            self.assertTrue(all(cost["Ms"] > 0 and cost["CpuMs"] > 0 for cost in pair.values()))
         with redirect_stdout(StringIO()):
             for file in files:
                 data = json.loads(file.read_bytes())
