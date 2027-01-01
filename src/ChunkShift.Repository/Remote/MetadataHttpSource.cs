@@ -8,13 +8,14 @@ namespace ChunkShift.Repository.Remote;
 
 // Each cache has one admission lane and a separate, bounded full-object client.
 // Paths come exclusively from checked ref names and content-addressed filenames.
-internal sealed class MetadataHttpSource : IDisposable
+internal sealed partial class MetadataHttpSource : IDisposable
 {
     private readonly HttpClient _client;
     private readonly TimeSpan _timeout;
+    private readonly RemoteObjectGrant? _grant;
     private readonly byte[] _buffer = new byte[64 << 10];
 
-    internal MetadataHttpSource(Uri origin, TimeSpan timeout)
+    internal MetadataHttpSource(Uri origin, TimeSpan timeout, RemoteObjectGrant? grant = null)
     {
         ArgumentNullException.ThrowIfNull(origin);
         if (!origin.IsAbsoluteUri || origin.UserInfo.Length != 0 || origin.Fragment.Length != 0 ||
@@ -25,6 +26,7 @@ internal sealed class MetadataHttpSource : IDisposable
         if (timeout.TotalMilliseconds is < 1 or > uint.MaxValue - 1)
             throw new ArgumentOutOfRangeException(nameof(timeout));
 
+        _grant = grant;
         _timeout = timeout;
         _client = new HttpClient(new SocketsHttpHandler
         {
@@ -66,19 +68,15 @@ internal sealed class MetadataHttpSource : IDisposable
 
     internal const int RefBytes = 96 + IndexWire.Footer;
 
-    internal async Task GetAsync(string relative, long maximum, long? exact, EntityTagHeaderValue? version,
+    internal async Task<string?> GetAsync(string relative, long maximum, long? exact, EntityTagHeaderValue? version,
         bool mutable, Func<long, Stream> destination, CancellationToken ct)
     {
-        var origin = _client.BaseAddress!;
-        var target = new Uri(origin, relative);
-        if (!origin.IsBaseOf(target) || target.UserInfo.Length != 0 || target.Fragment.Length != 0 ||
-            target.Query.Length != 0 || !Uri.IsWellFormedUriString(relative, UriKind.Relative))
-            throw new ArgumentException("Expected a relative object within the configured origin.", nameof(relative));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(_timeout);
         var token = timeout.Token;
         try
         {
+            var target = await TargetAsync(relative, null, token).ConfigureAwait(false);
             using var request = new HttpRequestMessage(HttpMethod.Get, target);
             request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
             if (mutable)
@@ -88,7 +86,8 @@ internal sealed class MetadataHttpSource : IDisposable
                 .ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.PreconditionFailed)
                 throw new InvalidDataException("Remote object version changed.");
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException("Object GET rejected.", null, response.StatusCode);
             var content = response.Content.Headers;
             if (response.StatusCode != HttpStatusCode.OK || content.Contains("Content-Range") ||
                 content.Contains("Content-Encoding") || response.Headers.Contains("Transfer-Encoding") ||
@@ -113,11 +112,19 @@ internal sealed class MetadataHttpSource : IDisposable
             }
             if (await source.ReadAsync(_buffer.AsMemory(0, 1), token).ConfigureAwait(false) != 0)
                 throw new InvalidDataException("Metadata response exceeds Content-Length.");
+            if (response.TrailingHeaders.NonValidated.Count != 0)
+                throw new InvalidDataException("Unexpected full object trailers.");
             token.ThrowIfCancellationRequested();
+            return response.Headers.NonValidated.TryGetValues("ETag", out var all) && all.Count == 1
+                ? all.ToString() : null;
         }
-        catch (OperationCanceledException ex) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        catch (HttpRequestException error)
         {
-            throw new TimeoutException("Timed out reading remote metadata.", ex);
+            throw new HttpRequestException(error.HttpRequestError, "Remote GET failed.", null, error.StatusCode);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("Timed out reading the remote object.");
         }
     }
 }

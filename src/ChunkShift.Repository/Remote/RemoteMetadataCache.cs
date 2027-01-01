@@ -20,7 +20,8 @@ internal sealed class RemoteMetadataCache : IDisposable
     private bool _disposed;
 
     internal RemoteMetadataCache(string directory, Uri origin, long maxBytes = 64L << 20, int maxFiles = 1024,
-        int maxPins = 2, RepositoryLimits? limits = null, TimeSpan? requestTimeout = null)
+        int maxPins = 2, RepositoryLimits? limits = null, TimeSpan? requestTimeout = null,
+        RemoteObjectGrant? grant = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxPins, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxPins, 16);
@@ -29,7 +30,7 @@ internal sealed class RemoteMetadataCache : IDisposable
         _maxFiles = maxFiles;
         limits ??= new();
         limits.Validate();
-        _source = new MetadataHttpSource(origin, requestTimeout ?? TimeSpan.FromSeconds(30));
+        _source = new MetadataHttpSource(origin, requestTimeout ?? TimeSpan.FromSeconds(30), grant);
         try
         {
             _disk = new MetadataObjects(directory, maxBytes, maxFiles);
