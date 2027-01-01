@@ -59,4 +59,3 @@ class AccountingChecks(unittest.TestCase):
     def test_missing_packs_are_not_a_successful_replay(self):
         with tempfile.TemporaryDirectory() as empty, self.assertRaisesRegex(ValueError, "missing"):
             physical(Path(empty), self.capture["cells"][0])
-
