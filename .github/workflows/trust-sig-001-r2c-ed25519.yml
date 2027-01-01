@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "benchmarks/TrustSigR2CEd25519/**"
-      - "docs/benchmarks/TRUST-SIG-001-R2C-ED25519-INTEROP-PROTOCOL.md"
+      - "docs/benchmarks/TRUST-SIG-001-R2C1-ED25519-INTEROP-PROTOCOL.md"
       - ".github/workflows/trust-sig-001-r2c-ed25519.yml"
 
 permissions:
@@ -36,23 +36,35 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup repository-pinned .NET 10 SDK
+      - name: Setup repository SDK and .NET 10 runtime
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Resolve Windows installer location in the native shell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:ProgramFiles 'OpenSSL/bin/openssl.exe'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing hosted OpenSSL at $path" }
+          "R2C_WINDOWS_OPENSSL=$path" >> $env:GITHUB_ENV
       - name: Select real external OpenSSL 3
         shell: bash
         run: |
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            prefix="$(brew --prefix openssl@3)"
-            echo "$prefix/bin" >> "$GITHUB_PATH"
-            export PATH="$prefix/bin:$PATH"
-          fi
-          command -v openssl
-          openssl version
-          openssl version | grep -q '^OpenSSL 3'
+          # Git Bash may put its bundled OpenSSL 4 first on Windows.
+          # The hosted image installs a separate OpenSSL 3 under Program Files.
+          case "$RUNNER_OS" in
+            Windows) tool="$(cygpath -m "$R2C_WINDOWS_OPENSSL")" ;;
+            macOS)   tool="$(brew --prefix openssl@3)/bin/openssl" ;;
+            Linux)   tool="$(command -v openssl)" ;;
+            *) exit 1 ;;
+          esac
+          printf 'External oracle: %s\n' "$tool"
+          "$tool" version | tee "$RUNNER_TEMP/r2c-version.txt"
+          grep -q '^OpenSSL 3\.' "$RUNNER_TEMP/r2c-version.txt"
+          printf 'R2C_OPENSSL=%s\n' "$tool" >> "$GITHUB_ENV"
       - name: Restore pinned R2C dependencies and build Release JIT
         shell: bash
         run: |
@@ -104,7 +116,7 @@ jobs:
           {
             echo "RID ${{ matrix.rid }} / OS $RUNNER_OS / hosted runner"
             dotnet --info
-            openssl version -a
+            "$R2C_OPENSSL" version -a
             echo "Published NativeAOT output (paths and sizes only, no secret keys):"
             ls -la "$RUNNER_TEMP/r2c-aot"
             echo "Restored package audit:"
