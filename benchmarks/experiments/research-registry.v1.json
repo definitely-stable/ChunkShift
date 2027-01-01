@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-30",
+  "updated": "2027-01-01",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -805,6 +805,20 @@
       "firstReleaseEvidence": "docs/research/results/PATCH-EXEC-001-FIRST-RELEASE-DEFER-20261117-001.md",
       "firstReleaseLedger": "benchmarks/experiments/patch-exec-001-first-release-defer-20261117.json",
       "firstReleaseSourceEvidence": "docs/research/results/PATCH-EXEC-001-G2A-EVIDENCE-20261015-001.md"
+    },
+    {
+      "id": "PATCH-CORPUS-001",
+      "issues": [
+        7
+      ],
+      "area": "patching-applied",
+      "status": "EVIDENCE_READY",
+      "question": "Applied CSP v1 vertical corpus: game containers, >2 GiB files, AI/SQLite artifacts, and desktop directory control",
+      "evidence": "docs/benchmarks/PATCH-CORPUS-001-VERTICALS-2027-01.md",
+      "guide": "docs/benchmarks/GAME-ASSET-PACKAGING-GUIDE.md",
+      "machineLedger": "benchmarks/experiments/patch-corpus-001-verticals-20270101.json",
+      "runId": "PATCH-CORPUS-001/RUN-20270101-001-4896021-linux-x64",
+      "note": "Zero src/ changes; 23/23 scenarios SHA-256 verified and 14/14 independent decode.py checks passed across Godot PCK v2, UnityFS v7 (Uncompressed/LZ4-shifted/LZ4-aligned/LZMA-solid), Unreal PAK v8, 3.0 GiB >int.MaxValue isolated net10.0/net11.0 runs (+51.2-52.9 MiB Apply RSS over idle), SQLite+FTS5 (1%/10%/VACUUM), GGUF v3, ONNX, and Desktop App Folder control."
     },
     {
       "id": "REPO-INGEST-001",
