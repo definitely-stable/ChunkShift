@@ -365,6 +365,7 @@ internal sealed class GlobalIndex
     {
         private int _slot, _next, _extra;
         private int _resume, _stop;
+        private bool _sparseRun;
         private int _loaded = -1;
         private IndexSegment.Window? _segment;
         private bool _consecutive;
@@ -528,15 +529,18 @@ internal sealed class GlobalIndex
                 }
                 var image = Load(remaining, ct);
                 if (query >= 0)
-                    _stop = query + 1 + Covered(image.Descriptor, remaining);
+                {
+                    int count = 1 + Covered(image.Descriptor, remaining);
+                    _stop = query + count;
+                    // Large batches amortize the scan and benefit from its
+                    // sequential access. Only short, widely spaced runs skip
+                    // the 32-row probe in favor of a suffix lower bound.
+                    _sparseRun = count <= 128 && image.Descriptor.Keys >= 8 * count;
+                }
             }
             var segment = _segment!;
             var result = segment.Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
-            // The dense probe scans up to 32 rows before galloping. For
-            // widely spaced requests, binary-search the unconsumed suffix
-            // instead. Decide independently for each layer and never use a
-            // batch density estimate for VisitAll (query == -1).
-            _consecutive = query < 0 || (segment.Descriptor.Keys - _next) / 8 < _stop - query;
+            _consecutive = query < 0 || !_sparseRun;
             // Small deltas can span a large stable range. After a miss,
             // skip only queries strictly below this verified lower bound.
             if (query >= 0 && result.Count == 0 && _stop - query > 2)
