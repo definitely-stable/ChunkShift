@@ -17,12 +17,7 @@ internal sealed partial class MetadataHttpSource : IDisposable
 
     internal MetadataHttpSource(Uri origin, TimeSpan timeout, RemoteObjectGrant? grant = null)
     {
-        ArgumentNullException.ThrowIfNull(origin);
-        if (!origin.IsAbsoluteUri || origin.UserInfo.Length != 0 || origin.Fragment.Length != 0 ||
-            origin.Query.Length != 0 || !origin.AbsolutePath.EndsWith('/') ||
-            !(origin.Scheme == Uri.UriSchemeHttps || origin.Scheme == Uri.UriSchemeHttp &&
-                IPAddress.TryParse(origin.IdnHost, out var address) && IPAddress.IsLoopback(address)))
-            throw new ArgumentException("Expected a directory on HTTPS or a literal HTTP loopback address.", nameof(origin));
+        ValidateDirectory(origin);
         if (timeout.TotalMilliseconds is < 1 or > uint.MaxValue - 1)
             throw new ArgumentOutOfRangeException(nameof(timeout));
 
@@ -40,6 +35,16 @@ internal sealed partial class MetadataHttpSource : IDisposable
             MaxResponseDrainSize = 0,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         }) { BaseAddress = origin, Timeout = Timeout.InfiniteTimeSpan };
+    }
+
+    internal static void ValidateDirectory(Uri origin)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        if (!origin.IsAbsoluteUri || origin.UserInfo.Length != 0 || origin.Fragment.Length != 0 ||
+            origin.Query.Length != 0 || !origin.AbsolutePath.EndsWith('/') ||
+            !(origin.Scheme == Uri.UriSchemeHttps || origin.Scheme == Uri.UriSchemeHttp &&
+                IPAddress.TryParse(origin.IdnHost, out var address) && IPAddress.IsLoopback(address)))
+            throw new ArgumentException("Expected a directory on HTTPS or a literal HTTP loopback address.", nameof(origin));
     }
 
     public void Dispose() => _client.Dispose();
