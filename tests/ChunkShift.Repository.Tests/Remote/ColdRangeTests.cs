@@ -136,7 +136,7 @@ public sealed partial class RemoteMetadataTests
         else
         {
             await Assert.ThrowsAsync<InvalidDataException>(() => Task.WhenAll(reads));
-            Assert.Single(reads, read => read.IsCompletedSuccessfully);
+            await Assert.Single(reads, read => read.IsCompletedSuccessfully);
             Assert.Single(output, b => b == 7);
         }
         Assert.Equal(2, remote.PeakConcurrency);
