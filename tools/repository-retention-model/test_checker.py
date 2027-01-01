@@ -68,7 +68,7 @@ class CheckerTests(unittest.TestCase):
                 checker.replay("repair", "stop-confirms", witness | override)
 
     def test_oracle_uses_history_even_after_adoption_has_left_tip(self):
-        state = machine.Repair(phase="stopped", public=True, ours=True, sibling="Q-")
+        state = machine.Repair(phase="stopped", intent=True, public=True, ours=True, sibling="Q-")
         self.assertEqual("historical-adoption", oracle.repair(state, "repair.return",
                                                               state._replace(public=False)))
 
@@ -116,8 +116,61 @@ class CheckerTests(unittest.TestCase):
                 self.assertEqual("closed", choices["read.deny"].phase)
                 self.assertEqual("revoked-read", oracle.session(failed, "read.deny", old))
 
+    def test_transitions_must_revoke_even_with_an_unchanged_pin(self):
+        busy = baseline("lease", "lease.open read.enter")
+        for event, phase, violation in (("read.cancel", "cancelled", "cancel-revocation"),
+                                        ("lease.close", "closing", "busy-close")):
+            with self.subTest(event=event):
+                self.assertEqual(violation, oracle.session(busy, event, busy))
+                revoked = dict(machine.session(busy, ""))[event]
+                self.assertEqual((phase, busy.pinned), (revoked.phase, revoked.pinned))
+                self.assertNotIn("read.finish", dict(machine.session(revoked, "")))
+                closed = dict(machine.session(revoked, ""))["read.deny"]
+                self.assertEqual({phase + "-owner-exit"},
+                                 set(oracle.observations("lease", revoked, "read.deny", closed)))
+
+    def test_ownership_depends_on_actual_installation(self):
+        prior = baseline("repair", "worker.intent")
+        cases = dict(machine.repair(prior, ""))
+        lost = cases["worker.collision"]
+        self.assertTrue(lost.staged and lost.public and not lost.ours)
+        self.assertEqual("positive-ownership",
+                         oracle.repair(prior, "worker.collision", lost._replace(ours=True)))
+        for name in ("worker.collision", "worker.install-error"):
+            self.assertNotIn("repair.return", dict(machine.repair(cases[name], "")))
+        moved = cases["worker.install-stop"]
+        self.assertTrue(moved.public and not moved.staged and moved.ours)
+        actions = dict(machine.repair(moved, ""))
+        self.assertEqual(moved, actions["repair.return-error"])
+        self.assertTrue(actions["repair.return"].staged and not actions["repair.return"].public)
+
+    def test_checker_detects_incomplete_field_guards(self):
+        old = machine.Fence()
+        changed = old._replace(epoch=1, owner="B")
+        rows = [old, changed, changed._replace(head="N")]
+
+        def events(state):
+            if state == old:
+                yield "grant.transfer", changed
+            else:
+                yield "reader.read", state
+
+        for expected, check in (
+                ("noEffect", lambda a, event, b: None),
+                ("lostWrite", lambda a, event, b: "bad" if a == b else None),
+                ("spuriousWrite", lambda a, event, b: "bad" if b.owner != "B" or b.epoch != 1 else None)):
+            with self.subTest(kind=expected), self.assertRaisesRegex(ValueError, expected):
+                checker.challenge(rows, events, check)
+
+    def test_read_only_probe_cannot_mutate_an_unrelated_field(self):
+        busy = baseline("lease", "lease.open read.enter")
+        self.assertEqual("unrelated-write", oracle.session(busy, "proof.exact.hit", busy._replace(epoch=2)))
+        prior = baseline("repair", "worker.intent worker.install worker.stop")
+        self.assertEqual("unrelated-write", oracle.repair(prior, "reconcile.unknown",
+                                                          prior._replace(outcome="confirmed")))
+
     def test_control_roster_and_bad_definition(self):
-        self.assertEqual(45, sum(len(variants) for variants in checker.MUTATIONS.values()))
+        self.assertEqual(64, sum(len(variants) for variants in checker.MUTATIONS.values()))
         stamp, sequence, commit = "2027-01-01T00:00:00+00:00", "012", "0" * 40
         row = dict(experimentId=run.ID, passed=True, dirty=False,
                    runId=run.identity(stamp, sequence, commit), startedUtc=stamp, sequence=sequence,

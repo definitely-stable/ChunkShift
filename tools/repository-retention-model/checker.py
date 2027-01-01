@@ -23,6 +23,10 @@ MUTATIONS = {
         "last-copy": "last-reachable-copy",
         "skip-grace": "grace",
         "carry-main-grace": "fresh-grace",
+        "overwrite-neighbor": "unrelated-write",
+        "cancel-no-op": "writer-lifecycle",
+        "seal-without-pack": "complete-before-visible",
+        "keep-reader": "reader-snapshot",
     },
     "append-compact": {"rewrite-on-compact": "compact-preserves-placement"},
     "retire": {
@@ -32,6 +36,8 @@ MUTATIONS = {
         "inherit-plan": "fresh-plan",
         "stale-ticket": "ticket-binding",
         "skip-final-grace": "retirement-grace",
+        "restart-no-op": "retirement-lineage",
+        "unlink-no-op": "retirement-authority",
         "stale-owner": "receipt-owner",
         "stale-head": "all-heads",
         "stale-sibling": "all-heads",
@@ -41,6 +47,14 @@ MUTATIONS = {
     "repair": {
         "skip-main-check": "publication-parent",
         "skip-sibling-check": "publication-sibling",
+        "own-collision": "positive-ownership",
+        "erase-winner": "public-winner",
+        "false-collision-ack": "collision-conflict",
+        "failed-move-claim": "positive-ownership",
+        "lost-source-on-error": "source-proof",
+        "fake-return": "return-move",
+        "failed-return-deletes": "return-move",
+        "lose-confirmation": "acknowledgement",
         "cancel-commits": "cancel-before-commit",
         "stop-confirms": "pre-swap-stop",
         "false-abort": "unknown-after-swap",
@@ -63,8 +77,12 @@ MUTATIONS = {
         "cancel-hit": "revoked-read",
         "keep-failed": "failed-witness",
         "reuse-failed": "revoked-read",
+        "ignore-cancel": "cancel-revocation",
+        "ignore-close": "busy-close",
+        "release-forget": "proof-lifetime",
     },
-    "fence": {"allow-stale": "stale-writer", "allow-wrong-owner": "wrong-owner"},
+    "fence": {"allow-stale": "stale-writer", "allow-wrong-owner": "wrong-owner",
+              "same-epoch": "activation-epoch", "forget-parent": "conditional-ref"},
 }
 
 
@@ -81,7 +99,43 @@ def path(parent, index, action):
     return list(reversed(reverse))
 
 
-def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH):
+def challenge(queue, edges, check):
+    """Probe postconditions using observed values, without event-specific mutations."""
+    fields = queue[0]._fields
+    # Distinct real values in discovery order. Two suffice to perturb a
+    # preserved field. Never invent invalid type tags or sentinel objects.
+    choices = {k: list(dict.fromkeys(getattr(row, k) for row in queue))[:2] for k in fields}
+    counts = Counter()
+
+    def reject(kind, altered):
+        if not check(before, action, altered):
+            raise ValueError(f"{kind} survived {action}: {before} -> {altered}, expected {after}")
+        counts[kind] += 1
+
+    for before in queue:
+        for action, after in edges(before):
+            counts["edges"] += 1
+            if after != before:
+                reject("noEffect", before)
+            for name in fields:
+                old, new = getattr(before, name), getattr(after, name)
+                if old == new:
+                    if len(choices[name]) == 2:
+                        left, right = choices[name]
+                        reject("spuriousWrite", after._replace(**{name: left if left != new else right}))
+                    continue
+                reject("lostWrite", after._replace(**{name: old}))
+                if name == "jobs":
+                    for i, (src, dst) in enumerate(zip(old, new, strict=True)):
+                        for part in src._fields:
+                            value = getattr(src, part)
+                            if value != getattr(dst, part):
+                                job = dst._replace(**{part: value})
+                                reject("lostJobField", after._replace(jobs=new[:i] + (job,) + new[i + 1:]))
+    return dict(counts)
+
+
+def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH, probe=False):
     """Expand a FIFO prefix. Check even the edges back to an existing state."""
     ids = {initial: 0}
     queue = [initial]
@@ -130,7 +184,11 @@ def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH):
                 parents.append((i, action))
                 depths.append(depths[i] + 1)
         i += 1
-    return summary()
+    result = summary()
+    if probe:
+        result["postconditionChecks"] = challenge(queue, edges, check)
+        require(result["postconditionChecks"]["edges"] == transitions, "unexamined baseline edges")
+    return result
 
 
 def replay(lane, variant, witness):
@@ -159,8 +217,10 @@ def qualify(lane, variant, result):
         replay(lane, variant, witness)
     else:
         require(not witness, f"unexpected counterexample {lane}: {witness}")
-        missing = oracle.obligations(lane) - result["coverage"].keys()
+        expected = oracle.obligations(lane)
+        missing = expected - result["coverage"].keys()
         require(not missing, f"missing observations {lane}: {sorted(missing)}")
+        require(expected == result["coverage"].keys(), f"unexpected observations {lane}")
 
 
 def campaign(report):
@@ -171,6 +231,7 @@ def campaign(report):
         for variant in ["", *sorted(MUTATIONS[lane])]:
             result = explore(
                 initial, lambda s: steps(s, variant), oracle.CHECK[lane],
-                None if variant else lambda *edge: oracle.observations(lane, *edge))
+                None if variant else lambda *edge: oracle.observations(lane, *edge),
+                probe=not variant)
             report[lane][variant or "baseline"] = result
             qualify(lane, variant, result)

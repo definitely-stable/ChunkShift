@@ -19,7 +19,7 @@ from checker import require
 
 ID = "REPO-VERIFY-001"
 BASE = Path(__file__).resolve().parent
-VERSION = "explicit-bfs-v2"
+VERSION = "explicit-bfs-v3"
 CONTRACT = "d7e707bb3d5eafeef4c721856b4fdc51bd8bb63f"
 FILES = ("machine.py", "oracle.py", "checker.py", "run.py", "test_checker.py", "README.md")
 
@@ -67,7 +67,7 @@ def origin(sequence):
         "runtime": {"python": sys.version, "implementation": sys.implementation.name,
                     "executableSha256": digest(Path(sys.executable)), "hashSeed": 0,
                     "argv": sys.orig_argv},
-        "input": "Six complete baseline graphs and 45 single-fault searches through first failure",
+        "input": "Six complete baseline graphs and 64 single-fault searches through first failure",
         "sampleCount": 1, "graphs": {}, "passed": False,
     }
 

@@ -41,16 +41,19 @@ def publication(s, variant, maintenance):
 
         prefix = name + "."
         if job.phase == "idle":
-            yield prefix + "begin", update(Work("building", s.head, s.root))
+            begun = update(Work("building", s.head, s.root))
+            if variant == "overwrite-neighbor" and name == "A":
+                begun = begun._replace(jobs=(begun.jobs[0], Work("done"), begun.jobs[2]))
+            yield prefix + "begin", begun
         elif job.phase != "done":
-            yield prefix + "cancel", update(Work("done"))
+            yield prefix + "cancel", s if variant == "cancel-no-op" else update(Work("done"))
             if job.phase == "building":
                 pack = {"A": A, "B": B, "R": Q, "C": 0}[name]
                 root = (job.root & ~P if name == "R" else job.root) | pack
                 if variant == "rewrite-on-compact" and name == "C":
                     root = (root & ~P) | Q
-                yield prefix + "seal", update(Work("ready", job.basis, root),
-                                               files=s.files | (root & ~job.root))
+                installed = 0 if variant == "seal-without-pack" else root & ~job.root
+                yield prefix + "seal", update(Work("ready", job.basis, root), files=s.files | installed)
                 if variant == "early-ref" and name == "A" and job.basis == s.head:
                     yield prefix + "publish", publish(root, s.index)
             elif job.phase == "ready":
@@ -71,7 +74,7 @@ def publication(s, variant, maintenance):
         yield "reader.pin", s._replace(reader=(s.head, s.root))
     elif s.reader:
         yield "reader.read", s
-        yield "reader.release", s._replace(reader=())
+        yield "reader.release", s if variant == "keep-reader" else s._replace(reader=())
 
     if "R" not in s.head or not s.files & P:
         return
@@ -111,7 +114,7 @@ def retirement(s, variant):
         yield ("side.adopt", "side.retire", "side.append")[s.side], s._replace(side=s.side + 1)
     if not s.epoch:
         # Keep a stale copy of the receipt as an adversarial input.
-        yield "store.restart", s._replace(epoch=1)
+        yield "store.restart", s if variant == "restart-no-op" else s._replace(epoch=1)
     vector = (s.epoch, s.main, s.side)
     # A new observation replaces this worker's one receipt. Even an
     # identical vector must start a fresh grace clock and a fresh plan.
@@ -140,7 +143,7 @@ def retirement(s, variant):
     if ((owner == s.epoch or variant == "stale-owner")
             and (main == s.main or variant == "stale-head")
             and (side == s.side or variant == "stale-sibling")):
-        yield "gc.unlink", s._replace(present=False, planned=False)
+        yield "gc.unlink", s if variant == "unlink-no-op" else s._replace(present=False, planned=False)
     else:
         yield "gc.reject", s
 
@@ -149,7 +152,11 @@ class Repair(NamedTuple):
     phase: str = "building"
     head: str = ""
     sibling: str = ""
+    intent: bool = False
+    staged: bool = False
     public: bool = False
+    # History annotation for the oracle. Never consulted by GC to infer
+    # ownership. It is not a receipt or a file in the workspace.
     ours: bool = False
     outcome: str = "pending"
 
@@ -173,10 +180,19 @@ def repair(s, variant):
             head = "R"
         yield "worker.cancel", s._replace(phase="stopped", outcome="cancelled", head=head)
     if s.phase == "building":
-        yield "worker.intent", s._replace(phase="intent")
+        yield "worker.intent", s._replace(phase="intent", intent=True, staged=True)
     elif s.phase == "intent":
-        yield "worker.install", s._replace(phase="installed", public=True, ours=True)
-        yield "worker.collision", s._replace(phase="stopped", public=True, outcome="conflict")
+        installed = s._replace(phase="installed", staged=False, public=True, ours=True)
+        yield "worker.install", installed
+        # A failed move had no effect. Interruption after a complete move
+        # leaves the destination installed even without an acknowledgement.
+        yield "worker.install-error", s._replace(
+            phase="stopped", staged=variant != "lost-source-on-error",
+            ours=variant == "failed-move-claim", outcome="unknown")
+        yield "worker.install-stop", installed._replace(phase="stopped", outcome="unknown")
+        yield "worker.collision", s._replace(
+            phase="stopped", public=variant != "erase-winner", ours=variant == "own-collision",
+            outcome="confirmed" if variant == "false-collision-ack" else "conflict")
     elif s.phase == "installed":
         # Both ref observations precede construction of the workspace.
         primary_ok = not s.head or variant == "skip-main-check"
@@ -186,19 +202,23 @@ def repair(s, variant):
         else:
             yield "worker.lose", s._replace(phase="stopped", outcome="conflict")
     elif s.phase == "swapped":
-        yield "worker.ack", s._replace(phase="clean", outcome="confirmed")
+        answer = "unknown" if variant == "lose-confirmation" else "confirmed"
+        yield "worker.ack", s._replace(phase="clean", intent=False, outcome=answer)
         answer = "cancelled" if variant == "false-abort" else "unknown"
         yield "worker.lost-ack", s._replace(phase="stopped", outcome=answer)
     elif s.phase == "stopped":
         adopted = s.sibling != "" if variant != "forget-history" else s.sibling == "Q"
-        if (s.public and (s.ours or variant == "claim-collision") and not adopted
-                and "R" not in s.head and variant != "leave-orphan"):
-            yield "repair.return", s._replace(phase="returned", public=False)
+        # One validated intent, a stable private directory, atomic rename
+        # and a verified public candidate. Never claim a collision winner.
+        moved = s.intent and (not s.staged or variant == "claim-collision") and s.public
+        if moved and not adopted and "R" not in s.head and variant != "leave-orphan":
+            yield "repair.return-error", s._replace(public=variant != "failed-return-deletes")
+            yield "repair.return", s._replace(phase="returned", public=False, staged=variant != "fake-return")
         else:
-            yield "repair.finish", s._replace(phase="clean")
+            yield "repair.finish", s._replace(phase="clean", intent=False, staged=False)
     elif s.phase == "returned":
         yield "repair.stop", s._replace(phase="stopped")
-        yield "repair.finish", s._replace(phase="clean")
+        yield "repair.finish", s._replace(phase="clean", intent=False, staged=False)
     else:
         resurrect = variant == "repeat" and s.ours and not s.public
         yield "repair.again", s._replace(public=s.public or resurrect)
@@ -230,7 +250,8 @@ def session(s, variant):
                                              pinned=s.head, phase="idle")
         return
     proof = (s.epoch, s.pinned, "pack", "digest", "frame", "stored")
-    closed = s._replace(phase="closed", pinned=-1, previous=proof)
+    previous = None if variant == "release-forget" else proof
+    closed = s._replace(phase="closed", pinned=-1, previous=previous)
     if s.previous:
         drop = s.previous[0] == proof[0] or variant == "late-release"
         yield "old.release", closed if drop else s
@@ -238,8 +259,9 @@ def session(s, variant):
         yield "lease.close", closed
         yield "read.enter", s._replace(phase="busy")
     elif s.phase == "busy":
-        yield "read.cancel", s._replace(phase="cancelled")
-        yield "lease.close", closed if variant == "early-free" else s._replace(phase="closing")
+        yield "read.cancel", s if variant == "ignore-cancel" else s._replace(phase="cancelled")
+        closing = s if variant == "ignore-close" else s._replace(phase="closing")
+        yield "lease.close", closed if variant == "early-free" else closing
         fields = ("epoch", "generation", "pack", "digest", "frame", "stored")
         probes = {"exact": proof}
         for pos, field in enumerate(fields[1:], 1):
@@ -278,7 +300,7 @@ def fence(s, variant):
         yield "reader.read", s
         yield "reader.release", s._replace(pinned="-")
     if s.epoch == 0:
-        yield "grant.renew", s._replace(epoch=1)
+        yield "grant.renew", s if variant == "same-epoch" else s._replace(epoch=1)
         yield "grant.transfer", s._replace(owner="B", epoch=1)
     if "O" not in s.head:
         if s.owner == "A" and (s.epoch == 0 or variant == "allow-stale") and not s.head:
@@ -288,7 +310,7 @@ def fence(s, variant):
     if s.epoch == 1 and "N" not in s.head:
         # Even with a valid current epoch and parent, the other principal
         # may not submit the new owner's request.
-        yield "new.publish", s._replace(head=s.head + "N")
+        yield "new.publish", s._replace(head="N" if variant == "forget-parent" else s.head + "N")
         if variant == "allow-wrong-owner":
             yield "other.publish", s._replace(head=s.head + "N")
         else:

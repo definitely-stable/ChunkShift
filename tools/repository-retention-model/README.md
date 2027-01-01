@@ -1,11 +1,40 @@
 # REPO-VERIFY-001 bounded publication and retention
 
-Protocol v2 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
+Protocol v3 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
 #11, #139 and #147. Research tool only. The hypothesis is that the safety
 rules below hold for all reachable transitions in six small models, and
 that removing one guard at a time yields a reproducible counterexample.
 
-## Revision after independent review
+## V3 review and frozen scope
+
+An independent [v2](../../docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-002.md)
+review found three additional mutation paths. Ignoring cancellation,
+ignoring close while busy or treating a no-replace loser as the owner
+could pass the earlier oracle. The baseline honored each rule. This
+revision adds 19 named single faults, allowed-write checks for every
+event and systematic postcondition probes on the complete baseline.
+
+The reader contract requires separate cancelled, closing and failed
+exits. All three retain the pin until the busy operation exits. Once
+revocation is observed that operation cannot succeed.
+
+The GC projection now represents sealed intent, staged source and verified
+destination separately. A failed install before rename leaves the staged
+source. Interruption after atomic installation leaves the destination.
+A collision leaves both names and reports conflict. A failed return
+changes neither name. A successful return restores the private source.
+The history annotation `ours` records whether this worker previously
+completed the installation. The independent oracle checks this fact.
+The GC eligibility test never reads that annotation. It relies on the
+verified intent, absent staged name, valid installed bytes and absence of
+a historical owner under a stable private directory and atomic rename.
+See `Catalogs/RepackWorkspace.cs` lines 99–139 and
+`Catalogs/CollectionRecovery.cs` lines 79–123. The stronger receipt rules
+for managed ingest are outside this model. Loss or substitution of a
+staged name after a collision, ambiguous storage failures and rollback
+remain outside its assumptions.
+
+## V2 review history
 
 The v1 review reproduced all 35 controls but found two additional errors
 that a faulty transition could hide from the v1 oracle. V2 keeps the
@@ -72,8 +101,7 @@ means the grace interval elapsed for a receipt. Planning and grace can happen
 in either order. The worker holds one receipt, so re-observation discards
 its preceding plan and clock. A sibling Q in `repair`
 records use of an installed object, and Q- preserves that historical fact
-even after the sibling moves away. The ownership bit abstracts the exact
-intent, absent staged source and matching installed bytes. One returned
+even after the sibling moves away. One returned
 object stands for one prefix step of an exclusive cleanup. The interruption
 in this graph forgets volatile work and preserves completed effects.
 It does not model write loss, a torn record or a power cut.
@@ -121,7 +149,27 @@ transcript SHA-256 covers the initial ASCII `repr` followed by each checked
 `(source discovery index, event, target state)` representation, one per line.
 For negative controls this covers the search up to and including failure.
 
-The 45 single-fault experiments and exact expected first violations are
+Every baseline edge must match an explicit event contract. The frame
+rule preserves all fields outside its declared write set. The oracle
+checks phase and outcome classes, conservation of ownership and
+membership from the intent history. It constructs no next states.
+Unknown or missing coverage markers fail the check.
+
+After graph exhaustion, `challenge` injects the following changes into
+each baseline edge. It requires the same oracle to reject every attempt.
+
+* Replace a changed result with the predecessor.
+* Undo each changed top-level field individually. For the writer tuple
+  also undo each changed field of each job individually.
+* On every unchanged top-level field that varies anywhere in the graph,
+  substitute the first observed distinct value in BFS discovery order.
+
+These extra edge probes never expand the graph. They exercise detected
+and omitted effects without a candidate-specific fault list. They do
+not enumerate every value, label change, missing transition or correlated
+fault. Counts are separate from shortest named counterexamples.
+
+The 64 single-fault experiments and exact expected first violations are
 frozen in `checker.MUTATIONS`. They remove individual publication, rebase,
 reader, compaction, retention, retirement, recovery, lease and fencing
 guards. Every baseline must exhaust its graph with all required observations.
@@ -151,8 +199,8 @@ sequence for a new capture. No application data or .NET build is needed.
 ```bash
 lab=tools/repository-retention-model
 python3.14 -B "$lab/test_checker.py"
-PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 002 /tmp/retention-002.json
-python3.14 -B "$lab/run.py" verify /tmp/retention-002.json
+PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 003 /tmp/retention-003.json
+python3.14 -B "$lab/run.py" verify /tmp/retention-003.json
 ```
 
 Pin an available logical CPU, replacing 2 as necessary for independent
@@ -164,9 +212,9 @@ and host fields describe the original run only. Verify the raw file's
 published digest separately for provenance.
 
 For offline regression replay, run `bash tools/repository-retention-model/replay.sh`
-after both raw records are present. This post-capture check reconstructs
-the exact v1 sources in a private temporary directory from a reverse diff,
-checks both records and both source manifests, runs both test suites and
-replays both campaigns. A shallow checkout suffices. Linux, Bash, Git,
+after all three raw records are present. This post-capture check reconstructs
+the exact v1 and v2 sources in private temporary directories from reverse
+diffs, checks all raw records and source manifests, runs all three test
+suites and replays all campaigns. A shallow checkout suffices. Linux, Bash, Git,
 sha256sum and CPython 3.11+ are required. No fetch or external package
-installation is involved. Neither historical capture is overwritten.
+installation is involved. No historical capture is overwritten.
