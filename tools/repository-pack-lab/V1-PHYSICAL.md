@@ -122,3 +122,91 @@ qualify for the recorded one-million-key case. Empty or partial output,
 timeouts and mismatches fail qualification. Keep physical data local.
 See the [evidence record](../../docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md)
 for observations and unmeasured scales.
+
+## Optional split execution
+
+The extended command runs **one** named stage and exits. A new stage
+starts only on an explicit invocation. A receipt proves continuity of
+this private lab fixture under a trusted, exclusively owned parent. It
+has no meaning in the repository format. The one-million-key evidence
+above was collected with the original uninterrupted worker.
+
+```text
+repo-physical <dir> <distinct> <capacity> <portable|accelerated> <stage> <start|pin> <seconds>
+```
+
+Use the same runtime and limits throughout. Record each complete JSON
+response separately and check the process exit code. The first stage
+requires `prepare start` and an absent fixture directory. Every following
+command must pass the **next** name and the **checkpoint** SHA-256 from
+the last successful response. Keep that pin outside the fixture. The
+worker holds an exclusive lab lock. It verifies the receipt, absolute
+path, profile, pack inventory, lengths and every previous pack SHA-256
+before advancing. It also checks the active head, exact generation chain
+and retained descriptors. Old pins, skipped stages and changed inputs
+fail. Reopening historical views and checking all previous files are
+reported separately as `resume`. Repeating this verification on larger
+fixtures adds extra I/O.
+
+Use a separate private output parent for each fixture. For example, with
+the environment from the reproduction section, two small steps are
+
+```sh
+taskset -c 3 dotnet "$dll" repo-physical "$out/split" 4096 1024 accelerated prepare start 30 > "$out/step1.json"
+pin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["checkpoint"])' "$out/step1.json")
+taskset -c 3 dotnet "$dll" repo-physical "$out/split" 4096 1024 accelerated prepare "$pin" 30 > "$out/step2.json"
+```
+
+| Requested stage | Scope of a successful checkpoint |
+|---|---|
+| `prepare` | Add one pack group, at most `clamp(N / 4, capacity, 1000000)` physical frames. Read back the entire new group with the independent fixture decoder. Repeat while `next` is `prepare`. |
+| `publish` | Perform complete G1 publication from verified retained packs. |
+| `append` | Pin G1, force the two writers and check G2, G3, the rebase and older reader samples. |
+| `compact` | Compact the selected head and inspect G4. |
+| `baseline` | Hash all G4 addresses. |
+| `recover` | Deny access to the derived namespace, require a failed open and perform the complete rebuild into G5. Restore the former namespace on exit. |
+| `projection` | Require the exact G4 address witness and directly decode G5. |
+| `verify` | Read all packs again and reconstruct the logical source digest. |
+| `history` | Reopen and reconcile historical generations and sample bytes. |
+| `queries` | Run all supported query sizes. Only `next=done` completes the worker. |
+
+The admission argument gives a cooperative wall budget of 1–86,400
+seconds for that command, including predecessor validation. The worker
+passes cancellation to the production operations and checks elapsed
+time and a 1 GiB RSS ceiling before recording success. Filesystem calls
+and sorting may run past cancellation. Use an external process deadline
+with cleanup margin if a hard stop is required. Treat an exit without a
+successful response as incomplete. Cooperative cancellation during
+`prepare` removes only the files created by that invocation. If the
+preceding receipt is intact, retry using its original pin. A hard stop
+or failed publishing stage may have installed files or selected a new
+head. Preserve the directory for diagnosis and
+restart with a new fixture if receipt and disk no longer agree. Never
+infer a continuation pin from leftover files.
+
+For a proposed larger run, call `plan` first and provision permanent and
+scratch volumes with margin. At 50,000 frames per pack each preparation
+group holds up to one million physical frames, with a final partial
+group. These groups can be prepared separately and reused by the full
+publication. **Preparation alone validates no published generation.**
+The existing production publication, compaction and rebuild are each
+indivisible operations. They and the two complete index scans may need
+substantially longer than a short preparation group. If their budgets
+are unavailable, retain the last successful pin and report the run as
+incomplete at that stage. Combining smaller independent repositories
+does not demonstrate a single larger repository. The Python replay
+above is restricted to the specified one-million-key case.
+
+### Split-mode control
+
+The [small stage replay](../../docs/research/results/data/REPO-PUBLISH-005-20270101-001/stage_smoke.py)
+executes the five preparation groups and nine other transitions on a
+4,096-key fixture. It changes a byte in a private pack, damages a receipt,
+removes the prior head, exercises stale and invalid requests and checks
+that each rejection leaves its input receipt unchanged. It then compares
+all observed phase roots, catalog IDs, projection and output digests and
+query results with a fresh uninterrupted run. Both fixtures are retained.
+
+```sh
+taskset -c 3 python3.14 -B "$data/stage_smoke.py" "$dll" "$out/control"
+```

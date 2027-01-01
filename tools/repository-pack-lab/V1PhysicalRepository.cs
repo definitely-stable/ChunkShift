@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Catalogs;
 using ChunkShift.Repository.Indexes;
@@ -52,7 +53,7 @@ internal sealed class V1PhysicalRepository
         _frames = frames;
         _append = Math.Min(1024, Math.Min(distinct / 8, frames - 1));
         _initial = distinct - 2 * _append;
-        if ((_initial + frames - 1) / frames + 2 > MaxPacks)
+        if (TotalPacks > MaxPacks)
             throw new ArgumentException("Choose larger packs. This fixture permits up to 4,096 packs.");
         int rows = Math.Clamp(distinct / 4, 4096, 500_000);
         _limits = new RepositoryLimits
@@ -73,17 +74,45 @@ internal sealed class V1PhysicalRepository
         _limits.Validate();
     }
 
-    internal static async Task<object> RunAsync(string[] args)
+    internal static async Task<int> RunAsync(string[] args, JsonSerializerOptions options)
+    {
+        try
+        {
+            Console.WriteLine(JsonSerializer.Serialize(await ExecuteAsync(args), options));
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("Incomplete stage. The time budget expired.");
+            return 1;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidDataException or
+            FormatException or OverflowException or JsonException)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    private static async Task<object> ExecuteAsync(string[] args)
     {
         if (!int.TryParse(args[2], out int distinct) || distinct is < 4096 or > 100_000_000 ||
             !int.TryParse(args[3], out int frames) || frames is < 1024 or > 65_536)
             throw new ArgumentException("Expected 4,096..100M distinct frames and 1,024..65,536 frames per pack.");
-        if (args.Length == 5 && args[4] is not ("portable" or "accelerated"))
+        if (args.Length >= 5 && args[4] is not ("portable" or "accelerated"))
             throw new ArgumentException("Expected portable or accelerated CRC32C.");
-        var worker = new V1PhysicalRepository(args[1], distinct, frames, args.Length == 5 && args[4] == "accelerated");
-        if (args[1] == "plan") return worker.Budget();
-        if (Directory.Exists(worker._root) || File.Exists(worker._root))
+        var worker = new V1PhysicalRepository(args[1], distinct, frames, args.Length >= 5 && args[4] == "accelerated");
+        bool staged = args.Length == 8;
+        string? stage = staged ? args[5] : null;
+        string? prior = staged ? args[6] : null;
+        int? seconds = staged ? int.Parse(args[7], CultureInfo.InvariantCulture) : null;
+        bool fresh = !staged || prior == "start";
+        if (args[1] == "plan" && !staged) return worker.Budget();
+        if (staged && (args[1] == "plan" || seconds is < 1 or > 86_400 || (fresh && stage != "prepare")))
+            throw new ArgumentException("Expected a private fixture, stage, receipt or start, and 1..86400 seconds.");
+        if (fresh && (Directory.Exists(worker._root) || File.Exists(worker._root)))
             throw new IOException("Use a new private fixture directory.");
+        if (!fresh) _ = ParseHash(prior!);
 
         // One private, previously empty temporary parent. Scope the process-wide
         // change to this single worker so only its sort runs are counted.
@@ -94,11 +123,28 @@ internal sealed class V1PhysicalRepository
         {
             Environment.SetEnvironmentVariable(variable, worker._scratch);
             Require(Path.TrimEndingDirectorySeparator(Path.GetTempPath()) == worker._scratch);
-            Directory.CreateDirectory(worker._root);
-            return await worker.ExerciseAsync();
+            if (fresh) Directory.CreateDirectory(worker._root);
+            using var guard = !staged ? null : new FileStream(Path.Combine(worker._root, ".physical.lock"),
+                fresh ? FileMode.CreateNew : FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using var budget = seconds is { } s ? new CancellationTokenSource(TimeSpan.FromSeconds(s)) : null;
+            worker._ct = budget?.Token ?? default;
+            if (staged) worker._uncommitted = [];
+            try
+            {
+                return await worker.ExerciseAsync(stage, prior, seconds);
+            }
+            finally
+            {
+                // Only names created exclusively by this invocation, under
+                // the held private fixture lock. A completed receipt clears
+                // the list. Never remove previously confirmed packs.
+                if (worker._uncommitted != null)
+                    foreach (string file in worker._uncommitted) File.Delete(file);
+            }
         }
         finally
         {
+            foreach (var view in worker._views) view.Dispose();
             Environment.SetEnvironmentVariable(variable, original);
             if (!Directory.EnumerateFileSystemEntries(worker._scratch).Any()) Directory.Delete(worker._scratch);
         }
@@ -106,7 +152,7 @@ internal sealed class V1PhysicalRepository
 
     private object Budget()
     {
-        long packs = (_initial + _frames - 1) / _frames + 2;
+        long packs = TotalPacks;
         long count = _distinct + 1L;
         var index = _limits.Index;
         long segments = 1 + (count - 1) / (index.MaxSegmentLocations - 1);
@@ -119,11 +165,163 @@ internal sealed class V1PhysicalRepository
             repositoryAllowanceBytes = packBytes + 3 * image + (64L << 20),
             index.MaxSegmentLocations, index.MaxViewBytes, index.SortRows, index.MergeFanIn,
             index.MaxTemporaryBytes, _limits.MaxAdmissionMapBytes,
-            maxQueries = 1_000_000, rssReviewBytes = 1L << 30
+            maxCohortFrames = Cohort, maxQueries = 1_000_000, rssReviewBytes = 1L << 30
         };
     }
 
-    private async Task<object> ExerciseAsync()
+    // A private checkpoint belongs to this lab only. No production reader
+    // recognizes it. A caller must supply the digest from the last successful
+    // command, the exact profile and the next named operation.
+    private sealed record Checkpoint(string Directory, int Distinct, int Capacity, bool Accelerated,
+        string Next, string[] Packs, string[] Generations, string? Projection, string? Digest);
+
+    private readonly List<RepositoryReadView> _views = [];
+    private CancellationToken _ct;
+    private List<string>? _uncommitted;
+    private string? _baseline, _digest;
+    private int BasePacks => (_initial + _frames - 1) / _frames;
+    private int TotalPacks => BasePacks + 2;
+    private int Cohort => Math.Clamp(_distinct / 4, _frames, 1_000_000);
+    private string ReceiptPath => Path.Combine(_root, ".physical.json");
+
+    private (int First, int Count, bool Extra) Shape(int i)
+    {
+        Require((uint)i < TotalPacks);
+        if (i < BasePacks) return (i * _frames, Math.Min(_frames, _initial - i * _frames), false);
+        return (_initial + (i - BasePacks) * _append, _append, i == BasePacks + 1);
+    }
+
+    private PackId Identity(int i) =>
+        V1Scale.Id(FormattableString.Invariant($"physical-{_distinct}-{_frames}"), i);
+
+    private static Hash256 ParseHash(string text) => Hash256.TryParseHexLower(text, out var value)
+        ? value : throw new InvalidDataException("Expected a complete lower-case SHA-256 pin.");
+
+    private void Resume(RepositoryStore writer, string stage, string pin)
+    {
+        byte[] receipt;
+        using (var file = File.OpenRead(ReceiptPath))
+        {
+            Require(file.Length is > 0 and <= 512 * 1024);
+            receipt = new byte[file.Length];
+            file.ReadExactly(receipt);
+        }
+        Require(Hash(receipt) == ParseHash(pin));
+        var state = JsonSerializer.Deserialize<Checkpoint>(receipt) ?? throw new InvalidDataException("No checkpoint.");
+        Require(state.Directory == _root && state.Distinct == _distinct && state.Capacity == _frames &&
+            state.Accelerated == _limits.Index.Pack.AcceleratedCrc && state.Next == stage);
+        int heads = stage switch
+        {
+            "prepare" or "publish" => 0,
+            "append" => 1,
+            "compact" => 3,
+            "baseline" or "recover" => 4,
+            "projection" or "verify" or "history" or "queries" => 5,
+            _ => throw new InvalidDataException("Unexpected stage.")
+        };
+        Require(state.Generations.Length == heads && state.Packs.Length > 0 &&
+            (stage == "prepare" ? state.Packs.Length < TotalPacks : state.Packs.Length == TotalPacks));
+        Require((state.Projection != null) == (heads == 5 || stage == "recover") &&
+            (state.Digest != null) == (stage is "history" or "queries"));
+        _baseline = state.Projection;
+        _digest = state.Digest;
+        foreach (string id in state.Generations)
+        {
+            var head = new RepositoryHead(new GenerationId(ParseHash(id)), _views.Count + 1);
+            Remember(writer.Open(head, _ct));
+        }
+        Require(writer.Head("main") == _views.LastOrDefault()?.Generation.Head);
+        Require(Directory.EnumerateFiles(_root, "*.pack").Count() == state.Packs.Length);
+        // All predecessor bytes must still match. No cached timestamps,
+        // spills, file names or caller-supplied list may establish identity.
+        for (int i = 0; i < state.Packs.Length; i++)
+        {
+            _ct.ThrowIfCancellationRequested();
+            var (first, count, extra) = Shape(i);
+            var id = Identity(i);
+            int frames = count + (extra ? 1 : 0);
+            using var file = File.OpenRead(PackPath(id));
+            long bytes = 168L + 64L * frames;
+            var digest = ParseHash(state.Packs[i]);
+            Require(file.Length == bytes && Hash256.FromBytes(SHA256.HashData(file)) == digest);
+            Remember(new Block(new(id, new(digest), Suite, bytes, frames), first, count));
+        }
+        foreach (var view in _views)
+        {
+            int packs = view.Generation.Head.Sequence switch { 1 => BasePacks, 2 => BasePacks + 1, _ => TotalPacks };
+            Require(view.Root.Packs.Count == packs);
+            foreach (var p in view.Root.Packs) Require(_expected[p.PackId].Pack == p);
+        }
+        Record("resume");
+    }
+
+    private string Save(string next, bool first)
+    {
+        var state = new Checkpoint(_root, _distinct, _frames, _limits.Index.Pack.AcceleratedCrc, next,
+            _blocks.Select(b => b.Pack.PackDigest.Value.ToHexLower()).ToArray(),
+            _views.Select(v => v.Generation.Head.Id.Value.ToHexLower()).ToArray(), _baseline, _digest);
+        byte[] receipt = JsonSerializer.SerializeToUtf8Bytes(state);
+        Require(receipt.Length <= 512 * 1024);
+        string file = StagingPath();
+        using (var output = PublicationFiles.Create(file))
+        {
+            _uncommitted!.Add(file);
+            output.Write(receipt);
+            output.Flush(flushToDisk: true);
+        }
+        _ct.ThrowIfCancellationRequested();
+        File.Move(file, ReceiptPath, overwrite: !first);
+        _uncommitted.Clear();
+        return Hash(receipt).ToHexLower();
+    }
+
+    private void Remember(Block block)
+    {
+        _blocks.Add(block);
+        _expected.Add(block.Pack.PackId, block);
+    }
+
+    private RepositoryReadView Remember(RepositoryReadView view)
+    {
+        var parent = _views.LastOrDefault()?.Generation.Head.Id;
+        _views.Add(view);
+        Require(view.Generation.Parent == parent && view.Generation.Head.Sequence == _views.Count);
+        return view;
+    }
+
+    private async Task PrepareAsync(bool split)
+    {
+        int begin = _blocks.Count, frames = 0;
+        while (_blocks.Count < TotalPacks)
+        {
+            var (first, count, extra) = Shape(_blocks.Count);
+            int size = count + (extra ? 1 : 0);
+            if (split && frames + size > Cohort) break;
+            await CreateAsync(first, count, extra);
+            if (_blocks.Count == begin + 1) Event("firstPack");
+            frames += size;
+        }
+        Require(frames > 0);
+        if (split)
+        {
+            // Validate the entire new cohort before an immutable receipt
+            // can be returned. Publication will verify every pack again.
+            byte[] buffer = new byte[168 + 64 * _frames];
+            for (int i = begin; i < _blocks.Count; i++)
+            {
+                _ct.ThrowIfCancellationRequested();
+                var block = _blocks[i];
+                using var input = File.OpenRead(PackPath(block.Pack.PackId));
+                Require(input.Length == block.Pack.PhysicalBytes);
+                int bytes = checked((int)input.Length);
+                input.ReadExactly(buffer.AsSpan(0, bytes));
+                VerifyPack(buffer.AsSpan(0, bytes), block);
+            }
+        }
+        Record("create", detail: new { firstPack = begin, frames, packs = _blocks.Count - begin });
+    }
+
+    private async Task<object> ExerciseAsync(string? stage, string? prior, int? seconds)
     {
         Require(Crc("123456789"u8) == 0xe3069283);
         using var process = Process.GetCurrentProcess();
@@ -131,23 +329,106 @@ internal sealed class V1PhysicalRepository
         _priorAlloc = GC.GetTotalAllocatedBytes();
         _priorTime = Stopwatch.GetTimestamp();
         long start = _priorTime;
-
-        for (int i = 0; i < _initial; i += _frames)
-        {
-            await CreateAsync(i, Math.Min(_frames, _initial - i), false);
-            if (i == 0) Event("firstPack");
-        }
-        await CreateAsync(_initial, _append, false);
-        await CreateAsync(_initial + _append, _append, true);
-        Record("create");
-
         var writer = new RepositoryStore(_root, _limits, Observe);
+        if (stage != null && prior != "start") Resume(writer, stage, prior!);
+
+        string next = stage ?? "prepare";
+        do
+        {
+            _ct.ThrowIfCancellationRequested();
+            switch (next)
+            {
+                case "prepare":
+                    await PrepareAsync(stage != null);
+                    next = _blocks.Count < TotalPacks ? "prepare" : "publish";
+                    break;
+                case "publish":
+                    await PublishAsync(writer);
+                    next = "append";
+                    break;
+                case "append":
+                    await AppendAsync(writer);
+                    next = "compact";
+                    break;
+                case "compact":
+                    await CompactAsync(writer);
+                    next = "baseline";
+                    break;
+                case "baseline":
+                    _baseline = Projection(_views[3], compareWire: false);
+                    Record("baseline", _views[3], new { projection = _baseline });
+                    next = "recover";
+                    break;
+                case "recover":
+                    await RecoverAsync();
+                    Require(_runPeak == _limits.Index.MaxTemporaryBytes &&
+                        _runFiles == 1 + _distinct / _limits.Index.SortRows);
+                    next = "projection";
+                    break;
+                case "projection":
+                    Require(Projection(_views[4], compareWire: true) == _baseline);
+                    Record("verifyProjection", _views[4]);
+                    next = "verify";
+                    break;
+                case "verify":
+                    _digest = VerifyStream();
+                    Record("verifyPacks", _views[4]);
+                    next = "history";
+                    break;
+                case "history":
+                    await HistoryAsync(writer);
+                    next = "queries";
+                    break;
+                case "queries":
+                    MeasureQueries();
+                    Record("queries", _views[4]);
+                    next = "done";
+                    break;
+                default:
+                    throw new InvalidDataException("Unknown physical stage.");
+            }
+        } while (stage == null && next != "done");
+
+        Require(!Directory.EnumerateFileSystemEntries(_scratch).Any() &&
+            !Directory.EnumerateFiles(_root, "*.tmp", SearchOption.AllDirectories).Any());
+        _ct.ThrowIfCancellationRequested();
+        process.Refresh();
+        Require(writer.Head("main") == _views.LastOrDefault()?.Generation.Head);
+        if (stage != null)
+        {
+            Require(process.PeakWorkingSet64 <= 1L << 30);
+            Require(Stopwatch.GetElapsedTime(start).TotalSeconds <= seconds!.Value);
+        }
+        string? checkpoint = stage == null ? null : Save(next, prior == "start");
+        long disk = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Sum(p => new FileInfo(p).Length);
+        return new
+        {
+            runtime = Environment.Version.ToString(), architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            processors = Environment.ProcessorCount,
+            crcBackend = _limits.Index.Pack.AcceleratedCrc ? RawPackCrc32C.AcceleratedBackend : "portable",
+            stage, next, checkpoint, prior, seconds, prepared = _blocks.Count,
+            budget = Budget(), phases = _phases, events = _events, queries = _queries,
+            peakSortBytes = _runPeak, peakSortFiles = _runFiles, peakStagedIndexBytes = _stagePeak,
+            peakSimultaneousSortAndIndexTempBytes = _livePeak,
+            peakRss = process.PeakWorkingSet64, elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+            retainedFileBytes = disk, restoredBytes = _digest == null ? 0 : Width * (long)_distinct,
+            sha256 = _digest, projection = _baseline
+        };
+    }
+
+    private async Task PublishAsync(RepositoryStore writer)
+    {
         var first = await writer.PublishAsync("main", null,
-            _blocks.Take(_blocks.Count - 2).Select(b => b.Pack), maxAttempts: 1);
-        using var pinned = writer.Open(first.Head);
+            _blocks.Take(_blocks.Count - 2).Select(b => b.Pack), maxAttempts: 1, ct: _ct);
+        var pinned = Remember(writer.Open(first.Head, _ct));
         Require(first.Changed && first.Head.Sequence == 1 && pinned.Root.Locations == _initial);
         Record("publish", pinned, Describe(pinned));
+    }
 
+    private async Task AppendAsync(RepositoryStore writer)
+    {
+        var pinned = _views[0];
+        var first = pinned.Generation;
         // Stage both additions on G1. The nested writer wins after G3's
         // first candidate is immutable but before its compare-and-swap.
         PublicationResult? winner = null;
@@ -155,15 +436,15 @@ internal sealed class V1PhysicalRepository
         {
             Observe(point);
             if (point == PublicationPoint.GenerationInstalled && winner == null)
-                winner = writer.PublishAsync("main", first.Head, [_blocks[^2].Pack], maxAttempts: 1)
+                winner = writer.PublishAsync("main", first.Head, [_blocks[^2].Pack], maxAttempts: 1, ct: _ct)
                     .GetAwaiter().GetResult();
         }
         var loser = new RepositoryStore(_root, _limits, Race);
-        var result = await loser.PublishAsync("main", first.Head, [_blocks[^1].Pack], maxAttempts: 3);
+        var result = await loser.PublishAsync("main", first.Head, [_blocks[^1].Pack], maxAttempts: 3, ct: _ct);
         Require(winner is { Changed: true, Head.Sequence: 2 } &&
             result is { Changed: true, Rebases: 1, Head.Sequence: 3 });
-        using var middle = writer.Open(winner!.Value.Head);
-        using var appended = writer.Open("main");
+        var middle = Remember(writer.Open(winner!.Value.Head, _ct));
+        var appended = Remember(writer.Open("main", _ct));
         Require(middle.Root.Locations == _initial + _append &&
             appended.Root.Locations == _distinct + 1L && appended.Generation.Head == result.Head);
         Record("appendRace", appended, new { result.Rebases, winner.Value.InheritedLocations, index = Describe(appended) });
@@ -172,12 +453,16 @@ internal sealed class V1PhysicalRepository
         await SampleAsync(middle, _initial, 1);
         await SampleAsync(appended, 0, 2);
         Record("priorReaders", pinned);
+    }
 
+    private async Task CompactAsync(RepositoryStore writer)
+    {
+        var appended = _views[2];
         long beforeRead = _reads.ImageBytes, beforeStage = _stageTotal;
         var installed = Directory.GetFiles(Space(appended), "*.gix").ToHashSet(StringComparer.Ordinal);
         var timestamps = _blocks.Select(b => File.GetLastWriteTimeUtc(PackPath(b.Pack.PackId))).ToArray();
-        var compact = await loser.CompactAsync("main", result.Head, maxAttempts: 1);
-        using var stable = writer.Open("main");
+        var compact = await writer.CompactAsync("main", appended.Generation.Head, maxAttempts: 1, ct: _ct);
+        var stable = Remember(writer.Open("main", _ct));
         Require(compact.Changed && compact.Head.Sequence == 4 && stable.Generation.Head == compact.Head &&
             stable.Root.Id == appended.Root.Id && stable.Generation.IndexSpace == appended.Generation.IndexSpace);
         Require(timestamps.SequenceEqual(_blocks.Select(b => File.GetLastWriteTimeUtc(PackPath(b.Pack.PackId)))));
@@ -188,9 +473,11 @@ internal sealed class V1PhysicalRepository
             inputImageBytes = _builtImageBytes - beforeRead, stagedImageBytes = _stageTotal - beforeStage,
             installedImageBytes = written, index = Describe(stable)
         });
-        string baseline = Projection(stable, compareWire: false);
-        Record("baseline", stable, new { projection = baseline });
+    }
 
+    private async Task RecoverAsync()
+    {
+        var stable = _views[3];
         // Simulate loss in this freshly created fixture only. Restore the
         // quarantined namespace after rebuilding so all five heads can reopen.
         string prior = Space(stable), offline = Path.Combine(_root, "offline");
@@ -205,71 +492,60 @@ internal sealed class V1PhysicalRepository
                 throw new InvalidDataException("A fresh open accepted a missing index namespace.");
             }
             catch (DirectoryNotFoundException) { }
-            var rebuild = await fresh.RebuildAsync("main", compact.Head, maxAttempts: 1);
-            recovered = new RepositoryStore(_root, _limits).Open("main");
+            var rebuild = await fresh.RebuildAsync("main", stable.Generation.Head, maxAttempts: 1, ct: _ct);
+            recovered = Remember(new RepositoryStore(_root, _limits).Open("main", _ct));
             Require(rebuild.Changed && rebuild.Head.Sequence == 5 && recovered.Generation.Head == rebuild.Head &&
                 recovered.Generation.IndexSpace != stable.Generation.IndexSpace && recovered.Root.Id == stable.Root.Id);
         }
         finally { Directory.Move(offline, prior); }
 
-        using var restored = recovered;
-        Record("recover", restored, Describe(restored));
-        Require(Projection(restored, compareWire: true) == baseline);
-        Record("verifyProjection", restored);
-        string digest = VerifyStream();
-        Record("verifyPacks", restored);
-        foreach (var old in new[] { pinned, middle, appended, stable })
+        Record("recover", recovered, Describe(recovered));
+    }
+
+    private async Task HistoryAsync(RepositoryStore writer)
+    {
+        foreach (var old in _views.Take(4))
         {
             using var historical = writer.Open(old.Generation.Head);
             Require(historical.Root.Id == old.Root.Id &&
                 writer.Reconcile("main", old.Generation.Head) == PublicationStatus.Historical);
             await SampleAsync(historical, 0, old.Generation.Head.Sequence < 3 ? 1 : 2);
         }
-        Record("history", restored);
-        MeasureQueries();
-        Record("queries", restored);
-
-        Require(_runPeak == _limits.Index.MaxTemporaryBytes &&
-            _runFiles == 1 + _distinct / _limits.Index.SortRows);
-        Require(!Directory.EnumerateFileSystemEntries(_scratch).Any() &&
-            !Directory.EnumerateFiles(_root, "*.tmp", SearchOption.AllDirectories).Any());
-        long disk = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Sum(p => new FileInfo(p).Length);
-        process.Refresh();
-        return new
-        {
-            runtime = Environment.Version.ToString(), architecture = RuntimeInformation.ProcessArchitecture.ToString(),
-            processors = Environment.ProcessorCount,
-            crcBackend = _limits.Index.Pack.AcceleratedCrc ? RawPackCrc32C.AcceleratedBackend : "portable",
-            budget = Budget(), phases = _phases, events = _events, queries = _queries,
-            peakSortBytes = _runPeak, peakSortFiles = _runFiles, peakStagedIndexBytes = _stagePeak,
-            peakSimultaneousSortAndIndexTempBytes = _livePeak,
-            peakRss = process.PeakWorkingSet64, elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds,
-            retainedFileBytes = disk, restoredBytes = Width * (long)_distinct, sha256 = digest, projection = baseline
-        };
+        Record("history", _views[4]);
     }
 
     private string PackPath(PackId id) => Path.Combine(_root, id.Value.ToHexLower() + ".pack");
     private string Space(RepositoryReadView view) =>
         Path.Combine(_root, "idx-" + view.Generation.IndexSpace.ToHexLower());
 
+    private string StagingPath() => Path.Combine(_root, $".physical-{Guid.NewGuid():N}.writing");
+
     private async Task CreateAsync(int first, int count, bool extra)
     {
-        string profile = FormattableString.Invariant($"physical-{_distinct}-{_frames}");
-        var id = V1Scale.Id(profile, _blocks.Count);
-        using var output = PublicationFiles.Create(PackPath(id));
-        using var writer = PackWriter.ForFixture(output, Suite, _limits.Index.Pack, 8L << 20, id);
-        byte[] raw = new byte[Width];
-        for (int i = 0; i < count + (extra ? 1 : 0); ++i)
+        var id = Identity(_blocks.Count);
+        string target = PackPath(id);
+        string path = _uncommitted == null ? target : StagingPath();
+        PackDescriptor pack;
+        using (var output = PublicationFiles.Create(path))
         {
-            int value = i == count ? 0 : first + i;
-            WriteInt32LittleEndian(raw, value);
-            await writer.AppendAsync(PackInput.Raw(raw, Key(value), _limits.Index.Pack));
+            _uncommitted?.Add(path);
+            using var writer = PackWriter.ForFixture(output, Suite, _limits.Index.Pack, 8L << 20, id);
+            byte[] raw = new byte[Width];
+            for (int i = 0; i < count + (extra ? 1 : 0); ++i)
+            {
+                int value = i == count ? 0 : first + i;
+                WriteInt32LittleEndian(raw, value);
+                await writer.AppendAsync(PackInput.Raw(raw, Key(value), _limits.Index.Pack), _ct);
+            }
+            pack = await writer.CompleteAsync(_ct);
         }
-        var pack = await writer.CompleteAsync();
         Require(pack.FrameCount == count + (extra ? 1 : 0) && pack.PhysicalBytes == 168 + 64L * pack.FrameCount);
-        var block = new Block(pack, first, count);
-        _blocks.Add(block);
-        _expected.Add(pack.PackId, block);
+        if (_uncommitted != null)
+        {
+            File.Move(path, target);
+            _uncommitted[^1] = target;
+        }
+        Remember(new Block(pack, first, count));
     }
 
     private void Observe(PublicationPoint point)
@@ -413,10 +689,12 @@ internal sealed class V1PhysicalRepository
         foreach (int count in sizes)
         {
             if (count > _distinct) continue;
+            _ct.ThrowIfCancellationRequested();
             var queries = new ChunkObjectKey[count];
             var values = new int[count];
             for (int i = 0; i < count; ++i)
             {
+                if ((i & 4095) == 0) _ct.ThrowIfCancellationRequested();
                 int value = i > 0 && i % 17 == 0 ? _distinct + i : (int)((long)i * _distinct / count);
                 queries[i] = Key(value);
                 values[i] = value;
@@ -433,7 +711,7 @@ internal sealed class V1PhysicalRepository
                 Require((seen[i] & bit) == 0);
                 seen[i] |= bit;
                 ++matches;
-            });
+            }, _ct);
             double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             for (int i = 0; i < count; ++i)
                 Require(seen[i] == (values[i] == 0 ? 3 : values[i] >= _distinct ? 0 : 1));
@@ -478,7 +756,7 @@ internal sealed class V1PhysicalRepository
                 used = 0;
             }
             ++count;
-        }, CancellationToken.None);
+        }, _ct);
         Require(count == _distinct + 1);
         oracle?.Complete(_distinct);
         hash.AppendData(batch.AsSpan(0, used));
@@ -596,6 +874,7 @@ internal sealed class V1PhysicalRepository
         int next = 0;
         foreach (var block in _blocks)
         {
+            _ct.ThrowIfCancellationRequested();
             Require(block.Start == next);
             int length = checked((int)block.Pack.PhysicalBytes);
             using var source = File.OpenRead(PackPath(block.Pack.PackId));
