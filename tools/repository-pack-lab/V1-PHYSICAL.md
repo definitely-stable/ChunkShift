@@ -237,3 +237,7 @@ query results with a fresh uninterrupted run. Both fixtures are retained.
 ```sh
 taskset -c 3 python3.14 -B "$data/stage_smoke.py" "$dll" "$out/control"
 ```
+
+The [10M preparation ledger](../../docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-003.md)
+checks the 202 staged packs and preserves two rejected attempts. Its
+terminal receipt precedes publication of G1.
