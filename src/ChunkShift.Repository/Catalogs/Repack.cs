@@ -51,13 +51,18 @@ internal sealed partial class RepositoryStore
         }
     }
 
-    internal async Task<CollectionResult> RepackAsync(RepositoryHead expected,
+    internal Task<CollectionResult> RepackAsync(RepositoryHead expected,
+        bool manifestsOnly = false, bool collapseAlternates = false, int runKeys = 65536,
+        CancellationToken ct = default) =>
+        RepackAsync("main", expected, manifestsOnly, collapseAlternates, runKeys, ct);
+
+    internal async Task<CollectionResult> RepackAsync(string name, RepositoryHead expected,
         bool manifestsOnly = false, bool collapseAlternates = false, int runKeys = 65536,
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        using var session = BeginWriter();
-        if (Head("main") != expected) throw new PublicationConflictException("Stale collection basis.");
+        using var session = BeginWriter(name);
+        if (Head(name) != expected) throw new PublicationConflictException("Stale collection basis.");
         using var basis = Open(expected, ct);
         await basis.VerifyAsync(ct).ConfigureAwait(false);
         using var marks = await LiveKeySet.CreateAsync(MarkAsync(basis.Root, manifestsOnly, ct),
@@ -73,10 +78,10 @@ internal sealed partial class RepositoryStore
             Index = Limits.Index with { MaxTemporaryBytes = Limits.Index.MaxTemporaryBytes - marks.Length }
         };
         var worker = new RepositoryStore(_files.DirectoryPath, remaining, _files.Signal);
-        return await worker.ApplyAsync(basis, marks, collapseAlternates, ct).ConfigureAwait(false);
+        return await worker.ApplyAsync(name, basis, marks, collapseAlternates, ct).ConfigureAwait(false);
     }
 
-    private async Task<CollectionResult> ApplyAsync(RepositoryReadView basis, LiveKeySet marks,
+    private async Task<CollectionResult> ApplyAsync(string name, RepositoryReadView basis, LiveKeySet marks,
         bool collapseAlternates, CancellationToken ct)
     {
         var expected = basis.Generation.Head;
@@ -121,7 +126,7 @@ internal sealed partial class RepositoryStore
         var summary = basis.Root.Packs.Select(pack => stats[pack.PackId]).ToArray();
         if (copied == 0 && packs.Count == basis.Root.Packs.Count)
         {
-            if (Head("main") != expected) throw new PublicationConflictException("Stale collection result.");
+            if (Head(name) != expected) throw new PublicationConflictException("Stale collection result.");
             return new(expected, marks.Count, summary, 0);
         }
 
@@ -142,7 +147,7 @@ internal sealed partial class RepositoryStore
         _files.Put(_files.GenerationPath(id), file => file.Write(image), PublicationPoint.GenerationInstalled, ct);
         _files.Barrier(ct);
         var candidate = _files.Generation(id);
-        var swap = await _files.TrySwapAsync("main", expected, candidate, async token =>
+        var swap = await _files.TrySwapAsync(name, expected, candidate, async token =>
         {
             await AdmitAsync(candidate, Change.Rebuild, null, token).ConfigureAwait(false);
             using var check = Open(candidate.Head, token);
@@ -181,6 +186,7 @@ internal sealed partial class RepositoryStore
             throw new InvalidDataException("Unexpected copy-through size.");
         await file.SealAsync(result, limits, ct).ConfigureAwait(false);
         await file.PromoteAsync(limits, ct).ConfigureAwait(false);
+        LocalObjectFile.SyncPack(_files.PackPath(result.PackId));
         return result;
     }
 }

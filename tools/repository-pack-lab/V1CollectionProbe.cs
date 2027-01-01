@@ -11,7 +11,7 @@ internal static class V1CollectionProbe
     {
         if (mode == "seed")
         {
-            PublicationFiles.CreateCollectible(directory, TimeSpan.Zero);
+            PublicationFiles.CreateCollectible(directory, TimeSpan.Zero, ["main", "archive"]);
             using (File.Create(Path.Combine(directory, "gc-probe.fixture"))) { }
         }
         if (!File.Exists(Path.Combine(directory, "gc-probe.fixture")))
@@ -31,9 +31,30 @@ internal static class V1CollectionProbe
                 packs.Add((await ingest.CompleteAsync().ConfigureAwait(false)).Packs.Single());
             }
             await store.PublishAsync("main", null, packs).ConfigureAwait(false);
+            using var archive = new PackIngest(directory, new());
+            await archive.AppendAsync(new byte[] { 4 }, Key(4)).ConfigureAwait(false);
+            var extra = await archive.CompleteAsync().ConfigureAwait(false);
+            await store.PublishAsync("archive", null, extra.Packs).ConfigureAwait(false);
         }
         var head = store.Head("main")!.Value;
-        if (mode == "repack")
+        string destination = directory + "-copy";
+        if (mode == "migrate")
+        {
+            var pins = new Dictionary<string, RepositoryHead>
+            {
+                ["main"] = head,
+                ["archive"] = store.Head("archive")!.Value
+            };
+            await store.MigrateAsync(destination, pins, TimeSpan.Zero).ConfigureAwait(false);
+        }
+        else if (mode == "check-copy")
+        {
+            var copy = new RepositoryStore(destination);
+            if (copy.Head("main") != head || copy.Head("archive") != store.Head("archive"))
+                throw new InvalidDataException("Migration changed a ref.");
+            store = copy;
+        }
+        else if (mode == "repack")
             await store.RepackAsync(head, collapseAlternates: true, runKeys: 1).ConfigureAwait(false);
         else if (mode == "sweep")
         {
@@ -52,6 +73,10 @@ internal static class V1CollectionProbe
             return 0;
         }
         else if (mode is not ("seed" or "check")) throw new ArgumentException("Unknown mode.", nameof(mode));
+        using var backup = store.Open("archive");
+        await backup.VerifyAsync().ConfigureAwait(false);
+        if ((await backup.ReadAsync(Key(4), 1).ConfigureAwait(false))[0] != 4)
+            throw new InvalidDataException("Archive unavailable.");
         using var view = store.Open("main");
         await view.VerifyAsync().ConfigureAwait(false);
         for (byte i = 0; i <= 3; ++i)

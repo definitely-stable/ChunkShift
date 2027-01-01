@@ -6,15 +6,15 @@ See [generations](REPOSITORY-GENERATIONS-CANDIDATE.md),
 [locality](REPOSITORY-LOCALITY-146.md). No public API or change to
 Fixed24, hash suites, logical IDs, CSM, GIX, GIC, root or generation bytes.
 
-## Opt in before any client exists
+## Opt in and define retained refs
 
 `PublicationFiles.CreateCollectible` installs a fresh private directory
-with a single managed ref named `main`. It creates and flushes the
-permanent guard in an adjacent staging directory, syncs the directory,
-moves it into place and syncs its parent. A pre-existing store cannot be
-converted. Old handles, additional refs and legacy clients could otherwise
-escape the retention proof. A store without this policy supports the
-existing append-only operations and refuses collection.
+with 1 to 256 named refs (default `main`). It flushes a permanent guard
+in an adjacent staging directory, syncs the directory, installs it without
+replacement and syncs its parent. The inventory is fixed. Ref updates and
+repacks must target registered names. Until **every** declared ref has a
+published head, retirement fails closed. A store without this policy supports
+the existing append-only operations and refuses collection.
 
 The deployment must own the stable namespace and exclude legacy clients,
 out-of-band mutations, restoration of old refs, aliases, replacement of
@@ -24,14 +24,44 @@ On a store shared by several processes, all of them must use the same
 protocol. The lock and checksum are coordination and corruption checks.
 They confer no authority against an administrator or a malicious server.
 
-`collection.guard` is local policy. Its 52 bytes are ASCII `CSGC0001`,
-nonnegative Int64 grace in TimeSpan ticks, positive Int32 generation count
-(both little endian), then SHA-256 over these 20 bytes. Never replace
+`collection.guard` is local policy. Read legacy `CSGC0001` (52 bytes,
+`main` only) and write `CSGC0002`. The first 20 bytes are the eight ASCII
+version bytes, nonnegative Int64 grace in TimeSpan ticks and positive
+Int32 generation count. Version 2 appends a UInt16 ref count followed by
+each name as one length byte and 1 to 48 ASCII bytes in generation ref
+grammar. Names are strictly increasing in ordinal order. Integers are
+little endian. Both versions end with SHA-256 over all preceding bytes.
+Reject trailing data, invalid lengths and unknown versions. Never replace
 this file. Restart recovery does not reset a grace interval to zero.
 Use a positive grace at least as long as the maximum anonymous operation,
 CDN cache lifetime and propagation margin. Zero is for fully coordinated
 local deployments only. The local protocol models this wait. It does not
 authorize DELETE on remote providers.
+
+## Migrate an existing repository
+
+1. Freeze writers and maintenance through client cutover. Supply exact
+   current heads by name to `RepositoryStore.MigrateAsync`. It reconciles
+   the complete local ref filename inventory against these pins before
+   copying and immediately before installation. This offline check detects
+   omissions and drift. It cannot fence an uncooperative legacy writer.
+2. Reserve space for an independent sibling copy plus scratch. Stage
+   only objects reached through the pinned generation chains. Copy each
+   immutable file once using a shared 64 KiB buffer, with no hard links.
+   Keep every generation and exact ID through genesis. Open and fully scrub
+   each staged generation, including historical projections, packs and CSMs.
+   Exceeding `MaxHistory`, a damaged projection or missing historical payload
+   (including previously collected packs) prevents installation. Repair
+   first. A managed source cannot reduce grace or the retention horizon.
+3. Flush dependencies, write and reread staged refs, sync the directory,
+   install without replacement and sync the parent. Cancellation before
+   install leaves the source authoritative. Process death can leave private
+   staging files. After an ambiguous rename or parent sync failure inspect
+   the destination and reconcile all pins before any switch or retry.
+4. Switch only cooperating clients to the verified sibling. Legacy readers
+   keep their independent source files. Migration never deletes the source
+   or imports unrelated orphans. Retire that directory separately only when
+   old clients have drained. There is no in-place activation.
 
 ## Mark and merge
 
@@ -88,13 +118,13 @@ published ancestor, checks the authenticated chain to the current head,
 syncs the directory even after a lost response and starts a monotonic
 grace interval. The historical root and its published successor are the
 durable retirement record. The process-local ticket binds the observing
-store, ancestor and current head. After a restart or any head advancement
+store, selected ref, ancestor, guard digest and **every registered head**. After a restart or any head advancement
 obtain a fresh ticket and wait the full interval again.
 
-`SweepAsync` scrubs every generation inside the configured horizon and
-subtracts all their pack IDs from the historical root. It fails on history
+`SweepAsync` scrubs every generation inside the configured horizon
+of every registered ref, one view at a time, and subtracts all their pack IDs from the historical root. It fails on history
 limits, missing retained objects, corruption, stale receipt or pin conflict.
-Only after a final exclusive lease, unchanged head and expired grace can
+Only after a final exclusive lease, unchanged heads and expired grace can
 it unlink remaining historical pack files. Retry tolerates already absent
 victims. Sync after removal. Keep metadata for history and reconciliation.
 Neither normal marking nor sweep needs directory or bucket LIST.
@@ -111,7 +141,8 @@ its first pack. New IDs outside published history are never sweep candidates.
 The permanent file uses explicit nonblocking flock on Linux and Windows
 share exclusion. The exclusive lease covers the final check, barriers and
 unlink phase only, in groups of at most 32 pack IDs. Each group
-reacquires the lease and rechecks the head. Heavy marking, joining, publication and scrubbing allow
+reacquires the lease and rechecks the policy and entire head vector.
+Heavy marking, joining, publication and scrubbing allow
 concurrent readers. The coarse lease can delay deletion under continuous
 load, including when a reader needs only the new generation.
 
@@ -128,9 +159,10 @@ leases or remote object-store adapter is provided.
 [Tests](../../tests/ChunkShift.Repository.Tests/Collection) cover sort,
 tamper, cancellation, lost acknowledgements, publication races, multiple
 copies, CSM closure, single-copy damage, concurrent leases, grace, bounded
-history and partial retry. [Process probe](../../tools/repository-pack-lab/v1_collection_process.py)
+history, shared packs across refs, stale secondary heads, partial retry,
+migration handoff races and damaged historical projections. [Process probe](../../tools/repository-pack-lab/v1_collection_process.py)
 uses fresh child processes with automatic runtime sharing locks disabled,
-terminates writers before and after ref installation and checks cross-process
+terminates processes around migration and ref installation and checks cross-process
 reader and writer exclusion. It models process loss, not host power failure.
 [Evidence](../research/results/REPO-GC-001-EVIDENCE-20270101-001.md)
 separates large synthetic mark measurements from small payload trials.

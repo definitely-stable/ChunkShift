@@ -11,7 +11,7 @@ internal enum PublicationPoint
     PacksReady, SegmentStaged, SegmentInstalled, CatalogInstalled, ManifestInstalled, RootInstalled,
     GenerationInstalled, RefStaged, RefSwapped, RefSynced,
     IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked,
-    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted
+    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)
@@ -23,7 +23,7 @@ internal sealed class PublicationUnknownException(string name, RepositoryHead ca
 
 internal enum SwapResult { Published, Stale, Busy }
 
-/// <summary>Private directory with stable ancestors and append-only immutable objects. Never enumerate it.</summary>
+/// <summary>Private directory with stable ancestors and append-only immutable objects. Only offline migration reconciles ref names.</summary>
 internal sealed partial class PublicationFiles
 {
     internal string DirectoryPath { get; }

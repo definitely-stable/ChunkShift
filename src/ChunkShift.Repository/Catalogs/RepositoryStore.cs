@@ -72,7 +72,7 @@ internal sealed partial class RepositoryStore
         {
             var selected = head ?? Head(name!) ?? throw new FileNotFoundException("No published ref.");
             var view = new RepositoryReadView(_files, _files.Generation(selected), ct, pin);
-            if (pin != null && name == null && selected != Head("main"))
+            if (pin != null && name == null)
             {
                 // A formerly published head can outlive its retired payload.
                 // Never hand out a new historical pin over a partial sweep.

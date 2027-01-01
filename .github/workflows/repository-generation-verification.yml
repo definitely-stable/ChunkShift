@@ -7,6 +7,7 @@ on:
       - 'src/ChunkShift.Repository/**'
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
+      - 'tools/repository-pack-lab/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -42,4 +43,11 @@ jobs:
           } else {
             python -B tools/repository-verification-lab/qualify_stack.py --tests-only (Join-Path $env:RUNNER_TEMP 'generation-tests')
           }
+          exit $LASTEXITCODE
+      - name: Check reader and writer exclusion across processes and restart after interrupted GC
+        shell: pwsh
+        run: |
+          dotnet build tools/repository-pack-lab -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
           exit $LASTEXITCODE

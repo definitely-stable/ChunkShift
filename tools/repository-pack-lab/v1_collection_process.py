@@ -36,6 +36,14 @@ def main(lab):
                     proc.wait()
 
         run("seed", expected=6)
+        run("migrate", "MigrationStaged", 73)
+        if Path(str(path) + "-copy").exists():
+            raise RuntimeError("Premature migration")
+        run("check", expected=6)
+        run("migrate", "MigrationInstalled", 73)
+        run("check-copy", expected=6)
+        run("check", expected=6)
+        print("two-ref migration before and after install passed", flush=True)
         for cut in ("MarkRun", "MarkMerge", "MarksReady", "FrameCopied", "PacksReady",
                     "SegmentInstalled", "IndexReady", "RootInstalled", "GenerationInstalled", "RefStaged"):
             run("repack", cut, 73)

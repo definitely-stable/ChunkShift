@@ -15,6 +15,7 @@ internal readonly record struct RepositoryHead(GenerationId Id, long Sequence);
 internal sealed record CatalogGeneration(RepositoryHead Head, GenerationId? Parent,
     RootId Root, Hash256 IndexSpace, CatalogId Catalog)
 {
+    internal const int ImageBytes = 160 + Footer;
     private static readonly SearchValues<char> NameChars = SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789-");
     private static ReadOnlySpan<byte> GenerationMagic => "CSREPG01"u8;
     private static ReadOnlySpan<byte> RefMagic => "CSREF001"u8;
@@ -38,7 +39,7 @@ internal sealed record CatalogGeneration(RepositoryHead Head, GenerationId? Pare
 
     internal static CatalogGeneration Open(Stream file, GenerationId id)
     {
-        Span<byte> bytes = stackalloc byte[160 + Footer];
+        Span<byte> bytes = stackalloc byte[ImageBytes];
         long sequence = Read(file, bytes, GenerationMagic, id.Value);
         ushort flags = ReadUInt16LittleEndian(bytes[12..]);
         if (flags != (sequence == 1 ? 0 : 1) || flags == 0 && bytes[32..64].ContainsAnyExcept((byte)0))
