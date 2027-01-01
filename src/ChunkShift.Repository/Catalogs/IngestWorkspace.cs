@@ -23,6 +23,7 @@ internal sealed partial class IngestWorkspace
     private readonly ManagedIngest? _job;
     private readonly List<PackDescriptor> _packs = [];
     private long _physical;
+    private bool _exporting;
     private PublicationFiles? _stage;
 
     internal PublicationFiles Stage => _stage ??= new(Path.Combine(_path, Private), _live.Limits, _live.Signal);
@@ -48,9 +49,17 @@ internal sealed partial class IngestWorkspace
         else Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Write(Path.Combine(path, Owner), f => f.Write(group._stamp));
         Directory.CreateDirectory(Path.Combine(path, Private));
-        group.Barrier(ct);
-        live.Barrier(ct);
-        return group;
+        try
+        {
+            group.Barrier(ct);
+            live.Barrier(ct);
+            return group;
+        }
+        catch
+        {
+            group.DiscardPrivate(domain);
+            throw;
+        }
     }
 
     private void Barrier(CancellationToken ct) => new NativeDirectoryBarrier().Execute(_path, ct);
@@ -102,6 +111,9 @@ internal sealed partial class IngestWorkspace
         _live.Signal(PublicationPoint.IngestStaged);
         ct.ThrowIfCancellationRequested();
         Write(Path.Combine(_path, Members), root.WriteTo);
+        // From here on even a missing or damaged file cannot prove that
+        // a pack never left staging. Require explicit reconciliation.
+        _exporting = true;
         Write(Path.Combine(_path, Intent), file =>
         {
             Span<byte> id = stackalloc byte[32];
@@ -145,6 +157,25 @@ internal sealed partial class IngestWorkspace
         limits = limits with { MaxDecodedBytes = Math.Min(remaining, limits.MaxDecodedBytes) };
         var verified = await PackReader.VerifyAsync(input, limits, pack, ct: ct).ConfigureAwait(false);
         return verified.Index.DecodedBytes;
+    }
+
+    // Ordinary failure before intent. Never inspect a public pack or
+    // traverse other groups. Cleanup failure preserves the original error
+    // and leaves the closed private namespace resumable by offline repair.
+    internal void DiscardPrivate(Hash256 domain)
+    {
+        if (_exporting) return;
+        try
+        {
+            if (Open(_live, domain, _path) == null ||
+                RepackWorkspace.Exists(Path.Combine(_path, Intent)) || !Recognized(null, default))
+                return;
+            Discard(null, default);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (InvalidDataException) { }
+        catch (AggregateException e) when (e.InnerExceptions.All(x => x is IOException or UnauthorizedAccessException)) { }
     }
 
     // An ACK that retained every original can forget its own receipts

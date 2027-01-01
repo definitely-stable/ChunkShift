@@ -24,7 +24,7 @@ internal sealed partial class RepositoryStore
         if (!policy.Names.Contains(name, StringComparer.Ordinal))
             throw new InvalidOperationException("Unregistered ref in managed repository.");
 
-        var job = new ManagedIngest(_files, policy, ct);
+        using var job = new ManagedIngest(_files, policy, ct);
         var originals = job.StartGroup(ct);
         var budget = options.Budget with
         {
@@ -33,6 +33,7 @@ internal sealed partial class RepositoryStore
         AppendPlan plan;
         using (var ingest = new PackIngest(originals.Stage.DirectoryPath, options with { Budget = budget }))
         {
+            job.Producer = ingest;
             await produce(ingest, ct).ConfigureAwait(false);
             var batch = await ingest.CompleteAsync(ct).ConfigureAwait(false);
             plan = PrepareIngest(name, batch, manifests, maxAttempts, budget, job, ct);
@@ -42,6 +43,7 @@ internal sealed partial class RepositoryStore
                 originals.Add(pack);
             }
         }
+        job.Producer = null;
         await originals.InstallAsync(ct).ConfigureAwait(false);
         var result = await UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct).ConfigureAwait(false);
         // Keep any groups with potential orphans for explicit reconciliation.
@@ -52,8 +54,11 @@ internal sealed partial class RepositoryStore
 
 // One operation keeps only a bounded original input, current plan and one
 // current group in memory. All attempts debit the same disk ledger.
-internal sealed class ManagedIngest
+internal sealed class ManagedIngest : IDisposable
 {
+    private IngestWorkspace? _current;
+    internal PackIngest? Producer { private get; set; }
+
     private readonly PublicationFiles _live;
     private readonly Hash256 _domain;
     private readonly Guid _operation = Guid.NewGuid();
@@ -78,8 +83,15 @@ internal sealed class ManagedIngest
         ct.ThrowIfCancellationRequested();
         if (_next > 64) throw new PackLimitException("Too many managed ingest attempts.");
         Charge(SHA256.HashSizeInBytes);
-        return IngestWorkspace.Create(_live, _domain, FormattableString.Invariant($"{_operation:N}-{_next++:00}"),
+        return _current = IngestWorkspace.Create(_live, _domain, FormattableString.Invariant($"{_operation:N}-{_next++:00}"),
             this, ct);
+    }
+
+    // Every previous group passed InstallAsync before the next could
+    // start. Only the current group could still be entirely private.
+    public void Dispose()
+    {
+        if (Producer is not { IsTerminal: false }) _current?.DiscardPrivate(_domain);
     }
 
     // Private, stable, canonical local root. An identical retention policy

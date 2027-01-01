@@ -129,10 +129,10 @@ public sealed partial class PublicationTests
     }
 
     [Theory]
-    [InlineData("IngestStaged", 0, 1)]
+    [InlineData("IngestStaged", 0, 0)]
     [InlineData("IngestIntentReady", 0, 1)]
     [InlineData("IngestInstalled", 1, 1)]
-    [InlineData("FrameCopied", 1, 2)]
+    [InlineData("FrameCopied", 1, 1)]
     [InlineData("IndexReady", 2, 2)]
     [InlineData("RefStaged", 2, 2)]
     public async Task ManagedIngestAbortedPublicationReturnsOnlyPositiveInstallations(
@@ -143,6 +143,7 @@ public sealed partial class PublicationTests
         await Assert.ThrowsAsync<IOException>(() =>
             StopIngest(phase).PublishManagedIngestAsync(Main, head, WriteItems(0, 1, 2)));
         Assert.Equal(head, Store().Head(Main));
+        Assert.Equal(groups, ManagedJobs.Length);
         Assert.Equal(new IngestRecovery(groups, packs, 0, 0), await Store().RecoverManagedIngestAsync());
         Assert.Equal(original, Assert.Single(InstalledPacks));
         Assert.Equal(default, await Store().RecoverManagedIngestAsync());

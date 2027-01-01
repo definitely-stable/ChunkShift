@@ -24,6 +24,14 @@ and acknowledgement. A batch or a file installed outside that interval
 cannot be registered retroactively. A reader or in-progress producer
 excludes recovery, including in another process.
 
+On cancellation or ordinary failure, the writer can discard a private
+group before starting its installation intent. First close the producer,
+check the owner and require only recognized private names. An active
+producer, a missing owner, an unknown entry, a started intent or an
+ambiguous move prevents this path from cleaning the group. Never touch
+a public object or other groups on this path. Process death bypasses this
+cleanup and requires the explicit offline pass below.
+
 The same [selection](../../src/ChunkShift.Repository/Catalogs/IngestPublication.cs)
 verifies the complete basis against physical truth, compares duplicate
 bytes and preserves all manifests and outside keys. Losing the CAS restarts
@@ -64,8 +72,10 @@ filesystem or mutate names during a lease.
    that group's journal directly using its known names. Other groups
    remain available for reconciliation, including byproducts of no-ops,
    stale attempts and failed writes. Ordinary writes need no inventory
-   scan. Cleanup I/O failure after acknowledgement leaves a retryable
-   workspace.
+   scan. If cleanup stops after acknowledgement, an intact owner allows
+   a later offline pass. An interruption after removing the owner but
+   before removing its directory can leave an unrecognized empty
+   directory for manual inspection. No public deletion relies on it.
 
 ## Explicit offline recovery
 

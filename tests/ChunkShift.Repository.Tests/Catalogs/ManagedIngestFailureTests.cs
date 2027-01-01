@@ -144,20 +144,78 @@ public sealed partial class PublicationTests
         32 + Policy.Size(1, 0) + 64 + 32 + PackLayout.FixedBytes + objects * (1L + PackLayout.IndexStride);
 
     [Fact]
+    public async Task ManagedIngestDiscardsOnlyPrivateStagingOnOrdinaryFailure()
+    {
+        var head = await StartManagedAsync();
+        var store = Store();
+        var baseline = Assert.Single(InstalledPacks);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            store.PublishManagedIngestAsync(Main, head, WriteItems(1), new() { TargetBytes = 0 }));
+        Assert.Empty(ManagedJobs);
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            store.PublishManagedIngestAsync(Main, head, async (session, ct) =>
+            {
+                await WriteItems(1)(session, ct);
+                throw new IOException("producer");
+            }));
+        Assert.Empty(ManagedJobs);
+
+        static IEnumerable<string> RejectManifests()
+        {
+            yield return "unobserved";
+            throw new IOException("manifest enumeration");
+        }
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            store.PublishManagedIngestAsync(Main, head, WriteItems(2), manifests: RejectManifests()));
+        Assert.Empty(ManagedJobs);
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.PublishManagedIngestAsync(Main, head, async (session, ct) =>
+            {
+                await WriteItems(3)(session, ct);
+                cancel.Cancel();
+            }, ct: cancel.Token));
+        Assert.Empty(ManagedJobs);
+        Assert.Equal(head, store.Head(Main));
+        Assert.Equal(baseline, Assert.Single(InstalledPacks));
+        await VerifyManagedAsync(0);
+    }
+
+    [Fact]
+    public async Task ManagedIngestPreservesUnexpectedPrivateEntriesOnProducerFailure()
+    {
+        var head = await StartManagedAsync();
+        string? path = null;
+        await Assert.ThrowsAsync<IOException>(() => Store().PublishManagedIngestAsync(Main, head, (_, _) =>
+        {
+            path = Path.Combine(Assert.Single(ManagedJobs), "stage", "unexpected");
+            File.WriteAllText(path, "preserve");
+            throw new IOException("producer");
+        }));
+        Assert.Equal("preserve", File.ReadAllText(path!));
+        Assert.Single(ManagedJobs);
+        Assert.Equal(head, Store().Head(Main));
+    }
+
+    [Fact]
     public async Task ManagedIngestChargesReceiptsAndReplacementsBeforeExposure()
     {
         var head = await StartManagedAsync();
         var store = Store(limits: Policy with { MaxManagedIngestBytes = OneGroup(2) - 1 });
         await Assert.ThrowsAsync<PackLimitException>(() => store.PublishManagedIngestAsync(Main, head, WriteItems(0, 1)));
         Assert.Single(InstalledPacks);
-        Assert.Equal(new IngestRecovery(1, 0, 0, 0), await Store().RecoverManagedIngestAsync());
+        Assert.Empty(ManagedJobs);
+        Assert.Equal(default, await Store().RecoverManagedIngestAsync());
 
         long exact = OneGroup(2) + OneGroup(1);
         store = Store(limits: Policy with { MaxManagedIngestBytes = exact - 1 });
         await Assert.ThrowsAsync<PackLimitException>(() => store.PublishManagedIngestAsync(Main, head, WriteItems(0, 1)));
         Assert.Equal(head, Store().Head(Main));
         Assert.Equal(2, InstalledPacks.Length);
-        Assert.Equal(new IngestRecovery(2, 1, 0, 0), await Store().RecoverManagedIngestAsync());
+        Assert.Single(ManagedJobs);
+        Assert.Equal(new IngestRecovery(1, 1, 0, 0), await Store().RecoverManagedIngestAsync());
 
         store = Store(limits: Policy with { MaxManagedIngestBytes = exact });
         await store.PublishManagedIngestAsync(Main, head, WriteItems(0, 1));
@@ -183,7 +241,8 @@ public sealed partial class PublicationTests
         }
         finally { gate.Resume(); }
         await Assert.ThrowsAsync<PackLimitException>(() => pending);
-        Assert.Equal(new IngestRecovery(3, 2, 0, 0), await Store().RecoverManagedIngestAsync());
+        Assert.Equal(2, ManagedJobs.Length);
+        Assert.Equal(new IngestRecovery(2, 2, 0, 0), await Store().RecoverManagedIngestAsync());
         await VerifyManagedAsync(0, 1);
     }
 
