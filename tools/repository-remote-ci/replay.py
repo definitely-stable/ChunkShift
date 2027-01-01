@@ -35,6 +35,9 @@ import costs
 # The two excluded attempts are evidence too. Keep them distinct from
 # the approved rows. The calculator separately pins the 004 TCP capture.
 PINS = {
+    ("local-s3", 2): (5, "628960b2f482e3cc3b143f497da5acfb3c616864a56070ab9d18425a6c54fc0b"),
+    ("local-commit", 2): (6, "c6f8a2d4bcfc3c526bd3502294b46951f4687ef27ca10418b15a4bfd08930726"),
+    ("cold-readers", 3): (7, "9b3208ab06fce1ad89bf2e380130e6fe7bf1076ae5793c5f3cc68b1f9d7f5ed9"),
     "local-s3": (5, "0586c5d092b1bb6f83cc7f59414bbf908bf308570fcc647f7a8a32165d7e2e46"),
     "pilot-64k": (6, "aff8f7b3ccf80eed0085efde3f4be9b4b6e18e9ce87b7ff5ae80f63d169844b5"),
     "local-commit": (6, "b2940eb83ab07b191df6c05e6b29671aa2ac60eb33739364c5afaef240d1f606"),
@@ -49,11 +52,11 @@ def require(condition, label):
         raise ValueError(label)
 
 
-def load(name):
-    number, digest = PINS[name]
+def load(name, revision=1):
+    number, digest = PINS[name if revision == 1 else (name, revision)]
     experiment = f"REPO-REMOTE-{number:03}"
-    source = RESULTS / "data" / f"{experiment}-20270101-001" / f"{name}.json"
-    evidence = RESULTS / f"{experiment}-EVIDENCE-20270101-001.md"
+    source = RESULTS / "data" / f"{experiment}-20270101-{revision:03}" / f"{name}.json"
+    evidence = RESULTS / f"{experiment}-EVIDENCE-20270101-{revision:03}.md"
     with source.open("rb") as stream:
         raw = stream.read(1 << 20)
         require(not stream.read(1) and sha256(raw).hexdigest() == digest, f"capture pin for {name}")
@@ -157,6 +160,39 @@ class Captures(unittest.TestCase):
                 else:
                     del bad["checks"]["ref-update"]
                 service("seaweedfs", bad)
+
+    def test_updated_providers_and_bound_reader_control(self):
+        providers = load("local-s3", 2)
+        original = load("local-s3")
+        self.assertEqual(providers["workload"], original["workload"])
+        self.assertIs(providers["dirty_tree"], False)
+        self.assertEqual(providers["environment"]["ws"], "8.23.4")
+        self.assertEqual(set(providers["lanes"]), set(audit.LANES))
+        previous = load("local-commit")
+        current = load("local-commit", 2)
+        cold = load("cold-readers", 3)
+        audit.decision(current)
+        cold_audit.decision(cold)
+        self.assertEqual(cold["control_sha256"], PINS["local-commit", 2][1])
+        for name, lane in providers["lanes"].items():
+            service(name, lane)
+            self.assertEqual(lane["range_headers"], original["lanes"][name]["range_headers"])
+            audit.compare({**previous["lanes"], name: current["lanes"][name]})
+            self.assertEqual(current["lanes"][name]["grants"], previous["lanes"][name]["grants"])
+        for record in (current, cold):
+            self.assertEqual(record["providers_sha256"], providers["definition_sha256"])
+            for key, value in providers["environment"].items():
+                self.assertEqual(record["environment"][key], value)
+
+    def test_cold_capture_cannot_borrow_a_different_control(self):
+        for revision, invalid in ((1, cold_audit.CONTROL_SHA), (3, cold_audit.ORIGINAL_SHA),
+                                  (3, "0" * 64)):
+            with self.subTest(revision=revision, control=invalid), self.assertRaises(ValueError):
+                cold_audit.decision(dict(load("cold-readers", revision), control_sha256=invalid))
+        cold = load("cold-readers", 3)
+        cold["environment"]["ws"] = "8.23.1"
+        with self.assertRaises(ValueError):
+            cold_audit.decision(cold)
 
     def test_006_pilot_retains_original_payload_and_is_excluded(self):
         pilot = load("pilot-64k")

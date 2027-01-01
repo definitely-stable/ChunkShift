@@ -1,0 +1,822 @@
+{
+  "assemblies_sha256": {
+    "ChunkShift.Repository.RemoteLab.dll": "435faba3e29b4505d5c6f158b78cd71c67f9765ab7d669c6ec695610ce6c9dce",
+    "ChunkShift.Repository.dll": "e4cf5a953ff3203d3f8c3872fbbeed3a466a9bb2ef47ef2f2e708423f706bffe",
+    "ChunkShift.dll": "74a93e31a508e97bd3257cc78e33ef125372ec86b3f6f6b1085e9ffef4b4d4c0"
+  },
+  "commit": "b5d556ce0a80ffe056a99b615fb20507c73a83f0",
+  "control_sha256": "c6f8a2d4bcfc3c526bd3502294b46951f4687ef27ca10418b15a4bfd08930726",
+  "definition_sha256": "7a21ab4cd53661c6697d3011cb4299b6b009c5cb41cc6632adba4ccf58f9f41d",
+  "development_only": false,
+  "dirty_tree": false,
+  "environment": {
+    "botocore": "1.45.11",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpus": [
+      0,
+      1
+    ],
+    "distribution": "Debian GNU/Linux 13 (trixie)",
+    "dotnet_processors": 2,
+    "miniflare": "5.20261217.1",
+    "mode": "Release JIT",
+    "node": "v24.22.3",
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "sdk": "11.0.101",
+    "seaweedfs": "4.60",
+    "weed_sha256": "b4734c8bd2fe437b103e814c6b55110809aab4d3582c6a8fdb8d918777e7c67a",
+    "workerd": "1.20261217.1",
+    "workerd_sha256": "2fd184b4c58d85c1379668be2e3bd8531ef4ea37a455cc1c56e293974618169e",
+    "ws": "8.23.4"
+  },
+  "experiment_id": "REPO-REMOTE-007",
+  "finished_utc": "2027-01-01T23:28:21.455028+00:00",
+  "issues": [
+    13,
+    148
+  ],
+  "lanes": {
+    "miniflare": {
+      "control": {
+        "finished_utc": "2027-01-01T23:28:14.397613+00:00",
+        "grants": {
+          "immutable_gets": 39,
+          "immutable_puts": 21,
+          "ref_creates": 1,
+          "ref_gets": 19,
+          "ref_updates": 2
+        },
+        "passed": true,
+        "rows": {
+          "advance2": {
+            "created": 6,
+            "elapsed_us": 974055,
+            "immutable_gets": 9,
+            "immutable_puts": 9,
+            "ref_creates": 0,
+            "ref_gets": 2,
+            "ref_updates": 1,
+            "verified_bytes": 983780
+          },
+          "cold1": {
+            "downloaded_bytes": 2098,
+            "downloads": 5,
+            "elapsed_us": 306151,
+            "hits": 0,
+            "index_bytes": 752,
+            "ref_gets": 2
+          },
+          "delta2": {
+            "downloaded_bytes": 2604,
+            "downloads": 5,
+            "elapsed_us": 152477,
+            "hits": 2,
+            "index_bytes": 926,
+            "ref_gets": 2
+          },
+          "file1": {
+            "elapsed_us": 68637,
+            "first_write_us": 0,
+            "frames": 6,
+            "intervals": 1,
+            "length": 524365,
+            "occurrences": 6,
+            "offset": 0,
+            "overlap_mask": 0,
+            "packs": 1,
+            "peak": 1,
+            "proof_bytes": 0,
+            "received_bytes": 524365,
+            "requests": 1
+          },
+          "file2": {
+            "elapsed_us": 74987,
+            "first_write_us": 0,
+            "frames": 12,
+            "intervals": 2,
+            "length": 917535,
+            "occurrences": 12,
+            "offset": 0,
+            "overlap_mask": 2,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 917535,
+            "requests": 2
+          },
+          "fixture": {
+            "added_frames": 7,
+            "added_pack": 455349,
+            "first_bytes": 524365,
+            "original_frames": 6,
+            "original_pack": 524893,
+            "second_bytes": 917535,
+            "shared_frames": 5,
+            "shared_metadata": 1190,
+            "split": 462774
+          },
+          "probe1": {
+            "body_bytes": 1,
+            "elapsed_us": 34792,
+            "requests": 1,
+            "status": 206
+          },
+          "probe2": {
+            "body_bytes": 1,
+            "elapsed_us": 9360,
+            "requests": 1,
+            "status": 206
+          },
+          "publish1": {
+            "created": 6,
+            "elapsed_us": 2202019,
+            "immutable_gets": 6,
+            "immutable_puts": 6,
+            "ref_creates": 1,
+            "ref_gets": 2,
+            "ref_updates": 0,
+            "verified_bytes": 526735
+          },
+          "race": {
+            "elapsed_us": 1473594,
+            "immutable_gets": 6,
+            "immutable_puts": 6,
+            "inventory_bytes": 526735,
+            "ref_gets": 2,
+            "ref_updates": 1
+          },
+          "replay1": {
+            "created": 0,
+            "elapsed_us": 202804,
+            "immutable_gets": 6,
+            "immutable_puts": 0,
+            "ref_creates": 0,
+            "ref_gets": 2,
+            "ref_updates": 0,
+            "verified_bytes": 526735
+          },
+          "runtime": {
+            "major": 10,
+            "minor": 0,
+            "patch": 16
+          },
+          "split2": {
+            "elapsed_us": 292339,
+            "first_write_us": 0,
+            "frames": 12,
+            "intervals": 2,
+            "length": 917535,
+            "occurrences": 12,
+            "offset": 0,
+            "overlap_mask": 16382,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 917535,
+            "requests": 15
+          },
+          "stalePin": {
+            "elapsed_us": 42452,
+            "ref_gets": 1
+          },
+          "staleWriter": {
+            "elapsed_us": 30635,
+            "ref_gets": 1
+          },
+          "stream1": {
+            "elapsed_us": 100605,
+            "first_write_us": 100125,
+            "frames": 1,
+            "intervals": 1,
+            "length": 121003,
+            "occurrences": 1,
+            "offset": 13003,
+            "overlap_mask": 0,
+            "packs": 1,
+            "peak": 1,
+            "proof_bytes": 0,
+            "received_bytes": 151071,
+            "requests": 1
+          },
+          "stream2": {
+            "elapsed_us": 42980,
+            "first_write_us": 41851,
+            "frames": 5,
+            "intervals": 2,
+            "length": 159734,
+            "occurrences": 5,
+            "offset": 412761,
+            "overlap_mask": 2,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 314176,
+            "requests": 2
+          },
+          "warm1": {
+            "downloaded_bytes": 256,
+            "downloads": 0,
+            "elapsed_us": 47838,
+            "hits": 5,
+            "index_bytes": 0,
+            "ref_gets": 2
+          },
+          "warm2": {
+            "downloaded_bytes": 256,
+            "downloads": 0,
+            "elapsed_us": 36734,
+            "hits": 7,
+            "index_bytes": 0,
+            "ref_gets": 2
+          },
+          "wrongHead": {
+            "elapsed_us": 13757,
+            "ref_gets": 1
+          },
+          "wrongVersion": {
+            "body_bytes": 0,
+            "elapsed_us": 17301,
+            "requests": 1,
+            "status": 412
+          }
+        },
+        "started_utc": "2027-01-01T23:28:04.855069+00:00"
+      },
+      "finished_utc": "2027-01-01T23:28:21.454816+00:00",
+      "isolated": true,
+      "passed": true,
+      "processes": 3,
+      "readers": {
+        "split": {
+          "finished_utc": "2027-01-01T23:28:21.298257+00:00",
+          "grants": {
+            "immutable_gets": 37,
+            "pack_gets": 30,
+            "ref_gets": 4
+          },
+          "passed": true,
+          "rows": {
+            "cold": {
+              "downloaded_bytes": 3794,
+              "downloads": 7,
+              "elapsed_us": 936165,
+              "hits": 0,
+              "index_bytes": 1470,
+              "ref_gets": 2
+            },
+            "first": {
+              "elapsed_us": 1901323,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 16378,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 15,
+              "short_span": 454761
+            },
+            "repeat": {
+              "elapsed_us": 399818,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 8190,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 15,
+              "short_span": 454761
+            },
+            "runtime": {
+              "major": 10,
+              "minor": 0,
+              "patch": 16
+            },
+            "seeded": {
+              "elapsed_us": 100879,
+              "frames": 12,
+              "input_hits": 12,
+              "intervals": 0,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 0,
+              "occurrences": 12,
+              "overlap_mask": 0,
+              "packs": 0,
+              "peak": 0,
+              "proof_bytes": 0,
+              "received_bytes": 0,
+              "requests": 0,
+              "short_span": 0
+            },
+            "warm": {
+              "downloaded_bytes": 256,
+              "downloads": 0,
+              "elapsed_us": 34624,
+              "hits": 7,
+              "index_bytes": 0,
+              "ref_gets": 2
+            }
+          },
+          "started_utc": "2027-01-01T23:28:17.403608+00:00"
+        },
+        "wide": {
+          "finished_utc": "2027-01-01T23:28:17.399283+00:00",
+          "grants": {
+            "immutable_gets": 11,
+            "pack_gets": 4,
+            "ref_gets": 4
+          },
+          "passed": true,
+          "rows": {
+            "cold": {
+              "downloaded_bytes": 3794,
+              "downloads": 7,
+              "elapsed_us": 1492927,
+              "hits": 0,
+              "index_bytes": 1470,
+              "ref_gets": 2
+            },
+            "first": {
+              "elapsed_us": 449227,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 1,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 2,
+              "short_span": 454761
+            },
+            "repeat": {
+              "elapsed_us": 82428,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 2,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 2,
+              "short_span": 454761
+            },
+            "runtime": {
+              "major": 10,
+              "minor": 0,
+              "patch": 16
+            },
+            "seeded": {
+              "elapsed_us": 294886,
+              "frames": 12,
+              "input_hits": 12,
+              "intervals": 0,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 0,
+              "occurrences": 12,
+              "overlap_mask": 0,
+              "packs": 0,
+              "peak": 0,
+              "proof_bytes": 0,
+              "received_bytes": 0,
+              "requests": 0,
+              "short_span": 0
+            },
+            "warm": {
+              "downloaded_bytes": 256,
+              "downloads": 0,
+              "elapsed_us": 46444,
+              "hits": 7,
+              "index_bytes": 0,
+              "ref_gets": 2
+            }
+          },
+          "started_utc": "2027-01-01T23:28:14.397638+00:00"
+        }
+      },
+      "started_utc": "2027-01-01T23:27:59.899710+00:00"
+    },
+    "seaweedfs": {
+      "control": {
+        "finished_utc": "2027-01-01T23:27:55.253690+00:00",
+        "grants": {
+          "immutable_gets": 39,
+          "immutable_puts": 21,
+          "ref_creates": 1,
+          "ref_gets": 19,
+          "ref_updates": 2
+        },
+        "passed": true,
+        "rows": {
+          "advance2": {
+            "created": 6,
+            "elapsed_us": 157471,
+            "immutable_gets": 9,
+            "immutable_puts": 9,
+            "ref_creates": 0,
+            "ref_gets": 2,
+            "ref_updates": 1,
+            "verified_bytes": 983780
+          },
+          "cold1": {
+            "downloaded_bytes": 2098,
+            "downloads": 5,
+            "elapsed_us": 107386,
+            "hits": 0,
+            "index_bytes": 752,
+            "ref_gets": 2
+          },
+          "delta2": {
+            "downloaded_bytes": 2604,
+            "downloads": 5,
+            "elapsed_us": 23398,
+            "hits": 2,
+            "index_bytes": 926,
+            "ref_gets": 2
+          },
+          "file1": {
+            "elapsed_us": 20316,
+            "first_write_us": 0,
+            "frames": 6,
+            "intervals": 1,
+            "length": 524365,
+            "occurrences": 6,
+            "offset": 0,
+            "overlap_mask": 0,
+            "packs": 1,
+            "peak": 1,
+            "proof_bytes": 0,
+            "received_bytes": 524365,
+            "requests": 1
+          },
+          "file2": {
+            "elapsed_us": 31387,
+            "first_write_us": 0,
+            "frames": 12,
+            "intervals": 2,
+            "length": 917535,
+            "occurrences": 12,
+            "offset": 0,
+            "overlap_mask": 2,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 917535,
+            "requests": 2
+          },
+          "fixture": {
+            "added_frames": 7,
+            "added_pack": 455349,
+            "first_bytes": 524365,
+            "original_frames": 6,
+            "original_pack": 524893,
+            "second_bytes": 917535,
+            "shared_frames": 5,
+            "shared_metadata": 1190,
+            "split": 462774
+          },
+          "probe1": {
+            "body_bytes": 1,
+            "elapsed_us": 11878,
+            "requests": 1,
+            "status": 206
+          },
+          "probe2": {
+            "body_bytes": 1,
+            "elapsed_us": 4901,
+            "requests": 1,
+            "status": 206
+          },
+          "publish1": {
+            "created": 6,
+            "elapsed_us": 1561491,
+            "immutable_gets": 6,
+            "immutable_puts": 6,
+            "ref_creates": 1,
+            "ref_gets": 2,
+            "ref_updates": 0,
+            "verified_bytes": 526735
+          },
+          "race": {
+            "elapsed_us": 368642,
+            "immutable_gets": 6,
+            "immutable_puts": 6,
+            "inventory_bytes": 526735,
+            "ref_gets": 2,
+            "ref_updates": 1
+          },
+          "replay1": {
+            "created": 0,
+            "elapsed_us": 46610,
+            "immutable_gets": 6,
+            "immutable_puts": 0,
+            "ref_creates": 0,
+            "ref_gets": 2,
+            "ref_updates": 0,
+            "verified_bytes": 526735
+          },
+          "runtime": {
+            "major": 10,
+            "minor": 0,
+            "patch": 16
+          },
+          "split2": {
+            "elapsed_us": 43798,
+            "first_write_us": 0,
+            "frames": 12,
+            "intervals": 2,
+            "length": 917535,
+            "occurrences": 12,
+            "offset": 0,
+            "overlap_mask": 8187,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 917535,
+            "requests": 15
+          },
+          "stalePin": {
+            "elapsed_us": 2884,
+            "ref_gets": 1
+          },
+          "staleWriter": {
+            "elapsed_us": 5206,
+            "ref_gets": 1
+          },
+          "stream1": {
+            "elapsed_us": 46642,
+            "first_write_us": 45992,
+            "frames": 1,
+            "intervals": 1,
+            "length": 121003,
+            "occurrences": 1,
+            "offset": 13003,
+            "overlap_mask": 0,
+            "packs": 1,
+            "peak": 1,
+            "proof_bytes": 0,
+            "received_bytes": 151071,
+            "requests": 1
+          },
+          "stream2": {
+            "elapsed_us": 8450,
+            "first_write_us": 8336,
+            "frames": 5,
+            "intervals": 2,
+            "length": 159734,
+            "occurrences": 5,
+            "offset": 412761,
+            "overlap_mask": 2,
+            "packs": 2,
+            "peak": 2,
+            "proof_bytes": 0,
+            "received_bytes": 314176,
+            "requests": 2
+          },
+          "warm1": {
+            "downloaded_bytes": 256,
+            "downloads": 0,
+            "elapsed_us": 15097,
+            "hits": 5,
+            "index_bytes": 0,
+            "ref_gets": 2
+          },
+          "warm2": {
+            "downloaded_bytes": 256,
+            "downloads": 0,
+            "elapsed_us": 13866,
+            "hits": 7,
+            "index_bytes": 0,
+            "ref_gets": 2
+          },
+          "wrongHead": {
+            "elapsed_us": 5784,
+            "ref_gets": 1
+          },
+          "wrongVersion": {
+            "body_bytes": 0,
+            "elapsed_us": 7101,
+            "requests": 1,
+            "status": 412
+          }
+        },
+        "started_utc": "2027-01-01T23:27:48.254660+00:00"
+      },
+      "finished_utc": "2027-01-01T23:27:59.899511+00:00",
+      "isolated": true,
+      "passed": true,
+      "processes": 3,
+      "readers": {
+        "split": {
+          "finished_utc": "2027-01-01T23:27:59.574095+00:00",
+          "grants": {
+            "immutable_gets": 37,
+            "pack_gets": 30,
+            "ref_gets": 4
+          },
+          "passed": true,
+          "rows": {
+            "cold": {
+              "downloaded_bytes": 3794,
+              "downloads": 7,
+              "elapsed_us": 906987,
+              "hits": 0,
+              "index_bytes": 1470,
+              "ref_gets": 2
+            },
+            "first": {
+              "elapsed_us": 412698,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 16249,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 15,
+              "short_span": 454761
+            },
+            "repeat": {
+              "elapsed_us": 64753,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 8190,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 15,
+              "short_span": 454761
+            },
+            "runtime": {
+              "major": 10,
+              "minor": 0,
+              "patch": 16
+            },
+            "seeded": {
+              "elapsed_us": 32009,
+              "frames": 12,
+              "input_hits": 12,
+              "intervals": 0,
+              "length": 917535,
+              "limit": 65536,
+              "long_span": 0,
+              "occurrences": 12,
+              "overlap_mask": 0,
+              "packs": 0,
+              "peak": 0,
+              "proof_bytes": 0,
+              "received_bytes": 0,
+              "requests": 0,
+              "short_span": 0
+            },
+            "warm": {
+              "downloaded_bytes": 256,
+              "downloads": 0,
+              "elapsed_us": 15189,
+              "hits": 7,
+              "index_bytes": 0,
+              "ref_gets": 2
+            }
+          },
+          "started_utc": "2027-01-01T23:27:57.779305+00:00"
+        },
+        "wide": {
+          "finished_utc": "2027-01-01T23:27:57.779277+00:00",
+          "grants": {
+            "immutable_gets": 11,
+            "pack_gets": 4,
+            "ref_gets": 4
+          },
+          "passed": true,
+          "rows": {
+            "cold": {
+              "downloaded_bytes": 3794,
+              "downloads": 7,
+              "elapsed_us": 832308,
+              "hits": 0,
+              "index_bytes": 1470,
+              "ref_gets": 2
+            },
+            "first": {
+              "elapsed_us": 945570,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 1,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 2,
+              "short_span": 454761
+            },
+            "repeat": {
+              "elapsed_us": 35631,
+              "frames": 12,
+              "input_hits": 0,
+              "intervals": 2,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 462774,
+              "occurrences": 12,
+              "overlap_mask": 1,
+              "packs": 2,
+              "peak": 2,
+              "proof_bytes": 0,
+              "received_bytes": 917535,
+              "requests": 2,
+              "short_span": 454761
+            },
+            "runtime": {
+              "major": 10,
+              "minor": 0,
+              "patch": 16
+            },
+            "seeded": {
+              "elapsed_us": 58669,
+              "frames": 12,
+              "input_hits": 12,
+              "intervals": 0,
+              "length": 917535,
+              "limit": 4194304,
+              "long_span": 0,
+              "occurrences": 12,
+              "overlap_mask": 0,
+              "packs": 0,
+              "peak": 0,
+              "proof_bytes": 0,
+              "received_bytes": 0,
+              "requests": 0,
+              "short_span": 0
+            },
+            "warm": {
+              "downloaded_bytes": 256,
+              "downloads": 0,
+              "elapsed_us": 21976,
+              "hits": 7,
+              "index_bytes": 0,
+              "ref_gets": 2
+            }
+          },
+          "started_utc": "2027-01-01T23:27:55.253715+00:00"
+        }
+      },
+      "started_utc": "2027-01-01T23:27:46.823884+00:00"
+    }
+  },
+  "passed": true,
+  "providers_sha256": "0b3596b10042791c2f7bbda4c5561d389684f8754d475dfc84757cca57a53419",
+  "run_id": "REPO-REMOTE-007/RUN-20270101-004-b5d556c-linux-x64",
+  "started_utc": "2027-01-01T23:27:46.567492+00:00",
+  "workload": {
+    "content_sha256": [
+      "bf183d74979d35c75ecad41d0058f094ccf982125812be59838e2e0fdfea0d1e",
+      "1265819ef09e36b731fe76f2572f5cf8eb94715ce2aa8d8c3cf39dff19156942"
+    ],
+    "id": "local-cold-read-v1",
+    "max_pins": 2,
+    "metadata_bytes": 8388608,
+    "metadata_files": 16,
+    "parallelism": 2,
+    "request_bytes": 4194304,
+    "split_endpoint_bytes": 65536
+  }
+}
