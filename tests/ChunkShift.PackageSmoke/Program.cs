@@ -7,6 +7,8 @@
 //   * ChunkScanner over both HashSuites;
 //   * ChunkManifest.CreateAsync / VerifyManifestAsync / VerifyAsync and
 //     ManifestReader, with and without BIDX, including a content mismatch;
+//   * a read-only file at a nonzero offset for positional integrity reads,
+//     including a changed last byte and cancellation,
 //   * a 32 MiB generated non-seekable source through the scanner and the
 //     manifest create/verify path, each under a managed-allocation budget.
 //
@@ -246,6 +248,8 @@ foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha
     CheckBudget("generated verify-integrity", allocated);
     Console.WriteLine(Invariant($"generated-verify-integrity allocated={allocated}"));
 
+    await CheckFileIntegrityAsync(manifest, created);
+
     evidence.Add(Invariant(
         $"generated-manifest suite={created.HashSuite} manifest-id={created.ManifestId} file-digest={created.FileDigest.ToHexLower()} chunks={created.ChunkCount} physical-bytes={created.PhysicalLength}"));
 }
@@ -299,6 +303,72 @@ static void CheckBudget(string operation, long allocated)
         string.Create(
             CultureInfo.InvariantCulture,
             $"{operation} allocated {allocated} bytes; bounded streaming regressed"));
+}
+
+static async Task CheckFileIntegrityAsync(MemoryStream manifest, ManifestInfo expected)
+{
+    const int prefix = 37;
+    string path = Path.GetTempFileName();
+    try
+    {
+        await using (var file = File.OpenWrite(path))
+        using (var source = new GeneratedStream(GeneratedLength, GeneratedSeed))
+        {
+            file.Position = prefix;
+            await source.CopyToAsync(file);
+        }
+
+        await using (var content = File.OpenRead(path))
+        {
+            content.Position = prefix;
+            manifest.Position = 0;
+            var result = await ChunkManifest.VerifyContentIntegrityAsync(content, manifest);
+            Check(
+                result.IsValid && !result.ContentBoundariesVerified &&
+                result.Manifest.ManifestId == expected.ManifestId &&
+                result.Manifest.FileDigest == expected.FileDigest &&
+                content.Position == prefix + GeneratedLength && manifest.CanRead,
+                "file integrity check did not verify the exact suffix");
+
+            content.Position = prefix;
+            manifest.Position = 0;
+            using var source = new CancellationTokenSource();
+            source.Cancel();
+            try
+            {
+                await ChunkManifest.VerifyContentIntegrityAsync(content, manifest, source.Token);
+                throw new InvalidOperationException("File verification ignored cancellation.");
+            }
+            catch (OperationCanceledException) when (source.IsCancellationRequested)
+            {
+                Check(content.CanRead && manifest.CanRead, "cancellation closed caller streams");
+            }
+        }
+
+        await using (var editor = File.Open(path, FileMode.Open, FileAccess.ReadWrite))
+        {
+            editor.Position = editor.Length - 1;
+            int last = editor.ReadByte();
+            Check(last >= 0, "could not read last file byte");
+            editor.Position--;
+            editor.WriteByte((byte)(last ^ 1));
+        }
+
+        await using var changed = File.OpenRead(path);
+        changed.Position = prefix;
+        manifest.Position = 0;
+        var mismatch = await ChunkManifest.VerifyContentIntegrityAsync(changed, manifest);
+        Check(
+            mismatch.Failures == ManifestVerificationFailure.Content &&
+            !mismatch.ContentBoundariesVerified && changed.CanRead && manifest.CanRead,
+            "file integrity check missed a changed last byte");
+        Console.WriteLine(Invariant(
+            $"file-integrity bytes={GeneratedLength} prefix={prefix} processors={Environment.ProcessorCount}"));
+    }
+    finally
+    {
+        File.Delete(path);
+    }
 }
 
 static async Task<ScanResult> ScanAsync(Stream source, HashSuiteId suite)

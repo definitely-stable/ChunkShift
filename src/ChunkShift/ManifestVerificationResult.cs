@@ -26,11 +26,11 @@ public sealed class ManifestVerificationResult
     /// chunking profile to verify boundary conformance.
     /// </summary>
     /// <remarks>
-    /// This is <see langword="false"/> for manifest-only verification, for
-    /// <see cref="ChunkManifest.VerifyContentIntegrityAsync"/> when content was
-    /// verified directly against the manifest's recorded chunk lengths, and
-    /// when <see cref="ManifestVerificationFailure.ProfileSemantics"/> prevented
-    /// reading the content.
+    /// The flag records which check ran. A content mismatch can still have
+    /// <see langword="true"/> here. Check <see cref="IsValid"/> as well.
+    /// Manifest-only verification, checking slices of recorded lengths, and
+    /// skipping content because of <see cref="ManifestVerificationFailure.ProfileSemantics"/>
+    /// all leave this flag <see langword="false"/>.
     /// </remarks>
     public bool ContentBoundariesVerified { get; }
 
