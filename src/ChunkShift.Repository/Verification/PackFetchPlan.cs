@@ -46,6 +46,9 @@ internal readonly record struct RangePack(Hash256 Generation, Hash256 Id, Hash25
 
 internal sealed record RangeEndpoint(RangePack Pack, RangeRead Read, RangeOutboard? Proof = null)
 {
+    internal RangeBatchRead? Batch { get; init; }
+    internal bool Remote { get; init; }
+
     internal static RangeEndpoint FromFile(RangePack pack, SafeFileHandle handle, RangeOutboard? proof = null)
     {
         async ValueTask ReadAt(long offset, long total, Memory<byte> output, CancellationToken ct)
@@ -67,17 +70,20 @@ internal sealed record RangeEndpoint(RangePack Pack, RangeRead Read, RangeOutboa
 }
 
 internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int RequestBytes = 4 << 20,
-    bool PrimaryOnly = false, bool RequireProof = false, int Alternates = 0, TimeSpan? NoProgress = null)
+    bool PrimaryOnly = false, bool RequireProof = false, int Alternates = 0, TimeSpan? NoProgress = null,
+    bool PreferLocal = false)
 {
     internal const int MaximumSources = 64;
     internal const int MaximumCandidates = 4096;
     internal const int MaximumFetch = 16 << 20;
+    internal const int MaximumRequest = 4 << 20;
+    internal const int MaximumParts = 8;
     internal TimeSpan Watchdog => NoProgress ?? TimeSpan.FromMinutes(1);
 
     internal void Validate()
     {
-        if (Parallelism is < 1 or > 8 || GapBytes is < 0 or > 1 << 20 ||
-            RequestBytes is < 16 << 10 or > 4 << 20 || Alternates is < 0 or > 2 ||
+        if (PrimaryOnly && PreferLocal || Parallelism is < 1 or > 8 || GapBytes is < 0 or > 1 << 20 ||
+            RequestBytes is < 16 << 10 or > MaximumRequest || Alternates is < 0 or > 2 ||
             Watchdog.TotalMilliseconds is < 1 or > uint.MaxValue - 1)
             throw new ArgumentOutOfRangeException(nameof(FetchPolicy));
     }
@@ -87,7 +93,38 @@ internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int Re
 // handles or HTTP fields here. Byte ranges are disjoint within each pack.
 internal sealed record FetchRange(long Offset, int Length, StoredFrame[] Frames);
 internal sealed record PackFetchPlan(RangePack Pack, FetchRange[] Ranges);
-internal sealed record FetchCandidate(RangePack Pack, RangeOutboard? Proof, List<StoredFrame> Frames);
+internal sealed record FetchCandidate(RangePack Pack, RangeOutboard? Proof, List<StoredFrame> Frames,
+    bool Remote = false);
+
+// An execution group contains only references to ranges from the original
+// plan. Single-range readers keep per-range parallelism. Cap batch fanout
+// and aggregate size independently of any HTTP representation.
+internal readonly record struct FetchJob(RangeEndpoint Endpoint, FetchRange[] Ranges, int Start, int Count)
+{
+    internal static IEnumerable<FetchJob> Group(PackFetchPlan[] plan,
+        IReadOnlyDictionary<Hash256, RangeEndpoint> endpoints, int limit)
+    {
+        foreach (var item in plan)
+        {
+            var endpoint = endpoints[item.Pack.Id];
+            for (int i = 0; i < item.Ranges.Length;)
+            {
+                int count = 1, bytes = item.Ranges[i].Length;
+                if (endpoint.Batch != null)
+                {
+                    while (count < FetchPolicy.MaximumParts && i + count < item.Ranges.Length &&
+                        item.Ranges[i + count].Length <= limit - bytes)
+                    {
+                        bytes += item.Ranges[i + count].Length;
+                        count++;
+                    }
+                }
+                yield return new(endpoint, item.Ranges, i, count);
+                i += count;
+            }
+        }
+    }
+}
 
 internal sealed class FetchWindow
 {
@@ -145,11 +182,35 @@ internal sealed class FetchWindow
         return ranges.ToArray();
     }
 
+    // A dynamic binding has no caller-supplied pack order. Each key's
+    // first eligible hit can come from a different index layer. Visiting
+    // one pack first does not grant it priority for the other keys.
+    private List<(ChunkObjectKey Key, Hash256 Id)>? _hitOrder;
+
+    internal void RememberHit(ChunkObjectKey key, Hash256 id) => (_hitOrder ??= []).Add((key, id));
+
+    private FetchCandidate[] FirstHits(FetchCandidate[] candidates, HashSet<Hash256> excluded)
+    {
+        if (_hitOrder == null) return candidates;
+        Dictionary<ChunkObjectKey, Hash256> selected = [];
+        foreach (var hit in _hitOrder)
+            if (!excluded.Contains(hit.Id)) selected.TryAdd(hit.Key, hit.Id);
+        List<FetchCandidate> result = [];
+        foreach (var candidate in candidates)
+        {
+            if (excluded.Contains(candidate.Pack.Id)) continue;
+            var frames = candidate.Frames.FindAll(f => selected[f.Key] == candidate.Pack.Id);
+            if (frames.Count != 0) result.Add(candidate with { Frames = frames });
+        }
+        return result.ToArray();
+    }
+
     // Deterministic greedy cover. Ties use aligned transfer and extra-request
-    // cost, then pack ID. Primary-only uses the caller's explicit source order.
+    // cost, then pack ID. Static primary order is supplied by the caller.
     internal PackFetchPlan[] Select(FetchCandidate[] candidates, FetchPolicy policy, HashSet<Hash256> excluded,
         CancellationToken ct)
     {
+        if (policy.PrimaryOnly) candidates = FirstHits(candidates, excluded);
         var pending = Occurrences.Keys.ToHashSet();
         List<PackFetchPlan> plans = [];
         long remaining = FetchPolicy.MaximumFetch;
@@ -158,15 +219,17 @@ internal sealed class FetchWindow
             ct.ThrowIfCancellationRequested();
             PackFetchPlan? best = null;
             bool overBudget = false;
-            int most = 0;
+            int most = 0, priority = -1;
             long cheapest = long.MaxValue, chosenBytes = 0;
             foreach (var candidate in candidates)
             {
                 if (excluded.Contains(candidate.Pack.Id)) continue;
+                int rank = policy.PreferLocal && !candidate.Remote ? 1 : 0;
+                if (rank < priority) continue;
                 int count = 0;
                 foreach (var frame in candidate.Frames)
                     if (pending.Contains(frame.Key)) ++count;
-                if (count == 0 || count < most) continue;
+                if (count == 0 || rank == priority && count < most) continue;
                 var ranges = Merge(candidate, pending, policy.GapBytes);
                 if (ranges == null)
                 {
@@ -184,7 +247,8 @@ internal sealed class FetchWindow
                     overBudget = true;
                     continue;
                 }
-                if (count == most && cost >= cheapest) continue;
+                if (rank == priority && count == most && cost >= cheapest) continue;
+                priority = rank;
                 (most, cheapest, chosenBytes) = (count, cost, bytes);
                 best = new(candidate.Pack, ranges);
                 if (policy.PrimaryOnly) break;

@@ -200,6 +200,46 @@ public sealed class ManifestWindowTests : IDisposable
     }
 
     [Fact]
+    public async Task PrimaryUsesTheFirstEligibleHitOfEachKeyAcrossLayers()
+    {
+        var store = new RepositoryStore(_directory);
+        var suite = HashSuiteIds.Sha256V1;
+        var data = new byte[][] { [0], [1] };
+        ChunkObjectKey Key(byte[] bytes) => new(suite, ChunkDigest.Hash(suite, bytes));
+        if (ChunkShift.Repository.Indexes.IndexOrder.Compare(Key(data[0]), Key(data[1])) > 0)
+            Array.Reverse(data);
+        PackDescriptor[] packs = new PackDescriptor[2];
+        for (int i = 0; i < 2; ++i)
+        {
+            using var ingest = new PackIngest(_directory, new());
+            if (i == 1) await ingest.AppendAsync(data[0], Key(data[0]));
+            await ingest.AppendAsync(data[1], Key(data[1]));
+            packs[i] = Assert.Single((await ingest.CompleteAsync()).Packs);
+        }
+        // The first sorted key occurs only in the full pack. For the other
+        // key, exactly one layer order gives the singleton pack priority.
+        int split = 0;
+        for (int i = 0; i < 2; ++i)
+        {
+            var name = i == 0 ? "forward" : "reverse";
+            var basis = await store.PublishAsync(name, null, [packs[i]]);
+            await store.PublishAsync(name, basis.Head, [packs[1 - i]]);
+            using var view = store.Open(name);
+            var expected = data.Select(bytes => view.Locate(Key(bytes))[0].Pack.PackId).Distinct().Count();
+            if (expected == 2) ++split;
+            using var snapshot = new VerifiedRepositorySnapshot(_directory, name, new());
+            using var reader = snapshot.LocalRanges(new(PrimaryOnly: true));
+            using var output = new MemoryStream();
+            var slices = data.Select((bytes, offset) => new ChunkSlice(Key(bytes), 1, 0, 1, offset)).ToArray();
+            var result = await reader.RestoreAsync(slices, output);
+            Assert.Equal(3, result.CandidateLocations);
+            Assert.Equal(expected, result.Packs);
+            Assert.Equal((byte[])[.. data[0], .. data[1]], output.ToArray());
+        }
+        Assert.Equal(1, split);
+    }
+
+    [Fact]
     public async Task DynamicBindingsCanReadBeyondTheStaticEndpointLimit()
     {
         const int count = FetchPolicy.MaximumSources + 1;

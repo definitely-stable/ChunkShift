@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -6,11 +7,11 @@ using System.Net.Sockets;
 namespace ChunkShift.Repository;
 
 /// <summary>
-/// Single-range GETs against caller-pinned objects on one origin. The caller supplies any versioned
+/// Pinned single and optional multi-range GETs against caller-pinned objects on one origin. The caller supplies any versioned
 /// or presigned URI and owns the private destination. Discard it on failure and verify
 /// its contents independently on success. A matching HTTP validator is not a digest.
 /// </summary>
-internal sealed class HttpRangeSource : IDisposable
+internal sealed partial class HttpRangeSource : IDisposable
 {
     private readonly HttpClient _client;
     private sealed record Pin(Uri Uri, EntityTagHeaderValue ETag, string? Version);
@@ -32,8 +33,11 @@ internal sealed class HttpRangeSource : IDisposable
     internal int ConcurrencyLimit => Volatile.Read(ref _limit);
 
     internal HttpRangeSource(Uri uri, string strongETag, string? versionId = null, int maxConcurrency = 4,
-        int maxAttempts = 3, TimeSpan? timeout = null, int maxRangeBytes = 4 * 1024 * 1024)
+        int maxAttempts = 3, TimeSpan? timeout = null, int maxRangeBytes = 4 * 1024 * 1024,
+        Func<Uri, CancellationToken, ValueTask<Uri?>>? renew = null, Action<HttpRangeAttempt>? observe = null)
     {
+        _renew = renew;
+        _observe = observe;
         _primary = ValidateObject(uri, strongETag, versionId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
@@ -83,12 +87,18 @@ internal sealed class HttpRangeSource : IDisposable
     // Operation-specific pins must never be attached to a different authority.
     internal RangeRead Bind(Uri uri, string strongETag, string? versionId = null)
     {
+        var pin = Related(uri, strongETag, versionId);
+        return (offset, total, output, ct) => ReadPinnedAsync(pin, offset, total, output, ct);
+    }
+
+    private Pin Related(Uri uri, string strongETag, string? versionId)
+    {
         var primary = Volatile.Read(ref _primary);
         ObjectDisposedException.ThrowIf(primary == null, this);
         var pin = ValidateObject(uri, strongETag, versionId);
         if (uri.Scheme != primary.Uri.Scheme || uri.IdnHost != primary.Uri.IdnHost || uri.Port != primary.Uri.Port)
             throw new ArgumentException("Expected an object on the same origin.", nameof(uri));
-        return (offset, total, output, ct) => ReadPinnedAsync(pin, offset, total, output, ct);
+        return pin;
     }
 
     internal ValueTask ReadAsync(long offset, long totalLength, Memory<byte> destination, CancellationToken ct) =>
@@ -106,7 +116,13 @@ internal sealed class HttpRangeSource : IDisposable
         if (destination.Length > _maxBytes || destination.Length > totalLength - offset)
             throw new ArgumentOutOfRangeException(nameof(destination), "Range exceeds the object or read limit.");
         if (destination.IsEmpty) return;
+        _ = await RequestAsync(pin, offset, totalLength, destination, null, ct).ConfigureAwait(false);
+    }
 
+    private async ValueTask<bool> RequestAsync(Pin pin, long offset, long totalLength, Memory<byte> destination,
+        TransferPart[]? parts, CancellationToken ct)
+    {
+        bool refreshed = false;
         // Each attempt covers admission, headers, the entire body and EOF. A backoff
         // is bounded by the same interval. The caller can set a shorter deadline with ct.
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
@@ -117,13 +133,19 @@ internal sealed class HttpRangeSource : IDisposable
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                 deadline.CancelAfter(_timeout);
                 bool entered = false, success = false, reduce = false;
+                var outcome = RangeOutcome.Permanent;
+                int active = 0;
+                long started = Stopwatch.GetTimestamp();
                 TimeSpan? retryAfter = null;
                 try
                 {
                     await EnterAsync(deadline.Token).ConfigureAwait(false);
                     entered = true;
+                    active = Volatile.Read(ref _active);
                     using var request = new HttpRequestMessage(HttpMethod.Get, pin.Uri);
-                    request.Headers.Range = new RangeHeaderValue(offset, offset + destination.Length - 1);
+                    request.Headers.Range = parts == null
+                        ? new RangeHeaderValue(offset, offset + destination.Length - 1)
+                        : RequestedRanges(parts);
                     request.Headers.IfMatch.Add(pin.ETag);
                     request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
                     deadline.Token.ThrowIfCancellationRequested();
@@ -131,6 +153,12 @@ internal sealed class HttpRangeSource : IDisposable
                     if (attempt > 1) Interlocked.Increment(ref _retries);
                     using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                         deadline.Token).ConfigureAwait(false);
+                    if (parts != null && Unsupported(pin, response, totalLength, parts))
+                    {
+                        deadline.Token.ThrowIfCancellationRequested();
+                        outcome = RangeOutcome.CapabilityMismatch;
+                        return false;
+                    }
                     if (response.StatusCode != HttpStatusCode.PartialContent)
                     {
                         if (response.IsSuccessStatusCode)
@@ -140,16 +168,43 @@ internal sealed class HttpRangeSource : IDisposable
                         throw new HttpRequestException("Range GET rejected.", null, response.StatusCode);
                     }
 
-                    ValidateHeaders(pin, response, offset, totalLength, destination.Length);
-                    await ReadBodyAsync(response, destination, deadline.Token).ConfigureAwait(false);
+                    if (parts == null)
+                    {
+                        ValidateHeaders(pin, response, offset, totalLength, destination.Length);
+                        await ReadBodyAsync(response, destination, deadline.Token).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await ReadMultipartAsync(response, totalLength, parts, deadline.Token).ConfigureAwait(false);
+                    }
                     deadline.Token.ThrowIfCancellationRequested();
                     success = true;
-                    return;
+                    outcome = RangeOutcome.Success;
+                    return true;
                 }
                 catch (OperationCanceledException) when (!lifetime.IsCancellationRequested && deadline.IsCancellationRequested)
                 {
+                    outcome = RangeOutcome.Timeout;
                     reduce = true;
                     if (!entered || attempt == _attempts) throw new TimeoutException("Range GET timed out.");
+                }
+                catch (OperationCanceledException)
+                {
+                    outcome = RangeOutcome.Cancelled;
+                    throw;
+                }
+                catch (InvalidDataException)
+                {
+                    outcome = RangeOutcome.InvalidResponse;
+                    throw;
+                }
+                catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    outcome = RangeOutcome.Authorization;
+                    lifetime.Token.ThrowIfCancellationRequested();
+                    if (_renew == null || refreshed || attempt == _attempts)
+                        throw new HttpRequestException("Range authorization failed.", null, error.StatusCode);
+                    outcome = RangeOutcome.RefreshAuthorization;
                 }
                 catch (HttpRequestException error)
                 {
@@ -160,23 +215,48 @@ internal sealed class HttpRangeSource : IDisposable
                     // own replay budget. Do not start a second retry loop for it.
                     bool transient = reduce || error.StatusCode is HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway ||
                         error.HttpRequestError == HttpRequestError.ConnectionError;
+                    outcome = error.StatusCode switch
+                    {
+                        HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => RangeOutcome.Throttle,
+                        HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout => RangeOutcome.Timeout,
+                        _ => transient ? RangeOutcome.Transient : RangeOutcome.Permanent
+                    };
                     if (!transient || attempt == _attempts || retryAfter > _timeout)
                         throw new HttpRequestException(error.HttpRequestError, "Range GET failed.", null, error.StatusCode);
                 }
                 catch (IOException error) when (error.InnerException is SocketException)
                 {
                     lifetime.Token.ThrowIfCancellationRequested();
+                    outcome = RangeOutcome.Transient;
                     if (attempt == _attempts)
                         throw new HttpRequestException(HttpRequestError.ConnectionError, "Range connection lost.");
                 }
                 catch (HttpIOException)
                 {
                     lifetime.Token.ThrowIfCancellationRequested();
+                    outcome = RangeOutcome.InvalidResponse;
                     throw new InvalidDataException("Malformed or incomplete HTTP range body.");
                 }
                 finally
                 {
                     if (entered) Leave(success, reduce);
+                    _observe?.Invoke(new(attempt, parts?.Length ?? 1, active, ConcurrencyLimit,
+                        lifetime.IsCancellationRequested ? RangeOutcome.Cancelled : outcome,
+                        Stopwatch.GetElapsedTime(started)));
+                }
+
+                if (outcome == RangeOutcome.RefreshAuthorization)
+                {
+                    refreshed = true;
+                    try
+                    {
+                        pin = await RenewAsync(pin, deadline.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!lifetime.IsCancellationRequested && deadline.IsCancellationRequested)
+                    {
+                        throw new TimeoutException("Range authorization renewal timed out.");
+                    }
+                    continue;
                 }
 
                 var delay = TimeSpan.FromMilliseconds((50 << Math.Min(attempt - 1, 5)) + Random.Shared.Next(25));
@@ -201,14 +281,22 @@ internal sealed class HttpRangeSource : IDisposable
             !range.Unit.Equals("bytes", StringComparison.OrdinalIgnoreCase) ||
             range.From != start || range.To != start + length - 1 || range.Length != total)
             throw new InvalidDataException("Range extent differs from the request.");
-        if (Single(response.Headers, "ETag") != pin.ETag.Tag ||
-            pin.Version != null && Single(response.Headers, "x-amz-version-id") != pin.Version)
-            throw new InvalidDataException("Range representation changed or lacked the required validator.");
+        ValidatePin(pin, response);
         var size = Single(content, "Content-Length");
         if (size != null && (!long.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n != length))
             throw new InvalidDataException("Unexpected range length.");
+        if (Single(content, "Content-Type")?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true)
+            throw new InvalidDataException("Multipart content returned for a single range.");
+    }
+
+    private static void ValidatePin(Pin pin, HttpResponseMessage response)
+    {
+        if (Single(response.Headers, "ETag") != pin.ETag.Tag ||
+            pin.Version != null && Single(response.Headers, "x-amz-version-id") != pin.Version)
+            throw new InvalidDataException("Range representation changed or lacked the required validator.");
+        var content = response.Content.Headers;
+        var size = Single(content, "Content-Length");
         if (Single(content, "Content-Encoding") is { } encoding && !encoding.Equals("identity", StringComparison.OrdinalIgnoreCase) ||
-            Single(content, "Content-Type")?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true ||
             Single(response.Headers, "Transfer-Encoding") is { } transfer &&
                 (size != null || !transfer.Equals("chunked", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Unsupported range encoding or framing.");

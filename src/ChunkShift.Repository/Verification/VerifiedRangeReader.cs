@@ -114,7 +114,8 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 !seen.Add((id, frame.Key)) || seen.Count > FetchPolicy.MaximumCandidates)
                 throw new InvalidDataException("Inconsistent range lookup or candidate limit exceeded.");
             if (!candidates.TryGetValue(id, out var candidate))
-                candidates.Add(id, candidate = new(pack, source.Proof, []));
+                candidates.Add(id, candidate = new(pack, source.Proof, [], source.Remote));
+            if (_policy.PrimaryOnly && _perWindow) window.RememberHit(frame.Key, id);
             candidate.Frames.Add(frame);
         }
         if (window.Occurrences.Count != 0) _lookup(window.Occurrences.Keys.ToArray(), Add, ct);
@@ -194,62 +195,71 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 MaxDegreeOfParallelism = _policy.Parallelism, CancellationToken = timeout.Token
             };
             InvalidDataException? fault = null;
-            async ValueTask Execute((Hash256 Id, FetchRange Range) job, CancellationToken token)
+            async ValueTask Execute(FetchJob job, CancellationToken token)
             {
-                var (id, range) = job;
-                var source = _sources[id];
-                byte[] data;
+                var source = job.Endpoint;
                 try
                 {
-                    // A transport may retain its destination. Verify and decode
-                    // from a private snapshot never handed to the transport.
-                    var received = new byte[range.Length];
-                    for (int i = 0; i < received.Length;)
+                    if (job.Count == 1)
                     {
-                        token.ThrowIfCancellationRequested();
-                        int take = Math.Min(received.Length - i, _policy.RequestBytes);
-                        await source.Read(range.Offset + i, source.Pack.Bytes, received.AsMemory(i, take), token)
-                            .ConfigureAwait(false);
-                        Interlocked.Add(ref transfers, take);
-                        i += take;
-                    }
-                    token.ThrowIfCancellationRequested();
-                    data = (byte[])received.Clone();
-                    if (source.Proof != null)
-                    {
-                        source.Proof.Verify(range.Offset, data, token);
-                        Interlocked.Add(ref authenticated, data.Length);
-                    }
-                }
-                catch (InvalidDataException error) when (_policy.Alternates != 0)
-                {
-                    Reject(id, error);
-                    return;
-                }
-
-                foreach (var frame in range.Frames)
-                {
-                    token.ThrowIfCancellationRequested();
-                    ReadOnlyMemory<byte> raw;
-                    try
-                    {
-                        var stored = data.AsMemory((int)(frame.Offset - range.Offset), frame.StoredLength);
-                        frame.VerifyStored(id, stored.Span, accelerated: true);
-                        raw = stored;
-                        if (frame.Encoding != 0)
+                        var range = job.Ranges[job.Start];
+                        var received = new byte[range.Length];
+                        for (int i = 0; i < received.Length;)
                         {
-                            if (_decode == null) throw new InvalidDataException("Unsupported frame encoding.");
-                            var decoded = new byte[frame.RawLength];
-                            _decode(frame, stored.Span, decoded);
-                            raw = decoded;
+                            token.ThrowIfCancellationRequested();
+                            int take = Math.Min(received.Length - i, _policy.RequestBytes);
+                            await source.Read(range.Offset + i, source.Pack.Bytes, received.AsMemory(i, take), token)
+                                .ConfigureAwait(false);
+                            Interlocked.Add(ref transfers, take);
+                            i += take;
                         }
-                    }
-                    catch (InvalidDataException error) when (_policy.Alternates != 0)
-                    {
-                        Reject(id, error);
+                        await VerifyAsync(source, range, received, token).ConfigureAwait(false);
                         return;
                     }
 
+                    var parts = new TransferPart[job.Count];
+                    var buffers = new byte[job.Count][];
+                    for (int i = 0; i < job.Count; ++i)
+                    {
+                        var range = job.Ranges[job.Start + i];
+                        buffers[i] = new byte[range.Length];
+                        parts[i] = new(range.Offset, buffers[i]);
+                    }
+                    await source.Batch!(source.Pack.Bytes, parts, token).ConfigureAwait(false);
+                    foreach (var bytes in buffers) Interlocked.Add(ref transfers, bytes.Length);
+                    for (int i = 0; i < job.Count; ++i)
+                        await VerifyAsync(source, job.Ranges[job.Start + i], buffers[i], token).ConfigureAwait(false);
+                }
+                catch (InvalidDataException error) when (_policy.Alternates != 0)
+                {
+                    Reject(source.Pack.Id, error);
+                }
+            }
+
+            async ValueTask VerifyAsync(RangeEndpoint source, FetchRange range, byte[] received, CancellationToken token)
+            {
+                // Both transports may retain their destinations. Verify and
+                // decode only the snapshot that will be used for assembly.
+                token.ThrowIfCancellationRequested();
+                byte[] data = (byte[])received.Clone();
+                if (source.Proof != null)
+                {
+                    source.Proof.Verify(range.Offset, data, token);
+                    Interlocked.Add(ref authenticated, data.Length);
+                }
+                foreach (var frame in range.Frames)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var stored = data.AsMemory((int)(frame.Offset - range.Offset), frame.StoredLength);
+                    frame.VerifyStored(source.Pack.Id, stored.Span, accelerated: true);
+                    ReadOnlyMemory<byte> raw = stored;
+                    if (frame.Encoding != 0)
+                    {
+                        if (_decode == null) throw new InvalidDataException("Unsupported frame encoding.");
+                        var decoded = new byte[frame.RawLength];
+                        _decode(frame, stored.Span, decoded);
+                        raw = decoded;
+                    }
                     Interlocked.Add(ref verified, raw.Length);
                     await PlaceAsync(frame.Key, raw, token).ConfigureAwait(false);
                 }
@@ -317,7 +327,7 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                     }
                     // Complete a fresh plan after excluding a corrupt pack. A
                     // successful pass overwrites every target byte independently.
-                    var jobs = plan.SelectMany(pack => pack.Ranges.Select(range => (pack.Pack.Id, range)));
+                    var jobs = FetchJob.Group(plan, _sources, _policy.RequestBytes);
                     await Parallel.ForEachAsync(jobs, options, Execute).ConfigureAwait(false);
                     if (rejected.Count == prior) break;
                     if (pass == _policy.Alternates)
