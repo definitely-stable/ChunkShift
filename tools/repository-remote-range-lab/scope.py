@@ -13,7 +13,8 @@ sys.path.insert(0, str(LAB))
 from audit import LANES, PUBLISH, PROBE, payloads, redacted, require
 
 EXPERIMENT = "REPO-REMOTE-011"
-PROVIDERS = "996e11ea4046b04254a014218fa4eef446fd9f114a94a65b1498bd9953c3fe63"
+PROVIDERS = "0b3596b10042791c2f7bbda4c5561d389684f8754d475dfc84757cca57a53419"
+ORIGINAL_PROVIDERS = "996e11ea4046b04254a014218fa4eef446fd9f114a94a65b1498bd9953c3fe63"
 SOURCE = payloads()[0]
 OFFSET, LENGTH = 13, 257
 # Source-only check before any service run. Also re-derived from the CSM and GIXs in files().
@@ -155,6 +156,10 @@ def files(work, rows, granted):
         require(ordinals == (set(range(6)) if phase == "full" else {0}))
 
 
+def current_provider(digest, environment):
+    require(digest == PROVIDERS and environment.get("ws") == "8.23.4")
+
+
 def decision(record):
     require(record["experiment_id"] == EXPERIMENT and record["issues"] == [13, 148])
     require(record["passed"] is True and record["dirty_tree"] is False and record["workload"] == WORKLOAD)
@@ -163,7 +168,15 @@ def decision(record):
     require(re.fullmatch(r"[a-f0-9]{40}", commit) is not None)
     prefix = f"{EXPERIMENT}/RUN-{start:%Y%m%d}-"
     require(re.fullmatch(prefix + r"(?!000)[0-9]{3}-" + commit[:7] + r"-linux-x64", record["run_id"]) is not None)
-    require(record["providers_sha256"] == PROVIDERS)
+    # Only the exact archived 001 record predates the explicit ws field.
+    digest = record["providers_sha256"]
+    if digest == ORIGINAL_PROVIDERS or commit == "d4e83ea2a03598a8b3a6bf454c216a5a28052a46":
+        require(digest == ORIGINAL_PROVIDERS and "ws" not in record["environment"])
+        original = json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n"
+        require(sha256(original.encode()).hexdigest() ==
+                "58cbaa48e1e00a307aa50d1c86c1c73cff1c8c6a0d8bca58aecbd02da3b52bfe")
+    else:
+        current_provider(digest, record["environment"])
     require(set(record["assemblies_sha256"]) ==
             {"ChunkShift.dll", "ChunkShift.Repository.dll", "ChunkShift.Repository.RemoteLab.dll"})
     for d in (record["definition_sha256"], *record["assemblies_sha256"].values()):

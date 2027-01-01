@@ -53,6 +53,13 @@ work on the same conditional object services as the
 
 ## Reproduction
 
+New captures require the updated [provider lock](../repository-remote-lab/providers/README.md#lab-runtime-update)
+with ws 8.23.4, the exact provider source digest
+`0b3596b10042791c2f7bbda4c5561d389684f8754d475dfc84757cca57a53419`
+and a fresh private installation. The original 001 record predates the explicit
+ws field. Only that archived record retains its separate source and record
+digest for offline replay. Both paths apply the same receipt and byte checks.
+
 Use an external private tools directory prepared for 006, CPython 3.12, Node.js
 24, SDK 11 and .NET 10. Run from a clean checkout. Choose a new sequence for the
 UTC day and an unused external output path. Work on a private host only.
@@ -63,7 +70,7 @@ export DOTNET_PROCESSOR_COUNT=1
 dotnet restore "$lab"
 dotnet build "$lab" -c Release --no-restore -m:1 -p:UseSharedCompilation=false --disable-build-servers
 (cd "$lab" && python3 -B -m unittest -v test_scope)
-PYTHONPATH="$tools/site" taskset -c 1 python3 -B "$lab/capture.py" --tools "$tools" --output /tmp/scoped.json --sequence 1
+PYTHONPATH="$tools/site" taskset -c 1 python3 -B "$lab/capture.py" --tools "$tools" --output /tmp/scoped.json --sequence 2
 python3 -I -S -B "$lab/scope.py" /tmp/scoped.json
 ```
 

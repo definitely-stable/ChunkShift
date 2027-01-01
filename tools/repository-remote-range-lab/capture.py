@@ -25,7 +25,8 @@ BIN = HERE / "bin/Release/net10.0"
 def information(tools, sequence):
     from providers.compare import metadata
     base = metadata(tools, sequence, False)
-    require(base["definition_sha256"] == scope.PROVIDERS and not base["dirty_tree"])
+    scope.current_provider(base["definition_sha256"], base["environment"])
+    require(base["dirty_tree"] is False)
     commit = base["commit"]
     require(re.fullmatch(r"[a-f0-9]{40}", commit) is not None)
     started = datetime.fromisoformat(base["started_utc"])

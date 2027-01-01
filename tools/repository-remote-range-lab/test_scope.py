@@ -1,6 +1,7 @@
 """Offline controls. No signing material, service process or provider dependency."""
 from copy import deepcopy
 from io import StringIO
+import json
 from types import SimpleNamespace
 import unittest
 
@@ -32,6 +33,26 @@ def lane():
 
 
 class Controls(unittest.TestCase):
+    def test_runtime_binding(self):
+        scope.current_provider(scope.PROVIDERS, {"ws": "8.23.4"})
+        for digest, env in ((scope.ORIGINAL_PROVIDERS, {}), (scope.ORIGINAL_PROVIDERS, {"ws": "8.23.4"}),
+                            ("0" * 64, {"ws": "8.23.4"}), (scope.PROVIDERS, {}),
+                            (scope.PROVIDERS, {"ws": "8.23.1"}), (scope.PROVIDERS, {"ws": None})):
+            with self.subTest(digest=digest, env=env), self.assertRaises(ValueError):
+                scope.current_provider(digest, env)
+
+    def test_historical_capture_is_replay_only(self):
+        base = scope.HERE.parents[1] / "docs/research/results/data/REPO-REMOTE-011-20270101-001"
+        record = json.loads((base / "receipt-range.json").read_bytes())
+        scope.decision(record)
+        for digest, patch in ((scope.PROVIDERS, {"ws": "8.23.4"}), (scope.ORIGINAL_PROVIDERS, {"ws": None}),
+                              (scope.ORIGINAL_PROVIDERS, {"ws": "8.23.4"}), (scope.ORIGINAL_PROVIDERS, {"cpus": [2]})):
+            wrong = deepcopy(record)
+            wrong["providers_sha256"] = digest
+            wrong["environment"].update(patch)
+            with self.subTest(digest=digest, patch=patch), self.assertRaises(ValueError):
+                scope.decision(wrong)
+
     def test_accounting(self):
         scope.audit(lane())
         for group in ("rows", "grants"):
