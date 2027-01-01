@@ -36,6 +36,7 @@ internal sealed class RepositoryReadView : IDisposable
     private readonly PublicationFiles _files;
     private readonly IndexStore _store;
     private readonly GlobalIndex _index;
+    internal long IndexBytesOpened => _index.BytesOpened;
     internal RepositoryLimits Limits => _files.Limits;
     internal CatalogGeneration Generation { get; }
     internal RepositoryRoot Root { get; }

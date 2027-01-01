@@ -3,7 +3,7 @@ using ChunkShift.Primitives;
 
 namespace ChunkShift.Repository.Tests;
 
-public sealed class VerifiedRangeTests
+public sealed partial class VerifiedRangeTests
 {
     private static readonly Hash256 Generation = Hash256.FromBytes(SHA256.HashData("range"u8));
     private static readonly HashSuiteId Suite = HashSuiteIds.Sha256V1;
@@ -205,14 +205,39 @@ public sealed class VerifiedRangeTests
     }
 
     [Fact]
-    public async Task CorruptPrimaryRemainsReportedIfAlternateTransportFails()
+    public async Task ExcessCopiesFailAsAResourceLimitWithoutDroppingVerifiedAlternatives()
+    {
+        byte[][] keys = Enumerable.Range(0, 256).Select(i => new[] { (byte)i }).ToArray();
+        var copies = new (VerifiedRawPack, RangeEndpoint)[17];
+        for (int i = 0; i < 17; ++i)
+        {
+            var pack = await WriteAsync(keys);
+            copies[i] = (pack.Index, new(pack.Identity, pack.Read));
+        }
+        using var output = new MemoryStream();
+        using var reader = VerifiedRangeReader.FromRaw(Generation, copies);
+        var slices = keys.Select((key, target) => Slice(key, target)).ToArray();
+        await Assert.ThrowsAsync<FetchLimitException>(() => reader.RestoreAsync(slices, output));
+        Assert.Empty(output.ToArray());
+        using var exact = VerifiedRangeReader.FromRaw(Generation, copies.AsSpan(0, 16));
+        var result = await exact.RestoreAsync(slices, output);
+        Assert.Equal(4096, result.CandidateLocations);
+        Assert.Equal(keys.SelectMany(key => key), output.ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CorruptPrimaryRemainsReportedIfAlternateTransportFails(bool denied)
     {
         var packs = new[] { await WriteAsync(A), await WriteAsync(A) }.OrderBy(
             p => p.Identity.Id.ToHexLower(), StringComparer.Ordinal).ToArray();
         packs[0].Bytes[64] ^= 1;
         var reader = VerifiedRangeReader.FromRaw(Generation,
             [(packs[0].Index, new(packs[0].Identity, packs[0].Read)),
-             (packs[1].Index, new(packs[1].Identity, (_, _, _, _) => throw new HttpRequestException("offline")))],
+             (packs[1].Index, new(packs[1].Identity, (_, _, _, _) => throw (denied
+                 ? (Exception)new UnauthorizedAccessException("offline")
+                 : new HttpRequestException("offline"))))],
             new(Alternates: 1));
         var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
             reader.RestoreAsync(new[] { Slice(A) }, Stream.Null));
@@ -273,6 +298,53 @@ public sealed class VerifiedRangeTests
         var stalled = pack.Reader(new(NoProgress: TimeSpan.FromMilliseconds(150)), read: Block);
         await Assert.ThrowsAsync<TimeoutException>(() => stalled.RestoreAsync(request, output));
         Assert.Equal(0, output.Length);
+    }
+
+    private sealed class StalledStream : MemoryStream
+    {
+        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            return new(Task.Delay(Timeout.Infinite, cancellationToken));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ABlockedOutputRemainsUnderWatchdogAndCallerCancellation(bool callerCancels, bool alternate)
+    {
+        var pack = await WriteAsync(A);
+        var other = await WriteAsync(A, B);
+        if (alternate)
+        {
+            var first = string.CompareOrdinal(pack.Identity.Id.ToHexLower(), other.Identity.Id.ToHexLower()) < 0
+                ? pack : other;
+            first.Bytes[64] ^= 1;
+        }
+        using var reader = VerifiedRangeReader.FromRaw(Generation,
+            [(pack.Index, new(pack.Identity, pack.Read)), (other.Index, new(other.Identity, other.Read))],
+            new(Alternates: alternate ? 1 : 0,
+                NoProgress: callerCancels ? TimeSpan.FromSeconds(30) : TimeSpan.FromSeconds(1)));
+        using var blocked = new StalledStream();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var work = reader.RestoreAsync(new[] { Slice(A) }, blocked, deadline.Token);
+        await blocked.Started.Task.WaitAsync(deadline.Token);
+        if (callerCancels)
+        {
+            deadline.Cancel();
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
+            Assert.Equal(deadline.Token, error.CancellationToken);
+        }
+        else await Assert.ThrowsAsync<TimeoutException>(() => work);
+        Assert.Empty(blocked.ToArray());
+        using var output = new MemoryStream();
+        var retry = await reader.RestoreAsync(new[] { Slice(A) }, output);
+        Assert.Equal(alternate ? 1 : 0, retry.RejectedPacks.Length);
+        Assert.Equal(A, output.ToArray());
     }
 
     [Fact]
@@ -342,7 +414,7 @@ public sealed class VerifiedRangeTests
             Assert.Throws<InvalidDataException>(() =>
                 VerifiedRangeReader.FromRaw(Generation, [(pack.Index, new(stale, pack.Read))]));
         foreach (var bad in new FetchPolicy[] { new(Parallelism: 9), new(GapBytes: int.MaxValue),
-            new(RequestBytes: 1), new(Alternates: 3), new(NoProgress: TimeSpan.Zero) })
+            new(PrimaryOnly: true, PreferLocal: true), new(RequestBytes: 1), new(Alternates: 3), new(NoProgress: TimeSpan.Zero) })
             Assert.Throws<ArgumentOutOfRangeException>(() => pack.Reader(bad));
     }
 
