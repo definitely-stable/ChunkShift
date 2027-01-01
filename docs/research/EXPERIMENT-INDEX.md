@@ -1,7 +1,7 @@
 # Experiment index
 
 Status: Active registry
-Last reviewed: 2026-10-25
+Last reviewed: 2027-01-01
 
 This table is the human-readable research index. Machine-readable experiment definitions may also live under `benchmarks/experiments/`.
 
@@ -55,6 +55,7 @@ This table is the human-readable research index. Machine-readable experiment def
 | PATCH-ML-001 | Patching research | #223, #7, #181, #183 | Learned reference ranking as a build-side oracle / distillation experiment | DEFER (first release; no training or learned-model A/B, entry gate unsupported; not universal ML REJECT) | [Source-bound G2/H6-O/D1-B0B first-release evidence and scoped DEFER](results/PATCH-ML-001-FIRST-RELEASE-DEFER-20261110-001.md): exact G2 single-contiguous entry-cost oracle 974,223→974,049 B (0.0179%, 0/4 pair gates), non-ML H6-O fixed evaluation 26,363,364→30,248,709 physical CSP B (+14.74%, byte gate FAIL), composite over variable-K 0 additional B on two previously opened originals; [machine ledger](../benchmarks/experiments/patch-ml-001-first-release-defer-20261110.json); [independent source replay / six mutation tests](../benchmarks/scripts/verify_patch_ml_001_closeout.py). D15/CSP v1/default unchanged |
 | PATCH-COMPILER-001 | Patching research | #224, #7 | Deterministic multi-objective representation compiler | DEFER (first-release: >=2 qualified representation-family entry gate NOT_MET; retain CSP v1, no BuildPolicy/online compiler; not a global rejection) | [First-release entry-gate decision](results/PATCH-COMPILER-001-FIRST-RELEASE-DEFER-20261114-001.md); [source ledger](../../benchmarks/experiments/patch-compiler-001-first-release-defer-20261114.json) |
 | PATCH-EXEC-001 | Patching research | #225, #7, #181, #220 | Local adaptive/cacheable deterministic patch compilation | DEFER (first release: independently audited G2-A fixed-lane calibration; no adaptive policy/cache, no 25% best-safe-fixed adoption proof; retain H2-W2) | [First-release decision](results/PATCH-EXEC-001-FIRST-RELEASE-DEFER-20261117-001.md); [machine ledger](../../benchmarks/experiments/patch-exec-001-first-release-defer-20261117.json); [original G2-A calibration](results/PATCH-EXEC-001-G2A-EVIDENCE-20261015-001.md) |
+| PATCH-CORPUS-001 | Patching applied | #7 | Applied CSP v1 vertical corpus: game containers, >2 GiB files, AI/SQLite artifacts, and desktop directory control | EVIDENCE_READY (zero `src/` changes; 23/23 SHA-256 verified, 14/14 independent `decode.py` checks pass) | [Verticals report](../benchmarks/PATCH-CORPUS-001-VERTICALS-2027-01.md); [Game asset packaging guide](../benchmarks/GAME-ASSET-PACKAGING-GUIDE.md); [machine ledger](../../benchmarks/experiments/patch-corpus-001-verticals-20270101.json) |
 | REPO-INDEX-001 | Repository index | #145 | MPHF/PtrHash exact-key accelerator bake-off | PLANNED | — |
 | REPO-INDEX-002 | Repository index | #145 | Intra-segment partitioned index | PLANNED | — |
 | REPO-INDEX-003 | Repository index/pack | #145, #144 | Direct location vs PackOrdinal+FrameOrdinal indirection | PLANNED | — |
