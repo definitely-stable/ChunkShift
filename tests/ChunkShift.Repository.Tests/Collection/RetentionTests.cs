@@ -173,4 +173,23 @@ public sealed class RetentionTests : IDisposable
         using var view = store.Open(current);
         await view.VerifyAsync();
     }
+
+    [Fact]
+    public async Task MoreThanOneSweepGroupLeavesExactlyOneVerifiedCopy()
+    {
+        PublicationFiles.CreateCollectible(Root, TimeSpan.Zero);
+        var store = new RepositoryStore(Root);
+        var packs = new List<PackDescriptor>();
+        for (int i = 0; i < 34; ++i) packs.Add(await WriteAsync(_shared));
+        var old = await store.PublishAsync("main", null, packs);
+        await store.RepackAsync(old.Head, collapseAlternates: true, runKeys: 2);
+        var ticket = store.Retire(old.Head);
+        Assert.Equal(33, await store.SweepAsync(ticket));
+        Assert.Equal(0, await store.SweepAsync(ticket));
+        Assert.Throws<FileNotFoundException>(() => store.Open(old.Head));
+        using var view = store.Open("main");
+        Assert.Single(view.Locate(Key(_shared)));
+        Assert.Equal(_shared, await view.ReadAsync(Key(_shared), _shared.Length));
+        await view.VerifyAsync();
+    }
 }

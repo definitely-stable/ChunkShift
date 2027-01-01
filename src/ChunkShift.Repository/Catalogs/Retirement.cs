@@ -75,28 +75,34 @@ internal sealed partial class RepositoryStore
 
         // Writers and readers can run throughout the scrub. If any reader
         // or writer remains (including in another process), defer deletion.
-        using var fence = _files.LockSweep(out var grace, out int keep);
-        if (keep != protectedCount || Head("main") != ticket.Current)
-            throw new PublicationConflictException("Ref or retention changed during sweep.");
-        if (Stopwatch.GetElapsedTime(ticket.Started) < grace)
-            throw new InvalidOperationException("Retention grace has not elapsed.");
-        _files.Barrier(ct);
+        // A large retirement must not keep the entire repository closed
+        // for its duration. Reacquire and recheck before every bounded group.
         int deleted = 0;
-        foreach (var pack in victims.Values)
+        foreach (var group in victims.Values.Chunk(32))
         {
             ct.ThrowIfCancellationRequested();
-            string path = _files.PackPath(pack.PackId);
-            try
+            using var fence = _files.LockSweep(out var grace, out int keep);
+            if (keep != protectedCount || Head("main") != ticket.Current)
+                throw new PublicationConflictException("Ref or retention changed during sweep.");
+            if (Stopwatch.GetElapsedTime(ticket.Started) < grace)
+                throw new InvalidOperationException("Retention grace has not elapsed.");
+            _files.Barrier(ct);
+            foreach (var pack in group)
             {
-                if (new FileInfo(path).Length != pack.PhysicalBytes)
-                    throw new InvalidDataException("Retired pack extent changed.");
+                ct.ThrowIfCancellationRequested();
+                string path = _files.PackPath(pack.PackId);
+                try
+                {
+                    if (new FileInfo(path).Length != pack.PhysicalBytes)
+                        throw new InvalidDataException("Retired pack extent changed.");
+                }
+                catch (FileNotFoundException) { continue; }
+                File.Delete(path);
+                deleted++;
+                _files.Signal(PublicationPoint.PackDeleted);
             }
-            catch (FileNotFoundException) { continue; }
-            File.Delete(path);
-            deleted++;
-            _files.Signal(PublicationPoint.PackDeleted);
+            _files.Barrier(CancellationToken.None);
         }
-        _files.Barrier(CancellationToken.None);
         return deleted;
     }
 }
