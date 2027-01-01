@@ -34,6 +34,7 @@ internal static class Program
                 "  index-http <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <probe> <queryFile>\n" +
                 "  index-ranges <dir> <catalog> <direct|e2|joined> <-|pin> <rangeBytes> <sections> <cacheBytes> <queryFile> ...\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
+                "  index-multilayer <freshDir>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
                 "  index-e2-rebuild <freshDir> <maxSectionRows> <pack> ...\n" +
@@ -100,6 +101,9 @@ internal static class Program
                 return 0;
             case "index-reuse" when args.Length == 5:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Replay(args[1], args[2], args[3], args[4]), JsonOptions));
+                return 0;
+            case "index-multilayer" when args.Length == 2:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Multilayer(args[1]), JsonOptions));
                 return 0;
             case "index-scale" or "index-copies" or "index-fanout" or "index-recover":
                 var segments = await V1Segments.RunAsync(args).ConfigureAwait(false);
