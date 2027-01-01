@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using ChunkShift.Chunking;
@@ -21,9 +22,16 @@ internal static class CsmIntegrityVerifier
     private const int InitialBufferBytes = 64 * 1024;
     private const int MaxParallelWorkers = 4;
 
+    internal static Task<ManifestVerificationResult> VerifyAsync(
+        Stream content,
+        Stream manifest,
+        CancellationToken cancellationToken) =>
+        VerifyAsync(content, manifest, ArrayPool<byte>.Shared, cancellationToken);
+
     internal static async Task<ManifestVerificationResult> VerifyAsync(
         Stream content,
         Stream manifest,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         using CsmStreamReaderCore reader = await CsmStreamReaderCore
@@ -70,6 +78,7 @@ internal static class CsmIntegrityVerifier
                 remainingLength,
                 reader,
                 registration,
+                buffers,
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -79,6 +88,7 @@ internal static class CsmIntegrityVerifier
             startPosition,
             reader,
             registration,
+            buffers,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -130,6 +140,12 @@ internal static class CsmIntegrityVerifier
         return true;
     }
 
+    internal static long CountRanges(long remainingLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(remainingLength);
+        return remainingLength == 0 ? 0 : 1 + (remainingLength - 1) / RangeBytes;
+    }
+
     private static async Task<ManifestVerificationResult> VerifyParallelAsync(
         FileStream fileStream,
         SafeFileHandle handle,
@@ -138,12 +154,11 @@ internal static class CsmIntegrityVerifier
         long remainingLength,
         CsmStreamReaderCore reader,
         ChunkScanConfiguration.ProfileRegistration registration,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         int maxWorkers = Math.Clamp(Environment.ProcessorCount, 1, MaxParallelWorkers);
-        int workers = (int)Math.Min(
-            maxWorkers,
-            (remainingLength + RangeBytes - 1) / RangeBytes);
+        int workers = checked((int)Math.Min(maxWorkers, CountRanges(remainingLength)));
         int workerBufferBytes = (int)Math.Min(RangeBytes, remainingLength);
 
         var batch = new CsmChunkEntry[BatchSize];
@@ -153,17 +168,19 @@ internal static class CsmIntegrityVerifier
             reader.HashSuite,
             workers,
             workerBufferBytes,
+            buffers,
             cancellationToken);
 
         CsmReadResult manifestResult = default;
         Exception? producerFailure = null;
+        Exception? workerFailure;
 
         try
         {
             while (true)
             {
                 int count = await reader
-                    .ReadAsync(batch, cancellationToken)
+                    .ReadAsync(batch, slices.Token)
                     .ConfigureAwait(false);
 
                 if (count == 0)
@@ -189,19 +206,39 @@ internal static class CsmIntegrityVerifier
         catch (Exception exception)
         {
             producerFailure = exception;
-            slices.Abort();
+            try
+            {
+                slices.Abort();
+            }
+            catch (AggregateException)
+            {
+                // A registration on the linked token can throw during abort.
+                // Keep the original faults for the priority check after Join.
+            }
+        }
+        finally
+        {
+            // Join even if cancellation invokes a throwing callback.
+            workerFailure = await slices.JoinAsync().ConfigureAwait(false);
         }
 
-        Exception? workerFailure = await slices.JoinAsync().ConfigureAwait(false);
-
-        if (workerFailure is not null)
+        // Preserve the original fault over cancellation of the other side.
+        // A canceled worker may have left queued ranges unread, even after
+        // the producer reached EOF. Never turn its cancellation into success.
+        if (workerFailure is not null and not OperationCanceledException)
         {
             ExceptionDispatchInfo.Throw(workerFailure);
         }
 
-        if (producerFailure is not null)
+        if (producerFailure is not null and not OperationCanceledException)
         {
             ExceptionDispatchInfo.Throw(producerFailure);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if ((producerFailure ?? workerFailure) is { } canceled)
+        {
+            ExceptionDispatchInfo.Throw(canceled);
         }
 
         if (!manifestResult.IsValid)
@@ -237,6 +274,7 @@ internal static class CsmIntegrityVerifier
         long startPosition,
         CsmStreamReaderCore reader,
         ChunkScanConfiguration.ProfileRegistration registration,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
         var batch = new CsmChunkEntry[BatchSize];
@@ -273,7 +311,7 @@ internal static class CsmIntegrityVerifier
                     }
 
                     readAnyContent = true;
-                    buffer = EnsureBuffer(buffer, completed);
+                    EnsureBuffer(ref buffer, completed, buffers);
                     hasMismatch = await VerifySequentialRangeAsync(
                         content,
                         completed,
@@ -298,7 +336,7 @@ internal static class CsmIntegrityVerifier
                 if (last is not null)
                 {
                     readAnyContent = true;
-                    buffer = EnsureBuffer(buffer, last);
+                    EnsureBuffer(ref buffer, last, buffers);
                     hasMismatch = await VerifySequentialRangeAsync(
                         content,
                         last,
@@ -334,6 +372,7 @@ internal static class CsmIntegrityVerifier
                     {
                         hasMismatch = await HasTrailingByteAsync(
                             content,
+                            buffers,
                             cancellationToken).ConfigureAwait(false);
                     }
 
@@ -353,6 +392,7 @@ internal static class CsmIntegrityVerifier
             {
                 hasMismatch = await HasTrailingByteAsync(
                     content,
+                    buffers,
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -367,7 +407,7 @@ internal static class CsmIntegrityVerifier
         {
             if (buffer is not null)
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                buffers.Return(buffer);
             }
         }
     }
@@ -408,24 +448,30 @@ internal static class CsmIntegrityVerifier
         return reader.Result;
     }
 
-    private static byte[] EnsureBuffer(byte[]? current, SliceRange range)
+    // The outer finally must own the current lease before any read can fail.
+    private static void EnsureBuffer(
+        [NotNull] ref byte[]? current,
+        SliceRange range,
+        ArrayPool<byte> buffers)
     {
-        int needed = range.Bytes > RangeBytes ? PieceBytes : (int)range.Bytes;
-        if (current is not null && current.Length >= needed)
-        {
-            return current;
-        }
+        int needed = range.Bytes > RangeBytes
+            ? PieceBytes
+            : Math.Max(InitialBufferBytes, checked((int)range.Bytes));
 
-        // The caller's finally must always own the current rental, including
-        // when a read throws after growth. Rent before releasing the old one
-        // and transfer ownership synchronously, before the next await.
-        byte[] replacement = ArrayPool<byte>.Shared.Rent(Math.Max(InitialBufferBytes, needed));
         if (current is not null)
         {
-            ArrayPool<byte>.Shared.Return(current);
+            if (current.Length >= needed)
+            {
+                return;
+            }
+
+            // A failed replacement rent must not leave the old lease in the finally.
+            byte[] previous = current;
+            current = null;
+            buffers.Return(previous);
         }
 
-        return replacement;
+        current = buffers.Rent(needed);
     }
 
     private static async ValueTask<bool> VerifySequentialRangeAsync(
@@ -499,6 +545,8 @@ internal static class CsmIntegrityVerifier
 
         while (filled < destination.Length)
         {
+            // A caller-owned stream can ignore the token, even on a short read.
+            cancellationToken.ThrowIfCancellationRequested();
             int want = Math.Min(PieceBytes, destination.Length - filled);
             int read = await content
                 .ReadAsync(destination.Slice(filled, want), cancellationToken)
@@ -511,6 +559,7 @@ internal static class CsmIntegrityVerifier
                     + "Stream.ReadAsync must return a count from 0 to the buffer length.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
             {
                 break;
@@ -524,9 +573,11 @@ internal static class CsmIntegrityVerifier
 
     private static async ValueTask<bool> HasTrailingByteAsync(
         Stream content,
+        ArrayPool<byte> buffers,
         CancellationToken cancellationToken)
     {
-        byte[] probe = ArrayPool<byte>.Shared.Rent(1);
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] probe = buffers.Rent(1);
         try
         {
             int read = await content
@@ -540,11 +591,12 @@ internal static class CsmIntegrityVerifier
                     + "Stream.ReadAsync must return a count from 0 to the buffer length.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             return read > 0;
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(probe);
+            buffers.Return(probe);
         }
     }
 
@@ -620,6 +672,7 @@ internal static class CsmIntegrityVerifier
         private readonly long _startPosition;
         private readonly HashSuiteId _hashSuite;
         private readonly int _bufferBytes;
+        private readonly ArrayPool<byte> _buffers;
         private readonly Channel<SliceRange> _queue;
         private readonly CancellationTokenSource _cancellation;
         private readonly RangeBuilder _ranges = new();
@@ -632,12 +685,14 @@ internal static class CsmIntegrityVerifier
             HashSuiteId hashSuite,
             int workers,
             int bufferBytes,
+            ArrayPool<byte> buffers,
             CancellationToken cancellationToken)
         {
             _handle = handle;
             _startPosition = startPosition;
             _hashSuite = hashSuite;
             _bufferBytes = bufferBytes;
+            _buffers = buffers;
             _queue = Channel.CreateBounded<SliceRange>(new BoundedChannelOptions(2 * workers)
             {
                 SingleWriter = true,
@@ -651,6 +706,8 @@ internal static class CsmIntegrityVerifier
                 _workers[i] = Task.Run(WorkAsync, CancellationToken.None);
             }
         }
+
+        internal CancellationToken Token => _cancellation.Token;
 
         internal bool HasMismatch => Volatile.Read(ref _hasMismatch) != 0;
 
@@ -693,12 +750,13 @@ internal static class CsmIntegrityVerifier
                 await Task.WhenAll(_workers).ConfigureAwait(false);
                 return null;
             }
-            catch
+            catch (Exception failure)
             {
                 return _workers
                     .Where(static worker => worker.IsFaulted)
                     .Select(static worker => worker.Exception!.InnerException!)
-                    .FirstOrDefault(static exception => exception is not OperationCanceledException);
+                    .FirstOrDefault(static exception => exception is not OperationCanceledException)
+                    ?? failure;
             }
         }
 
@@ -707,10 +765,12 @@ internal static class CsmIntegrityVerifier
         private async Task WorkAsync()
         {
             CancellationToken token = _cancellation.Token;
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(_bufferBytes);
+            byte[]? buffer = null;
 
             try
             {
+                // A failed rent must also unblock a producer awaiting queue space.
+                buffer = _buffers.Rent(_bufferBytes);
                 ChannelReader<SliceRange> reader = _queue.Reader;
 
                 while (await reader.WaitToReadAsync(token).ConfigureAwait(false))
@@ -757,12 +817,24 @@ internal static class CsmIntegrityVerifier
             }
             catch (Exception)
             {
-                await _cancellation.CancelAsync().ConfigureAwait(false);
+                try
+                {
+                    await _cancellation.CancelAsync().ConfigureAwait(false);
+                }
+                catch (AggregateException)
+                {
+                    // A manifest stream's cancellation callback must not
+                    // replace this worker's original read or hash failure.
+                }
+
                 throw;
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                if (buffer is not null)
+                {
+                    _buffers.Return(buffer);
+                }
             }
         }
 
