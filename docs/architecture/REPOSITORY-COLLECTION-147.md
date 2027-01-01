@@ -206,20 +206,63 @@ All managed publications and repacks hold shared leases across staging,
 admission and the ref swap. A writer can hold `BeginWriter` before preparing
 its first pack. New IDs outside published history are never sweep candidates.
 The permanent file uses explicit nonblocking flock on Linux and Windows
-share exclusion. The exclusive lease covers the final check, barriers and
+share exclusion. For normal sweeps the exclusive lease covers the final check, barriers and
 unlink phase only, in groups of at most 32 pack IDs. Each group
 reacquires the lease and rechecks the policy and entire head vector.
 Heavy marking, joining, publication and scrubbing allow
 concurrent readers. The coarse lease can delay deletion under continuous
 load, including when a reader needs only the new generation.
 
-If a process dies, its leases disappear. Before swap the old ref is
-authoritative. After a swap reconcile its actual outcome. Abandoned files
-may leak. Never infer ownership from file age or a failed attempt. Reclaim
-private orphan scratch separately only after proving abandonment. The
-prototype deliberately leaves unknown staging files and orphan packs
-untouched. No general orphan discovery, metadata deletion, distributed
-leases or remote object-store adapter is provided.
+## Reconcile a stopped repack
+
+A repack uses its own private `gc-work-<id>` directory under the same
+stable, non-aliased filesystem. Only the named owner token bound to the
+random directory ID and retention policy identifies a workspace. All
+sorts, the ordinal file, replacement pack writer, replacement index and
+staged ref use this directory. The operation retains its lease across the
+entire transition, including cleanup. The implementation requires atomic
+rename across these two directories and durable barriers on both. Mount
+points inside the private store are unsupported.
+
+1. Before installing any replacement into the public object namespace,
+   sync its dependencies and persist a copy of the exact membership and
+   candidate generation. A sealed `intent` binds the generation to the
+   workspace ID. The generation pins the root, catalog and exact predecessor.
+   A private job without this marker has installed nothing.
+2. Install replacements and the index namespace without overwrite.
+   A collision leaves the corresponding source name present. Sync the
+   destinations and then admit the installed candidate. The single ref
+   replacement is still the visibility boundary. Acknowledgement requires
+   readback. An error after attempting the swap has an unknown outcome.
+3. `RecoverCollectionsAsync` is an explicit offline repair operation.
+   Obtain the exclusive collection lease first. Only this repair step
+   enumerates GC workspace names. Inspect the owner and intent, authenticate
+   membership and follow every registered head to genesis, enforcing the
+   history depth and root budgets. Missing refs, excessive history or a
+   broken chain block reconciliation. A published candidate, even an
+   ancestor beyond the current horizon, can only be retired through the
+   normal ticket and grace mechanism. Keep every object adopted anywhere
+   in that history. Recovery reads historical metadata without requiring
+   previously swept payloads.
+4. For an unpublished candidate, return only objects with an absent staged
+   source, a matching installed identity and no historical owner. Reopen
+   the generation, root, catalog and replacement packs before returning
+   them to the original private paths. A retry sees the returned names
+   and skips them. A no-replace loser cannot take the winner.
+5. Rename the workspace to `gc-done-<id>` and sync the parent before
+   removing staged names. A partially discarded job can only be discarded
+   further. The owner marker is the last file removed. Failure while
+   creating the marker or removing the final empty directory can leave
+   an unrecognized entry for manual inspection. Never collect by age,
+   filename alone, an unrecognized marker or an unverified bucket listing.
+
+The stamps detect corruption and accidental transplantation within the
+cooperating-writer model. They are local scratch state and confer no trust
+over a malicious filesystem. Unknown standalone packs, orphan objects of
+other publication paths, unrelated temporary files and unrecognized job
+directories remain untouched. Reconciliation never scans for arbitrary
+unreferenced data. An offline repair may hold the exclusive lease for the
+duration of full historical traversal and replacement verification.
 
 ## Verification
 
@@ -229,7 +272,10 @@ copies, CSM closure, single-copy damage, concurrent leases, grace, bounded
 history, shared packs across refs, stale secondary heads, partial retry,
 migration handoff races and damaged historical projections. [Process probe](../../tools/repository-pack-lab/v1_collection_process.py)
 uses fresh child processes with automatic runtime sharing locks disabled,
-terminates processes around migration and ref installation and checks cross-process
-reader and writer exclusion. It models process loss, not host power failure.
+terminates writers before and after each installation stage, interrupts
+orphan return and verifies the inventory after two recoveries. It also checks
+cross-process reader and writer exclusion, lost acknowledgements and
+partial sweep. The model covers process loss. Host power failure still
+requires filesystem-specific qualification.
 [Evidence](../research/results/REPO-GC-001-EVIDENCE-20270101-001.md)
 separates large synthetic mark measurements from small payload trials.

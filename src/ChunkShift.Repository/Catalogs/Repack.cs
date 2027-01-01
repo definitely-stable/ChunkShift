@@ -79,40 +79,53 @@ internal sealed partial class RepositoryStore
         if (Head(name) != expected || approval != null &&
             (policy.Digest != approval.Policy || !refs.SequenceEqual(approval.Refs)))
             throw new PublicationConflictException("Stale collection basis.");
-        using var basis = Open(expected, ct);
-        await basis.VerifyAsync(ct).ConfigureAwait(false);
+        using var workspace = RepackWorkspace.Create(_files, policy);
+        var scoped = Limits with { Index = Limits.Index with { SortDirectory = workspace.DirectoryPath } };
+        using var basis = new RepositoryStore(_files.DirectoryPath, scoped, _files.Signal).Open(expected, ct);
+        long scrubPeak = await basis.ScrubAsync(ct).ConfigureAwait(false);
         using var marks = await LiveKeySet.CreateAsync(MarkAsync(basis.Root, manifestsOnly, ct),
-            _files.DirectoryPath, runKeys, ct, phase => _files.Signal(phase switch
+            workspace.DirectoryPath, runKeys, ct, phase => _files.Signal(phase switch
             {
                 "run" => PublicationPoint.MarkRun,
                 "merge" => PublicationPoint.MarkMerge,
                 "complete" => PublicationPoint.MarksReady,
                 _ => throw new InvalidOperationException("Unknown marking checkpoint.")
             }), Limits.Index.MaxTemporaryBytes).ConfigureAwait(false);
-        var remaining = Limits with
+        var remaining = scoped with
         {
-            Index = Limits.Index with { MaxTemporaryBytes = Limits.Index.MaxTemporaryBytes - marks.Length }
+            Index = scoped.Index with { MaxTemporaryBytes = Limits.Index.MaxTemporaryBytes - marks.Length }
         };
         var worker = new RepositoryStore(_files.DirectoryPath, remaining, _files.Signal);
-        using var spool = new OrdinalPlan(_files.Temp());
+        using var spool = new OrdinalPlan(workspace.Stage.Temp());
         var plan = worker.Plan(name, basis, policy, refs, manifestsOnly, collapseAlternates, runKeys,
-            Limits.Index.MaxTemporaryBytes, marks, spool, ct);
+            Limits.Index.MaxTemporaryBytes, scrubPeak, marks, spool, ct);
         _files.Signal(PublicationPoint.PlanReady);
         _files.CheckObservation(plan, ct);
         if (approval != null && !approval.SameDecision(plan))
             throw new PublicationConflictException("Collection plan changed. Review a new plan.");
         if (preview || plan.RetiringBytes == 0) return new(expected, plan);
-        return await worker.ApplyAsync(plan, basis, marks, spool, ct).ConfigureAwait(false);
+        return await worker.ApplyAsync(plan, basis, marks, spool, workspace, ct).ConfigureAwait(false);
     }
 
     private CollectionPlan Plan(string name, RepositoryReadView basis, RetentionPolicy policy, ProtectedRef[] refs,
-        bool manifestsOnly, bool collapseAlternates, int runKeys, long temporaryLimit, LiveKeySet marks,
+        bool manifestsOnly, bool collapseAlternates, int runKeys, long temporaryLimit, long scrubPeak, LiveKeySet marks,
         OrdinalPlan spool, CancellationToken ct)
     {
         // Only partial packs need a spool. Bound live run bytes and the
         // ordinal file together while the final merge still has open inputs.
         using var order = new LocationSort(Limits.Index, ct, IndexStore.PhysicalOrder, basis.Root.Locations);
         var stats = PackLiveness.Join(basis, marks, collapseAlternates, order, ct);
+        // A readable source may still exceed the extra copy bindings or
+        // replacement writer capacity. Reject this in the common planner.
+        var limits = Limits.Index.Pack;
+        foreach (var item in stats.Values)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (item.Action != PackAction.Replace) continue;
+            limits.CheckCopyBindings(item.Pack.FrameCount);
+            if (item.SelectedFrames > limits.WriterCapacity)
+                throw new PackLimitException("Replacement pack exceeds writer capacity.");
+        }
         _files.Signal(PublicationPoint.LivenessJoined);
         order.Finish(row =>
         {
@@ -120,14 +133,14 @@ internal sealed partial class RepositoryStore
             if (item.Action == PackAction.Replace)
                 spool.Write(row.Frame.Ordinal, Limits.Index.MaxTemporaryBytes - order.LiveBytes);
         });
-        long peak = Math.Max(marks.PeakTempBytes, marks.Length +
+        long peak = Math.Max(Math.Max(scrubPeak, marks.PeakTempBytes), marks.Length +
             Math.Max(order.PeakBytes, order.LiveBytes + spool.Length));
         return Describe(name, basis, policy, refs, manifestsOnly, collapseAlternates, runKeys,
             temporaryLimit, marks, stats, spool.Rewind(), peak, ct);
     }
 
     private async Task<CollectionResult> ApplyAsync(CollectionPlan plan, RepositoryReadView basis, LiveKeySet marks,
-        OrdinalPlan ordinals, CancellationToken ct)
+        OrdinalPlan ordinals, RepackWorkspace workspace, CancellationToken ct)
     {
         var expected = plan.Basis;
         var packs = new List<PackDescriptor>(plan.Packs.Count);
@@ -136,25 +149,22 @@ internal sealed partial class RepositoryStore
             ct.ThrowIfCancellationRequested();
             if (item.Action == PackAction.Keep) packs.Add(item.Pack);
             else if (item.Action == PackAction.Replace)
-                packs.Add(await RewriteAsync(item, ordinals, ct).ConfigureAwait(false));
+                packs.Add(await RewriteAsync(item, ordinals, workspace.Stage, ct).ConfigureAwait(false));
         }
         ordinals.Finish(plan.OrdinalDigest);
-        _files.Barrier(ct);
-        _files.Signal(PublicationPoint.PacksReady);
+        ordinals.Dispose();
+        workspace.Stage.Barrier(ct);
         packs.Sort(static (a, b) => IndexOrder.Compare(a.PackId.Value, b.PackId.Value));
         var root = RepositoryRoot.Create(packs, basis.Root.Manifests, Limits, ct);
         var space = Hash256.FromBytes(RandomNumberGenerator.GetBytes(32));
-        var store = _files.Index(space, create: true);
-        var built = await IndexRebuilder.RebuildAsync(store, Sources(root.Packs), ct: ct).ConfigureAwait(false);
+        var store = workspace.Stage.Index(space, create: true, limits: Limits.Index);
+        var sources = root.Packs.Select(pack => new IndexSource(
+            (basis.Root.Find(pack.PackId) != null ? _files : workspace.Stage).PackPath(pack.PackId), pack));
+        var built = await IndexRebuilder.RebuildAsync(store, sources, ct: ct).ConfigureAwait(false);
         new NativeDirectoryBarrier().Execute(store.DirectoryPath, ct);
-        _files.Barrier(ct);
-        _files.Signal(PublicationPoint.IndexReady);
-        _files.Put(_files.RootPath(root.Id), root.WriteTo, PublicationPoint.RootInstalled, ct);
-        _files.Barrier(ct);
         byte[] image = CatalogGeneration.Encode(expected, root.Id, space, built.Catalog.Id);
         var id = new GenerationId(IndexWire.Hash(image.AsSpan(^IndexWire.Footer)));
-        _files.Put(_files.GenerationPath(id), file => file.Write(image), PublicationPoint.GenerationInstalled, ct);
-        _files.Barrier(ct);
+        workspace.Install(basis.Root, root, space, id, image, ct);
         var candidate = _files.Generation(id);
         var swap = await _files.TrySwapAsync(plan.Name, expected, candidate, async token =>
         {
@@ -164,20 +174,25 @@ internal sealed partial class RepositoryStore
             // Exhaust and authenticate the same marks against the new
             // projection before any visible ref update.
             PackLiveness.Join(check, marks, false, null, token);
-        }, ct, plan).ConfigureAwait(false);
+            // Close all fallible scratch before attempting the CAS. No
+            // cleanup failure may mask a published or uncertain outcome.
+            marks.Dispose();
+        }, ct, plan, workspace).ConfigureAwait(false);
         if (swap != SwapResult.Published)
             throw new PublicationConflictException("Concurrent publication. Recompute the entire collection.");
+        workspace.Published();
         return new(candidate.Head, plan);
     }
 
-    private async Task<PackDescriptor> RewriteAsync(PackLiveness item, OrdinalPlan ordinals, CancellationToken ct)
+    private async Task<PackDescriptor> RewriteAsync(PackLiveness item, OrdinalPlan ordinals,
+        PublicationFiles stage, CancellationToken ct)
     {
         var pack = item.Pack;
         var limits = Limits.Index.Pack;
         using var source = PublicationFiles.Read(_files.PackPath(pack.PackId));
         var trusted = await PackVerification.VerifyAsync(source, limits, pack, true, ct, batchReads: true)
             .ConfigureAwait(false);
-        using var file = new PackFile(_files.DirectoryPath);
+        using var file = new PackFile(stage.DirectoryPath);
         file.Create();
         using var writer = new PackWriter(file.Output, pack.HashSuite, limits, limits.MaxPhysicalBytes);
         int prior = -1;
@@ -195,7 +210,7 @@ internal sealed partial class RepositoryStore
             throw new InvalidDataException("Unexpected copy-through size.");
         await file.SealAsync(result, limits, ct).ConfigureAwait(false);
         await file.PromoteAsync(limits, ct).ConfigureAwait(false);
-        LocalObjectFile.SyncPack(_files.PackPath(result.PackId));
+        LocalObjectFile.SyncPack(stage.PackPath(result.PackId));
         return result;
     }
 }

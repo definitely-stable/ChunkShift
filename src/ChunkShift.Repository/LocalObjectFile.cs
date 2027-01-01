@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ChunkShift.Repository;
 
-/// <summary>Same-directory writes by cooperating owners. Directory ordering is a separate step.</summary>
+/// <summary>Same-filesystem writes by cooperating owners. Directory ordering is a separate step.</summary>
 internal static partial class LocalObjectFile
 {
     internal static void Flush(FileStream file)
@@ -54,7 +54,7 @@ internal static partial class LocalObjectFile
         else File.Move(from, to, overwrite: true);
     }
 
-    // Same-directory rename only. A copy fallback could expose incomplete
+    // Same-filesystem rename only. A copy fallback could expose incomplete
     // immutable bytes at the final name on a filesystem without hard links.
     private static bool RenameLinux(string from, string to, uint flags)
     {

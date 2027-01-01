@@ -62,7 +62,9 @@ public sealed class CollectionPlanTests : IDisposable
         Assert.Equal(partial.PhysicalBytes + dead.PhysicalBytes, preview.RetiringBytes);
         Assert.Equal(keep > 1 ? preview.RetiringBytes : otherRef ? dead.PhysicalBytes : 0, preview.HeldBytes);
         Assert.InRange(preview.ReclaimPerIoByte, 0.0001, 1);
-        Assert.InRange(preview.PeakPlanningBytes, 3 * 34 + 8, preview.TemporaryLimit);
+        // The initial scrub spills all five physical rows. The later
+        // sort only holds three selected rows plus marks and ordinals.
+        Assert.Equal(5L * LocationSort.Stride, preview.PeakPlanningBytes);
         Assert.Equal(PackAction.Keep, preview.Packs.Single(p => p.Pack == whole).Action);
         Assert.Equal(PackAction.Replace, preview.Packs.Single(p => p.Pack == partial).Action);
         Assert.Equal(PackAction.Retire, preview.Packs.Single(p => p.Pack == dead).Action);
@@ -151,5 +153,22 @@ public sealed class CollectionPlanTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.SweepAsync(ticket));
         using var retained = store.Open(head);
         await retained.VerifyAsync();
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(360)]
+    public async Task ReadableButUnwritablePartialPacksAreRejectedByTheCommonPlanner(int budget)
+    {
+        PublicationFiles.CreateCollectible(Root, TimeSpan.Zero);
+        var basis = (await new RepositoryStore(Root).PublishAsync("main", null,
+            [await Pack(1, 2)], [await Manifest(2)])).Head;
+        var store = new RepositoryStore(Root, new() { Index = new() { Pack = new() { MaxMetadataBytes = budget } } });
+        var before = Contents();
+        var unmodified = await store.PlanRepackAsync("main", basis);
+        Assert.Equal(PackAction.Keep, Assert.Single(unmodified.Packs).Action);
+        await Assert.ThrowsAsync<PackLimitException>(() => store.PlanRepackAsync("main", basis, manifestsOnly: true));
+        await Assert.ThrowsAsync<PackLimitException>(() => store.RepackAsync(basis, manifestsOnly: true));
+        Assert.Equal(before, Contents());
     }
 }

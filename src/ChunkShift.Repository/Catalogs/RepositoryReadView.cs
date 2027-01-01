@@ -219,18 +219,22 @@ internal sealed class RepositoryReadView : IDisposable
 
     // A scrub checks persisted bytes even when lookups have populated the
     // reader's windows. Reopen this exact pin, never the moving ref.
-    internal async Task VerifyAsync(CancellationToken ct = default)
+    internal Task VerifyAsync(CancellationToken ct = default) => ScrubAsync(ct);
+
+    // Return the peak scratch file length for the physical sort. The
+    // planner accounts for this phase before allocating any live marks.
+    internal async Task<long> ScrubAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var session = _files.Pin();
         CheckOpen();
         using var fresh = new RepositoryReadView(_files, _files.Generation(Generation.Head), ct);
-        await fresh.VerifyCoreAsync(ct).ConfigureAwait(false);
+        return await fresh.VerifyCoreAsync(ct).ConfigureAwait(false);
     }
 
     // Sort the index projection by physical ordinal and compare every field
     // against verified pack truth, independently of segment boundaries.
-    private async Task VerifyCoreAsync(CancellationToken ct)
+    private async Task<long> VerifyCoreAsync(CancellationToken ct)
     {
         using var expected = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long decoded = 0;
@@ -252,6 +256,7 @@ internal sealed class RepositoryReadView : IDisposable
             }
         }
         using var actual = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        long peak;
         using (var sort = new LocationSort(_store.Limits, ct, IndexStore.PhysicalOrder, Root.Locations))
         {
             _index.VisitAll(hit =>
@@ -260,11 +265,13 @@ internal sealed class RepositoryReadView : IDisposable
                 sort.Add(new(hit.Pack.PackId, hit.Frame));
             }, ct);
             sort.Finish(row => Append(actual, row));
+            peak = sort.PeakBytes;
         }
         if (!CryptographicOperations.FixedTimeEquals(expected.GetHashAndReset(), actual.GetHashAndReset()))
             throw new InvalidDataException("Index projection differs from retained pack frames.");
         foreach (var item in Root.Manifests) await CheckManifestAsync(item, null, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
+        return peak;
     }
 
     private static void Append(IncrementalHash hash, RebuiltLocation location)

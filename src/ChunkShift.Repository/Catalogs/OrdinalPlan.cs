@@ -43,7 +43,6 @@ internal sealed class OrdinalPlan(string path) : IDisposable
     {
         if (_file.Position != _file.Length || !Hash256.FromBytes(_hash.GetHashAndReset()).FixedTimeEquals(digest))
             throw new InvalidDataException("Ordinal plan changed during execution.");
-        _file.SetLength(0);
     }
 
     public void Dispose()

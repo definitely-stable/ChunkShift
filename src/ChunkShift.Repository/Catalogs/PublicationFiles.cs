@@ -12,7 +12,7 @@ internal enum PublicationPoint
     GenerationInstalled, RefStaged, RefSwapped, RefSynced,
     IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked,
     MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled, HistoryVerified,
-    LivenessJoined, PlanReady
+    LivenessJoined, PlanReady, IntentReady, ReplacementInstalled, OrphanReturned, RefReady
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)
@@ -58,11 +58,11 @@ internal sealed partial class PublicationFiles
     private string RefPath(string name) => Path.Combine(DirectoryPath, $"ref-{name}.head");
     internal string Temp() => Path.Combine(DirectoryPath, $"{Guid.NewGuid():N}.tmp");
 
-    internal IndexStore Index(Hash256 space, bool create = false)
+    internal IndexStore Index(Hash256 space, bool create = false, IndexLimits? limits = null)
     {
         string path = Path.Combine(DirectoryPath, "idx-" + space.ToHexLower());
         if (!create && !Directory.Exists(path)) throw new DirectoryNotFoundException(path);
-        return new IndexStore(path, Limits.Index, (file, point) =>
+        return new IndexStore(path, limits ?? Limits.Index, (file, point) =>
         {
             if (Path.GetExtension(file) == ".gix")
                 Signal(point == IndexInstallPoint.Staged ? PublicationPoint.SegmentStaged : PublicationPoint.SegmentInstalled);
@@ -170,13 +170,14 @@ internal sealed partial class PublicationFiles
     }
 
     internal async Task<SwapResult> TrySwapAsync(string name, RepositoryHead? expected, CatalogGeneration candidate,
-        Func<CancellationToken, Task> admit, CancellationToken ct, CollectionPlan? collection = null)
+        Func<CancellationToken, Task> admit, CancellationToken ct, CollectionPlan? collection = null,
+        RepackWorkspace? workspace = null)
     {
         CatalogGeneration.CheckName(name);
         if (candidate.Parent != expected?.Id || candidate.Head.Sequence - 1 != (expected?.Sequence ?? 0))
             throw new InvalidDataException("Candidate does not extend expected generation.");
         ct.ThrowIfCancellationRequested();
-        string stage = Temp();
+        string stage = workspace?.Stage.Temp() ?? Temp();
         bool owned = false, attempted = false;
         List<SafeFileHandle>? siblings = null;
         try
@@ -187,6 +188,7 @@ internal sealed partial class PublicationFiles
                 file.Write(CatalogGeneration.EncodeRef(name, candidate.Head));
                 LocalObjectFile.Flush(file);
             }
+            workspace?.Stage.Barrier(ct);
             Signal(PublicationPoint.RefStaged);
             using (var check = Read(stage))
                 if (CatalogGeneration.ReadRef(check, name) != candidate.Head)
@@ -212,6 +214,7 @@ internal sealed partial class PublicationFiles
                 CheckObservation(collection, ct);
             }
             if (Head(name) != expected) return SwapResult.Stale;
+            if (collection != null) Signal(PublicationPoint.RefReady);
             ct.ThrowIfCancellationRequested();
             // The only visibility transition. Cancellation cannot turn it
             // into a failed operation once replacement may have occurred.
@@ -220,6 +223,7 @@ internal sealed partial class PublicationFiles
             owned = false;
             Signal(PublicationPoint.RefSwapped);
             Barrier(CancellationToken.None);
+            workspace?.Stage.Barrier(CancellationToken.None);
             if (Head(name) != candidate.Head) throw new IOException("Ref readback mismatch.");
             Signal(PublicationPoint.RefSynced);
             return SwapResult.Published;

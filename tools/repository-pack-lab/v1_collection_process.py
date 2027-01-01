@@ -27,6 +27,7 @@ def main(lab):
                 if mode == "reader":
                     run("repack", "RefSwapped", 73)
                 run("sweep", "blocked", 74)
+                run("recover", "blocked", 74)
                 proc.communicate("\n", timeout=15)
                 if proc.returncode:
                     raise RuntimeError("Reader lost data after publication")
@@ -44,12 +45,32 @@ def main(lab):
         run("check-copy", expected=6)
         run("check", expected=6)
         print("two-ref migration before and after install passed", flush=True)
-        for cut in ("MarkRun", "MarkMerge", "MarksReady", "FrameCopied", "PacksReady",
-                    "SegmentInstalled", "IndexReady", "RootInstalled", "GenerationInstalled", "RefStaged"):
+
+        def inventory():
+            return {p.relative_to(path) for p in path.rglob("*")}
+
+        initial = inventory()
+        for cut in ("MarkRun", "MarkMerge", "MarksReady", "LivenessJoined", "PlanReady",
+                    "FrameCopied", "SegmentStaged", "SegmentInstalled", "CatalogInstalled",
+                    "IntentReady", "ReplacementInstalled", "PacksReady", "IndexReady",
+                    "RootInstalled", "GenerationInstalled", "RefStaged", "CandidateOpened",
+                    "IndexAdmitted", "DependenciesChecked", "RefReady"):
             run("repack", cut, 73)
             run("check", expected=6)
-            print(cut, "old generation intact", flush=True)
+            if cut == "RefStaged":
+                run("recover", "OrphanReturned", 73)
+                run("check", expected=6)
+            run("recover", expected=1)
+            run("recover", expected=0)
+            if inventory() != initial:
+                raise RuntimeError(("recovery mismatch", cut, inventory() ^ initial))
+            run("check", expected=6)
+            print(cut, "old generation intact and cleanup converged", flush=True)
+
         fence("reader")
+        run("check", expected=4)
+        run("recover", expected=1)
+        run("recover", expected=0)
         run("check", expected=4)
         fence("writer")
         run("sweep", "RetirementStarted", 73)
@@ -60,6 +81,15 @@ def main(lab):
         run("sweep", expected=0)
         run("check", expected=4)
         print("reader and writer exclusion, lost ACK, retirement and partial deletion passed")
+        # A separate store lets a fresh ref sync complete before process exit.
+        with tempfile.TemporaryDirectory() as second:
+            cmd[3] = str(Path(second) / "store")
+            run("seed", expected=6)
+            run("repack", "RefSynced", 73)
+            run("recover", expected=1)
+            run("recover", expected=0)
+            run("check", expected=4)
+            print("post-sync lost ACK survived recovery")
 
 
 if __name__ == "__main__":
