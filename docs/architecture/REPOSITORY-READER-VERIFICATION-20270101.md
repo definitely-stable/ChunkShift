@@ -60,6 +60,47 @@ the invariant without another application-level digest or decode. This
 saves computation, never the frame read. It assumes process and memory
 integrity, trusted expected identities and the hash suites' usual guarantees.
 
+## Ordered and mixed restores
+
+For one verified pack, `RestoreWindowAsync` accepts up to 256 whole-frame
+requests and an exact destination of at most 8 MiB. Split larger restores
+at frame boundaries. Each physical and logical frame must fit the window.
+Use the point API within its own materialization limits for larger frames.
+Freeze the input. On the catalog stack resolve the sorted distinct keys in
+one direct `BatchLocate`, checking membership and exact verified location.
+Validate all logical lengths and the complete output extent before I/O.
+
+Keep a target offset per occurrence. When necessary, sort by physical
+ordinal. Combine adjacent extents into reads up to 256 KiB. Even adjacent
+repeats issue separate reads of the same physical extent.
+A hit checks the complete freshly read representation. On a miss admit
+only when the next sorted occurrence has the same ordinal. This avoids
+storing every cold singleton and permits one entry to cover distant repeats
+in logical order. Return each verified occurrence to its original target.
+On failure discard the window, which can contain noncontiguous verified
+output. The lease is revoked.
+
+Point calls lack lookahead. The optional `ProtectRepeated` policy keeps a
+saturating counter of up to eight point hits per entry. A pressured miss
+can spend one credit above the first on the FIFO head to defer replacement.
+A second request for the deferred ordinal can replace that head. Another
+deferral or successful admission supersedes the remembered ordinal.
+This changes only whether to store an already checked result. Hits still
+require exact equality. No filter or counter is queried as proof.
+
+The managed stored scratch is at most the larger of 256 KiB and the
+largest requested stored frame (up to 8 MiB). Decoded scratch is at most
+the largest requested compressed frame's raw size (up to 8 MiB). Metadata
+and permutations scale with the bounded request count. A single decoder
+can be reused inside the lease, resetting its history for each frame.
+A concurrent close revokes the reader immediately and defers disposal
+of the decoder and file until the active operation exits. Retention,
+codec workspace, index limits and caller-owned windows are separate.
+
+See the [local restore experiments](../research/results/REPO-VERIFY-002-EVIDENCE-20270101-002.md)
+and [verified partial restores](REPOSITORY-VERIFIED-RANGES-20270101.md).
+The latter uses a separate path and never creates a whole-pack lease.
+
 ## Storage policy
 
 | Source | Admission and lifetime |
@@ -68,10 +109,10 @@ integrity, trusted expected identities and the hash suites' usual guarantees.
 | Mutable external path | Use `ReadExternalAsync`. Reopen, verify the entire expected object, reverify the selected frame, dispose, retain nothing. Require a stable snapshot during the operation for a coherent whole-object claim. |
 | Complete staged remote download | `OpenDownloadedAsync` requires exact equality of requested and returned provider namespace/object name and immutable version, plus the trusted physical descriptor and full local verification. Reject missing versions and the S3 null version. The provider adapter must establish version semantics and private staging before admission. |
 | Mutable URL or ref | Resolve a trusted immutable identity first. A path, timestamp, size, ETag or matching response length cannot establish it. Do not construct a version from a validator. |
-| Partial or resumed download | Require the provider to pin each request and validate status, extent and returned version. Reassemble and verify the whole expected pack before opening. Neither a valid frame nor a successful range checksum promotes the pack. Authenticated independent ranges remain REPO-REMOTE-002 / #148. |
+| Partial or resumed download | Require the provider to pin each request and validate status, extent and returned version. Reassemble and verify the whole expected pack before opening. Neither a valid frame nor a successful range checksum promotes the pack. Use the separate range reader to restore slices under #13 and #148. |
 
-The remote seam accepts a fully staged **P0** object. It implements neither
-provider transport nor an object-version oracle. Version mismatch denies
+The whole-pack path accepts a fully staged **P0** object. The caller
+supplies provider transport and version semantics. Version mismatch denies
 admission even with identical content. The strong digest remains mandatory
 even with a matching version. See [HTTP preconditions](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1),
 [partial responses](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7.3),
@@ -116,7 +157,9 @@ independently. Either zero disables admission. FIFO evicts before adding.
 An oversize frame bypasses admission without displacing smaller entries.
 Empty frames still cost an entry. On eviction a single consumer can reuse
 the detached private raw array only when the size is identical. Overwrite
-the entire array before indexing it under a new ordinal. No buffer escapes
+the entire array before indexing it under a new ordinal. In window mode
+an evicted compressed entry can also donate its separate encoded array
+after the same exact-size and complete-overwrite checks. No buffer escapes
 the lease or stays in a spare pool. Long arithmetic checks remaining space
 before adding stored and decoded lengths. At most one entry per physical
 ordinal lives in the dictionary and the FIFO. Their capacity and object
@@ -161,7 +204,7 @@ recommendations and one-pass adoption deferred. See the
 for the storage and failure precedents.
 
 Reject persistent or process-global verification authority for this
-prototype. A bitmap or set alone loses the byte witness. A future
-resident-page or authenticated-range design must prove input immutability,
+prototype. A bitmap or set alone loses the byte witness. Any extension to
+resident pages or remote frame reuse must prove input immutability,
 eviction, version changes, invalidation and recovery before changing this
 rule. No signature, anti-rollback, remote provider or default cache claim.
