@@ -107,10 +107,11 @@ dotnet "$dll" check "$out/check" "$check_id" > "$out/check.jsonl"
 dotnet "$dll" million "$out/million" "$million_id" > "$out/million.jsonl"
 ```
 
-Repeat the execution commands for the second runtime. Avoid reapplying a
-patch to an already patched copy. Run the independent comparison once the
+Repeat the execution commands for each additional runtime. Avoid reapplying
+a patch to an already patched copy. Run the independent comparison once the
 lanes have finished. Here `results` contains A, B and C directories
-organized by TFM. For an A/B pilot omit C and skip the capacity check.
+organized by TFM. Drop net11.0 for the historical two-runtime series.
+For an A/B pilot omit C and skip the capacity check.
 The checker accepts two or more directories with their adjacent JSONL
 files. It compares all bytes before decoding one copy of each unique
 representation using `tools/csm-fixtures/decode.py`, then checks every
@@ -120,10 +121,11 @@ the process. The independent pure Python BLAKE3 implementation can take
 several minutes on the million-pair outputs.
 
 ```bash
-python3 -B "$d/compare.py" "$results"/{A,B,C}/{net8.0,net10.0}/check
-python3 -B "$d/compare.py" --million "$results"/{A,B,C}/{net8.0,net10.0}/million
+python3 -B "$d/compare.py" "$results"/{A,B,C}/{net8.0,net10.0,net11.0}/check
+python3 -B "$d/compare.py" --million "$results"/{A,B,C}/{net8.0,net10.0,net11.0}/million
 python3 -B "$d/check-capacity.py" "$results"/{A,B,C}/net8.0
 python3 -B "$d/check-capacity.py" "$results"/{A,B,C}/net10.0
+python3 -B "$d/check-capacity.py" "$results"/{A,B,C}/net11.0
 ```
 
 ## What the checks exercise

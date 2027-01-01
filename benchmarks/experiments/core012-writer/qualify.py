@@ -44,7 +44,9 @@ def build(root, lane, framework):
         # Do not let an inherited work tree redirect the patch out of the scratch copy.
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_CEILING_DIRECTORIES"] = str(root.parent)
-        subprocess.run(["git", "apply", "--include=" + ENCODER.as_posix(), patch],
+        # Match the LF hashes even when the user's global Git setup checks out CRLF.
+        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                        "apply", "--include=" + ENCODER.as_posix(), patch],
                        cwd=root, env=env, check=True)
     check_sha(root / ENCODER, ENCODERS[lane])
     project = lab / "WriterLab.csproj"
