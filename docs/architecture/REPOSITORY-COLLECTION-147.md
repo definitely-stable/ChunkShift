@@ -305,3 +305,6 @@ runs. There is no throughput threshold. The 1B row is an arithmetic
 projection, subject to raising deployment budgets where necessary.
 Do not infer payload throughput, crash durability or economic policy.
 A successful outcome qualifies the accounting check only.
+
+See the [three accepted cells and four earlier attempts](../research/results/REPO-GC-003-EVIDENCE-20270101-001.md).
+The 100M result covers 50M distinct keys and 25M selected keys.
