@@ -70,6 +70,8 @@ internal sealed record RangeEndpoint(RangePack Pack, RangeRead Read, RangeOutboa
     }
 }
 
+internal sealed class FetchLimitException(string message) : InvalidOperationException(message);
+
 internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int RequestBytes = 4 << 20,
     bool PrimaryOnly = false, bool RequireProof = false, int Alternates = 0, TimeSpan? NoProgress = null,
     bool PreferLocal = false)

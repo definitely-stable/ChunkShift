@@ -75,6 +75,38 @@ public sealed partial class RemoteMetadataTests
     }
 
     [Fact]
+    public async Task AnImpossibleProfileCannotReachTheRemoteNamespace()
+    {
+        var store = await ManifestWindowTests.ImpossibleBoundaryAsync(_origin);
+        using var view = store.Open("main");
+        await view.VerifyAsync();
+        await using var target = new CommitOrigin();
+        using var remote = new RemotePublisher(target.Origin, Qualified);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            remote.PublishAsync(_origin, "main", view.Generation.Head, null));
+        Assert.DoesNotContain(target.Calls, call => call.Verb == "PUT");
+        Assert.Empty(target.Files);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VerifyLogicalBudgetAcrossRepeatedFramesBeforeAnyUpload(bool indexed)
+    {
+        const int length = (9 << 20) + 71;
+        var (head, _) = await PublishAsync(new byte[length], indexed);
+        await using var target = new CommitOrigin();
+        using var tooSmall = new RemotePublisher(target.Origin, Qualified with { MaxLogicalBytes = length - 1 });
+        await Assert.ThrowsAsync<IndexLimitException>(() => tooSmall.PublishAsync(_origin, "main", head, null));
+        Assert.DoesNotContain(target.Calls, call => call.Verb == "PUT");
+        Assert.Empty(target.Files);
+        using var exact = new RemotePublisher(target.Origin, Qualified with { MaxLogicalBytes = length });
+        var result = await exact.PublishAsync(_origin, "main", head, null);
+        Assert.Equal(head, result.Head);
+        Assert.True(result.VerifiedBytes < length);
+    }
+
+    [Fact]
     public async Task NoUnqualifiedStorageOrOverBudgetClosureWritesAnything()
     {
         await using var target = new CommitOrigin();
@@ -195,6 +227,35 @@ public sealed partial class RemoteMetadataTests
         var ack = await remote.PublishAsync(_origin, "main", head, null);
         Assert.True(ack.AlreadyCurrent);
         Assert.All(target.Calls, call => Assert.Equal("GET", call.Verb));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUnreadableOrSupersededRefAfterSuccessIsNotARejectedWrite(bool corrupt)
+    {
+        var (head, _) = await PublishAsync([2, 4]);
+        await using var target = new CommitOrigin();
+        using var remote = new RemotePublisher(target.Origin, Qualified);
+        byte[] replacement = CatalogGeneration.EncodeRef("main", new(default, head.Sequence + 1));
+        if (corrupt) replacement[^1] ^= 1;
+        target.After = (call, reply) =>
+        {
+            if (call.Verb == "PUT" && call.Key == RefKey)
+            {
+                Assert.Equal(CatalogGeneration.EncodeRef("main", head), target.Files[RefKey]);
+                target.Files[RefKey] = replacement;
+            }
+            return reply;
+        };
+
+        var outcome = await Assert.ThrowsAsync<RemoteOutcomeUnknownException>(() =>
+            remote.PublishAsync(_origin, "main", head, null));
+        Assert.Equal(head, outcome.Candidate);
+        if (corrupt) Assert.IsType<InvalidDataException>(outcome.InnerException);
+        else Assert.IsType<RemotePublicationConflictException>(outcome.InnerException);
+        Assert.Single(target.Calls, c => c.Verb == "PUT" && c.Key == RefKey);
+        Assert.Equal(replacement, target.Files[RefKey]);
     }
 
     [Fact]

@@ -10,7 +10,7 @@ namespace ChunkShift.Repository.Remote;
 // Deployment contract, never inferred from successful GETs. An unqualified
 // endpoint (including a CDN) can only use RemoteMetadataCache.
 internal sealed record RemoteWritePolicy(bool ConditionalPut, bool RetainHistory,
-    int MaxObjects = 4096, long MaxBytes = 4L << 30);
+    int MaxObjects = 4096, long MaxBytes = 4L << 30, long MaxLogicalBytes = 4L << 30);
 
 internal readonly record struct RemotePublication(RepositoryHead Head, string StrongETag,
     bool AlreadyCurrent, int Created, int Verified, long VerifiedBytes);
@@ -49,7 +49,7 @@ internal sealed class RemotePublisher : IDisposable
         ArgumentNullException.ThrowIfNull(policy);
         if (!policy.ConditionalPut || !policy.RetainHistory)
             throw new NotSupportedException("Publication requires qualified conditional writes and retained history.");
-        if (policy.MaxObjects is < 1 or > 65_536 || policy.MaxBytes < 1)
+        if (policy.MaxObjects is < 1 or > 65_536 || policy.MaxBytes < 1 || policy.MaxLogicalBytes < 1)
             throw new ArgumentOutOfRangeException(nameof(policy));
         _limits = limits ?? new();
         _limits.Validate();
@@ -93,6 +93,8 @@ internal sealed class RemotePublisher : IDisposable
             // equality, including reused objects. No trust from an ETag.
             var images = await InventoryAsync(files, view, ct).ConfigureAwait(false);
             await view.VerifyAsync(ct).ConfigureAwait(false);
+            await PublicationContent.CheckAsync(view, files.DirectoryPath, name, _limits, _policy.MaxLogicalBytes, ct)
+                .ConfigureAwait(false);
             long bytes = 0;
             int created = 0;
             foreach (var image in images)

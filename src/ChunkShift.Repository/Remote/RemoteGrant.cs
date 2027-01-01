@@ -12,10 +12,13 @@ internal delegate ValueTask<Uri> RemoteObjectGrant(string key, string? writeCond
 
 internal sealed partial class MetadataHttpSource
 {
-    private async ValueTask<Uri> TargetAsync(string relative, string? condition, CancellationToken ct)
+    private ValueTask<Uri> TargetAsync(string relative, string? condition, CancellationToken ct) =>
+        AuthorizeAsync(_client.BaseAddress!, relative, condition, _grant, ct);
+
+    internal static async ValueTask<Uri> AuthorizeAsync(Uri origin, string relative, string? condition,
+        RemoteObjectGrant? grant, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var origin = _client.BaseAddress!;
         if (relative.Length is < 1 or > 512 || relative.StartsWith('/') || relative.EndsWith('/') ||
             relative.Contains("//", StringComparison.Ordinal) || relative.Contains("..", StringComparison.Ordinal) ||
             relative.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '/')))
@@ -23,12 +26,12 @@ internal sealed partial class MetadataHttpSource
         var target = new Uri(origin, relative);
         if (!origin.IsBaseOf(target) || target.AbsolutePath != origin.AbsolutePath + relative)
             throw new ArgumentException("Expected an object within the configured origin.", nameof(relative));
-        if (_grant == null) return target;
+        if (grant == null) return target;
 
         Uri supplied;
         try
         {
-            supplied = await _grant(relative, condition, ct).ConfigureAwait(false);
+            supplied = await grant(relative, condition, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
