@@ -1,0 +1,1072 @@
+{
+  "commit": "51f2413299037e1f445f23622079647fa2b07c03",
+  "definition": {
+    "checker": "explicit-bfs-v2",
+    "contractSnapshot": "d7e707bb3d5eafeef4c721856b4fdc51bd8bb63f",
+    "definitionSha256": "938383b09363c7cfbd5a80c6fc263e662e67b71acbc592c782e449efac1bd8c5",
+    "depthFuse": 128,
+    "sourcesSha256": {
+      "README.md": "d1f921806bfcc5be34bb279b8711b6f3366419e937261a9cfa745c9d5c8d54ae",
+      "checker.py": "2e56140e2a0ec54e46afcfa2ef19ede5cc1d150908d3c9fb6984fd74a8631d6f",
+      "machine.py": "e849842ed4ea02a2f9d501c7a9bebb82765e4034da7b72475ae402cb2db72d25",
+      "oracle.py": "3ebc3033eb81932fff51c99410e2432b12754a143252e3a6a57e8dd269df8e9f",
+      "run.py": "d005d5048726f33add554fd27cba89f67d24e95f2878f590aae21b3c99b5e573",
+      "test_checker.py": "e03b813413d60cd89e1b594908eaf7374f45087fdd7124e064255fc0a561d7cf"
+    },
+    "stateFuse": 65536
+  },
+  "dirty": false,
+  "experimentId": "REPO-VERIFY-001",
+  "graphs": {
+    "append-compact": {
+      "baseline": {
+        "coverage": {
+          "A.begin": 134,
+          "A.cancel": 604,
+          "A.lose": 84,
+          "A.publish": 134,
+          "A.rebase": 84,
+          "A.seal": 302,
+          "B.begin": 134,
+          "B.cancel": 604,
+          "B.lose": 84,
+          "B.publish": 134,
+          "B.rebase": 84,
+          "B.seal": 302,
+          "C.begin": 157,
+          "C.cancel": 590,
+          "C.lose": 92,
+          "C.publish": 157,
+          "C.rebase": 92,
+          "C.seal": 249,
+          "historical-read": 369,
+          "order:ABC": 14,
+          "order:ACB": 14,
+          "order:BAC": 14,
+          "order:BCA": 14,
+          "order:CAB": 14,
+          "order:CBA": 14,
+          "reader.pin": 385,
+          "reader.read": 754,
+          "reader.release": 754
+        },
+        "edgesChecked": 5914,
+        "fullyExpanded": 1524,
+        "maxDiscoveryDepth": 13,
+        "states": 1524,
+        "transcriptSha256": "3c45c1b469eb61470179eeda025cdda340b7f65c610cfab4ef6d1adb9ea517fa"
+      },
+      "rewrite-on-compact": {
+        "edgesChecked": 77,
+        "fullyExpanded": 15,
+        "maxDiscoveryDepth": 3,
+        "states": 46,
+        "transcriptSha256": "edd7112007bd2038e9c26e03ddbb6f2b418f37f4ce4f51e36fe273bea4920536",
+        "witness": {
+          "actions": [
+            "C.begin",
+            "C.seal",
+            "C.publish"
+          ],
+          "after": "Publication(head='C', root=2, index=2, files=3, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "before": "Publication(head='', root=1, index=1, files=3, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='ready', basis='', root=2)), reader=None, ticket=None, mature=False)",
+          "violation": "compact-preserves-placement"
+        }
+      }
+    },
+    "append-repack": {
+      "baseline": {
+        "coverage": {
+          "A.begin": 284,
+          "A.cancel": 1480,
+          "A.lose": 228,
+          "A.publish": 284,
+          "A.rebase": 228,
+          "A.seal": 740,
+          "B.begin": 284,
+          "B.cancel": 1480,
+          "B.lose": 228,
+          "B.publish": 284,
+          "B.rebase": 228,
+          "B.seal": 740,
+          "R.begin": 157,
+          "R.cancel": 682,
+          "R.lose": 92,
+          "R.publish": 157,
+          "R.replan": 92,
+          "R.seal": 341,
+          "gc.grace": 620,
+          "gc.retire": 952,
+          "gc.unlink": 54,
+          "historical-read": 989,
+          "order:ABR": 49,
+          "order:ARB": 97,
+          "order:BAR": 49,
+          "order:BRA": 97,
+          "order:RAB": 148,
+          "order:RBA": 148,
+          "reader.pin": 869,
+          "reader.read": 1858,
+          "reader.release": 1858,
+          "survives-repack": 581
+        },
+        "edgesChecked": 14220,
+        "fullyExpanded": 3596,
+        "maxDiscoveryDepth": 15,
+        "states": 3596,
+        "transcriptSha256": "1ef5eaf8c2c9191ba6785b62bf3cbfa44ef8b74569711fe2893d84093bde30c8"
+      },
+      "blind-cas": {
+        "edgesChecked": 664,
+        "fullyExpanded": 148,
+        "maxDiscoveryDepth": 6,
+        "states": 304,
+        "transcriptSha256": "99e5beff35dc7add4f2546ee184edc23a87abc3b43f58155251be2377700a294",
+        "witness": {
+          "actions": [
+            "A.begin",
+            "A.seal",
+            "B.begin",
+            "A.publish",
+            "B.seal",
+            "B.publish"
+          ],
+          "after": "Publication(head='B', root=9, index=9, files=13, jobs=(Work(phase='done', basis='', root=0), Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "before": "Publication(head='A', root=5, index=5, files=13, jobs=(Work(phase='done', basis='', root=0), Work(phase='ready', basis='', root=9), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "violation": "conditional-ref"
+        }
+      },
+      "carry-main-grace": {
+        "edgesChecked": 5608,
+        "fullyExpanded": 1264,
+        "maxDiscoveryDepth": 9,
+        "states": 1839,
+        "transcriptSha256": "3b9ecf4a95aa5a77cfc644dd83c0eafa951014ec14b7f73e9b198446e1d4455e",
+        "witness": {
+          "actions": [
+            "R.begin",
+            "R.seal",
+            "R.publish",
+            "A.begin",
+            "A.seal",
+            "gc.retire",
+            "gc.grace",
+            "A.publish",
+            "gc.retire"
+          ],
+          "after": "Publication(head='RA', root=6, index=6, files=7, jobs=(Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='RA', mature=True)",
+          "before": "Publication(head='RA', root=6, index=6, files=7, jobs=(Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=True)",
+          "violation": "fresh-grace"
+        }
+      },
+      "drop-winner": {
+        "edgesChecked": 4109,
+        "fullyExpanded": 946,
+        "maxDiscoveryDepth": 9,
+        "states": 1458,
+        "transcriptSha256": "7accfba76493e7d9e245878761f4edf16e15b7470f5f3520894e705b89685efd",
+        "witness": {
+          "actions": [
+            "A.begin",
+            "A.seal",
+            "B.begin",
+            "A.publish",
+            "B.seal",
+            "B.lose",
+            "B.rebase",
+            "B.seal",
+            "B.publish"
+          ],
+          "after": "Publication(head='AB', root=9, index=9, files=13, jobs=(Work(phase='done', basis='', root=0), Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "before": "Publication(head='A', root=5, index=5, files=13, jobs=(Work(phase='done', basis='', root=0), Work(phase='ready', basis='A', root=9), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "violation": "rebase-keeps-winner"
+        }
+      },
+      "early-ref": {
+        "edgesChecked": 6,
+        "fullyExpanded": 1,
+        "maxDiscoveryDepth": 2,
+        "states": 6,
+        "transcriptSha256": "c3a82b1deeb96ebf050fa3ebf0c08b61c218cd99e1f2f906f281c21703ec16cc",
+        "witness": {
+          "actions": [
+            "A.begin",
+            "A.publish"
+          ],
+          "after": "Publication(head='A', root=5, index=1, files=1, jobs=(Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "before": "Publication(head='', root=1, index=1, files=1, jobs=(Work(phase='building', basis='', root=1), Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=None, ticket=None, mature=False)",
+          "violation": "complete-before-visible"
+        }
+      },
+      "follow-ref": {
+        "edgesChecked": 119,
+        "fullyExpanded": 25,
+        "maxDiscoveryDepth": 4,
+        "states": 72,
+        "transcriptSha256": "fbc4d8e9434874a24fcf54215926d40c4c7c1335bc379a590c56581e54d712b7",
+        "witness": {
+          "actions": [
+            "A.begin",
+            "A.seal",
+            "reader.pin",
+            "A.publish"
+          ],
+          "after": "Publication(head='A', root=5, index=5, files=5, jobs=(Work(phase='done', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=('A', 5), ticket=None, mature=False)",
+          "before": "Publication(head='', root=1, index=1, files=5, jobs=(Work(phase='ready', basis='', root=5), Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0)), reader=('', 1), ticket=None, mature=False)",
+          "violation": "reader-snapshot"
+        }
+      },
+      "ignore-reader": {
+        "edgesChecked": 2172,
+        "fullyExpanded": 473,
+        "maxDiscoveryDepth": 7,
+        "states": 826,
+        "transcriptSha256": "64903ed94af2b8b2084eff208a741858c09b5e91a8766d1eb10be2ce407f6f67",
+        "witness": {
+          "actions": [
+            "R.begin",
+            "R.seal",
+            "reader.pin",
+            "R.publish",
+            "gc.retire",
+            "gc.grace",
+            "gc.unlink"
+          ],
+          "after": "Publication(head='R', root=2, index=2, files=2, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=('', 1), ticket='R', mature=True)",
+          "before": "Publication(head='R', root=2, index=2, files=3, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=('', 1), ticket='R', mature=True)",
+          "violation": "reader-retention"
+        }
+      },
+      "ignore-writer": {
+        "edgesChecked": 1793,
+        "fullyExpanded": 391,
+        "maxDiscoveryDepth": 7,
+        "states": 699,
+        "transcriptSha256": "c886907ed20c412e8e0412f5ef1f881f11ed7143557f8e3a46856afa0d31c530",
+        "witness": {
+          "actions": [
+            "A.begin",
+            "R.begin",
+            "R.seal",
+            "R.publish",
+            "gc.retire",
+            "gc.grace",
+            "gc.unlink"
+          ],
+          "after": "Publication(head='R', root=2, index=2, files=2, jobs=(Work(phase='building', basis='', root=1), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=True)",
+          "before": "Publication(head='R', root=2, index=2, files=3, jobs=(Work(phase='building', basis='', root=1), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=True)",
+          "violation": "writer-retention"
+        }
+      },
+      "last-copy": {
+        "edgesChecked": 1127,
+        "fullyExpanded": 242,
+        "maxDiscoveryDepth": 6,
+        "states": 465,
+        "transcriptSha256": "cb8e1a57e617ce5844c6f56c2e34759e3c76704e064ecf1fe582d69d99e5cb72",
+        "witness": {
+          "actions": [
+            "R.begin",
+            "R.seal",
+            "R.publish",
+            "gc.retire",
+            "gc.grace",
+            "gc.unlink"
+          ],
+          "after": "Publication(head='R', root=2, index=2, files=1, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=True)",
+          "before": "Publication(head='R', root=2, index=2, files=3, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=True)",
+          "violation": "last-reachable-copy"
+        }
+      },
+      "skip-grace": {
+        "edgesChecked": 537,
+        "fullyExpanded": 113,
+        "maxDiscoveryDepth": 5,
+        "states": 243,
+        "transcriptSha256": "d7deed5584539f6ecf31dfd71c3955aee449022c0030375da9d8b1eb4632f428",
+        "witness": {
+          "actions": [
+            "R.begin",
+            "R.seal",
+            "R.publish",
+            "gc.retire",
+            "gc.unlink"
+          ],
+          "after": "Publication(head='R', root=2, index=2, files=2, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=False)",
+          "before": "Publication(head='R', root=2, index=2, files=3, jobs=(Work(phase='idle', basis='', root=0), Work(phase='idle', basis='', root=0), Work(phase='done', basis='', root=0)), reader=None, ticket='R', mature=False)",
+          "violation": "grace"
+        }
+      }
+    },
+    "fence": {
+      "allow-stale": {
+        "edgesChecked": 6,
+        "fullyExpanded": 1,
+        "maxDiscoveryDepth": 2,
+        "states": 6,
+        "transcriptSha256": "f061a71c1927da211dc28eaf271dca6b3220ec18e9c111584c7a73fda5d897d5",
+        "witness": {
+          "actions": [
+            "grant.renew",
+            "old.publish"
+          ],
+          "after": "Fence(owner='A', epoch=1, head='O', pinned=None)",
+          "before": "Fence(owner='A', epoch=1, head='', pinned=None)",
+          "violation": "stale-writer"
+        }
+      },
+      "allow-wrong-owner": {
+        "edgesChecked": 7,
+        "fullyExpanded": 1,
+        "maxDiscoveryDepth": 2,
+        "states": 6,
+        "transcriptSha256": "5bf23e338407f3ac0441cdbc1c2230026164a529e212f0a83a72f998a06f68ff",
+        "witness": {
+          "actions": [
+            "grant.renew",
+            "other.publish"
+          ],
+          "after": "Fence(owner='A', epoch=1, head='N', pinned=None)",
+          "before": "Fence(owner='A', epoch=1, head='', pinned=None)",
+          "violation": "wrong-owner"
+        }
+      },
+      "baseline": {
+        "coverage": {
+          "grant.renew": 7,
+          "grant.transfer": 7,
+          "new.publish": 14,
+          "old.deny": 14,
+          "old.publish": 3,
+          "other-owner-stale": 1,
+          "other.deny": 14,
+          "reader.pin": 10,
+          "reader.read": 19,
+          "reader.release": 19,
+          "same-owner-stale": 1
+        },
+        "edgesChecked": 107,
+        "fullyExpanded": 39,
+        "maxDiscoveryDepth": 5,
+        "states": 39,
+        "transcriptSha256": "cf8f9e84665f6d4a709df9bef472485ae8a8e7e67d23ad26ee6a8190b7a33fee"
+      }
+    },
+    "lease": {
+      "baseline": {
+        "coverage": {
+          "failed-owner-exit": 7,
+          "lease.close": 14,
+          "lease.open": 5,
+          "old-pinned-hit": 2,
+          "old.release": 20,
+          "proof.digest.deny": 7,
+          "proof.exact.hit": 7,
+          "proof.frame.deny": 7,
+          "proof.generation.deny": 7,
+          "proof.old.deny": 4,
+          "proof.pack.deny": 7,
+          "proof.stored.deny": 7,
+          "read.cancel": 7,
+          "read.deny": 21,
+          "read.enter": 7,
+          "read.finish": 7,
+          "same-object-new-lease": 3,
+          "writer.swap": 13
+        },
+        "edgesChecked": 140,
+        "fullyExpanded": 43,
+        "maxDiscoveryDepth": 6,
+        "states": 43,
+        "transcriptSha256": "e554d6329091df6a432db021c04d115725c37bfce0e8675125b7026a55d3b1fa"
+      },
+      "cancel-hit": {
+        "edgesChecked": 32,
+        "fullyExpanded": 11,
+        "maxDiscoveryDepth": 4,
+        "states": 21,
+        "transcriptSha256": "1b3fda274f7def1082ab4a381ab45ddbda9d12b993e1b8edd76604795f75cec8",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "read.cancel",
+            "read.finish"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=-1, phase='closed', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='cancelled', previous=None)",
+          "violation": "revoked-read"
+        }
+      },
+      "early-free": {
+        "edgesChecked": 9,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 9,
+        "transcriptSha256": "f694a251211ca3f8e6cdf424f3d0d9df87a07c2cdfb1864a1847cdeafe8ab1a2",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "lease.close"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=-1, phase='closed', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "busy-owner"
+        }
+      },
+      "ignore-digest": {
+        "edgesChecked": 10,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 10,
+        "transcriptSha256": "dabbfc40881ac81e0f4211f50c50be58536780a96d3be3c1e6dc156a22e1c565",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.digest.hit"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "proof-identity"
+        }
+      },
+      "ignore-epoch": {
+        "edgesChecked": 60,
+        "fullyExpanded": 16,
+        "maxDiscoveryDepth": 5,
+        "states": 29,
+        "transcriptSha256": "3e9ac99335a6e9fea9fc9c6f4113b36524bf356b2d7e27bb3c9fd55e84206239",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "lease.close",
+            "lease.open",
+            "read.enter",
+            "proof.old.hit"
+          ],
+          "after": "Session(head=0, epoch=2, pinned=0, phase='busy', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "before": "Session(head=0, epoch=2, pinned=0, phase='busy', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "violation": "proof-identity"
+        }
+      },
+      "ignore-frame": {
+        "edgesChecked": 12,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 10,
+        "transcriptSha256": "f30754b36a19ffe7b8ee6af459ad4e299d9a1ca634decdd3431353ece13dc7c3",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.frame.hit"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "proof-identity"
+        }
+      },
+      "ignore-generation": {
+        "edgesChecked": 13,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 11,
+        "transcriptSha256": "44038fef9621570e7ad0924895f62dfe6cc38ca3f41064d8931a2cb1e4b0c716",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.generation.hit"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "proof-identity"
+        }
+      },
+      "ignore-pack": {
+        "edgesChecked": 14,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 11,
+        "transcriptSha256": "23c11698ca428049b7e8b81ed5af28984896a10ca9d33acd21c6015712d2af87",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.pack.hit"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "proof-identity"
+        }
+      },
+      "ignore-stored": {
+        "edgesChecked": 15,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 11,
+        "transcriptSha256": "01bc04c38f782e40f9fff69c7b2b1d6e38126c6200ff5d5b3fc4735f759dc1ec",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.stored.hit"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "proof-identity"
+        }
+      },
+      "keep-failed": {
+        "edgesChecked": 12,
+        "fullyExpanded": 4,
+        "maxDiscoveryDepth": 3,
+        "states": 10,
+        "transcriptSha256": "7ac0d385970be67792cd1791b44e289f72ae2be94e1ad7ec27645b3a49a68879",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.frame.deny"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='busy', previous=None)",
+          "violation": "failed-witness"
+        }
+      },
+      "late-release": {
+        "edgesChecked": 24,
+        "fullyExpanded": 7,
+        "maxDiscoveryDepth": 4,
+        "states": 16,
+        "transcriptSha256": "36ec3c37e96b56166a3c38e84f26c24183fa385965945b66ec6c1b3d1089b585",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "lease.close",
+            "lease.open",
+            "old.release"
+          ],
+          "after": "Session(head=0, epoch=2, pinned=-1, phase='closed', previous=(2, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "before": "Session(head=0, epoch=2, pinned=0, phase='idle', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "violation": "stale-release"
+        }
+      },
+      "reuse-epoch": {
+        "edgesChecked": 7,
+        "fullyExpanded": 3,
+        "maxDiscoveryDepth": 2,
+        "states": 7,
+        "transcriptSha256": "9d0f4ed804b2ad3ad10db5a6d31f595b0b287bbbbd752b5950b3be22d6406f42",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "lease.close",
+            "lease.open"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='idle', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "before": "Session(head=0, epoch=1, pinned=-1, phase='closed', previous=(1, 0, 'pack', 'digest', 'frame', 'stored'))",
+          "violation": "lease-admission"
+        }
+      },
+      "reuse-failed": {
+        "edgesChecked": 30,
+        "fullyExpanded": 10,
+        "maxDiscoveryDepth": 4,
+        "states": 20,
+        "transcriptSha256": "f4c4726071ad08543a7440801b33d07265c3d9e50a7240b4e133f1f955fd5a22",
+        "witness": {
+          "actions": [
+            "lease.open",
+            "read.enter",
+            "proof.frame.deny",
+            "read.deny"
+          ],
+          "after": "Session(head=0, epoch=1, pinned=0, phase='idle', previous=None)",
+          "before": "Session(head=0, epoch=1, pinned=0, phase='failed', previous=None)",
+          "violation": "revoked-read"
+        }
+      }
+    },
+    "repair": {
+      "baseline": {
+        "coverage": {
+          "other.append": 42,
+          "parent-only-loss": 1,
+          "reconcile.current": 6,
+          "reconcile.historical": 6,
+          "reconcile.unknown": 20,
+          "repair.again": 39,
+          "repair.finish": 38,
+          "repair.return": 5,
+          "repair.stop": 5,
+          "repeat-returned": 5,
+          "sibling-only-loss": 2,
+          "side.adopt": 17,
+          "side.retire": 24,
+          "worker.ack": 1,
+          "worker.cancel": 10,
+          "worker.collision": 2,
+          "worker.install": 2,
+          "worker.intent": 2,
+          "worker.lose": 5,
+          "worker.lost-ack": 1,
+          "worker.publish": 1,
+          "worker.stop": 10
+        },
+        "edgesChecked": 236,
+        "fullyExpanded": 93,
+        "maxDiscoveryDepth": 8,
+        "states": 93,
+        "transcriptSha256": "039270133eac1fdcca7640e9832716c0d0c82ccf9cacf5e1f1cff1726a421f79"
+      },
+      "cancel-commits": {
+        "edgesChecked": 32,
+        "fullyExpanded": 10,
+        "maxDiscoveryDepth": 3,
+        "states": 19,
+        "transcriptSha256": "8f479e68534145170b4e7f441b4a0daa7fba9497cd6648a534d5cc6c82ae5d39",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "worker.cancel"
+          ],
+          "after": "Repair(phase='stopped', head='R', sibling='', public=True, ours=True, outcome='cancelled')",
+          "before": "Repair(phase='installed', head='', sibling='', public=True, ours=True, outcome='pending')",
+          "violation": "cancel-before-commit"
+        }
+      },
+      "claim-collision": {
+        "edgesChecked": 28,
+        "fullyExpanded": 9,
+        "maxDiscoveryDepth": 3,
+        "states": 16,
+        "transcriptSha256": "d0a714e0b97770c944d910d7e74ab3c7b61684869d7ef559b9bf932431588a63",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.collision",
+            "repair.return"
+          ],
+          "after": "Repair(phase='returned', head='', sibling='', public=False, ours=False, outcome='conflict')",
+          "before": "Repair(phase='stopped', head='', sibling='', public=True, ours=False, outcome='conflict')",
+          "violation": "positive-ownership"
+        }
+      },
+      "false-abort": {
+        "edgesChecked": 62,
+        "fullyExpanded": 20,
+        "maxDiscoveryDepth": 4,
+        "states": 36,
+        "transcriptSha256": "b2ed4c27b2429bc513363245d6ad683a7f90f878e6738274f64bf7ce70610bf8",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "worker.publish",
+            "worker.lost-ack"
+          ],
+          "after": "Repair(phase='stopped', head='R', sibling='', public=True, ours=True, outcome='cancelled')",
+          "before": "Repair(phase='swapped', head='R', sibling='', public=True, ours=True, outcome='pending')",
+          "violation": "unknown-after-swap"
+        }
+      },
+      "forget-history": {
+        "edgesChecked": 136,
+        "fullyExpanded": 48,
+        "maxDiscoveryDepth": 6,
+        "states": 76,
+        "transcriptSha256": "da380f7c5c62e498a322265ca4da71ece05de690a7f980fcb060741feb9263fc",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "side.adopt",
+            "side.retire",
+            "worker.cancel",
+            "repair.return"
+          ],
+          "after": "Repair(phase='returned', head='', sibling='Q-', public=False, ours=True, outcome='cancelled')",
+          "before": "Repair(phase='stopped', head='', sibling='Q-', public=True, ours=True, outcome='cancelled')",
+          "violation": "historical-adoption"
+        }
+      },
+      "leave-orphan": {
+        "edgesChecked": 59,
+        "fullyExpanded": 19,
+        "maxDiscoveryDepth": 4,
+        "states": 34,
+        "transcriptSha256": "a1f12a27a47c261213702517200255dacfc68e005c52a619fa01587fd5dbf592",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "worker.cancel",
+            "repair.finish"
+          ],
+          "after": "Repair(phase='clean', head='', sibling='', public=True, ours=True, outcome='cancelled')",
+          "before": "Repair(phase='stopped', head='', sibling='', public=True, ours=True, outcome='cancelled')",
+          "violation": "orphan-recovery"
+        }
+      },
+      "orphan-ack": {
+        "edgesChecked": 64,
+        "fullyExpanded": 21,
+        "maxDiscoveryDepth": 4,
+        "states": 37,
+        "transcriptSha256": "9a679504760a3f1f1d142ef22f95f503f7578ed7139741e206208439e930af54",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "worker.stop",
+            "reconcile.current"
+          ],
+          "after": "Repair(phase='stopped', head='', sibling='', public=True, ours=True, outcome='unknown')",
+          "before": "Repair(phase='stopped', head='', sibling='', public=True, ours=True, outcome='unknown')",
+          "violation": "lineage-only"
+        }
+      },
+      "repeat": {
+        "edgesChecked": 153,
+        "fullyExpanded": 54,
+        "maxDiscoveryDepth": 6,
+        "states": 79,
+        "transcriptSha256": "a659fc3eac5a032b09db2615c71c182b9a87d3a931bab22532375b2355f08a76",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "worker.cancel",
+            "repair.return",
+            "repair.finish",
+            "repair.again"
+          ],
+          "after": "Repair(phase='clean', head='', sibling='', public=True, ours=True, outcome='cancelled')",
+          "before": "Repair(phase='clean', head='', sibling='', public=False, ours=True, outcome='cancelled')",
+          "violation": "idempotent-recovery"
+        }
+      },
+      "skip-main-check": {
+        "edgesChecked": 43,
+        "fullyExpanded": 14,
+        "maxDiscoveryDepth": 4,
+        "states": 26,
+        "transcriptSha256": "37f6074560aad7eda127da85682d685e919f0db8d1f51680bde5d1012b9fcd89",
+        "witness": {
+          "actions": [
+            "other.append",
+            "worker.intent",
+            "worker.install",
+            "worker.publish"
+          ],
+          "after": "Repair(phase='swapped', head='R', sibling='', public=True, ours=True, outcome='pending')",
+          "before": "Repair(phase='installed', head='A', sibling='', public=True, ours=True, outcome='pending')",
+          "violation": "publication-parent"
+        }
+      },
+      "skip-sibling-check": {
+        "edgesChecked": 56,
+        "fullyExpanded": 18,
+        "maxDiscoveryDepth": 4,
+        "states": 32,
+        "transcriptSha256": "1549146c272d0508a7b2ea5b14f64b476ee95ff78b36eae86eb0abdea87a0efe",
+        "witness": {
+          "actions": [
+            "worker.intent",
+            "worker.install",
+            "side.adopt",
+            "worker.publish"
+          ],
+          "after": "Repair(phase='swapped', head='R', sibling='Q', public=True, ours=True, outcome='pending')",
+          "before": "Repair(phase='installed', head='', sibling='Q', public=True, ours=True, outcome='pending')",
+          "violation": "publication-sibling"
+        }
+      },
+      "stop-confirms": {
+        "edgesChecked": 4,
+        "fullyExpanded": 0,
+        "maxDiscoveryDepth": 1,
+        "states": 4,
+        "transcriptSha256": "2966c6e24dbe7c698a2141aae1daa71bbbc7392d0451bc2c7d868dc1566a7396",
+        "witness": {
+          "actions": [
+            "worker.stop"
+          ],
+          "after": "Repair(phase='stopped', head='', sibling='', public=False, ours=False, outcome='confirmed')",
+          "before": "Repair(phase='building', head='', sibling='', public=False, ours=False, outcome='pending')",
+          "violation": "pre-swap-stop"
+        }
+      }
+    },
+    "retire": {
+      "baseline": {
+        "coverage": {
+          "fresh-after-restart": 4,
+          "gc.grace": 243,
+          "gc.observe": 510,
+          "gc.plan": 16,
+          "gc.reject": 37,
+          "gc.unlink": 8,
+          "main.append": 238,
+          "preview-before-grace": 8,
+          "restart-renewal": 15,
+          "same-head-renewal": 8,
+          "side.adopt": 60,
+          "side.append": 132,
+          "side.retire": 96,
+          "store.restart": 174
+        },
+        "edgesChecked": 1514,
+        "fullyExpanded": 510,
+        "maxDiscoveryDepth": 11,
+        "states": 510,
+        "transcriptSha256": "de66c984212720249eeff821bebe84d39bcbfababbc8d1e27c985c71c90b04b0"
+      },
+      "inherit-after-restart": {
+        "edgesChecked": 79,
+        "fullyExpanded": 19,
+        "maxDiscoveryDepth": 4,
+        "states": 53,
+        "transcriptSha256": "e8672f49b8eeab30835d824105f67a378a1ad6705c1ec637f4abc27736012411",
+        "witness": {
+          "actions": [
+            "gc.observe",
+            "gc.grace",
+            "store.restart",
+            "gc.observe"
+          ],
+          "after": "Retirement(main=1, side=0, epoch=1, ticket=(1, 1, 0), mature=True, planned=False, present=True)",
+          "before": "Retirement(main=1, side=0, epoch=1, ticket=(0, 1, 0), mature=True, planned=False, present=True)",
+          "violation": "fresh-grace"
+        }
+      },
+      "inherit-grace": {
+        "edgesChecked": 21,
+        "fullyExpanded": 5,
+        "maxDiscoveryDepth": 2,
+        "states": 17,
+        "transcriptSha256": "d394f035216fc2c172175216d16d95a163f6886ccdfa2e3281a47c794d79fc45",
+        "witness": {
+          "actions": [
+            "gc.observe",
+            "gc.grace",
+            "gc.observe"
+          ],
+          "after": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=False, present=True)",
+          "before": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=False, present=True)",
+          "violation": "fresh-grace"
+        }
+      },
+      "inherit-plan": {
+        "edgesChecked": 110,
+        "fullyExpanded": 26,
+        "maxDiscoveryDepth": 4,
+        "states": 63,
+        "transcriptSha256": "2e011ae84c0037df5a66b528a5d45d4dfa46c85dd2d9afb879ad795f19a618f4",
+        "witness": {
+          "actions": [
+            "main.append",
+            "gc.observe",
+            "gc.plan",
+            "gc.observe"
+          ],
+          "after": "Retirement(main=2, side=0, epoch=0, ticket=(0, 2, 0), mature=False, planned=True, present=True)",
+          "before": "Retirement(main=2, side=0, epoch=0, ticket=(0, 2, 0), mature=False, planned=True, present=True)",
+          "violation": "fresh-plan"
+        }
+      },
+      "skip-final-grace": {
+        "edgesChecked": 111,
+        "fullyExpanded": 26,
+        "maxDiscoveryDepth": 4,
+        "states": 63,
+        "transcriptSha256": "07a01d37eb763db0fde1ae0be813c46087bb4cc14d66e5295ae3ddbf3ff54e08",
+        "witness": {
+          "actions": [
+            "main.append",
+            "gc.observe",
+            "gc.plan",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=2, side=0, epoch=0, ticket=(0, 2, 0), mature=False, planned=False, present=False)",
+          "before": "Retirement(main=2, side=0, epoch=0, ticket=(0, 2, 0), mature=False, planned=True, present=True)",
+          "violation": "retirement-grace"
+        }
+      },
+      "skip-horizon": {
+        "edgesChecked": 80,
+        "fullyExpanded": 18,
+        "maxDiscoveryDepth": 3,
+        "states": 54,
+        "transcriptSha256": "c2930450874ae52570e883c88f899725fb670580a7948c1ccac31d3a02e7265e",
+        "witness": {
+          "actions": [
+            "gc.observe",
+            "gc.grace",
+            "gc.plan",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=True, present=True)",
+          "violation": "retention-depth"
+        }
+      },
+      "skip-sibling": {
+        "edgesChecked": 611,
+        "fullyExpanded": 159,
+        "maxDiscoveryDepth": 6,
+        "states": 280,
+        "transcriptSha256": "515b7aeddee2f9121420ad49b11a608d364ad9042302834d1ebe303150eb88c9",
+        "witness": {
+          "actions": [
+            "main.append",
+            "side.adopt",
+            "gc.observe",
+            "gc.grace",
+            "gc.plan",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=2, side=1, epoch=0, ticket=(0, 2, 1), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=2, side=1, epoch=0, ticket=(0, 2, 1), mature=True, planned=True, present=True)",
+          "violation": "sibling-retention"
+        }
+      },
+      "stale-head": {
+        "edgesChecked": 485,
+        "fullyExpanded": 125,
+        "maxDiscoveryDepth": 6,
+        "states": 227,
+        "transcriptSha256": "aa71f76adff29f576e84921c73217dada44a5724e75679c290515ad6f30ca19b",
+        "witness": {
+          "actions": [
+            "main.append",
+            "gc.observe",
+            "gc.grace",
+            "gc.plan",
+            "main.append",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=3, side=0, epoch=0, ticket=(0, 2, 0), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=3, side=0, epoch=0, ticket=(0, 2, 0), mature=True, planned=True, present=True)",
+          "violation": "all-heads"
+        }
+      },
+      "stale-owner": {
+        "edgesChecked": 494,
+        "fullyExpanded": 127,
+        "maxDiscoveryDepth": 6,
+        "states": 231,
+        "transcriptSha256": "8af12cb7173c681b1621ffab1b69dcea96645ae5ab15191b7b726fe139d648d9",
+        "witness": {
+          "actions": [
+            "main.append",
+            "gc.observe",
+            "gc.grace",
+            "gc.plan",
+            "store.restart",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=2, side=0, epoch=1, ticket=(0, 2, 0), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=2, side=0, epoch=1, ticket=(0, 2, 0), mature=True, planned=True, present=True)",
+          "violation": "receipt-owner"
+        }
+      },
+      "stale-sibling": {
+        "edgesChecked": 489,
+        "fullyExpanded": 126,
+        "maxDiscoveryDepth": 6,
+        "states": 229,
+        "transcriptSha256": "437d9f94c7d1357e511d1083ced083248b56b510aef47a83a034a2314c7f83a2",
+        "witness": {
+          "actions": [
+            "main.append",
+            "gc.observe",
+            "gc.grace",
+            "gc.plan",
+            "side.adopt",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=2, side=1, epoch=0, ticket=(0, 2, 0), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=2, side=1, epoch=0, ticket=(0, 2, 0), mature=True, planned=True, present=True)",
+          "violation": "all-heads"
+        }
+      },
+      "stale-ticket": {
+        "edgesChecked": 26,
+        "fullyExpanded": 6,
+        "maxDiscoveryDepth": 3,
+        "states": 20,
+        "transcriptSha256": "b9ab2bbf64394a8ae0aea53662539dfbbaee034dda6d322bebb9196a3369e563",
+        "witness": {
+          "actions": [
+            "gc.observe",
+            "main.append",
+            "gc.observe"
+          ],
+          "after": "Retirement(main=2, side=0, epoch=0, ticket=(0, 1, 0), mature=False, planned=False, present=True)",
+          "before": "Retirement(main=2, side=0, epoch=0, ticket=(0, 1, 0), mature=False, planned=False, present=True)",
+          "violation": "ticket-binding"
+        }
+      },
+      "unlink-before-plan": {
+        "edgesChecked": 22,
+        "fullyExpanded": 5,
+        "maxDiscoveryDepth": 2,
+        "states": 17,
+        "transcriptSha256": "266ee70e28d0c0bca94fcff60dc0e8df6535532a70609acd96de9d9b4cbb3f7d",
+        "witness": {
+          "actions": [
+            "gc.observe",
+            "gc.grace",
+            "gc.unlink"
+          ],
+          "after": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=False, present=False)",
+          "before": "Retirement(main=1, side=0, epoch=0, ticket=(0, 1, 0), mature=True, planned=False, present=True)",
+          "violation": "retirement-authority"
+        }
+      }
+    }
+  },
+  "host": {
+    "affinity": [
+      2
+    ],
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "distribution": "Debian GNU/Linux 13 (trixie)",
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "input": "Six complete baseline graphs and 45 single-fault searches through first failure",
+  "issues": [
+    11,
+    139,
+    147
+  ],
+  "metrics": {
+    "campaignCpuNs": 1741237463,
+    "campaignWallNs": 3829045688,
+    "processPeakRssKiB": 16584
+  },
+  "passed": true,
+  "runId": "REPO-VERIFY-001/RUN-20270101-002-51f2413-linux-x64",
+  "runtime": {
+    "argv": [
+      "python3.14",
+      "-B",
+      "tools/repository-retention-model/run.py",
+      "capture",
+      "002",
+      "/workspace/scratch/m6/model-logs/retention-002.json"
+    ],
+    "executableSha256": "32b6777d62aba66726091c65e4a4631073a49b069e4267cc83d4a5df14009f91",
+    "hashSeed": 0,
+    "implementation": "cpython",
+    "python": "3.14.10 (main, Nov 11 2026, 00:18:44) [Clang 23.1.3 ]"
+  },
+  "sampleCount": 1,
+  "sequence": "002",
+  "startedUtc": "2027-01-01T21:51:59.385653+00:00"
+}
