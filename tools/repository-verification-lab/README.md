@@ -3,6 +3,8 @@
 Refs #139, #11, #13, #144, #145 and #148. This short protocol tests whether a
 bounded representation witness saves end-to-end reader work. The separate
 REPO-REMOTE-002 experiment covers authenticated partial ranges.
+The [restore protocol](RESTORE.md) adds real files, physical windows,
+separate point controls and single-origin HTTP range measurements.
 
 ## Decision rule fixed before collection
 

@@ -10,6 +10,7 @@ import tempfile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
+FIFO = "868dd108d8694c3646c4b7da20fcde4bc72fbbcf"
 STACK = "b86e4db1c94929af7c6c977b1b57a65621d11623"
 REPO = "src/ChunkShift.Repository"
 TESTS = "tests/ChunkShift.Repository.Tests"
@@ -36,6 +37,18 @@ def fingerprint(root):
     return digest.hexdigest()
 
 
+def add_reference(out):
+    """Compile the previous reader inside the lab, never inside the product."""
+    for name in ("VerifiedPackSession.cs", "CatalogPackSession.cs"):
+        contents = subprocess.check_output(
+            ["git", "--no-replace-objects", "show", f"{FIFO}:{REPO}/Verification/{name}"], cwd=ROOT, text=True)
+        marker = "namespace ChunkShift.Repository;"
+        if contents.count(marker) != 1:
+            raise ValueError(f"Unexpected reference namespace in {name}")
+        path = out / LAB / ("Reference" + name)
+        path.write_text(contents.replace(marker, "namespace ChunkShift.Repository.VerificationLab.Reference;"))
+
+
 def qualify(out):
     if out.is_relative_to(ROOT):
         raise ValueError("Use a new directory outside the checkout")
@@ -55,21 +68,26 @@ def qualify(out):
         # Same central package version and dependency as #645, isolated copy only.
         text = text.replace("</Project>", '  <ItemGroup><PackageReference Include="ZstdSharp.Port" /></ItemGroup>\n</Project>')
         project.write_text(text)
+    add_reference(out)
     counts = {}
     sources = fingerprint(out)
     for tfm in ("net10.0", "net11.0"):
         subprocess.run(["dotnet", "test", TESTS, "-f", tfm, "-c", "Release",
-                        "--filter", "FullyQualifiedName~CatalogPackSessionTests",
+                        "--filter", "FullyQualifiedName~PackSessionTests|FullyQualifiedName~VerifiedRange|FullyQualifiedName~HttpRange",
                         "--logger", f"trx;LogFileName={tfm}.trx", "--results-directory", str(out / "results")],
                        cwd=out, check=True)
         results = ElementTree.parse(out / "results" / f"{tfm}.trx")
         tests = results.findall(".//{*}UnitTestResult")
-        if not tests or not all(t.get("outcome") == "Passed" for t in tests):
+        names = [t.get("testName", "") for t in tests]
+        expected = ("CatalogPackSessionTests.VerifiedRange", "VerifiedPackSessionTests.",
+                    "VerifiedRangeTests.", "HttpRangeSourceTests.")
+        if (not all(any(case in name for name in names) for case in expected) or
+                not all(t.get("outcome") == "Passed" for t in tests)):
             raise RuntimeError(f"Missing or incomplete integration checks for {tfm}")
         counts[tfm] = len(tests)
     if sources != fingerprint(out):
         raise RuntimeError("Integration sources changed during qualification")
-    record = dict(revision=revision, stack=STACK, sources=sources, passed=counts)
+    record = dict(revision=revision, stack=STACK, fifo=FIFO, sources=sources, passed=counts)
     (out / "qualification.json").write_text(json.dumps(record, indent=2) + "\n")
 
 

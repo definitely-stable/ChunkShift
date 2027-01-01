@@ -121,7 +121,7 @@ internal static class ReaderTrial
 
     // The ordinal schedule is deliberately reproducible across runtimes and independently
     // replayed by the Python audit. Every worker reads a different deterministic order.
-    private static int[] Schedule(int reader, string phase)
+    internal static int[] Schedule(int reader, string phase)
     {
         if (phase == "first") return Enumerable.Range(0, Frames).ToArray();
         uint state = 139u + (uint)reader + (phase == "mixed" ? 100u : 0u);
@@ -235,6 +235,12 @@ internal static class ReaderTrial
                 await state.ScrubAsync();
                 if (state.Hits != 1 || state.AvoidedBytes != Size || state.VerifiedBytes != Size)
                     throw new InvalidDataException("Wrong verification state.");
+                var restored = new byte[3 * Size];
+                await state.RestoreWindowAsync(new RestoreRequest[]
+                    { new(f.Keys[0], Size), new(f.Keys[1], Size), new(f.Keys[0], Size) }, restored);
+                for (int i = 0; i < 3; ++i)
+                    if (!restored.AsSpan(i * Size, Size).SequenceEqual(f.Data[i % 2]))
+                        throw new InvalidDataException("Restore differs.");
                 Console.WriteLine($"{format} {f.Suite} {f.Corpus} pass");
             }
             finally
@@ -247,9 +253,26 @@ internal static class ReaderTrial
     private static async Task Main(string[] args)
     {
         Console.Error.WriteLine($"{RuntimeInformation.FrameworkDescription} {RuntimeInformation.ProcessArchitecture}");
+#if HAS_CATALOG
+        if (args is ["ranges"])
+        {
+            await RangeTrial.RunAsync(probe: false);
+            return;
+        }
+#endif
+#if HAS_REFERENCE
+        if (args is ["restore", string dataset, string corpus, string trace])
+        {
+            await RestoreTrial.RunAsync(dataset, corpus, trace);
+            return;
+        }
+#endif
         if (args is ["probe", "aot" or "jit"])
         {
             await ProbeAsync(args[1] == "aot");
+#if HAS_CATALOG
+            await RangeTrial.RunAsync(probe: true);
+#endif
             return;
         }
         if (args is ["ordinals"])
