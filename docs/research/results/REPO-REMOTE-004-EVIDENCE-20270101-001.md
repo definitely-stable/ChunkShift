@@ -111,6 +111,29 @@ segments nor the short JIT run support a large-index speed claim.
    `python3 -B -m unittest discover -s tools/repository-verification-lab -p test_plan.py`
    to recheck the archived trial and the negative controls.
 
-SHA-256 of attempts `163c09c96a886ad276bffe9f77f038df7fabaeef62082a9d05e93c25d1e65957`.
+SHA-256 of attempts `823d629c8dd4bafc32b19bba578cd0320ae26f99fdbad47ca23d27e25b300fdd`.
 Compressed TSV `05b3115f5a87e99f702e4137f0b599bb0f9b876b6743bb01c430cfce77a1eabc`.
 Original TSV `dd48c2a36f1cbb41c4f5235afe94edbe538f4c22d3fb80a5396968d56ddfc2a2`.
+
+## Review confirmation
+
+After review, `REPO-REMOTE-004/RUN-20270101-004-48e8cb5-linux-x64` replayed the same
+geometry, orders and attempt budget at `48e8cb5`. It covered
+all 44 restorations and 16 lookup controls. This revision splits at the
+actual endpoint cap, declines a gap that would save no transfer, keeps
+the final stream write under the progress timer and redacts renewal
+failures. The individual tests include the two one-byte frames that
+would have triggered 65 GETs after an unprofitable merge.
+
+The independent checker now derives the exact MIME overhead from the
+eight pack lengths, frame positions and ASCII part headers. It rejects
+a one-byte counter error. The original and confirmation trials agree on
+all byte, lookup, selection, transport and output counters and digests.
+Each four-part batch series accounts for exactly 1,879 MIME bytes across
+eight packs. Only times, allocations and attempt timelines differed.
+On this shared host the confirmation took 44.08 s wall, 11.23 s CPU,
+and peaked at 232,808 KiB RSS. Do not combine timings across host loads.
+
+[Confirmation bytes](data/REPO-REMOTE-004-20270101-001/raw-004.tsv.gz) ·
+SHA-256 `2a94b46842292fcd61a072b14320e57d8ca16abb55fdd5fb16792850a9b5b232` compressed and
+`5caf3565f1ff6e7c5210d4ca1d6fe1f3a8cbacee79455b4b3e77ad2fb3dc4153` uncompressed.

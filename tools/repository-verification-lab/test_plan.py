@@ -24,18 +24,36 @@ class ReconstructionTests(unittest.TestCase):
         for data in (manifest, self.raw, self.compressed):
             self.assertIn(sha256(data).hexdigest(), report)
         records = json.loads(manifest)
-        self.assertEqual(["not-started", "rejected", "passed"], [r["verdict"] for r in records])
+        self.assertEqual(["not-started", "rejected", "passed", "passed"], [r["verdict"] for r in records])
         self.assertEqual(len({r["run"] for r in records}), len(records))
         for record in records:
             self.assertIn(record["run"], report)
             self.assertIn(record["source"][:7], record["run"])
         self.assertIn("Unresolved manifest key or length", records[1]["reason"])
-        success = records[-1]
+        success = records[2]
         self.assertEqual(0, success["exit"])
         self.assertEqual(sha256(self.raw).hexdigest(), success["sha256"])
         self.assertEqual(sha256(self.compressed).hexdigest(), success["compressedSha256"])
         results, lookups = plan.audit(self.raw.decode())
         self.assertEqual((44, 16), (len(results), len(lookups)))
+
+    def test_confirmation_retains_every_structural_result(self):
+        record = json.loads((SAMPLES / "runs.json").read_bytes())[3]
+        report = REPORT.read_text(encoding="utf-8")
+        self.assertEqual(0, record["exit"])
+        self.assertEqual("raw-004.tsv.gz", record["result"])
+        archive = (SAMPLES / record["result"]).read_bytes()
+        raw = gzip.decompress(archive)
+        for data, key in [(raw, "sha256"), (archive, "compressedSha256")]:
+            self.assertEqual(record[key], sha256(data).hexdigest())
+            self.assertIn(record[key], report)
+        a, b = [plan.audit(x.decode()) for x in (self.raw, raw)]
+        for before, after in zip(a[0], b[0], strict=True):
+            for key, value in before.items():
+                if key not in {"first", "total", "cpu", "allocated"}:
+                    self.assertEqual(value, after[key], key)
+        for before, after in zip(a[1], b[1], strict=True):
+            self.assertEqual(before[:-1], after[:-1])
 
     def test_rejects_bad_observations(self):
         lines = self.raw.decode().splitlines()
