@@ -48,7 +48,15 @@ internal sealed class ForwardPatchSource : IDisposable
     {
         _patch = patch;
         _blake3 = PatchHashing.CreateIncremental(HashSuiteIds.Blake3256V1);
-        _sha256 = PatchHashing.CreateIncremental(HashSuiteIds.Sha256V1);
+        try
+        {
+            _sha256 = PatchHashing.CreateIncremental(HashSuiteIds.Sha256V1);
+        }
+        catch
+        {
+            _blake3.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -99,11 +107,11 @@ internal sealed class ForwardPatchSource : IDisposable
     internal void DisableDigest()
     {
         _digestMode = DigestMode.Disabled;
-        _blake3?.Dispose();
+        using var blake3 = _blake3;
+        using var sha256 = _sha256;
+        using var active = _activeDigest;
         _blake3 = null;
-        _sha256?.Dispose();
         _sha256 = null;
-        _activeDigest?.Dispose();
         _activeDigest = null;
     }
 
@@ -142,9 +150,7 @@ internal sealed class ForwardPatchSource : IDisposable
             int take = Math.Min(destination.Length - written, available);
             ReadOnlySpan<byte> slice = _buffer.AsSpan(_head, take);
             slice.CopyTo(destination.Span.Slice(written, take));
-            Observe(slice);
-            _head += take;
-            LogicalPosition += (ulong)take;
+            Consume(slice);
             written += take;
         }
 
@@ -173,9 +179,7 @@ internal sealed class ForwardPatchSource : IDisposable
                 int take = Math.Min(destination.Length, available);
                 ReadOnlySpan<byte> slice = _buffer.AsSpan(_head, take);
                 slice.CopyTo(destination.Span[..take]);
-                Observe(slice);
-                _head += take;
-                LogicalPosition += (ulong)take;
+                Consume(slice);
                 return take;
             }
 
@@ -213,10 +217,8 @@ internal sealed class ForwardPatchSource : IDisposable
 
             int take = (int)Math.Min((ulong)available, count - skipped);
             ReadOnlySpan<byte> slice = _buffer.AsSpan(_head, take);
-            Observe(slice);
-            _head += take;
-            LogicalPosition += (ulong)take;
-            skipped += (ulong)take;
+            Consume(slice);
+            skipped = checked(skipped + (ulong)take);
         }
 
         return skipped;
@@ -249,11 +251,9 @@ internal sealed class ForwardPatchSource : IDisposable
 
             int take = (int)Math.Min((ulong)available, count - skipped);
             ReadOnlySpan<byte> slice = _buffer.AsSpan(_head, take);
-            Observe(slice);
+            Consume(slice);
             crcState = Crc32C.Append(crcState, slice);
-            _head += take;
-            LogicalPosition += (ulong)take;
-            skipped += (ulong)take;
+            skipped = checked(skipped + (ulong)take);
         }
 
         return (skipped, crcState);
@@ -288,9 +288,7 @@ internal sealed class ForwardPatchSource : IDisposable
             if (available > 0)
             {
                 ReadOnlySpan<byte> slice = _buffer.AsSpan(_head, available);
-                Observe(slice);
-                _head += available;
-                LogicalPosition += (ulong)available;
+                Consume(slice);
                 continue;
             }
 
@@ -357,8 +355,17 @@ internal sealed class ForwardPatchSource : IDisposable
         return true;
     }
 
-    private void Observe(ReadOnlySpan<byte> data)
+    private void Consume(ReadOnlySpan<byte> data)
     {
+        // Keep the entire artifact length, including the held trailer, in UInt64.
+        if ((ulong)data.Length > ulong.MaxValue - CspFormat.TrailerSize - LogicalPosition)
+        {
+            throw new InvalidDataException("CSP physical length exceeds UInt64.");
+        }
+
+        LogicalPosition = checked(LogicalPosition + (ulong)data.Length);
+        _head += data.Length;
+
         switch (_digestMode)
         {
             case DigestMode.Dual:
@@ -382,23 +389,18 @@ internal sealed class ForwardPatchSource : IDisposable
 
 /// <summary>
 /// Forward-only bounded substream exposing at most <c>length</c> logical bytes
-/// from a <see cref="ForwardPatchSource"/>, optionally teeing consumed bytes
-/// into a <see cref="TcsmCaptureBuffer"/> for non-boundary re-chunk checks.
+/// from a <see cref="ForwardPatchSource"/>. Optional CSM metadata is
+/// consumed by Core without retaining a physical copy of the manifest.
 /// </summary>
 internal sealed class BoundedForwardSectionStream : Stream
 {
     private readonly ForwardPatchSource _source;
-    private readonly TcsmCaptureBuffer? _capture;
     private ulong _remaining;
 
-    internal BoundedForwardSectionStream(
-        ForwardPatchSource source,
-        ulong length,
-        TcsmCaptureBuffer? capture)
+    internal BoundedForwardSectionStream(ForwardPatchSource source, ulong length)
     {
         _source = source;
         _remaining = length;
-        _capture = capture;
     }
 
     /// <summary>Gets the number of bytes actually consumed from the underlying source.</summary>
@@ -446,15 +448,8 @@ internal sealed class BoundedForwardSectionStream : Stream
             return 0;
         }
 
-        BytesConsumed += (ulong)read;
+        BytesConsumed = checked(BytesConsumed + (ulong)read);
         _remaining -= (ulong)read;
-
-        if (_capture is not null)
-        {
-            await _capture
-                .WriteAsync(buffer[..read], cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         return read;
     }
@@ -485,184 +480,4 @@ internal sealed class BoundedForwardSectionStream : Stream
 
     public override void Write(byte[] buffer, int offset, int count) =>
         throw new NotSupportedException();
-}
-
-/// <summary>
-/// Bounded replay buffer for embedded <c>TCSM</c> bytes when a non-boundary
-/// re-chunk check (<see cref="Application.ChunkingCheck.Sequential"/> or
-/// <see cref="Application.ChunkingCheck.Overlapped"/>) needs to re-read the
-/// manifest on a non-seekable patch stream. Keeps small manifests in memory up
-/// to <see cref="SpillThresholdBytes"/> and spills larger ones to a private
-/// temporary file in the system temp directory.
-/// </summary>
-internal sealed class TcsmCaptureBuffer : IAsyncDisposable
-{
-    private const int SpillThresholdBytes = 1024 * 1024;
-    private const int FileBufferBytes = 64 * 1024;
-
-    private MemoryStream? _memory = new();
-    private FileStream? _file;
-    private string? _filePath;
-    private bool _disposed;
-
-    internal async ValueTask WriteAsync(
-        ReadOnlyMemory<byte> bytes,
-        CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (_file is not null)
-        {
-            await _file.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        if (_memory!.Length + bytes.Length <= SpillThresholdBytes)
-        {
-            _memory.Write(bytes.Span);
-            return;
-        }
-
-        // Spill to a private temp file outside the destination directory so RAM
-        // stays bounded even for very large embedded manifests.
-        string path = Path.Combine(
-            Path.GetTempPath(),
-            $"chunkshift-tcsm-{Guid.NewGuid():N}.tmp");
-        var file = new FileStream(
-            path,
-            new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.ReadWrite,
-                Share = FileShare.None,
-                BufferSize = FileBufferBytes,
-                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose,
-            });
-
-        try
-        {
-            if (_memory.Length > 0)
-            {
-                _memory.Position = 0;
-                await _memory.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
-            }
-
-            await file.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            await file.DisposeAsync().ConfigureAwait(false);
-            TryDelete(path);
-            throw;
-        }
-
-        _file = file;
-        _filePath = path;
-        _memory.Dispose();
-        _memory = null;
-    }
-
-    /// <summary>
-    /// Opens a readable stream positioned at the start of the captured
-    /// <c>TCSM</c> bytes. Caller must not dispose the returned stream before
-    /// finishing, and this buffer must remain alive until the reader completes.
-    /// </summary>
-    internal Stream OpenReadStream()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (_file is not null)
-        {
-            _file.Position = 0;
-            return new NonDisposingStreamView(_file);
-        }
-
-        _memory!.Position = 0;
-        return new NonDisposingStreamView(_memory);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _memory?.Dispose();
-        _memory = null;
-
-        if (_file is not null)
-        {
-            try
-            {
-                await _file.DisposeAsync().ConfigureAwait(false);
-            }
-            finally
-            {
-                _file = null;
-                if (_filePath is not null)
-                {
-                    TryDelete(_filePath);
-                    _filePath = null;
-                }
-            }
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
-
-    private sealed class NonDisposingStreamView(Stream inner) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => inner.CanSeek;
-        public override bool CanWrite => false;
-        public override long Length => inner.Length;
-        public override long Position
-        {
-            get => inner.Position;
-            set => inner.Position = value;
-        }
-
-        public override void Flush()
-        {
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) =>
-            inner.Read(buffer, offset, count);
-
-        public override int Read(Span<byte> buffer) => inner.Read(buffer);
-
-        public override ValueTask<int> ReadAsync(
-            Memory<byte> buffer,
-            CancellationToken cancellationToken = default) =>
-            inner.ReadAsync(buffer, cancellationToken);
-
-        public override Task<int> ReadAsync(
-            byte[] buffer,
-            int offset,
-            int count,
-            CancellationToken cancellationToken) =>
-            inner.ReadAsync(buffer, offset, count, cancellationToken);
-
-        public override long Seek(long offset, SeekOrigin origin) =>
-            inner.Seek(offset, origin);
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) =>
-            throw new NotSupportedException();
-    }
 }

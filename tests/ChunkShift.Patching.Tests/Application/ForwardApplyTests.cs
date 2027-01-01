@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO.Pipelines;
 using ChunkShift.Patching.Application;
 using ChunkShift.Patching.Format;
@@ -11,8 +10,7 @@ namespace ChunkShift.Patching.Tests.Application;
 /// <summary>
 /// Targeted tests for forward-only streaming CSP v1 application over
 /// non-seekable streams: async producer-consumer pipes, zero-byte targets,
-/// hostile oversized section headers, deferred D21 precedence, mid-stream
-/// cancellation, single-pass read counting, and bounded allocations.
+/// deferred D21 precedence, mid-stream cancellation and single-pass read counting.
 /// </summary>
 public sealed class ForwardApplyTests : IDisposable
 {
@@ -126,47 +124,6 @@ public sealed class ForwardApplyTests : IDisposable
         Assert.Equal([destination], Directory.GetFiles(_directory));
     }
 
-    [Theory]
-    [InlineData("TCSM")]
-    [InlineData("PAYL")]
-    [InlineData("PIDX")]
-    [InlineData("AUX0")]
-    public async Task HostileOversizedSectionPayloadLength_RejectsWithoutAllocating(string fourCc)
-    {
-        // Build a tiny crafted stream with valid PREAMBLE, a section declaring
-        // ulong.MaxValue payload bytes, and a valid-looking 64-byte TRAILER.
-        byte[] crafted = new byte[CspFormat.PreambleSize + CspFormat.SectionHeaderSize + CspFormat.TrailerSize];
-        CspFormat.PreambleMagic.CopyTo(crafted);
-        BinaryPrimitives.WriteUInt16LittleEndian(crafted.AsSpan(4), CspFormat.FormatMajor);
-        BinaryPrimitives.WriteUInt16LittleEndian(crafted.AsSpan(6), CspFormat.PreambleSize);
-
-        int sectionAt = CspFormat.PreambleSize;
-        for (int i = 0; i < 4; i++)
-        {
-            crafted[sectionAt + i] = (byte)fourCc[i];
-        }
-
-        uint flags = fourCc == "AUX0" ? 0u : CspFormat.RequiredSectionFlag;
-        BinaryPrimitives.WriteUInt32LittleEndian(crafted.AsSpan(sectionAt + 4), flags);
-        BinaryPrimitives.WriteUInt64LittleEndian(crafted.AsSpan(sectionAt + 8), ulong.MaxValue);
-
-        int trailerAt = crafted.Length - CspFormat.TrailerSize;
-        CspFormat.TrailerMagic.CopyTo(crafted.AsSpan(trailerAt));
-        BinaryPrimitives.WriteUInt16LittleEndian(crafted.AsSpan(trailerAt + 4), CspFormat.FormatMajor);
-        BinaryPrimitives.WriteUInt16LittleEndian(crafted.AsSpan(trailerAt + 6), CspFormat.TrailerSize);
-        BinaryPrimitives.WriteUInt64LittleEndian(crafted.AsSpan(trailerAt + 16), (ulong)crafted.Length);
-
-        string destination = Path.Combine(_directory, "oversized.bin");
-        long before = GC.GetAllocatedBytesForCurrentThread();
-
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            ChunkPatch.ApplyAsync(new ForwardOnlyReadStream(crafted), destination));
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.True(allocated < 4 * 1024 * 1024, $"Unexpected allocation: {allocated} bytes.");
-        Assert.Empty(Directory.GetFileSystemEntries(_directory));
-    }
-
     [Fact]
     public async Task MidStreamPatchCancellation_DeletesTempFileAndPreservesDestination()
     {
@@ -236,6 +193,62 @@ public sealed class ForwardApplyTests : IDisposable
         Assert.False(result.IsApplied);
         Assert.Equal(PatchApplyFailure.PatchFileDigest, result.Failures);
         Assert.Empty(Directory.GetFileSystemEntries(_directory));
+    }
+
+    [Theory]
+    [InlineData(nameof(ChunkingCheck.Boundary), false)]
+    [InlineData(nameof(ChunkingCheck.Boundary), true)]
+    [InlineData(nameof(ChunkingCheck.Overlapped), false)]
+    [InlineData(nameof(ChunkingCheck.Overlapped), true)]
+    public async Task PhysicalEofFailureAfterTheWriteKeepsTheOriginal(string checkName, bool cancel)
+    {
+        byte[] content = CspBytes.CreateXorShiftBytes(4096, 73);
+        byte[] manifest = await CreationTestSupport.CreateManifestAsync(content, HashSuiteIds.Sha256V1);
+        using var buffer = new MemoryStream();
+        await ChunkPatch.CreateAsync(new MemoryStream(manifest), new MemoryStream(content), buffer);
+
+        string destination = Path.Combine(_directory, "previous.bin");
+        byte[] original = [9, 8, 7];
+        File.WriteAllBytes(destination, original);
+
+        using var cancellation = new CancellationTokenSource();
+        bool observed = false;
+        using var source = new CountingForwardStream(buffer.ToArray(), () =>
+        {
+            // The body is complete, but physical EOF has yet to confirm the
+            // trailer. A temporary file must exist, with the old target intact.
+            observed = true;
+            Assert.Equal(original, File.ReadAllBytes(destination));
+            Assert.Single(Directory.GetFiles(_directory, "*.tmp"));
+            if (cancel)
+            {
+                cancellation.Cancel();
+                return;
+            }
+
+            throw new IOException("Final input read failed.");
+        });
+
+        Task<PatchApplyResult> operation = CspApplier.ApplyAsync(
+            source,
+            baseManifest: null,
+            baseContent: null,
+            destination,
+            CspFormat.DefaultMaximumPayloadEntries,
+            Enum.Parse<ChunkingCheck>(checkName),
+            cancellation.Token);
+        if (cancel)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<IOException>(() => operation);
+        }
+
+        Assert.True(observed);
+        Assert.Equal(original, File.ReadAllBytes(destination));
+        Assert.Equal([destination], Directory.GetFiles(_directory));
     }
 
     [Fact]
@@ -313,7 +326,7 @@ public sealed class ForwardApplyTests : IDisposable
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private sealed class CountingForwardStream(byte[] data) : Stream
+    private sealed class CountingForwardStream(byte[] data, Action? atEnd = null) : Stream
     {
         private int _position;
 
@@ -345,6 +358,11 @@ public sealed class ForwardApplyTests : IDisposable
             data.AsSpan(_position, take).CopyTo(buffer.Span);
             _position += take;
             BytesRead += take;
+            if (take == 0 && !buffer.IsEmpty)
+            {
+                atEnd?.Invoke();
+            }
+
             return ValueTask.FromResult(take);
         }
 

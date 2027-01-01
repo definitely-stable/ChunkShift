@@ -37,6 +37,10 @@ internal static class CspForwardApplier
     private const int ManifestBatchEntries = 256;
     private const int ScratchBufferBytes = 64 * 1024;
 
+    // Not a limit. Keep a direct read for the stable profile; on larger
+    // unregistered records, prove actual input as the buffer grows.
+    private const int DirectReadBytes = 1024 * 1024;
+
     // Field offsets inside a PAYL entry record (CSP-V1-CANDIDATE section 4.6).
     private const int EntryStoredLengthOffset = 32;
     private const int EntryEncodingOffset = 36;
@@ -68,15 +72,42 @@ internal static class CspForwardApplier
         ChunkingCheck chunkingCheck,
         CancellationToken cancellationToken)
     {
-        await using var session = new ForwardSession(
-            patch,
-            baseManifest,
-            baseContent,
-            destinationPath,
-            maximumPayloadEntries,
-            chunkingCheck);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayloadEntries);
 
-        return await session.RunAsync(cancellationToken).ConfigureAwait(false);
+        // The output belongs to the publisher. A reader never commits it.
+        // Keep creation lazy so a failure in the prefix needs no writable path.
+        PendingFile? pending = null;
+        PendingFile OpenOutput() => pending ??= PendingFile.Create(destinationPath);
+
+        try
+        {
+            PatchApplyResult verdict;
+            await using (var session = new ForwardSession(
+                patch,
+                baseManifest,
+                baseContent,
+                OpenOutput,
+                maximumPayloadEntries,
+                chunkingCheck))
+            {
+                verdict = await session.VerifyAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            // All readers, workers and decoders must have closed successfully.
+            if (verdict.IsApplied)
+            {
+                await pending!.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return verdict;
+        }
+        finally
+        {
+            if (pending is not null)
+            {
+                await pending.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     private sealed class ForwardSession : IAsyncDisposable
@@ -84,7 +115,7 @@ internal static class CspForwardApplier
         private readonly ForwardPatchSource _source;
         private readonly Stream? _baseManifest;
         private readonly Stream? _baseContent;
-        private readonly string _destinationPath;
+        private readonly Func<PendingFile> _openOutput;
         private readonly int _maximumPayloadEntries;
         private readonly ChunkingCheck _requestedChunkingCheck;
         private readonly byte[] _scratch = new byte[ScratchBufferBytes];
@@ -112,7 +143,6 @@ internal static class CspForwardApplier
         private ManifestVerificationResult? _targetManifestResult;
         private Exception? _tcsmException;
         private bool _tcsmLimitExceeded;
-        private TcsmCaptureBuffer? _tcsmCapture;
 
         // Deferred base-binding state (loaded at BASE when lockstep is active,
         // evaluated at Stage E).
@@ -123,14 +153,12 @@ internal static class CspForwardApplier
         private Stream? _baseStream;
 
         // Lockstep reconstruction state (speculative until Stages A-E pass).
-        private readonly HashSet<ChunkId> _payloadIdsSeen = [];
         private readonly Dictionary<ChunkId, ResolvedChunk> _resolvedPayloadChunks = [];
         private readonly CspApplier.ApplyBuffer _chunkBuffer = new();
         private readonly CspApplier.ApplyBuffer _frameBuffer = new();
         private readonly CspApplier.ApplyBuffer _dictionaryBuffer = new();
         private readonly ChunkId[] _dictionaryIds = new ChunkId[CspFormat.MaximumDictionaryCount];
-        private CspPayloadDecoder? _decoder;
-        private PendingFile? _pending;
+        private readonly CspPayloadDecoder _decoder = new();
         private ChunkingCheck _effectiveChunkingCheck;
         private BoundaryChunkingCheck? _boundary;
         private OverlappedChunkingCheck? _overlapped;
@@ -145,20 +173,36 @@ internal static class CspForwardApplier
             Stream patch,
             Stream? baseManifest,
             Stream? baseContent,
-            string destinationPath,
+            Func<PendingFile> openOutput,
             int maximumPayloadEntries,
             ChunkingCheck chunkingCheck)
         {
             _source = new ForwardPatchSource(patch);
             _baseManifest = baseManifest;
             _baseContent = baseContent;
-            _destinationPath = destinationPath;
+            _openOutput = openOutput;
             _maximumPayloadEntries = maximumPayloadEntries;
             _requestedChunkingCheck = chunkingCheck;
             _effectiveChunkingCheck = chunkingCheck;
         }
 
-        internal async Task<PatchApplyResult> RunAsync(CancellationToken cancellationToken)
+        public async ValueTask DisposeAsync()
+        {
+            // Unwind the worker first. Each using runs even if another fails.
+            using (_source)
+            using (_chunkBuffer)
+            using (_frameBuffer)
+            using (_dictionaryBuffer)
+            using (_decoder)
+            {
+                if (_overlapped is not null)
+                {
+                    await _overlapped.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
+        internal async Task<PatchApplyResult> VerifyAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -178,40 +222,10 @@ internal static class CspForwardApplier
                 .DrainAndReadTrailerAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            return await DecideAndPublishAsync(
+            return await DecideAsync(
                 physicalLength,
                 trailer,
                 cancellationToken).ConfigureAwait(false);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            // Dispose the overlapped check before the pending file and TCSM
-            // capture buffer so its background task never reads disposed state.
-            if (_overlapped is not null)
-            {
-                await _overlapped.DisposeAsync().ConfigureAwait(false);
-                _overlapped = null;
-            }
-
-            if (_pending is not null)
-            {
-                await _pending.DisposeAsync().ConfigureAwait(false);
-                _pending = null;
-            }
-
-            if (_tcsmCapture is not null)
-            {
-                await _tcsmCapture.DisposeAsync().ConfigureAwait(false);
-                _tcsmCapture = null;
-            }
-
-            _decoder?.Dispose();
-            _decoder = null;
-            _chunkBuffer.Dispose();
-            _frameBuffer.Dispose();
-            _dictionaryBuffer.Dispose();
-            _source.Dispose();
         }
 
         // --- Forward section walk (physical order, deferred verdict) -----------
@@ -252,6 +266,11 @@ internal static class CspForwardApplier
                 if ((flags & ~CspFormat.KnownSectionFlags) != 0)
                 {
                     throw Malformed("A CSP section header sets a reserved flag bit.");
+                }
+
+                if (payloadLength > ulong.MaxValue - CspFormat.TrailerSize - _source.LogicalPosition)
+                {
+                    throw Malformed("A CSP section range exceeds UInt64.");
                 }
 
                 bool required = (flags & CspFormat.RequiredSectionFlag) != 0;
@@ -448,14 +467,7 @@ internal static class CspForwardApplier
             ulong payloadLength,
             CancellationToken cancellationToken)
         {
-            // Capture TCSM only when a non-Off re-chunk check may need to
-            // re-read it (discarded immediately below if Boundary applies).
-            if (_requestedChunkingCheck != ChunkingCheck.Off)
-            {
-                _tcsmCapture = new TcsmCaptureBuffer();
-            }
-
-            var bounded = new BoundedForwardSectionStream(_source, payloadLength, _tcsmCapture);
+            var bounded = new BoundedForwardSectionStream(_source, payloadLength);
 
             try
             {
@@ -514,14 +526,12 @@ internal static class CspForwardApplier
                 (remaining > 0 &&
                  await _source.SkipAsync(remaining, cancellationToken).ConfigureAwait(false) < remaining))
             {
-                await DiscardTcsmCaptureAsync().ConfigureAwait(false);
                 throw Malformed(
                     "A CSP section PayloadLength exceeds the bytes before the TRAILER.");
             }
 
             if (_tcsmLimitExceeded || _tcsmException is not null || _targetManifestResult is null)
             {
-                await DiscardTcsmCaptureAsync().ConfigureAwait(false);
                 return;
             }
 
@@ -537,7 +547,6 @@ internal static class CspForwardApplier
                 !PatchHashing.IsSupported(target.HashSuite) ||
                 _targetManifestResult.Failures != ManifestVerificationFailure.None)
             {
-                await DiscardTcsmCaptureAsync().ConfigureAwait(false);
                 return;
             }
 
@@ -548,7 +557,6 @@ internal static class CspForwardApplier
                 if (BoundaryChunkingCheck.AppliesTo(target))
                 {
                     _boundary = new BoundaryChunkingCheck();
-                    await DiscardTcsmCaptureAsync().ConfigureAwait(false);
                 }
                 else
                 {
@@ -557,15 +565,6 @@ internal static class CspForwardApplier
             }
 
             _lockstepActive = true;
-        }
-
-        private async ValueTask DiscardTcsmCaptureAsync()
-        {
-            if (_tcsmCapture is not null)
-            {
-                await _tcsmCapture.DisposeAsync().ConfigureAwait(false);
-                _tcsmCapture = null;
-            }
         }
 
         private async ValueTask ReadBaseSectionAsync(CancellationToken cancellationToken)
@@ -652,7 +651,7 @@ internal static class CspForwardApplier
                     .ReadAsync(destination, cancellationToken)
                     .ConfigureAwait(false);
 
-                consumed += (ulong)read;
+                consumed = checked(consumed + (ulong)read);
                 crc = Crc32C.Append(crc, destination.Span[..read]);
 
                 if (read < destination.Length)
@@ -695,7 +694,7 @@ internal static class CspForwardApplier
                     break;
                 }
 
-                ulong recordOffset = sectionOffset + CspFormat.SectionHeaderSize + consumed;
+                ulong recordOffset = checked(sectionOffset + CspFormat.SectionHeaderSize + consumed);
 
                 if (bodyLength - consumed < CspFormat.PaylEntryHeaderSize)
                 {
@@ -735,8 +734,8 @@ internal static class CspForwardApplier
                 else
                 {
                     ulong remainingInBody = bodyLength - consumed;
-                    ulong dictAndStored =
-                        ((ulong)dictionaryCount * CspFormat.DictionaryReferenceSize) + storedLength;
+                    ulong dictAndStored = checked(
+                        ((ulong)dictionaryCount * CspFormat.DictionaryReferenceSize) + storedLength);
 
                     if (remainingInBody < dictAndStored)
                     {
@@ -790,38 +789,28 @@ internal static class CspForwardApplier
                     _lockstepFailure == PatchApplyFailure.None &&
                     _lockstepException is null &&
                     _firstTargetIndex.TryGetValue(chunkId, out targetIndex) &&
-                    !_payloadIdsSeen.Contains(chunkId) &&
                     targetIndex >= _nextRecordIndex &&
                     storedLength <= (uint)_targetRecords[targetIndex].Length &&
                     (encoding != CspFormat.EncodingRaw ||
                      storedLength == (uint)_targetRecords[targetIndex].Length);
 
-                if (!eligible)
+                if (eligible)
                 {
-                    (ulong skipped, crc) = await _source
-                        .SkipWithCrcAsync(storedLength, crc, cancellationToken)
+                    await ResolveWithoutEntryAsync(targetIndex, cancellationToken)
                         .ConfigureAwait(false);
-                    consumed += skipped;
-
-                    if (skipped < storedLength)
+                    if (storedLength > Array.MaxLength &&
+                        _lockstepFailure == PatchApplyFailure.None && _lockstepException is null)
                     {
-                        throw Malformed(
-                            "A CSP section PayloadLength exceeds the bytes before the TRAILER.");
+                        _lockstepFailure = PatchApplyFailure.ResourceLimit;
                     }
-
-                    continue;
                 }
 
-                _payloadIdsSeen.Add(chunkId);
-                await ResolveWithoutEntryAsync(targetIndex, cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (_lockstepFailure != PatchApplyFailure.None || _lockstepException is not null)
+                if (!eligible || _lockstepFailure != PatchApplyFailure.None || _lockstepException is not null)
                 {
                     (ulong skipped, crc) = await _source
                         .SkipWithCrcAsync(storedLength, crc, cancellationToken)
                         .ConfigureAwait(false);
-                    consumed += skipped;
+                    consumed = checked(consumed + skipped);
 
                     if (skipped < storedLength)
                     {
@@ -829,23 +818,36 @@ internal static class CspForwardApplier
                             "A CSP section PayloadLength exceeds the bytes before the TRAILER.");
                     }
 
-                    _nextRecordIndex = targetIndex + 1;
                     continue;
                 }
 
                 int targetLength = _targetRecords[targetIndex].Length;
-                bool raw = encoding == CspFormat.EncodingRaw;
-                Memory<byte> chunk = _chunkBuffer.Get(targetLength);
-                Memory<byte> stored = raw ? chunk : _frameBuffer.Get(checked((int)storedLength));
+                Memory<byte> stored;
+                if (storedLength <= DirectReadBytes)
+                {
+                    stored = encoding == CspFormat.EncodingRaw
+                        ? _chunkBuffer.Get(targetLength)
+                        : _frameBuffer.Get(checked((int)storedLength));
+                    await ReadPaylIntoAsync(stored).ConfigureAwait(false);
+                }
+                else
+                {
+                    byte[] data = [];
+                    while (data.Length < storedLength)
+                    {
+                        Memory<byte> part = Grow(ref data, checked((int)storedLength));
+                        await ReadPaylIntoAsync(part).ConfigureAwait(false);
+                    }
 
-                await ReadPaylIntoAsync(stored).ConfigureAwait(false);
+                    stored = data;
+                }
 
                 await DecodeAndEmitPayloadEntryAsync(
                     chunkId,
                     encoding,
                     dictionaryCount,
                     stored,
-                    chunk,
+                    targetLength,
                     cancellationToken).ConfigureAwait(false);
 
                 _nextRecordIndex = targetIndex + 1;
@@ -921,7 +923,7 @@ internal static class CspForwardApplier
                     .ReadAsync(destination, cancellationToken)
                     .ConfigureAwait(false);
 
-                consumed += (ulong)read;
+                consumed = checked(consumed + (ulong)read);
                 crc = Crc32C.Append(crc, destination.Span[..read]);
 
                 if (read < destination.Length)
@@ -941,10 +943,10 @@ internal static class CspForwardApplier
             {
                 finding = Malformed("The PIDX IndexVersion must be 1.");
             }
-            else if (payloadLength !=
+            else if (payloadLength != checked(
                 CspFormat.PidxPrefixSize +
                 ((ulong)entryCount * CspFormat.PidxEntrySize) +
-                CspFormat.CrcSize)
+                CspFormat.CrcSize))
             {
                 finding = Malformed("A PIDX PayloadLength does not match its EntryCount.");
             }
@@ -1062,15 +1064,28 @@ internal static class CspForwardApplier
 
         // --- Lockstep reconstruction (speculative until Stages A-E pass) -------
 
+        // The TCSM can describe any positive Int32 chunk. When it agrees
+        // with an equally large PAYL or base declaration, neither declaration
+        // proves the source has those bytes. Grow only after each successful
+        // read, and never reserve more than the verified target record length.
+        private static Memory<byte> Grow(ref byte[] data, int length)
+        {
+            int offset = data.Length;
+            int next = checked((int)Math.Min(length, Math.Max(ScratchBufferBytes, 2L * offset)));
+            Array.Resize(ref data, next);
+            return data.AsMemory(offset);
+        }
+
         private async ValueTask DecodeAndEmitPayloadEntryAsync(
             ChunkId chunkId,
             byte encoding,
             byte dictionaryCount,
             Memory<byte> stored,
-            Memory<byte> chunk,
+            int targetLength,
             CancellationToken cancellationToken)
         {
             HashSuiteId hashSuite = _hashSuite!;
+            Memory<byte> chunk = stored;
 
             if (encoding == CspFormat.EncodingZstd)
             {
@@ -1111,10 +1126,21 @@ internal static class CspForwardApplier
                     }
                 }
 
-                _decoder ??= new CspPayloadDecoder();
-
                 try
                 {
+                    if (targetLength > DirectReadBytes)
+                    {
+                        // Check the physical frame extent before reserving
+                        // an unusually large decoded target.
+                        ZstdFrameEnvelope.Validate(stored.Span, targetLength, checkCapacity: true);
+                        if (targetLength > Array.MaxLength)
+                        {
+                            _lockstepFailure = PatchApplyFailure.ResourceLimit;
+                            return;
+                        }
+                    }
+
+                    chunk = _chunkBuffer.Get(targetLength);
                     _decoder.Decode(encoding, stored.Span, dictionary, chunk.Span);
                 }
                 catch (InvalidDataException exception)
@@ -1161,7 +1187,7 @@ internal static class CspForwardApplier
 
                     chunk = _chunkBuffer.Get(replay.Length);
                     await CspApplier.ReadExactlyAtAsync(
-                        _pending!.Stream,
+                        _openOutput().Stream,
                         replay.Offset,
                         chunk,
                         cancellationToken).ConfigureAwait(false);
@@ -1181,15 +1207,44 @@ internal static class CspForwardApplier
                         return;
                     }
 
-                    chunk = _chunkBuffer.Get(record.Length);
-                    if (!await CspApplier.TryReadExactlyAtAsync(
-                        _baseStream,
-                        located.Offset,
-                        chunk,
-                        cancellationToken).ConfigureAwait(false))
+                    if (record.Length > Array.MaxLength)
                     {
-                        _lockstepFailure = PatchApplyFailure.BaseChunk;
+                        _lockstepFailure = PatchApplyFailure.ResourceLimit;
                         return;
+                    }
+
+                    if (record.Length <= DirectReadBytes)
+                    {
+                        chunk = _chunkBuffer.Get(record.Length);
+                        if (!await CspApplier.TryReadExactlyAtAsync(
+                            _baseStream,
+                            located.Offset,
+                            chunk,
+                            cancellationToken).ConfigureAwait(false))
+                        {
+                            _lockstepFailure = PatchApplyFailure.BaseChunk;
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        byte[] data = [];
+                        while (data.Length < record.Length)
+                        {
+                            long offset = checked(located.Offset + data.Length);
+                            Memory<byte> part = Grow(ref data, record.Length);
+                            if (!await CspApplier.TryReadExactlyAtAsync(
+                                _baseStream,
+                                offset,
+                                part,
+                                cancellationToken).ConfigureAwait(false))
+                            {
+                                _lockstepFailure = PatchApplyFailure.BaseChunk;
+                                return;
+                            }
+                        }
+
+                        chunk = data;
                     }
 
                     if (PatchHashing.Hash(hashSuite, chunk.Span) != record.Id.Value)
@@ -1208,7 +1263,7 @@ internal static class CspForwardApplier
             ReadOnlyMemory<byte> chunk,
             CancellationToken cancellationToken)
         {
-            PendingFile pending = EnsurePendingFile();
+            PendingFile pending = _openOutput();
             Stream output = pending.Stream;
             output.Position = _writeOffset;
 
@@ -1218,28 +1273,28 @@ internal static class CspForwardApplier
 
             if (_effectiveChunkingCheck == ChunkingCheck.Overlapped)
             {
-                _overlapped ??= OverlappedChunkingCheck.Start(
-                    (content, token) => CspApplier.CheckChunkingAsync(
-                        content,
-                        _tcsmCapture!.OpenReadStream(),
-                        token),
-                    cancellationToken);
+                _overlapped ??= OverlappedChunkingCheck.Start(CheckChunkingAsync, cancellationToken);
 
-                await _overlapped
-                    .WriteAsync(chunk, cancellationToken)
-                    .ConfigureAwait(false);
+                // Pipe backpressure is applied after each WriteAsync. Bound
+                // the extra copy even when the profile allows very large chunks.
+                ReadOnlyMemory<byte> remaining = chunk;
+                while (!remaining.IsEmpty)
+                {
+                    int take = Math.Min(remaining.Length, OverlappedChunkingCheck.PauseBytes);
+                    await _overlapped
+                        .WriteAsync(remaining[..take], cancellationToken)
+                        .ConfigureAwait(false);
+                    remaining = remaining[take..];
+                }
             }
 
             _boundary?.Append(chunk.Span);
             _writeOffset = checked(_writeOffset + chunk.Length);
         }
 
-        private PendingFile EnsurePendingFile() =>
-            _pending ??= PendingFile.Create(_destinationPath);
+        // --- Post-EOF D21 verdict evaluation ----------------------------------
 
-        // --- Post-EOF D21 verdict evaluation and atomic publication ------------
-
-        private async Task<PatchApplyResult> DecideAndPublishAsync(
+        private async Task<PatchApplyResult> DecideAsync(
             ulong physicalLength,
             byte[] trailer,
             CancellationToken cancellationToken)
@@ -1377,46 +1432,33 @@ internal static class CspForwardApplier
 
             // Stage D: payload entries against the target manifest.
             var seen = new HashSet<ChunkId>(_entries.Count);
-            var unique = new List<int>(_entries.Count);
 
-            for (int i = 0; i < _entries.Count; i++)
+            foreach (PaylEntryMeta entry in _entries)
             {
-                ChunkId id = _entries[i].ChunkId;
+                cancellationToken.ThrowIfCancellationRequested();
 
-                if (!seen.Add(id))
+                if (!seen.Add(entry.ChunkId))
                 {
                     failures |= CspVerificationFailure.DuplicatePayload;
                     continue;
                 }
 
-                if (!_firstTargetIndex.ContainsKey(id))
+                if (!_firstTargetIndex.TryGetValue(entry.ChunkId, out int first))
                 {
                     failures |= CspVerificationFailure.PayloadNotInTarget;
                     continue;
                 }
 
-                unique.Add(i);
-            }
-
-            // Rule 12 precedes rule 17/18 on the first entry of each target ChunkId.
-            foreach (int i in unique)
-            {
-                PaylEntryMeta entry = _entries[i];
-                if (entry.FirstTargetIndex != (ulong)_firstTargetIndex[entry.ChunkId])
+                // Rule 12 precedes rule 17/18 for the first entry of each target ID.
+                if (entry.FirstTargetIndex != (ulong)first)
                 {
                     throw Malformed(
                         "A PIDX FirstTargetIndex is not the first occurrence of its ChunkId.");
                 }
-            }
 
-            foreach (int i in unique)
-            {
-                PaylEntryMeta entry = _entries[i];
-                int targetLength = _targetRecords[(int)entry.FirstTargetIndex].Length;
-
+                int targetLength = _targetRecords[first].Length;
                 if (entry.StoredLength > (uint)targetLength ||
-                    (entry.Encoding == CspFormat.EncodingRaw &&
-                     entry.StoredLength != (uint)targetLength))
+                    (entry.Encoding == CspFormat.EncodingRaw && entry.StoredLength != (uint)targetLength))
                 {
                     failures |= CspVerificationFailure.PayloadLength;
                 }
@@ -1428,7 +1470,7 @@ internal static class CspForwardApplier
             }
 
             // Stage E: base binding.
-            bool dependsOnBase = unique.Count < _firstTargetIndex.Count || _anyDictionaryEntry;
+            bool dependsOnBase = seen.Count < _firstTargetIndex.Count || _anyDictionaryEntry;
 
             if (dependsOnBase && _expectedBase is null)
             {
@@ -1493,7 +1535,7 @@ internal static class CspForwardApplier
                 return new PatchApplyResult(PatchApplyFailure.ContentLength, target);
             }
 
-            PendingFile pending = EnsurePendingFile();
+            PendingFile pending = _openOutput();
 
             bool profileMatches = _effectiveChunkingCheck switch
             {
@@ -1519,7 +1561,6 @@ internal static class CspForwardApplier
                 return new PatchApplyResult(PatchApplyFailure.ProfileContent, target);
             }
 
-            await pending.CommitAsync(cancellationToken).ConfigureAwait(false);
             return new PatchApplyResult(PatchApplyFailure.None, target);
         }
 
@@ -1562,10 +1603,40 @@ internal static class CspForwardApplier
         {
             output.Position = 0;
 
-            return CspApplier.CheckChunkingAsync(
-                output,
-                _tcsmCapture!.OpenReadStream(),
-                cancellationToken);
+            return CheckChunkingAsync(output, cancellationToken);
+        }
+
+        // The verified TCSM already binds its complete record sequence to
+        // ManifestId. Recompute that identity with Core on the reconstruction,
+        // discarding physical serialization. Optional TCSM metadata can be much
+        // larger than the record table and is never needed for this comparison.
+        private async Task<bool> CheckChunkingAsync(Stream content, CancellationToken cancellationToken)
+        {
+            ManifestInfo target = _targetManifestResult!.Manifest;
+            var options = new ManifestCreationOptions
+            {
+                HashSuite = target.HashSuite,
+                ProfileId = target.ProfileId,
+                IncludeBlockIndex = false,
+            };
+
+            Task<ManifestInfo> operation;
+            try
+            {
+                operation = ChunkManifest.CreateAsync(content, Stream.Null, options, cancellationToken);
+            }
+            catch (NotSupportedException)
+            {
+                // Core rejects an unregistered profile synchronously. An I/O or
+                // decoder failure from the returned operation is never ignored.
+                return true;
+            }
+
+            ManifestInfo actual = await operation.ConfigureAwait(false);
+            return actual.ProfileFingerprint == target.ProfileFingerprint &&
+                actual.ChunkCount == target.ChunkCount &&
+                actual.ContentLength == target.ContentLength &&
+                actual.ManifestId == target.ManifestId;
         }
 
         private static InvalidDataException Malformed(string message) => new(message);

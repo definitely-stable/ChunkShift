@@ -336,10 +336,13 @@ public static class ChunkPatch
     /// <para>
     /// When <paramref name="patch"/> is seekable, the patch structure, physical
     /// digest and base binding are verified before any temporary file is
-    /// created. When <paramref name="patch"/> is non-seekable, it is streamed
-    /// once front to back into the temporary file and the same verdict order is
-    /// decided after end of stream; nothing is published before every check
-    /// passes, and any failure deletes the temporary file.
+    /// created. When <paramref name="patch"/> is non-seekable, it is
+    /// read once through EOF. Only the reconstruction goes into the temporary
+    /// file. The same verdict order applies and no target is published before
+    /// every check passes. This path retains at most 4,194,304 target records
+    /// and 1,048,576 payload entries. The working set also includes one chunk,
+    /// its encoded bytes and any dictionary. Optional physical manifest bytes
+    /// are skipped without retaining a second file.
     /// </para>
     /// <para>
     /// A patch that carries no <c>BASE</c> section ignores a supplied base, and
@@ -454,10 +457,13 @@ public static class ChunkPatch
     /// <para>
     /// When <paramref name="patch"/> is seekable, the patch structure and
     /// physical digest are verified before any temporary file is created. When
-    /// <paramref name="patch"/> is non-seekable, it is streamed once front to
-    /// back into the temporary file and the same verdict order is decided after
-    /// end of stream; nothing is published before every check passes, and any
-    /// failure deletes the temporary file.
+    /// <paramref name="patch"/> is non-seekable, it is
+    /// read once through EOF. Only the reconstruction goes into the temporary
+    /// file. The same verdict order applies and no target is published before
+    /// every check passes. This path retains at most 4,194,304 target records
+    /// and 1,048,576 payload entries. The working set also includes one chunk,
+    /// its encoded bytes and any dictionary. Optional physical manifest bytes
+    /// are skipped without retaining a second file.
     /// </para>
     /// <para>
     /// A malformed patch throws <see cref="InvalidDataException"/>; input that
