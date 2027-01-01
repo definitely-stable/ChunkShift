@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "status_values": [
     "PLANNED",
     "RUNNING",
@@ -528,6 +528,47 @@
       "reuseProtocol": "tools/repository-pack-lab/V1-SEGMENT-REUSE.md",
       "reuseEvidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md",
       "decision": "DEFER production selection. Keep the private direct A baseline and opt-in image reuse for bounded repeated windows. The 100M test is physical. 1B space is projected and depends on pack-table locality."
+    },
+    {
+      "id": "REPO-PUBLISH-001",
+      "issues": [
+        11,
+        139
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "What can a writer reuse when appending to a verified direct A generation?",
+      "protocol": "tools/repository-pack-lab/V1-PUBLICATION.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded per-writer reuse for eligible local appends. Reauthenticate every active image."
+    },
+    {
+      "id": "REPO-PUBLISH-002",
+      "issues": [
+        11,
+        139,
+        145
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "How do first and repeated publications scale past two million locations and across a series of small appends?",
+      "protocol": "tools/repository-pack-lab/V1-SERIES.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-002-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded extent coverage and verified L0 rotation for the measured local candidate."
+    },
+    {
+      "id": "REPO-PUBLISH-003",
+      "issues": [
+        11,
+        139,
+        145
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can sizing sort runs to known frame counts reduce allocation without slowing small publications?",
+      "protocol": "tools/repository-pack-lab/V1-SORT.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md",
+      "decision": "DEFER smaller sort allocations because the time gates failed."
     },
     {
       "id": "REPO-VERIFY-001",
