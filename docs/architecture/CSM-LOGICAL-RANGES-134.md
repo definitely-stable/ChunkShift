@@ -48,3 +48,56 @@ the entire representation, including for a zero-length interval. The
 planner retains one 256-entry batch and a cursor in addition to the reader's
 existing bounded block, buffers and optional BIDX validation state. There
 is no accumulated output list or index of chunk IDs.
+
+## Preparing a seekable CSM for repeated requests
+
+`CsmRangeIndex.PrepareAsync` admits a caller-owned seekable stream at its
+current position. It verifies the whole CSM once, returning exactly the
+manifest-only verdict and an index only on success with a BIDX. A malformed
+BIDX fails admission. A valid representation without BIDX is rewound to
+its original position for forward use. One-shot or nonseekable callers
+can use the streaming path directly.
+
+The regular reader already checks the BIDX header, entry count and **every**
+entry against the observed CBLK sequence. The session keeps that verified
+offset table in memory. An opt-in path also records a 256-bit hash of each
+complete CBLK with the manifest-selected suite, over the same bytes used
+for verification, including its section header and checksum. These are
+private, transient integrity checks. No change to a CSM v1 record, identity
+or persisted index is involved.
+
+A request binary-searches the greatest first content offset no later than
+the requested start. Each needed CBLK extends to the next verified CBLK or
+CEND offset. Offsets are relative to the original CSM start, including when
+embedded after a stream prefix. The reader seeks directly to each selected
+record, copies bounded reads to a private buffer and checks the full hash
+**before** trusting its contents. It uses the authenticated first chunk
+index and lengths, supporting irregular block grouping. It stops upon exact
+coverage. Empty intervals require no CBLK. Each session accepts one active
+consumer. The caller owns the source and must not concurrently manipulate it.
+
+A successful lookup attests only to slices of the admitted representation.
+No entry is accepted by CRC alone or by the presence of a valid-looking
+trailer. A later modification of a selected block, including one with a
+fresh CRC, fails closed. Untouched bytes (including an unused on-disk BIDX)
+are not read again and receive no fresh whole-file verdict. The session
+belongs to that source and physical representation, never to a bare logical
+ID shared across encodings. The consumer must pin expected identity and
+generation separately. No proof can be exported to open another session.
+
+### Bounds
+
+- Admission is linear. Validated BIDX entries and block hashes use two
+  bounded arrays of 16 and 32 bytes per slot. With the existing 262,144-entry
+  operational cap, their combined maximum backing capacity is 12 MiB before
+  array headers. Transient allocations during geometric growth, the reader
+  and runtime overhead are separate. A non-indexed stream exceeding the cap
+  retains its existing forward semantics.
+- Queries take logarithmic index search and one decode per intersecting
+  block, each containing at most 4,096 entries. Reads use a reusable 16 KiB
+  scratch buffer and a private record buffer of at most 147,500 bytes.
+  Neither array is sized from an unverified length. The ordinary forward
+  reader does not collect block hashes.
+- Callers stage output until successful completion. A failed operation
+  may have delivered earlier, independently verified blocks. Cancellation
+  and callback exceptions release the single-reader guard.
