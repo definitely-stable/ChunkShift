@@ -163,3 +163,11 @@ dotnet build tools/repository-pack-lab/ChunkShift.Repository.PackLab.csproj -c R
 dotnet run --project tools/repository-pack-lab/ChunkShift.Repository.PackLab.csproj -c Release --no-build -- export-cross-lang tools/repository-pack-lab/results/cross-lang
 python tools/repository-pack-lab/p0_pack_verifier.py verify-export tools/repository-pack-lab/results/cross-lang
 ```
+
+### Managed collection
+
+Use the [collection contract](../../docs/architecture/REPOSITORY-COLLECTION-147.md)
+and [REPO-GC-001 protocol and commands](../../docs/research/results/REPO-GC-001-EVIDENCE-20270101-001.md)
+for external marks, the small overlapping-pack fixture and process cuts.
+Use disposable paths only. Neither the mark worker nor the process fixture
+is an operator command for an existing repository.
