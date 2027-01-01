@@ -1,5 +1,6 @@
 """Independent accounting and optional physical replay of REPO-INGEST-005."""
 from array import array
+from datetime import datetime, timedelta
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -74,7 +75,17 @@ def check_row(row, index):
         require(row["overhead"] == 0 and not any(row["bytes"] + row["times"] + row["calls"]), "plain")
 
 
+def utc(iso):
+    instant = datetime.fromisoformat(iso)
+    require(instant.utcoffset() == timedelta(0), "worker UTC")
+    return instant
+
+
 def audit(doc, cells=None, sources=None):
+    require(re.fullmatch(r"11\.0\.\d+", doc["sdk"]) and doc["runtime"] and
+            all(re.fullmatch(r"Microsoft.NETCore.App 10\.0\.\d+", v) for v in doc["runtime"]), "toolchain")
+    previous = utc(doc["timestamp"])
+    require(doc["run"].startswith(f"REPO-INGEST-005/RUN-{previous:%Y%m%d}-"), "run date")
     if sources is not None:
         require(sha256(sources).hexdigest() == doc["sources"], "source inventory")
         inventory = json.loads(sources)
@@ -94,6 +105,9 @@ def audit(doc, cells=None, sources=None):
     require(len(doc["cells"]) == len(ORDER), "incomplete matrix")
     for i, row in enumerate(doc["cells"]):
         check_row(row, i)
+        ended = utc(row["ended"])
+        require(previous <= utc(row["started"]) <= ended, "cell timeline")
+        previous = ended
         if cells:
             physical(cells / str(i) / "measured", row)
 

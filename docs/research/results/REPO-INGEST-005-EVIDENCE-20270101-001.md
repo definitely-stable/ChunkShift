@@ -1,6 +1,7 @@
 # REPO-INGEST-005 · Pack ingest CPU and private bytes
 
-**REPO-INGEST-005/EVIDENCE-20270101-001** · #133, #10 · 2027-01-01
+**REPO-INGEST-005/EVIDENCE-20270101-001** · [#133](https://github.com/definitely-stable/ChunkShift/issues/133)
+and [#10](https://github.com/definitely-stable/ChunkShift/issues/10) · 2027-01-01
 
 **ADOPT** the byte and CPU accounting for this fixture. **DEFER** capacity,
 suite ranking and tuning decisions. The interval ends at verified local
@@ -12,8 +13,9 @@ orphans see [the separate contention trial](REPO-INGEST-004-EVIDENCE-20270101-00
 * [Protocol and reproduction](../../../tools/repository-pack-lab/ingest-meter/README.md)
   at `b0d3e03075290737709f7ed725c360f7da907050`.
 * `REPO-INGEST-005/RUN-20270101-001-b0d3e03-linux-x64`. Linux x86-64,
-  CPU 3, 512 MiB managed heap limit per process. SDK 11.0.101,
-  .NET 10.0.16 Release. Shared host under concurrent compilation and test load.
+  AMD EPYC 9V74, CPU 3, 512 MiB managed heap limit per process. SDK
+  11.0.101, .NET 10.0.16 Release JIT, CPython 3.14.10. The launcher
+  required a clean tree and matched the two source manifests. Shared host under concurrent compilation and test load.
 * [All 16 attempts and assembly pins](data/REPO-INGEST-005-20270101-001/results.json)
   (SHA-256 `ce9c002dc7c93e82a956464e2fb5d57f9c6ea1a57a999ca1e828654fe9a73528`)
   and [the identical input inventory for both builds](data/REPO-INGEST-005-20270101-001/sources.json).
