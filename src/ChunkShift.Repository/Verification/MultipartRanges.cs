@@ -36,8 +36,12 @@ internal static class MultipartRanges
         return bytes;
     }
 
+    // RFC 9110 section 14.6 permits leading CRLF. Support one empty
+    // opening line, as emitted by nginx. No general preamble scanning.
+    private const int LeadingLine = 2;
+
     internal static int MaximumBody(int requested, int count) =>
-        checked(requested + count * (HeaderLimit + BoundaryLimit + 6) + BoundaryLimit + 6);
+        checked(LeadingLine + requested + count * (HeaderLimit + BoundaryLimit + 6) + BoundaryLimit + 6);
 
     internal static byte[] Delimiter(string contentType)
     {
@@ -69,7 +73,7 @@ internal static class MultipartRanges
             throw new InvalidDataException("Invalid multipart request.");
         Span<int> positions = stackalloc int[FetchPolicy.MaximumParts];
         positions.Fill(-1);
-        var remaining = body;
+        var remaining = body.StartsWith("\r\n"u8) ? body[LeadingLine..] : body;
         for (int i = 0; i < requests.Length; ++i)
         {
             ct.ThrowIfCancellationRequested();

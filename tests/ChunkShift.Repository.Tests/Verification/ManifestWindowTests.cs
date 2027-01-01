@@ -303,13 +303,12 @@ public sealed class ManifestWindowTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "restore-*.tmp"));
     }
 
-    [Fact]
-    public async Task MatchingFrameDigestsCannotAuthorizeAnImpossibleBoundary()
+    internal static async Task<RepositoryStore> ImpossibleBoundaryAsync(string directory)
     {
         // Independent Python CSP fixture generator, SHA-256, default
         // FastCDC profile, two 100-byte chunks. A nonfinal cut at 100
         // violates the minimum even though CSM and ChunkIds are valid.
-        string csm = Path.Combine(_directory, "impossible.csm");
+        string csm = Path.Combine(directory, "impossible.csm");
         File.WriteAllBytes(csm, Convert.FromBase64String(
             "Q1NNMQEAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDT1JFAQAAAGoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVObO1WFVgU" +
             "f5w13GbGQUL9RWLSETLw3FHgBUTAQgCgFAAeAAAAAABjaHVua3NoaWZ0LnNoYTI1Ni52MWZhc3RjZGMuZ2Vhci5jaHVua3No" +
@@ -318,15 +317,22 @@ public sealed class ManifestWindowTests : IDisposable
             "AAAAAAAAyAAAAAAAAADmOTCtC+Z/zYP13z2EWJkW8LzJTVsF89p7gNGXUhIcHkZPT1QBAAAAMAAAAAAAAAAgAAAAAAAAAA4B" +
             "AAAAAAAAAAAAAAAAAACaAAAAAAAAAAEAAAAAAAAAAAAAAAAAAABDU01UAQBAAE4BAAAAAAAAzgEAAAAAAABadyp00wRg0e1b" +
             "uNhcTRYYr+2PCS/XZgTLHiSbqbBGsAAAAAAAAAAA"));
-        using var ingest = new PackIngest(_directory, new());
+        using var ingest = new PackIngest(directory, new());
         foreach (byte value in "AB"u8.ToArray())
         {
             var bytes = Enumerable.Repeat(value, 100).ToArray();
             var suite = HashSuiteIds.Sha256V1;
             await ingest.AppendAsync(bytes, new(suite, ChunkDigest.Hash(suite, bytes)));
         }
-        var store = new RepositoryStore(_directory);
+        var store = new RepositoryStore(directory);
         await store.PublishAsync("main", null, (await ingest.CompleteAsync()).Packs, [csm]);
+        return store;
+    }
+
+    [Fact]
+    public async Task MatchingFrameDigestsCannotAuthorizeAnImpossibleBoundary()
+    {
+        var store = await ImpossibleBoundaryAsync(_directory);
         using var view = store.Open("main");
         using var windows = await ManifestWindows.OpenAsync(view, 0);
         using var snapshot = new VerifiedRepositorySnapshot(_directory, "main", new());

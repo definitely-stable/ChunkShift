@@ -1,0 +1,2726 @@
+{
+  "experimentId": "REPO-PUBLISH-005",
+  "evidenceId": "REPO-PUBLISH-005/EVIDENCE-20270101-001",
+  "issues": [
+    11,
+    145
+  ],
+  "question": "Does explicit pack membership preserve all locations and exact physical source bytes across an append race, compaction, index loss and rebuild at one million distinct keys?",
+  "rule": "Require expected generation transitions and roots, exact source and projection, expected peak sort bytes, sorted queries, complete independent 1M replay and the stated ceilings. No timing threshold or comparability claim.",
+  "decision": "ADOPT the bounded correctness probe. DEFER claims at 10M, 100M or one billion physical frames.",
+  "exclusions": "No omitted size attempts. Rows 1-4 are developmental checks only. Sizing calculations do not create or read packs.",
+  "dirtyReason": "Private worker and dispatch over the specified commit. Rows 1-3 predate optional CRC selection and timing checkpoints. Hashes identify actual builds. No product file edits. No release or comparative performance claim.",
+  "environment": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "processorAffinity": "logical 3",
+    "cpuQuota": "4 shared CPUs",
+    "os": "Debian 13, Linux 6.18.64",
+    "architecture": "x86_64",
+    "sdk": "11.0.101",
+    "execution": "Release net10.0 JIT 10.0.16",
+    "python": "CPython 3.14.10",
+    "isolation": "one fresh worker per row, one sample, no cold-cache guarantee",
+    "variables": {
+      "DOTNET_PROCESSOR_COUNT": "1",
+      "DOTNET_GCHeapHardLimit": "30000000",
+      "TMPDIR": "/dev/shm"
+    }
+  },
+  "build": "dotnet build tools/repository-pack-lab --no-restore -c Release -m:1 --disable-build-servers",
+  "sharedSourceSha256": {
+    "tools/repository-pack-lab/V1Scale.cs": "83791d127b1e5b3938aa60df3a46e7313c26bd336e4dcb2ef29741494d00fd1d",
+    "tools/repository-pack-lab/v1_repository_process.py": "d03319e3d53b9f38122017bef12818c9954921013d95ade4b536f81c05f271e3",
+    "tools/repository-pack-lab/v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "tools/repository-pack-lab/v1_segment_oracle.py": "75162e9de4c96a49a948e2e11859c267d26f474582f8065684a045ab8e77e97b",
+    "tools/repository-pack-lab/v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de",
+    "src/ChunkShift.Repository/Packs/PackWriter.cs": "0535cb6aa4a6fcf3e67396676017b5414f7ab76624d96b0511bbaefac1080cc2",
+    "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "8c8f772e6046f9600085f44eeb40ad1ae4f73536c935856de7ba3ab20923f50c",
+    "src/ChunkShift.Repository/Indexes/IndexRebuilder.cs": "1f028360ada2167c4e664bb1435a619cc3d73d4ebc4f2e1d1b85523eb046d43e",
+    "docs/research/results/data/REPO-PUBLISH-005-20270101-001/replay.py": "66d69ffb5c040d6409f06813524bea967aef405883164bcebd68817db5b05b76"
+  },
+  "binarySha256": {
+    "ChunkShift.Repository.dll": "06f9b88f7f4afdda8686e5e5eaa43c55abcbeee971d8a957c1e4b82bb6dd00bb",
+    "ChunkShift.dll": "00da0737e2cdaf9979e3091246278c7cb243833a59afe75d122fa94f921f5311"
+  },
+  "fingerprint": "SHA-256 over experimentDefinition as UTF-8 compact JSON with sorted object keys",
+  "externalReplay": {
+    "command": "ulimit -v 1048576; taskset -c 3 python3.14 -B $data/replay.py $report $fresh",
+    "scope": "Run 005 only. Python comparison after the C# worker, with exact aggregate budgets. Archived replay.py is formatting- and comment-only different from the executed script, confirmed by ast.compare.",
+    "executedSha256": "a64bf7e418628429bf2338838ded561a62b4355db82c35fb210fb034a36b2855",
+    "commentedSha256": "66d69ffb5c040d6409f06813524bea967aef405883164bcebd68817db5b05b76"
+  },
+  "controls": {
+    "worker": [
+      "tooFew                  Unhandled exception. System.ArgumentException: Expected 4,096..100M distinct frames and 1,024..65,536 frames per pack.",
+      "tooMany                 Unhandled exception. System.ArgumentException: Expected 4,096..100M distinct frames and 1,024..65,536 frames per pack.",
+      "overpack                Unhandled exception. System.ArgumentException: Choose larger packs. This fixture permits up to 4,096 packs.",
+      "frames                  Unhandled exception. System.ArgumentException: Expected 4,096..100M distinct frames and 1,024..65,536 frames per pack.",
+      "existing                Unhandled exception. System.IO.IOException: Use a new private fixture directory.",
+      "crcChoice               Unhandled exception. System.ArgumentException: Expected portable or accelerated CRC32C."
+    ],
+    "python": [
+      {
+        "guard": "recover generation",
+        "rejectedBy": "assert gen == phases"
+      },
+      {
+        "guard": "compact generation",
+        "rejectedBy": "assert state[32:64].hex()"
+      },
+      {
+        "guard": "recover root",
+        "rejectedBy": "assert root == phases"
+      },
+      {
+        "guard": "changed first frame",
+        "rejectedBy": "assert raw[64:"
+      },
+      {
+        "guard": "truncated pack",
+        "rejectedBy": "assert len(raw)"
+      },
+      {
+        "guard": "trailing pack data",
+        "rejectedBy": "assert len(raw)"
+      },
+      {
+        "guard": "wrong output witness",
+        "rejectedBy": "assert digest.hexdigest()"
+      }
+    ],
+    "crc": "003 and 004 agree on roots, catalogs, ordered projection and logical SHA-256. Random index namespaces produce distinct generation ids."
+  },
+  "runs": [
+    {
+      "runId": "REPO-PUBLISH-005/RUN-20270101-001-e7418cd-linux-x64",
+      "experimentId": "REPO-PUBLISH-005",
+      "issues": [
+        11,
+        145
+      ],
+      "commit": "e7418cd3457d7a613677f67a8c71b6bd1bb44d31",
+      "dirty": true,
+      "startUtc": "Fri Jan  1 18:50:10 UTC 2027",
+      "endUtc": "Fri Jan  1 18:50:13 UTC 2027",
+      "workerSha256": "659decf9d3ed3b59a12af1733466afdb207727405b5f75f48525df3d97728366",
+      "sourceSha256": {
+        "tools/repository-pack-lab/V1PhysicalRepository.cs": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb"
+      },
+      "experimentDefinition": {
+        "producer": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb",
+        "mode": "repo-physical",
+        "budget": {
+          "distinct": 4096,
+          "framesPerPack": 1024,
+          "packs": 5,
+          "locations": 4097,
+          "packBytes": 263048,
+          "fullImageUpperBytes": 254966,
+          "repositoryAllowanceBytes": 68136810,
+          "maxSegmentLocations": 4096,
+          "maxViewBytes": 134217728,
+          "sortRows": 4096,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 376924,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "crc": "portable",
+        "indexed": "4-byte LE [0,N) plus a second physical zero",
+        "queries": [
+          1000
+        ]
+      },
+      "experimentDefinitionSha256": "3e437e9e1831f6fc240c0a14f3702d59da9ee9e27d9d504e21e68636f8ece2ea",
+      "corpusSha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3",
+      "cpuMs": 1983.113,
+      "wallMs": 3301.9858,
+      "rawLocation": "results.json#/runs/0/raw",
+      "command": "taskset -c 3 dotnet $dll repo-physical $fresh 4096 1024",
+      "outcome": "complete C# lifecycle",
+      "raw": {
+        "runtime": "10.0.16",
+        "architecture": "X64",
+        "processors": 1,
+        "budget": {
+          "distinct": 4096,
+          "framesPerPack": 1024,
+          "packs": 5,
+          "locations": 4097,
+          "packBytes": 263048,
+          "fullImageUpperBytes": 254966,
+          "repositoryAllowanceBytes": 68136810,
+          "maxSegmentLocations": 4096,
+          "maxViewBytes": 134217728,
+          "sortRows": 4096,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 376924,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 405.7141,
+            "cpuMs": 319.827,
+            "rss": 44015616,
+            "peak": 44015616,
+            "allocatedBytes": 1764000,
+            "faults": {
+              "minor": 5239,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "catalog": null,
+            "locations": null,
+            "packs": null,
+            "packBytes": null,
+            "detail": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 1564.5115,
+            "cpuMs": 995.899,
+            "rss": 51970048,
+            "peak": 51970048,
+            "allocatedBytes": 2689960,
+            "faults": {
+              "minor": 6752,
+              "major": 0
+            },
+            "segmentImageBytes": 190788,
+            "segmentParsedBytes": 190788,
+            "sequence": 1,
+            "generation": "e3809f2aa15af19d93276ecba279d1a25f532b537117374b2f020d6096042fb3",
+            "root": "d60197efa0f4e9fa9d3f03c16b080030126b2067d5af47f9e6065fbc9789e25e",
+            "catalog": "7b80842d79bd453d27c4655f339d9c8e85884632127c55a747c7bf2ada15bf61",
+            "locations": 3072,
+            "packs": 3,
+            "packBytes": 197112,
+            "detail": {
+              "catalogBytes": 208,
+              "segments": 1,
+              "deltas": 0,
+              "keys": 3072,
+              "extras": 0,
+              "indexBytes": 190788,
+              "packTableBytes": 228,
+              "packTableRows": 3,
+              "bytesPerLocation": 62.10546875,
+              "maxResidentImageBytes": 190788
+            }
+          },
+          {
+            "phase": "appendRace",
+            "elapsedMs": 529.5796,
+            "cpuMs": 155.728,
+            "rss": 55812096,
+            "peak": 55812096,
+            "allocatedBytes": 2754112,
+            "faults": {
+              "minor": 7730,
+              "major": 0
+            },
+            "segmentImageBytes": 732068,
+            "segmentParsedBytes": 541280,
+            "sequence": 3,
+            "generation": "69dddaf24f4ec3f83d1b428364ad337b6238e4fac3e34ec83f56fdc38b3e3575",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "3c8d60e906f98bc0ff30cfa3615b7d3e8ead36417b1b369f938c036928b0c54a",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": {
+              "rebases": 1,
+              "inheritedLocations": 3072,
+              "index": {
+                "catalogBytes": 432,
+                "segments": 3,
+                "deltas": 2,
+                "keys": 4097,
+                "extras": 0,
+                "indexBytes": 254682,
+                "packTableBytes": 380,
+                "packTableRows": 5,
+                "bytesPerLocation": 62.163046131315596,
+                "maxResidentImageBytes": 254682
+              }
+            }
+          },
+          {
+            "phase": "priorReaders",
+            "elapsedMs": 65.2884,
+            "cpuMs": 52.019,
+            "rss": 56799232,
+            "peak": 56799232,
+            "allocatedBytes": 1580384,
+            "faults": {
+              "minor": 7955,
+              "major": 0
+            },
+            "segmentImageBytes": 668174,
+            "segmentParsedBytes": 668174,
+            "sequence": 1,
+            "generation": "e3809f2aa15af19d93276ecba279d1a25f532b537117374b2f020d6096042fb3",
+            "root": "d60197efa0f4e9fa9d3f03c16b080030126b2067d5af47f9e6065fbc9789e25e",
+            "catalog": "7b80842d79bd453d27c4655f339d9c8e85884632127c55a747c7bf2ada15bf61",
+            "locations": 3072,
+            "packs": 3,
+            "packBytes": 197112,
+            "detail": null
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 180.2441,
+            "cpuMs": 61.169,
+            "rss": 57442304,
+            "peak": 57442304,
+            "allocatedBytes": 1899200,
+            "faults": {
+              "minor": 8124,
+              "major": 0
+            },
+            "segmentImageBytes": 509316,
+            "segmentParsedBytes": 509316,
+            "sequence": 4,
+            "generation": "14a1d02f60b7afdc873ecac498b10b9f4163a073822dc39556d3628ef44c063f",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "3fbd726b78d00ddcf6dbc99028979981a8c3cc46b7fccbd49c745a80e17a5bf1",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": {
+              "inputImageBytes": 254682,
+              "stagedImageBytes": 254634,
+              "installedImageBytes": 254634,
+              "index": {
+                "catalogBytes": 320,
+                "segments": 2,
+                "deltas": 0,
+                "keys": 4096,
+                "extras": 1,
+                "indexBytes": 254634,
+                "packTableBytes": 456,
+                "packTableRows": 6,
+                "bytesPerLocation": 62.151330241640224,
+                "maxResidentImageBytes": 254400
+              }
+            }
+          },
+          {
+            "phase": "baseline",
+            "elapsedMs": 55.8303,
+            "cpuMs": 40.418,
+            "rss": 57769984,
+            "peak": 57769984,
+            "allocatedBytes": 372760,
+            "faults": {
+              "minor": 8208,
+              "major": 0
+            },
+            "segmentImageBytes": 254634,
+            "segmentParsedBytes": 254634,
+            "sequence": 4,
+            "generation": "14a1d02f60b7afdc873ecac498b10b9f4163a073822dc39556d3628ef44c063f",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "3fbd726b78d00ddcf6dbc99028979981a8c3cc46b7fccbd49c745a80e17a5bf1",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": {
+              "projection": "559d9ba1e30b4390e52e80fa71f883bf29985e2167ff74c6e399a7da63151d9f"
+            }
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 319.046,
+            "cpuMs": 199.847,
+            "rss": 61476864,
+            "peak": 61476864,
+            "allocatedBytes": 3236624,
+            "faults": {
+              "minor": 9088,
+              "major": 0
+            },
+            "segmentImageBytes": 254634,
+            "segmentParsedBytes": 254634,
+            "sequence": 5,
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": {
+              "catalogBytes": 320,
+              "segments": 2,
+              "deltas": 0,
+              "keys": 4096,
+              "extras": 1,
+              "indexBytes": 254634,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "bytesPerLocation": 62.151330241640224,
+              "maxResidentImageBytes": 254400
+            }
+          },
+          {
+            "phase": "verifyProjection",
+            "elapsedMs": 41.695,
+            "cpuMs": 32.669,
+            "rss": 61505536,
+            "peak": 61505536,
+            "allocatedBytes": 627632,
+            "faults": {
+              "minor": 9097,
+              "major": 0
+            },
+            "segmentImageBytes": 254634,
+            "segmentParsedBytes": 254634,
+            "sequence": 5,
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": null
+          },
+          {
+            "phase": "verifyPacks",
+            "elapsedMs": 26.9021,
+            "cpuMs": 17.239,
+            "rss": 61517824,
+            "peak": 61517824,
+            "allocatedBytes": 106728,
+            "faults": {
+              "minor": 9102,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": 5,
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": null
+          },
+          {
+            "phase": "history",
+            "elapsedMs": 91.4042,
+            "cpuMs": 89.824,
+            "rss": 61861888,
+            "peak": 61861888,
+            "allocatedBytes": 2422088,
+            "faults": {
+              "minor": 9133,
+              "major": 0
+            },
+            "segmentImageBytes": 922574,
+            "segmentParsedBytes": 922574,
+            "sequence": 5,
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": null
+          },
+          {
+            "phase": "queries",
+            "elapsedMs": 18.7361,
+            "cpuMs": 18.474,
+            "rss": 62406656,
+            "peak": 62406656,
+            "allocatedBytes": 675056,
+            "faults": {
+              "minor": 9275,
+              "major": 0
+            },
+            "segmentImageBytes": 508800,
+            "segmentParsedBytes": 508800,
+            "sequence": 5,
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "locations": 4097,
+            "packs": 5,
+            "packBytes": 263048,
+            "detail": null
+          }
+        ],
+        "queries": [
+          {
+            "operation": "open",
+            "elapsedMs": 0.293
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 0.7235,
+            "matches": 2,
+            "opens": 1,
+            "bytes": 254400
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 0.0155,
+            "matches": 2,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "point",
+            "value": 4096,
+            "elapsedMs": 0.0016,
+            "matches": 0,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "batch",
+            "count": 1000,
+            "matches": 943,
+            "elapsedMs": 4.6438,
+            "opens": 1,
+            "bytes": 254400,
+            "resident": 254400
+          }
+        ],
+        "peakSortBytes": 376924,
+        "peakSortFiles": 2,
+        "peakStagedIndexBytes": 254400,
+        "peakSimultaneousSortAndIndexTempBytes": 631324,
+        "peakRss": 62427136,
+        "elapsedMs": 3301.9858,
+        "retainedFileBytes": 1032278,
+        "restoredBytes": 16384,
+        "sha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3",
+        "projection": "559d9ba1e30b4390e52e80fa71f883bf29985e2167ff74c6e399a7da63151d9f"
+      },
+      "python": {
+        "logicalBytes": 16384,
+        "metrics": true,
+        "physical": 4097,
+        "pythonLocations": 4097,
+        "pythonSegments": 2,
+        "sha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-005/RUN-20270101-002-e7418cd-linux-x64",
+      "experimentId": "REPO-PUBLISH-005",
+      "issues": [
+        11,
+        145
+      ],
+      "commit": "e7418cd3457d7a613677f67a8c71b6bd1bb44d31",
+      "dirty": true,
+      "startUtc": "Fri Jan  1 18:50:30 UTC 2027",
+      "endUtc": "Fri Jan  1 18:50:52 UTC 2027",
+      "workerSha256": "659decf9d3ed3b59a12af1733466afdb207727405b5f75f48525df3d97728366",
+      "sourceSha256": {
+        "tools/repository-pack-lab/V1PhysicalRepository.cs": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb"
+      },
+      "experimentDefinition": {
+        "producer": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb",
+        "mode": "repo-physical",
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 4096,
+          "packs": 26,
+          "locations": 100001,
+          "packBytes": 6404432,
+          "fullImageUpperBytes": 6210422,
+          "repositoryAllowanceBytes": 92144562,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "crc": "portable",
+        "indexed": "4-byte LE [0,N) plus a second physical zero",
+        "queries": [
+          1000,
+          10000
+        ]
+      },
+      "experimentDefinitionSha256": "39e359956a1954b654f2646aa4ac61e8d452878e96764d5ea01511b2aa4e257a",
+      "corpusSha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+      "cpuMs": 17146.397,
+      "wallMs": 21674.8176,
+      "rawLocation": "results.json#/runs/1/raw",
+      "command": "taskset -c 3 dotnet $dll repo-physical $fresh 100000 4096",
+      "outcome": "complete C# lifecycle",
+      "raw": {
+        "runtime": "10.0.16",
+        "architecture": "X64",
+        "processors": 1,
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 4096,
+          "packs": 26,
+          "locations": 100001,
+          "packBytes": 6404432,
+          "fullImageUpperBytes": 6210422,
+          "repositoryAllowanceBytes": 92144562,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 1373.1537,
+            "cpuMs": 1291.82,
+            "rss": 55508992,
+            "peak": 61870080,
+            "allocatedBytes": 32843368,
+            "faults": {
+              "minor": 9695,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "catalog": null,
+            "locations": null,
+            "packs": null,
+            "packBytes": null,
+            "detail": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 6592.7388,
+            "cpuMs": 5351.458,
+            "rss": 85835776,
+            "peak": 85835776,
+            "allocatedBytes": 43604440,
+            "faults": {
+              "minor": 17636,
+              "major": 0
+            },
+            "segmentImageBytes": 6080704,
+            "segmentParsedBytes": 6080704,
+            "sequence": 1,
+            "generation": "f75b49b9cd531ec229f1d3cf5119ebc3a1c5187b545baba18fd2a56cfa285638",
+            "root": "f0fa8919892f3ba0c2673d1c650ba3bb2cf4ba080bddb9ae369928a3acb6f177",
+            "catalog": "b84f75bcb1810d83c0b22a5d0435662765a5a371c23c3eefefa9ccd88f8cb9f9",
+            "locations": 97952,
+            "packs": 24,
+            "packBytes": 6272960,
+            "detail": {
+              "catalogBytes": 544,
+              "segments": 4,
+              "deltas": 0,
+              "keys": 97952,
+              "extras": 0,
+              "indexBytes": 6080704,
+              "packTableBytes": 7296,
+              "packTableRows": 96,
+              "bytesPerLocation": 62.078405749754985,
+              "maxResidentImageBytes": 1551920
+            }
+          },
+          {
+            "phase": "appendRace",
+            "elapsedMs": 3505.5045,
+            "cpuMs": 2038.276,
+            "rss": 91332608,
+            "peak": 91332608,
+            "allocatedBytes": 14067176,
+            "faults": {
+              "minor": 19231,
+              "major": 0
+            },
+            "segmentImageBytes": 18560536,
+            "segmentParsedBytes": 12479832,
+            "sequence": 3,
+            "generation": "ac56c6e1c19254e5600e298b583dcb3283fac96003c2f1b9a337eb41356ed893",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "7e917dfe2b05f3e9923f4544b4df0769e9a6a1d766d01bce83d6c5b39e6de199",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": {
+              "rebases": 1,
+              "inheritedLocations": 97952,
+              "index": {
+                "catalogBytes": 768,
+                "segments": 6,
+                "deltas": 2,
+                "keys": 100001,
+                "extras": 0,
+                "indexBytes": 6208086,
+                "packTableBytes": 7448,
+                "packTableRows": 98,
+                "bytesPerLocation": 62.08023919760802,
+                "maxResidentImageBytes": 1679302
+              }
+            }
+          },
+          {
+            "phase": "priorReaders",
+            "elapsedMs": 206.5805,
+            "cpuMs": 174.986,
+            "rss": 79536128,
+            "peak": 91258880,
+            "allocatedBytes": 8363096,
+            "faults": {
+              "minor": 19626,
+              "major": 0
+            },
+            "segmentImageBytes": 7696690,
+            "segmentParsedBytes": 7696690,
+            "sequence": 1,
+            "generation": "f75b49b9cd531ec229f1d3cf5119ebc3a1c5187b545baba18fd2a56cfa285638",
+            "root": "f0fa8919892f3ba0c2673d1c650ba3bb2cf4ba080bddb9ae369928a3acb6f177",
+            "catalog": "b84f75bcb1810d83c0b22a5d0435662765a5a371c23c3eefefa9ccd88f8cb9f9",
+            "locations": 97952,
+            "packs": 24,
+            "packBytes": 6272960,
+            "detail": null
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 1789.826,
+            "cpuMs": 1312.421,
+            "rss": 96522240,
+            "peak": 96522240,
+            "allocatedBytes": 18632432,
+            "faults": {
+              "minor": 24002,
+              "major": 0
+            },
+            "segmentImageBytes": 12416580,
+            "segmentParsedBytes": 12416580,
+            "sequence": 4,
+            "generation": "4a973dc9137cc2ee85bc66cfb6f57db2f57c8bb5924278e099f38be689645546",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "0da659e7764ebb9a3a57e027064a5f04e978f356171da587c6e2dae4c3f9f244",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": {
+              "inputImageBytes": 6208086,
+              "stagedImageBytes": 6208494,
+              "installedImageBytes": 6208494,
+              "index": {
+                "catalogBytes": 656,
+                "segments": 5,
+                "deltas": 0,
+                "keys": 100000,
+                "extras": 1,
+                "indexBytes": 6208494,
+                "packTableBytes": 7980,
+                "packTableRows": 105,
+                "bytesPerLocation": 62.084319156808434,
+                "maxResidentImageBytes": 1552072
+              }
+            }
+          },
+          {
+            "phase": "baseline",
+            "elapsedMs": 675.1299,
+            "cpuMs": 543.175,
+            "rss": 98418688,
+            "peak": 98418688,
+            "allocatedBytes": 1860856,
+            "faults": {
+              "minor": 24468,
+              "major": 0
+            },
+            "segmentImageBytes": 6208494,
+            "segmentParsedBytes": 6208494,
+            "sequence": 4,
+            "generation": "4a973dc9137cc2ee85bc66cfb6f57db2f57c8bb5924278e099f38be689645546",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "0da659e7764ebb9a3a57e027064a5f04e978f356171da587c6e2dae4c3f9f244",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": {
+              "projection": "2fb20e9eef2fb712edbf9fd73073918aabdda33f915e20ec0ba5fb0694e11018"
+            }
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 4849.2581,
+            "cpuMs": 4203.863,
+            "rss": 103292928,
+            "peak": 104456192,
+            "allocatedBytes": 44326976,
+            "faults": {
+              "minor": 26289,
+              "major": 0
+            },
+            "segmentImageBytes": 6208494,
+            "segmentParsedBytes": 6208494,
+            "sequence": 5,
+            "generation": "604d0f3efd3ff8b5457377e36deaaa4737bac78323f72736e2db29d2529b9cc3",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "347e6b030269c7e797a594d26a2bf9b479e18fd4bc85d7cea4e43fc8deb7c6a6",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": {
+              "catalogBytes": 656,
+              "segments": 5,
+              "deltas": 0,
+              "keys": 100000,
+              "extras": 1,
+              "indexBytes": 6208494,
+              "packTableBytes": 7980,
+              "packTableRows": 105,
+              "bytesPerLocation": 62.084319156808434,
+              "maxResidentImageBytes": 1552072
+            }
+          },
+          {
+            "phase": "verifyProjection",
+            "elapsedMs": 1289.6047,
+            "cpuMs": 1078.486,
+            "rss": 106299392,
+            "peak": 106299392,
+            "allocatedBytes": 3425232,
+            "faults": {
+              "minor": 27027,
+              "major": 0
+            },
+            "segmentImageBytes": 6208494,
+            "segmentParsedBytes": 6208494,
+            "sequence": 5,
+            "generation": "604d0f3efd3ff8b5457377e36deaaa4737bac78323f72736e2db29d2529b9cc3",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "347e6b030269c7e797a594d26a2bf9b479e18fd4bc85d7cea4e43fc8deb7c6a6",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": null
+          },
+          {
+            "phase": "verifyPacks",
+            "elapsedMs": 265.1699,
+            "cpuMs": 233.297,
+            "rss": 106319872,
+            "peak": 106319872,
+            "allocatedBytes": 315656,
+            "faults": {
+              "minor": 27035,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": 5,
+            "generation": "604d0f3efd3ff8b5457377e36deaaa4737bac78323f72736e2db29d2529b9cc3",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "347e6b030269c7e797a594d26a2bf9b479e18fd4bc85d7cea4e43fc8deb7c6a6",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": null
+          },
+          {
+            "phase": "history",
+            "elapsedMs": 383.5417,
+            "cpuMs": 300.051,
+            "rss": 112123904,
+            "peak": 112123904,
+            "allocatedBytes": 11487272,
+            "faults": {
+              "minor": 28455,
+              "major": 0
+            },
+            "segmentImageBytes": 6017918,
+            "segmentParsedBytes": 6017918,
+            "sequence": 5,
+            "generation": "604d0f3efd3ff8b5457377e36deaaa4737bac78323f72736e2db29d2529b9cc3",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "347e6b030269c7e797a594d26a2bf9b479e18fd4bc85d7cea4e43fc8deb7c6a6",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": null
+          },
+          {
+            "phase": "queries",
+            "elapsedMs": 737.8624,
+            "cpuMs": 618.564,
+            "rss": 120602624,
+            "peak": 120602624,
+            "allocatedBytes": 7638856,
+            "faults": {
+              "minor": 30543,
+              "major": 0
+            },
+            "segmentImageBytes": 15520636,
+            "segmentParsedBytes": 15520636,
+            "sequence": 5,
+            "generation": "604d0f3efd3ff8b5457377e36deaaa4737bac78323f72736e2db29d2529b9cc3",
+            "root": "a77e0249fcd5a63a8a04c4393ae39cb1abe5e239bfbe3619d19afa1a1326692c",
+            "catalog": "347e6b030269c7e797a594d26a2bf9b479e18fd4bc85d7cea4e43fc8deb7c6a6",
+            "locations": 100001,
+            "packs": 26,
+            "packBytes": 6404432,
+            "detail": null
+          }
+        ],
+        "queries": [
+          {
+            "operation": "open",
+            "elapsedMs": 0.5383
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 18.8583,
+            "matches": 2,
+            "opens": 1,
+            "bytes": 1552044
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 3.2382,
+            "matches": 2,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "point",
+            "value": 100000,
+            "elapsedMs": 41.627,
+            "matches": 0,
+            "opens": 1,
+            "bytes": 1552072
+          },
+          {
+            "operation": "batch",
+            "count": 1000,
+            "matches": 943,
+            "elapsedMs": 150.3067,
+            "opens": 4,
+            "bytes": 6208260,
+            "resident": 1552072
+          },
+          {
+            "operation": "batch",
+            "count": 10000,
+            "matches": 9413,
+            "elapsedMs": 165.8731,
+            "opens": 4,
+            "bytes": 6208260,
+            "resident": 1552072
+          }
+        ],
+        "peakSortBytes": 9200092,
+        "peakSortFiles": 5,
+        "peakStagedIndexBytes": 1552072,
+        "peakSimultaneousSortAndIndexTempBytes": 10752164,
+        "peakRss": 120614912,
+        "elapsedMs": 21674.8176,
+        "retainedFileBytes": 25043522,
+        "restoredBytes": 400000,
+        "sha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+        "projection": "2fb20e9eef2fb712edbf9fd73073918aabdda33f915e20ec0ba5fb0694e11018"
+      },
+      "python": {
+        "logicalBytes": 400000,
+        "metrics": true,
+        "physical": 100001,
+        "pythonLocations": 100001,
+        "pythonSegments": 5,
+        "sha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-005/RUN-20270101-003-e7418cd-linux-x64",
+      "experimentId": "REPO-PUBLISH-005",
+      "issues": [
+        11,
+        145
+      ],
+      "commit": "e7418cd3457d7a613677f67a8c71b6bd1bb44d31",
+      "dirty": true,
+      "startUtc": "Fri Jan  1 18:51:32 UTC 2027",
+      "endUtc": "Fri Jan  1 18:52:06 UTC 2027",
+      "workerSha256": "659decf9d3ed3b59a12af1733466afdb207727405b5f75f48525df3d97728366",
+      "sourceSha256": {
+        "tools/repository-pack-lab/V1PhysicalRepository.cs": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb"
+      },
+      "experimentDefinition": {
+        "producer": "8a1051db32c1b9ae8b86c47f2897b39b469f48ee329fa101ea09c957630d8ecb",
+        "mode": "repo-physical",
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 50000,
+          "packs": 4,
+          "locations": 100001,
+          "packBytes": 6400736,
+          "fullImageUpperBytes": 6202062,
+          "repositoryAllowanceBytes": 92115786,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "crc": "portable",
+        "indexed": "4-byte LE [0,N) plus a second physical zero",
+        "queries": [
+          1000,
+          10000
+        ]
+      },
+      "experimentDefinitionSha256": "e3ce8f4e61669c264fdddf48a76f108c7e00d6769f4104a4020cdfb994f6b495",
+      "corpusSha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+      "cpuMs": 22601.948,
+      "wallMs": 32479.2927,
+      "rawLocation": "results.json#/runs/2/raw",
+      "command": "taskset -c 3 dotnet $dll repo-physical $fresh 100000 50000",
+      "outcome": "complete C# lifecycle",
+      "raw": {
+        "runtime": "10.0.16",
+        "architecture": "X64",
+        "processors": 1,
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 50000,
+          "packs": 4,
+          "locations": 100001,
+          "packBytes": 6400736,
+          "fullImageUpperBytes": 6202062,
+          "repositoryAllowanceBytes": 92115786,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 5500.7087,
+            "cpuMs": 3968.01,
+            "rss": 68964352,
+            "peak": 68964352,
+            "allocatedBytes": 35176160,
+            "faults": {
+              "minor": 11735,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "catalog": null,
+            "locations": null,
+            "packs": null,
+            "packBytes": null,
+            "detail": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 8102.4428,
+            "cpuMs": 5444.682,
+            "rss": 91013120,
+            "peak": 91013120,
+            "allocatedBytes": 43067600,
+            "faults": {
+              "minor": 18199,
+              "major": 0
+            },
+            "segmentImageBytes": 6074016,
+            "segmentParsedBytes": 6074016,
+            "sequence": 1,
+            "generation": "8728836c6245b35a585999ba6c7c4a2092ca8ac964a1e4f64fa8588a7e7f6e51",
+            "root": "28ae512b90ba321a0b94e29fcdd062200b1067fd17d4d94bfbf5072f108b7d1e",
+            "catalog": "a9ed9e02b2bd847d17cf81d6cbdac4b6005994e684df4272bec6cc0965ef6771",
+            "locations": 97952,
+            "packs": 2,
+            "packBytes": 6269264,
+            "detail": {
+              "catalogBytes": 544,
+              "segments": 4,
+              "deltas": 0,
+              "keys": 97952,
+              "extras": 0,
+              "indexBytes": 6074016,
+              "packTableBytes": 608,
+              "packTableRows": 8,
+              "bytesPerLocation": 62.010127409343355,
+              "maxResidentImageBytes": 1550248
+            }
+          },
+          {
+            "phase": "appendRace",
+            "elapsedMs": 2372.4654,
+            "cpuMs": 1330.65,
+            "rss": 73039872,
+            "peak": 91467776,
+            "allocatedBytes": 13916760,
+            "faults": {
+              "minor": 19060,
+              "major": 0
+            },
+            "segmentImageBytes": 18540472,
+            "segmentParsedBytes": 12466456,
+            "sequence": 3,
+            "generation": "77a712edea62241a3c557f45ff7ad4e49c1253b7418569863d402e5917cde611",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "62a14e61390a25ff88d40482c52afd5d400577c69cd2a0d30364413c14fe3f79",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "rebases": 1,
+              "inheritedLocations": 97952,
+              "index": {
+                "catalogBytes": 768,
+                "segments": 6,
+                "deltas": 2,
+                "keys": 100001,
+                "extras": 0,
+                "indexBytes": 6201398,
+                "packTableBytes": 760,
+                "packTableRows": 10,
+                "bytesPerLocation": 62.01335986640134,
+                "maxResidentImageBytes": 1677630
+              }
+            }
+          },
+          {
+            "phase": "priorReaders",
+            "elapsedMs": 891.0805,
+            "cpuMs": 690.332,
+            "rss": 82587648,
+            "peak": 91467776,
+            "allocatedBytes": 30413176,
+            "faults": {
+              "minor": 21399,
+              "major": 0
+            },
+            "segmentImageBytes": 7688330,
+            "segmentParsedBytes": 7688330,
+            "sequence": 1,
+            "generation": "8728836c6245b35a585999ba6c7c4a2092ca8ac964a1e4f64fa8588a7e7f6e51",
+            "root": "28ae512b90ba321a0b94e29fcdd062200b1067fd17d4d94bfbf5072f108b7d1e",
+            "catalog": "a9ed9e02b2bd847d17cf81d6cbdac4b6005994e684df4272bec6cc0965ef6771",
+            "locations": 97952,
+            "packs": 2,
+            "packBytes": 6269264,
+            "detail": null
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 2524.4436,
+            "cpuMs": 1564.248,
+            "rss": 104689664,
+            "peak": 104689664,
+            "allocatedBytes": 18457288,
+            "faults": {
+              "minor": 27038,
+              "major": 0
+            },
+            "segmentImageBytes": 12403204,
+            "segmentParsedBytes": 12403204,
+            "sequence": 4,
+            "generation": "d125f26e7be3dfb4d1cd3176f48c9a48419aaa5107e1b817c297a7ab8f2e7528",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "8b7f2ed2a67c42b37ef61577d74f7195d7851d43d413fbbe6b719ddadb371d02",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "inputImageBytes": 6201398,
+              "stagedImageBytes": 6201806,
+              "installedImageBytes": 6201806,
+              "index": {
+                "catalogBytes": 656,
+                "segments": 5,
+                "deltas": 0,
+                "keys": 100000,
+                "extras": 1,
+                "indexBytes": 6201806,
+                "packTableBytes": 1292,
+                "packTableRows": 17,
+                "bytesPerLocation": 62.01743982560174,
+                "maxResidentImageBytes": 1550400
+              }
+            }
+          },
+          {
+            "phase": "baseline",
+            "elapsedMs": 351.6789,
+            "cpuMs": 315.808,
+            "rss": 104816640,
+            "peak": 104816640,
+            "allocatedBytes": 1834496,
+            "faults": {
+              "minor": 27070,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "sequence": 4,
+            "generation": "d125f26e7be3dfb4d1cd3176f48c9a48419aaa5107e1b817c297a7ab8f2e7528",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "8b7f2ed2a67c42b37ef61577d74f7195d7851d43d413fbbe6b719ddadb371d02",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "projection": "6e62d9c0c1fe84603630fd97955ca0f961bc29e5b4155e7ea28a6bbdf8db8915"
+            }
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 8367.583,
+            "cpuMs": 6018.486,
+            "rss": 110813184,
+            "peak": 110813184,
+            "allocatedBytes": 43795672,
+            "faults": {
+              "minor": 31319,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "sequence": 5,
+            "generation": "526f78092d722626e67748e6a6d9ac098132d308304338287c6bc785c75a1666",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "catalogBytes": 656,
+              "segments": 5,
+              "deltas": 0,
+              "keys": 100000,
+              "extras": 1,
+              "indexBytes": 6201806,
+              "packTableBytes": 1292,
+              "packTableRows": 17,
+              "bytesPerLocation": 62.01743982560174,
+              "maxResidentImageBytes": 1550400
+            }
+          },
+          {
+            "phase": "verifyProjection",
+            "elapsedMs": 1428.8353,
+            "cpuMs": 1008.641,
+            "rss": 110862336,
+            "peak": 110862336,
+            "allocatedBytes": 3405400,
+            "faults": {
+              "minor": 31337,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "sequence": 5,
+            "generation": "526f78092d722626e67748e6a6d9ac098132d308304338287c6bc785c75a1666",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "verifyPacks",
+            "elapsedMs": 758.8648,
+            "cpuMs": 508.784,
+            "rss": 94646272,
+            "peak": 110653440,
+            "allocatedBytes": 3243392,
+            "faults": {
+              "minor": 31756,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "sequence": 5,
+            "generation": "526f78092d722626e67748e6a6d9ac098132d308304338287c6bc785c75a1666",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "history",
+            "elapsedMs": 1300.2464,
+            "cpuMs": 1089.669,
+            "rss": 110407680,
+            "peak": 110653440,
+            "allocatedBytes": 55665560,
+            "faults": {
+              "minor": 35652,
+              "major": 0
+            },
+            "segmentImageBytes": 6011230,
+            "segmentParsedBytes": 6011230,
+            "sequence": 5,
+            "generation": "526f78092d722626e67748e6a6d9ac098132d308304338287c6bc785c75a1666",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "queries",
+            "elapsedMs": 823.6466,
+            "cpuMs": 662.638,
+            "rss": 119992320,
+            "peak": 119992320,
+            "allocatedBytes": 7565280,
+            "faults": {
+              "minor": 38020,
+              "major": 0
+            },
+            "segmentImageBytes": 15503916,
+            "segmentParsedBytes": 15503916,
+            "sequence": 5,
+            "generation": "526f78092d722626e67748e6a6d9ac098132d308304338287c6bc785c75a1666",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          }
+        ],
+        "queries": [
+          {
+            "operation": "open",
+            "elapsedMs": 0.4421
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 21.3861,
+            "matches": 2,
+            "opens": 1,
+            "bytes": 1550372
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 0.0275,
+            "matches": 2,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "point",
+            "value": 100000,
+            "elapsedMs": 39.2275,
+            "matches": 0,
+            "opens": 1,
+            "bytes": 1550400
+          },
+          {
+            "operation": "batch",
+            "count": 1000,
+            "matches": 943,
+            "elapsedMs": 27.1913,
+            "opens": 4,
+            "bytes": 6201572,
+            "resident": 1550400
+          },
+          {
+            "operation": "batch",
+            "count": 10000,
+            "matches": 9413,
+            "elapsedMs": 434.3595,
+            "opens": 4,
+            "bytes": 6201572,
+            "resident": 1550400
+          }
+        ],
+        "peakSortBytes": 9200092,
+        "peakSortFiles": 5,
+        "peakStagedIndexBytes": 1550400,
+        "peakSimultaneousSortAndIndexTempBytes": 10750492,
+        "peakRss": 120053760,
+        "elapsedMs": 32479.2927,
+        "retainedFileBytes": 25012722,
+        "restoredBytes": 400000,
+        "sha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+        "projection": "6e62d9c0c1fe84603630fd97955ca0f961bc29e5b4155e7ea28a6bbdf8db8915"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-005/RUN-20270101-004-e7418cd-linux-x64",
+      "experimentId": "REPO-PUBLISH-005",
+      "issues": [
+        11,
+        145
+      ],
+      "commit": "e7418cd3457d7a613677f67a8c71b6bd1bb44d31",
+      "dirty": true,
+      "startUtc": "Fri Jan  1 18:53:13 UTC 2027",
+      "endUtc": "Fri Jan  1 18:53:25 UTC 2027",
+      "workerSha256": "fbc2510f7896e06803ae1b79097b8649a0cb2bc34c492f97afca1a73a5f15f92",
+      "sourceSha256": {
+        "tools/repository-pack-lab/V1PhysicalRepository.cs": "b0cc9cd4b81fca50677bf5a3072d7ea5e1c7389fc21b82d2431bb1eb06b43bb9",
+        "tools/repository-pack-lab/Program.cs": "8f6754b3e6efc4493d1b455c747183d3acd64abc6d7029fcaf72987dbee169e2"
+      },
+      "experimentDefinition": {
+        "producer": "b0cc9cd4b81fca50677bf5a3072d7ea5e1c7389fc21b82d2431bb1eb06b43bb9",
+        "mode": "repo-physical",
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 50000,
+          "packs": 4,
+          "locations": 100001,
+          "packBytes": 6400736,
+          "fullImageUpperBytes": 6202062,
+          "repositoryAllowanceBytes": 92115786,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "crc": "sse42-x64",
+        "indexed": "4-byte LE [0,N) plus a second physical zero",
+        "queries": [
+          1000,
+          10000
+        ]
+      },
+      "experimentDefinitionSha256": "7f2c1907a92d61a275bb99aed08c40e299d634d0a3fb3799b194aca3ba7ff6b4",
+      "corpusSha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+      "cpuMs": 10072.332,
+      "wallMs": 10914.4527,
+      "rawLocation": "results.json#/runs/3/raw",
+      "command": "taskset -c 3 dotnet $dll repo-physical $fresh 100000 50000 accelerated",
+      "outcome": "complete C# lifecycle",
+      "raw": {
+        "runtime": "10.0.16",
+        "architecture": "X64",
+        "processors": 1,
+        "crcBackend": "sse42-x64",
+        "budget": {
+          "distinct": 100000,
+          "framesPerPack": 50000,
+          "packs": 4,
+          "locations": 100001,
+          "packBytes": 6400736,
+          "fullImageUpperBytes": 6202062,
+          "repositoryAllowanceBytes": 92115786,
+          "maxSegmentLocations": 25000,
+          "maxViewBytes": 134217728,
+          "sortRows": 25000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 9200092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 1355.8871,
+            "cpuMs": 1235.084,
+            "rss": 68366336,
+            "peak": 68366336,
+            "allocatedBytes": 35176208,
+            "faults": {
+              "minor": 11585,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "imageReadIncludingHashMs": 0,
+            "imageHashMs": 0,
+            "imageStructureMs": 0,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "catalog": null,
+            "locations": null,
+            "packs": null,
+            "packBytes": null,
+            "detail": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 2774.1939,
+            "cpuMs": 2677.861,
+            "rss": 90681344,
+            "peak": 90681344,
+            "allocatedBytes": 43071376,
+            "faults": {
+              "minor": 18098,
+              "major": 0
+            },
+            "segmentImageBytes": 6074016,
+            "segmentParsedBytes": 6074016,
+            "imageReadIncludingHashMs": 8.2535,
+            "imageHashMs": 4.0636,
+            "imageStructureMs": 14.6173,
+            "sequence": 1,
+            "generation": "99b9fd7ce025d09ccae05157ecee2621c87bdc16cfd867a4fef46012735af89e",
+            "root": "28ae512b90ba321a0b94e29fcdd062200b1067fd17d4d94bfbf5072f108b7d1e",
+            "catalog": "a9ed9e02b2bd847d17cf81d6cbdac4b6005994e684df4272bec6cc0965ef6771",
+            "locations": 97952,
+            "packs": 2,
+            "packBytes": 6269264,
+            "detail": {
+              "catalogBytes": 544,
+              "segments": 4,
+              "deltas": 0,
+              "keys": 97952,
+              "extras": 0,
+              "indexBytes": 6074016,
+              "packTableBytes": 608,
+              "packTableRows": 8,
+              "bytesPerLocation": 62.010127409343355,
+              "maxResidentImageBytes": 1550248
+            }
+          },
+          {
+            "phase": "appendRace",
+            "elapsedMs": 1134.1486,
+            "cpuMs": 933.727,
+            "rss": 72626176,
+            "peak": 90914816,
+            "allocatedBytes": 13926840,
+            "faults": {
+              "minor": 18941,
+              "major": 0
+            },
+            "segmentImageBytes": 18540472,
+            "segmentParsedBytes": 12466456,
+            "imageReadIncludingHashMs": 68.8644,
+            "imageHashMs": 28.6409,
+            "imageStructureMs": 55.1025,
+            "sequence": 3,
+            "generation": "84b61b36347fb21410097ecd7beb1e0318ed17498ddc36eb2fe4cc47f7802ce5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "62a14e61390a25ff88d40482c52afd5d400577c69cd2a0d30364413c14fe3f79",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "rebases": 1,
+              "inheritedLocations": 97952,
+              "index": {
+                "catalogBytes": 768,
+                "segments": 6,
+                "deltas": 2,
+                "keys": 100001,
+                "extras": 0,
+                "indexBytes": 6201398,
+                "packTableBytes": 760,
+                "packTableRows": 10,
+                "bytesPerLocation": 62.01335986640134,
+                "maxResidentImageBytes": 1677630
+              }
+            }
+          },
+          {
+            "phase": "priorReaders",
+            "elapsedMs": 490.1466,
+            "cpuMs": 455.426,
+            "rss": 82120704,
+            "peak": 90914816,
+            "allocatedBytes": 30410008,
+            "faults": {
+              "minor": 21264,
+              "major": 0
+            },
+            "segmentImageBytes": 7688330,
+            "segmentParsedBytes": 7688330,
+            "imageReadIncludingHashMs": 65.0447,
+            "imageHashMs": 5.0448,
+            "imageStructureMs": 11.8518,
+            "sequence": 1,
+            "generation": "99b9fd7ce025d09ccae05157ecee2621c87bdc16cfd867a4fef46012735af89e",
+            "root": "28ae512b90ba321a0b94e29fcdd062200b1067fd17d4d94bfbf5072f108b7d1e",
+            "catalog": "a9ed9e02b2bd847d17cf81d6cbdac4b6005994e684df4272bec6cc0965ef6771",
+            "locations": 97952,
+            "packs": 2,
+            "packBytes": 6269264,
+            "detail": null
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 781.9566,
+            "cpuMs": 690.959,
+            "rss": 99762176,
+            "peak": 99762176,
+            "allocatedBytes": 18447784,
+            "faults": {
+              "minor": 25812,
+              "major": 0
+            },
+            "segmentImageBytes": 12403204,
+            "segmentParsedBytes": 12403204,
+            "imageReadIncludingHashMs": 26.7345,
+            "imageHashMs": 12.7755,
+            "imageStructureMs": 39.4001,
+            "sequence": 4,
+            "generation": "e320e55b782d193ac6b6dca7c00eda953a6665dee0581426f23c473130e9b70b",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "8b7f2ed2a67c42b37ef61577d74f7195d7851d43d413fbbe6b719ddadb371d02",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "inputImageBytes": 6201398,
+              "stagedImageBytes": 6201806,
+              "installedImageBytes": 6201806,
+              "index": {
+                "catalogBytes": 656,
+                "segments": 5,
+                "deltas": 0,
+                "keys": 100000,
+                "extras": 1,
+                "indexBytes": 6201806,
+                "packTableBytes": 1292,
+                "packTableRows": 17,
+                "bytesPerLocation": 62.01743982560174,
+                "maxResidentImageBytes": 1550400
+              }
+            }
+          },
+          {
+            "phase": "baseline",
+            "elapsedMs": 326.6055,
+            "cpuMs": 322.336,
+            "rss": 99823616,
+            "peak": 99823616,
+            "allocatedBytes": 1838576,
+            "faults": {
+              "minor": 25828,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "imageReadIncludingHashMs": 12.4061,
+            "imageHashMs": 10.0341,
+            "imageStructureMs": 31.5966,
+            "sequence": 4,
+            "generation": "e320e55b782d193ac6b6dca7c00eda953a6665dee0581426f23c473130e9b70b",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "8b7f2ed2a67c42b37ef61577d74f7195d7851d43d413fbbe6b719ddadb371d02",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "projection": "6e62d9c0c1fe84603630fd97955ca0f961bc29e5b4155e7ea28a6bbdf8db8915"
+            }
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 2287.6896,
+            "cpuMs": 2130.359,
+            "rss": 103591936,
+            "peak": 103591936,
+            "allocatedBytes": 43779088,
+            "faults": {
+              "minor": 29481,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "imageReadIncludingHashMs": 18.995,
+            "imageHashMs": 14.8024,
+            "imageStructureMs": 62.5625,
+            "sequence": 5,
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": {
+              "catalogBytes": 656,
+              "segments": 5,
+              "deltas": 0,
+              "keys": 100000,
+              "extras": 1,
+              "indexBytes": 6201806,
+              "packTableBytes": 1292,
+              "packTableRows": 17,
+              "bytesPerLocation": 62.01743982560174,
+              "maxResidentImageBytes": 1550400
+            }
+          },
+          {
+            "phase": "verifyProjection",
+            "elapsedMs": 586.9242,
+            "cpuMs": 540.514,
+            "rss": 103624704,
+            "peak": 103624704,
+            "allocatedBytes": 3401320,
+            "faults": {
+              "minor": 29490,
+              "major": 0
+            },
+            "segmentImageBytes": 6201806,
+            "segmentParsedBytes": 6201806,
+            "imageReadIncludingHashMs": 14.0687,
+            "imageHashMs": 13.0142,
+            "imageStructureMs": 20.7339,
+            "sequence": 5,
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "verifyPacks",
+            "elapsedMs": 201.384,
+            "cpuMs": 181.996,
+            "rss": 88813568,
+            "peak": 103440384,
+            "allocatedBytes": 3243432,
+            "faults": {
+              "minor": 29500,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "imageReadIncludingHashMs": 0,
+            "imageHashMs": 0,
+            "imageStructureMs": 0,
+            "sequence": 5,
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "history",
+            "elapsedMs": 757.3593,
+            "cpuMs": 688.098,
+            "rss": 104525824,
+            "peak": 104525824,
+            "allocatedBytes": 55666272,
+            "faults": {
+              "minor": 33385,
+              "major": 0
+            },
+            "segmentImageBytes": 6011230,
+            "segmentParsedBytes": 6011230,
+            "imageReadIncludingHashMs": 10.2024,
+            "imageHashMs": 7.7185,
+            "imageStructureMs": 15.7153,
+            "sequence": 5,
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          },
+          {
+            "phase": "queries",
+            "elapsedMs": 215.9809,
+            "cpuMs": 215.972,
+            "rss": 112119808,
+            "peak": 112119808,
+            "allocatedBytes": 7565656,
+            "faults": {
+              "minor": 35263,
+              "major": 0
+            },
+            "segmentImageBytes": 15503916,
+            "segmentParsedBytes": 15503916,
+            "imageReadIncludingHashMs": 23.8318,
+            "imageHashMs": 15.4092,
+            "imageStructureMs": 46.5934,
+            "sequence": 5,
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "locations": 100001,
+            "packs": 4,
+            "packBytes": 6400736,
+            "detail": null
+          }
+        ],
+        "events": [
+          {
+            "phaseIndex": 0,
+            "name": "firstPack",
+            "elapsedMs": 947.1956,
+            "cpuMs": 850.652
+          },
+          {
+            "phaseIndex": 1,
+            "name": "PacksReady",
+            "elapsedMs": 80.7882,
+            "cpuMs": 75.152
+          },
+          {
+            "phaseIndex": 1,
+            "name": "SegmentStaged",
+            "elapsedMs": 1775.6303,
+            "cpuMs": 1760.316
+          },
+          {
+            "phaseIndex": 1,
+            "name": "IndexReady",
+            "elapsedMs": 2489.4913,
+            "cpuMs": 2422.003
+          },
+          {
+            "phaseIndex": 1,
+            "name": "IndexAdmitted",
+            "elapsedMs": 2707.2086,
+            "cpuMs": 2617.263
+          },
+          {
+            "phaseIndex": 1,
+            "name": "DependenciesChecked",
+            "elapsedMs": 2760.1232,
+            "cpuMs": 2670.152
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 4.0126,
+            "cpuMs": 2.57
+          },
+          {
+            "phaseIndex": 2,
+            "name": "SegmentStaged",
+            "elapsedMs": 34.3716,
+            "cpuMs": 32.882
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 84.9066,
+            "cpuMs": 59.456
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 96.8129,
+            "cpuMs": 63.669
+          },
+          {
+            "phaseIndex": 2,
+            "name": "SegmentStaged",
+            "elapsedMs": 110.8496,
+            "cpuMs": 75.874
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 115.7001,
+            "cpuMs": 77.568
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 204.8989,
+            "cpuMs": 156.915
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 205.5616,
+            "cpuMs": 157.57
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 524.3773,
+            "cpuMs": 451.382
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 524.9551,
+            "cpuMs": 451.952
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 580.6846,
+            "cpuMs": 453.82
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 594.0241,
+            "cpuMs": 459.397
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 1116.9992,
+            "cpuMs": 925.798
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 1120.2006,
+            "cpuMs": 928.992
+          },
+          {
+            "phaseIndex": 4,
+            "name": "SegmentStaged",
+            "elapsedMs": 165.382,
+            "cpuMs": 139.058
+          },
+          {
+            "phaseIndex": 4,
+            "name": "IndexReady",
+            "elapsedMs": 552.4436,
+            "cpuMs": 491.393
+          },
+          {
+            "phaseIndex": 4,
+            "name": "IndexAdmitted",
+            "elapsedMs": 760.2563,
+            "cpuMs": 677.235
+          },
+          {
+            "phaseIndex": 4,
+            "name": "DependenciesChecked",
+            "elapsedMs": 760.5999,
+            "cpuMs": 677.569
+          },
+          {
+            "phaseIndex": 6,
+            "name": "SegmentStaged",
+            "elapsedMs": 1616.7779,
+            "cpuMs": 1516.737
+          },
+          {
+            "phaseIndex": 6,
+            "name": "IndexReady",
+            "elapsedMs": 2045.6213,
+            "cpuMs": 1906.63
+          },
+          {
+            "phaseIndex": 6,
+            "name": "IndexAdmitted",
+            "elapsedMs": 2258.5967,
+            "cpuMs": 2102.976
+          },
+          {
+            "phaseIndex": 6,
+            "name": "DependenciesChecked",
+            "elapsedMs": 2283.3015,
+            "cpuMs": 2127.678
+          }
+        ],
+        "queries": [
+          {
+            "operation": "open",
+            "elapsedMs": 0.463
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 15.6782,
+            "matches": 2,
+            "opens": 1,
+            "bytes": 1550372
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 0.0359,
+            "matches": 2,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "point",
+            "value": 100000,
+            "elapsedMs": 20.1702,
+            "matches": 0,
+            "opens": 1,
+            "bytes": 1550400
+          },
+          {
+            "operation": "batch",
+            "count": 1000,
+            "matches": 943,
+            "elapsedMs": 29.3821,
+            "opens": 4,
+            "bytes": 6201572,
+            "resident": 1550400
+          },
+          {
+            "operation": "batch",
+            "count": 10000,
+            "matches": 9413,
+            "elapsedMs": 62.9954,
+            "opens": 4,
+            "bytes": 6201572,
+            "resident": 1550400
+          }
+        ],
+        "peakSortBytes": 9200092,
+        "peakSortFiles": 5,
+        "peakStagedIndexBytes": 1550400,
+        "peakSimultaneousSortAndIndexTempBytes": 10750492,
+        "peakRss": 112115712,
+        "elapsedMs": 10914.4527,
+        "retainedFileBytes": 25012722,
+        "restoredBytes": 400000,
+        "sha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+        "projection": "6e62d9c0c1fe84603630fd97955ca0f961bc29e5b4155e7ea28a6bbdf8db8915"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-005/RUN-20270101-005-e7418cd-linux-x64",
+      "experimentId": "REPO-PUBLISH-005",
+      "issues": [
+        11,
+        145
+      ],
+      "commit": "e7418cd3457d7a613677f67a8c71b6bd1bb44d31",
+      "dirty": true,
+      "startUtc": "Fri Jan  1 18:53:32 UTC 2027",
+      "endUtc": "Fri Jan  1 18:55:53 UTC 2027",
+      "workerSha256": "fbc2510f7896e06803ae1b79097b8649a0cb2bc34c492f97afca1a73a5f15f92",
+      "sourceSha256": {
+        "tools/repository-pack-lab/V1PhysicalRepository.cs": "b0cc9cd4b81fca50677bf5a3072d7ea5e1c7389fc21b82d2431bb1eb06b43bb9",
+        "tools/repository-pack-lab/Program.cs": "8f6754b3e6efc4493d1b455c747183d3acd64abc6d7029fcaf72987dbee169e2"
+      },
+      "experimentDefinition": {
+        "producer": "b0cc9cd4b81fca50677bf5a3072d7ea5e1c7389fc21b82d2431bb1eb06b43bb9",
+        "mode": "repo-physical",
+        "budget": {
+          "distinct": 1000000,
+          "framesPerPack": 50000,
+          "packs": 22,
+          "locations": 1000001,
+          "packBytes": 64003760,
+          "fullImageUpperBytes": 62008902,
+          "repositoryAllowanceBytes": 317139330,
+          "maxSegmentLocations": 250000,
+          "maxViewBytes": 134217728,
+          "sortRows": 250000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 92000092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "crc": "sse42-x64",
+        "indexed": "4-byte LE [0,N) plus a second physical zero",
+        "queries": [
+          1000,
+          10000,
+          1000000
+        ]
+      },
+      "experimentDefinitionSha256": "78083c2a0f1d8a652856e77a73a43ac888e33e374b8adee3e7c9c58a26c9c02a",
+      "corpusSha256": "02e21fa3c89fa7d7b61826918a8bd35d3127827b4ef3f3ee47ade5e64e3c2a80",
+      "cpuMs": 80468.272,
+      "wallMs": 139091.4535,
+      "rawLocation": "results.json#/runs/4/raw",
+      "command": "taskset -c 3 dotnet $dll repo-physical $fresh 1000000 50000 accelerated",
+      "outcome": "complete C# lifecycle",
+      "raw": {
+        "runtime": "10.0.16",
+        "architecture": "X64",
+        "processors": 1,
+        "crcBackend": "sse42-x64",
+        "budget": {
+          "distinct": 1000000,
+          "framesPerPack": 50000,
+          "packs": 22,
+          "locations": 1000001,
+          "packBytes": 64003760,
+          "fullImageUpperBytes": 62008902,
+          "repositoryAllowanceBytes": 317139330,
+          "maxSegmentLocations": 250000,
+          "maxViewBytes": 134217728,
+          "sortRows": 250000,
+          "mergeFanIn": 256,
+          "maxTemporaryBytes": 92000092,
+          "maxAdmissionMapBytes": 16777216,
+          "maxQueries": 1000000,
+          "rssReviewBytes": 1073741824
+        },
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 12918.6899,
+            "cpuMs": 11774.516,
+            "rss": 71974912,
+            "peak": 83726336,
+            "allocatedBytes": 346401840,
+            "faults": {
+              "minor": 29621,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "imageReadIncludingHashMs": 0,
+            "imageHashMs": 0,
+            "imageStructureMs": 0,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "catalog": null,
+            "locations": null,
+            "packs": null,
+            "packBytes": null,
+            "detail": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 23179.2953,
+            "cpuMs": 22082.654,
+            "rss": 272908288,
+            "peak": 272908288,
+            "allocatedBytes": 417540232,
+            "faults": {
+              "minor": 89152,
+              "major": 0
+            },
+            "segmentImageBytes": 61879488,
+            "segmentParsedBytes": 61879488,
+            "imageReadIncludingHashMs": 111.7373,
+            "imageHashMs": 99.1656,
+            "imageStructureMs": 426.0421,
+            "sequence": 1,
+            "generation": "6e6b97ec10ba4e0f139eade5f339e659b97c806a0c5ff8fedcbf2eedcd67b49d",
+            "root": "475cf2c18b591a2474e4c7b7ffe7af25ae669c2132a13ec2f23d937be0be2851",
+            "catalog": "25dc40f763f9296c85b193426bc6642e1b30baa1f645c0f003461590dfa98f60",
+            "locations": 997952,
+            "packs": 20,
+            "packBytes": 63872288,
+            "detail": {
+              "catalogBytes": 544,
+              "segments": 4,
+              "deltas": 0,
+              "keys": 997952,
+              "extras": 0,
+              "indexBytes": 61879488,
+              "packTableBytes": 6080,
+              "packTableRows": 80,
+              "bytesPerLocation": 62.00647726543962,
+              "maxResidentImageBytes": 15501616
+            }
+          },
+          {
+            "phase": "appendRace",
+            "elapsedMs": 9710.2597,
+            "cpuMs": 5838.919,
+            "rss": 222056448,
+            "peak": 272842752,
+            "allocatedBytes": 120693424,
+            "faults": {
+              "minor": 104158,
+              "major": 0
+            },
+            "segmentImageBytes": 185956888,
+            "segmentParsedBytes": 124077400,
+            "imageReadIncludingHashMs": 650.1892,
+            "imageHashMs": 361.7708,
+            "imageStructureMs": 2531.2558,
+            "sequence": 3,
+            "generation": "88007ae6209b605ef5a1c2faca3df0bb84a0ea0ccb15d163879ede1d50cc078a",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "d288ba0b9a78948af456c6854c60de46e1a8b20312c7d1999306bedd9d7dba02",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": {
+              "rebases": 1,
+              "inheritedLocations": 997952,
+              "index": {
+                "catalogBytes": 768,
+                "segments": 6,
+                "deltas": 2,
+                "keys": 1000001,
+                "extras": 0,
+                "indexBytes": 62006870,
+                "packTableBytes": 6232,
+                "packTableRows": 82,
+                "bytesPerLocation": 62.006807993192005,
+                "maxResidentImageBytes": 15628998
+              }
+            }
+          },
+          {
+            "phase": "priorReaders",
+            "elapsedMs": 2146.7424,
+            "cpuMs": 1244.016,
+            "rss": 240627712,
+            "peak": 272842752,
+            "allocatedBytes": 79253296,
+            "faults": {
+              "minor": 112457,
+              "major": 0
+            },
+            "segmentImageBytes": 61943554,
+            "segmentParsedBytes": 61943554,
+            "imageReadIncludingHashMs": 234.471,
+            "imageHashMs": 128.0562,
+            "imageStructureMs": 951.7143,
+            "sequence": 1,
+            "generation": "6e6b97ec10ba4e0f139eade5f339e659b97c806a0c5ff8fedcbf2eedcd67b49d",
+            "root": "475cf2c18b591a2474e4c7b7ffe7af25ae669c2132a13ec2f23d937be0be2851",
+            "catalog": "25dc40f763f9296c85b193426bc6642e1b30baa1f645c0f003461590dfa98f60",
+            "locations": 997952,
+            "packs": 20,
+            "packBytes": 63872288,
+            "detail": null
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 9851.8191,
+            "cpuMs": 4767.397,
+            "rss": 292888576,
+            "peak": 292888576,
+            "allocatedBytes": 167950512,
+            "faults": {
+              "minor": 126780,
+              "major": 0
+            },
+            "segmentImageBytes": 124014148,
+            "segmentParsedBytes": 124014148,
+            "imageReadIncludingHashMs": 543.8097,
+            "imageHashMs": 367.0255,
+            "imageStructureMs": 2938.2715,
+            "sequence": 4,
+            "generation": "efa8a79d8a824a0b4dea8417b022b0b860aee50c662e91bc6759bcd536704eab",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "1f8a639e1a1b6d1a33d30b2fe3709681651f696f85fa557f51bc0dae424f6696",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": {
+              "inputImageBytes": 62006870,
+              "stagedImageBytes": 62007278,
+              "installedImageBytes": 62007278,
+              "index": {
+                "catalogBytes": 656,
+                "segments": 5,
+                "deltas": 0,
+                "keys": 1000000,
+                "extras": 1,
+                "indexBytes": 62007278,
+                "packTableBytes": 6764,
+                "packTableRows": 89,
+                "bytesPerLocation": 62.007215992784005,
+                "maxResidentImageBytes": 15501768
+              }
+            }
+          },
+          {
+            "phase": "baseline",
+            "elapsedMs": 4900.7477,
+            "cpuMs": 1285.716,
+            "rss": 308473856,
+            "peak": 308473856,
+            "allocatedBytes": 17589944,
+            "faults": {
+              "minor": 130594,
+              "major": 0
+            },
+            "segmentImageBytes": 62007278,
+            "segmentParsedBytes": 62007278,
+            "imageReadIncludingHashMs": 628.2242,
+            "imageHashMs": 535.9044,
+            "imageStructureMs": 2070.8811,
+            "sequence": 4,
+            "generation": "efa8a79d8a824a0b4dea8417b022b0b860aee50c662e91bc6759bcd536704eab",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "1f8a639e1a1b6d1a33d30b2fe3709681651f696f85fa557f51bc0dae424f6696",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": {
+              "projection": "0b0795a062e4afa13bc1363cccfa15b4c5283614f1de30221c6aec5a1678db8c"
+            }
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 20711.5042,
+            "cpuMs": 10904.039,
+            "rss": 347103232,
+            "peak": 381239296,
+            "allocatedBytes": 418184328,
+            "faults": {
+              "minor": 153345,
+              "major": 0
+            },
+            "segmentImageBytes": 62007278,
+            "segmentParsedBytes": 62007278,
+            "imageReadIncludingHashMs": 107.2738,
+            "imageHashMs": 78.8367,
+            "imageStructureMs": 683.944,
+            "sequence": 5,
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": {
+              "catalogBytes": 656,
+              "segments": 5,
+              "deltas": 0,
+              "keys": 1000000,
+              "extras": 1,
+              "indexBytes": 62007278,
+              "packTableBytes": 6764,
+              "packTableRows": 89,
+              "bytesPerLocation": 62.007215992784005,
+              "maxResidentImageBytes": 15501768
+            }
+          },
+          {
+            "phase": "verifyProjection",
+            "elapsedMs": 15402.2061,
+            "cpuMs": 6186.132,
+            "rss": 347176960,
+            "peak": 381239296,
+            "allocatedBytes": 33117800,
+            "faults": {
+              "minor": 153394,
+              "major": 0
+            },
+            "segmentImageBytes": 62007278,
+            "segmentParsedBytes": 62007278,
+            "imageReadIncludingHashMs": 276.5375,
+            "imageHashMs": 179.5395,
+            "imageStructureMs": 2056.1786,
+            "sequence": 5,
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": null
+          },
+          {
+            "phase": "verifyPacks",
+            "elapsedMs": 5504.8066,
+            "cpuMs": 2576.003,
+            "rss": 347160576,
+            "peak": 381239296,
+            "allocatedBytes": 3235848,
+            "faults": {
+              "minor": 153406,
+              "major": 0
+            },
+            "segmentImageBytes": 0,
+            "segmentParsedBytes": 0,
+            "imageReadIncludingHashMs": 0,
+            "imageHashMs": 0,
+            "imageStructureMs": 0,
+            "sequence": 5,
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": null
+          },
+          {
+            "phase": "history",
+            "elapsedMs": 2793.407,
+            "cpuMs": 1808.997,
+            "rss": 424648704,
+            "peak": 424648704,
+            "allocatedBytes": 118682824,
+            "faults": {
+              "minor": 172384,
+              "major": 0
+            },
+            "segmentImageBytes": 61816702,
+            "segmentParsedBytes": 61816702,
+            "imageReadIncludingHashMs": 282.8975,
+            "imageHashMs": 150.2864,
+            "imageStructureMs": 1211.2606,
+            "sequence": 5,
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": null
+          },
+          {
+            "phase": "queries",
+            "elapsedMs": 31879.7332,
+            "cpuMs": 11999.883,
+            "rss": 539938816,
+            "peak": 539938816,
+            "allocatedBytes": 115582088,
+            "faults": {
+              "minor": 200848,
+              "major": 0
+            },
+            "segmentImageBytes": 201523106,
+            "segmentParsedBytes": 201523106,
+            "imageReadIncludingHashMs": 1394.3295,
+            "imageHashMs": 1007.7334,
+            "imageStructureMs": 3641.3668,
+            "sequence": 5,
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "locations": 1000001,
+            "packs": 22,
+            "packBytes": 64003760,
+            "detail": null
+          }
+        ],
+        "events": [
+          {
+            "phaseIndex": 0,
+            "name": "firstPack",
+            "elapsedMs": 935.4217,
+            "cpuMs": 812.32
+          },
+          {
+            "phaseIndex": 1,
+            "name": "PacksReady",
+            "elapsedMs": 869.6665,
+            "cpuMs": 571.339
+          },
+          {
+            "phaseIndex": 1,
+            "name": "SegmentStaged",
+            "elapsedMs": 19057.109,
+            "cpuMs": 18182.804
+          },
+          {
+            "phaseIndex": 1,
+            "name": "IndexReady",
+            "elapsedMs": 21514.0141,
+            "cpuMs": 20532.945
+          },
+          {
+            "phaseIndex": 1,
+            "name": "IndexAdmitted",
+            "elapsedMs": 23046.5923,
+            "cpuMs": 21956.873
+          },
+          {
+            "phaseIndex": 1,
+            "name": "DependenciesChecked",
+            "elapsedMs": 23167.1354,
+            "cpuMs": 22071.755
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 7.5898,
+            "cpuMs": 6.341
+          },
+          {
+            "phaseIndex": 2,
+            "name": "SegmentStaged",
+            "elapsedMs": 21.0058,
+            "cpuMs": 17.909
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 46.4383,
+            "cpuMs": 37.363
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 63.3978,
+            "cpuMs": 40.676
+          },
+          {
+            "phaseIndex": 2,
+            "name": "SegmentStaged",
+            "elapsedMs": 278.3317,
+            "cpuMs": 248.139
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 282.3286,
+            "cpuMs": 249.463
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 432.8273,
+            "cpuMs": 354.369
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 434.4146,
+            "cpuMs": 355.943
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 4851.2419,
+            "cpuMs": 3813.287
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 4869.1303,
+            "cpuMs": 3831.171
+          },
+          {
+            "phaseIndex": 2,
+            "name": "PacksReady",
+            "elapsedMs": 4893.9451,
+            "cpuMs": 3849.674
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexReady",
+            "elapsedMs": 5065.5637,
+            "cpuMs": 3901.785
+          },
+          {
+            "phaseIndex": 2,
+            "name": "IndexAdmitted",
+            "elapsedMs": 9702.7617,
+            "cpuMs": 5835.548
+          },
+          {
+            "phaseIndex": 2,
+            "name": "DependenciesChecked",
+            "elapsedMs": 9708.3644,
+            "cpuMs": 5837.318
+          },
+          {
+            "phaseIndex": 4,
+            "name": "SegmentStaged",
+            "elapsedMs": 646.9408,
+            "cpuMs": 428.449
+          },
+          {
+            "phaseIndex": 4,
+            "name": "IndexReady",
+            "elapsedMs": 5936.7973,
+            "cpuMs": 3465.031
+          },
+          {
+            "phaseIndex": 4,
+            "name": "IndexAdmitted",
+            "elapsedMs": 9815.2782,
+            "cpuMs": 4757.016
+          },
+          {
+            "phaseIndex": 4,
+            "name": "DependenciesChecked",
+            "elapsedMs": 9815.5979,
+            "cpuMs": 4757.329
+          },
+          {
+            "phaseIndex": 6,
+            "name": "SegmentStaged",
+            "elapsedMs": 15591.5383,
+            "cpuMs": 8357.787
+          },
+          {
+            "phaseIndex": 6,
+            "name": "IndexReady",
+            "elapsedMs": 19112.8913,
+            "cpuMs": 9772.172
+          },
+          {
+            "phaseIndex": 6,
+            "name": "IndexAdmitted",
+            "elapsedMs": 20566.1613,
+            "cpuMs": 10784.908
+          },
+          {
+            "phaseIndex": 6,
+            "name": "DependenciesChecked",
+            "elapsedMs": 20706.6114,
+            "cpuMs": 10901.782
+          }
+        ],
+        "queries": [
+          {
+            "operation": "open",
+            "elapsedMs": 0.6002
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 160.2578,
+            "matches": 2,
+            "opens": 1,
+            "bytes": 15501740
+          },
+          {
+            "operation": "point",
+            "value": 0,
+            "elapsedMs": 0.0293,
+            "matches": 2,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "point",
+            "value": 1000000,
+            "elapsedMs": 0.0037,
+            "matches": 0,
+            "opens": 0,
+            "bytes": 0
+          },
+          {
+            "operation": "batch",
+            "count": 1000,
+            "matches": 943,
+            "elapsedMs": 1564.3822,
+            "opens": 4,
+            "bytes": 62007044,
+            "resident": 15501768
+          },
+          {
+            "operation": "batch",
+            "count": 10000,
+            "matches": 9413,
+            "elapsedMs": 1142.2688,
+            "opens": 4,
+            "bytes": 62007044,
+            "resident": 15501768
+          },
+          {
+            "operation": "batch",
+            "count": 1000000,
+            "matches": 941178,
+            "elapsedMs": 13963.2358,
+            "opens": 5,
+            "bytes": 62007278,
+            "resident": 15501768
+          }
+        ],
+        "peakSortBytes": 92000092,
+        "peakSortFiles": 5,
+        "peakStagedIndexBytes": 15501768,
+        "peakSimultaneousSortAndIndexTempBytes": 107501860,
+        "peakRss": 539959296,
+        "elapsedMs": 139091.4535,
+        "retainedFileBytes": 250037922,
+        "restoredBytes": 4000000,
+        "sha256": "02e21fa3c89fa7d7b61826918a8bd35d3127827b4ef3f3ee47ade5e64e3c2a80",
+        "projection": "0b0795a062e4afa13bc1363cccfa15b4c5283614f1de30221c6aec5a1678db8c"
+      },
+      "python": {
+        "catalogSha256": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+        "cpuSeconds": 79.839205657,
+        "elapsedSeconds": 240.51336835300026,
+        "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+        "locations": 1000001,
+        "packs": 22,
+        "peakKiB": 400364,
+        "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+        "rows": 1000001,
+        "segments": 5,
+        "sha256": "02e21fa3c89fa7d7b61826918a8bd35d3127827b4ef3f3ee47ade5e64e3c2a80",
+        "validation": "independent"
+      }
+    }
+  ],
+  "sizeCalculationsOnly": [
+    {
+      "startUtc": "Fri Jan  1 18:59:09 UTC 2027",
+      "endUtc": "Fri Jan  1 18:59:12 UTC 2027",
+      "workerSha256": "fbc2510f7896e06803ae1b79097b8649a0cb2bc34c492f97afca1a73a5f15f92",
+      "budget": {
+        "distinct": 10000000,
+        "framesPerPack": 50000,
+        "packs": 202,
+        "locations": 10000001,
+        "packBytes": 640034000,
+        "fullImageUpperBytes": 620324470,
+        "repositoryAllowanceBytes": 2568116274,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 920000092,
+        "maxAdmissionMapBytes": 16777216,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      }
+    },
+    {
+      "startUtc": "Fri Jan  1 18:50:29 UTC 2027",
+      "endUtc": "Fri Jan  1 18:50:30 UTC 2027",
+      "workerSha256": "659decf9d3ed3b59a12af1733466afdb207727405b5f75f48525df3d97728366",
+      "budget": {
+        "distinct": 100000000,
+        "framesPerPack": 50000,
+        "packs": 2002,
+        "locations": 100000001,
+        "packBytes": 6400336400,
+        "fullImageUpperBytes": 6230601910,
+        "repositoryAllowanceBytes": 25159250994,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 9200000092,
+        "maxAdmissionMapBytes": 16777216,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      }
+    }
+  ]
+}

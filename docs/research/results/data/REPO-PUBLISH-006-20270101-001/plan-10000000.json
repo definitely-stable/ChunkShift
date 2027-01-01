@@ -1,0 +1,203 @@
+{
+  "distinct": 10000000,
+  "physical": 10000001,
+  "packs": 202,
+  "packBytes": 640034000,
+  "upperImageBytes": 620324470,
+  "maxGixBytes": 31015448,
+  "recoveredGicBytes": 2448,
+  "maxCatalogBytes": 2560,
+  "upperTableRows": 4242,
+  "upperTableBytes": 322392,
+  "permanent": 2568116274,
+  "scratch": 920000092,
+  "stagedPlusScratch": 951015540,
+  "runs": 21,
+  "upperSegments": 21,
+  "maxCumulativeSortWrites": 7360000736,
+  "maxRunReaderBlocks": 989184,
+  "groups": 11,
+  "repeatedHashBytes": 9280425432,
+  "execution": [
+    {
+      "name": "prepare-1",
+      "physicalFrames": 1000000,
+      "recheckBytes": 0,
+      "admissions": 0,
+      "nominalCpu": 16.351,
+      "stressCpu": 16.351,
+      "proposedWall": 50
+    },
+    {
+      "name": "prepare-2",
+      "physicalFrames": 1000000,
+      "recheckBytes": 64003360,
+      "admissions": 0,
+      "nominalCpu": 16.9910336,
+      "stressCpu": 16.9910336,
+      "proposedWall": 51
+    },
+    {
+      "name": "prepare-3",
+      "physicalFrames": 1000000,
+      "recheckBytes": 128006720,
+      "admissions": 0,
+      "nominalCpu": 17.6310672,
+      "stressCpu": 17.6310672,
+      "proposedWall": 53
+    },
+    {
+      "name": "prepare-4",
+      "physicalFrames": 1000000,
+      "recheckBytes": 192010080,
+      "admissions": 0,
+      "nominalCpu": 18.2711008,
+      "stressCpu": 18.2711008,
+      "proposedWall": 55
+    },
+    {
+      "name": "prepare-5",
+      "physicalFrames": 1000000,
+      "recheckBytes": 256013440,
+      "admissions": 0,
+      "nominalCpu": 18.9111344,
+      "stressCpu": 18.9111344,
+      "proposedWall": 57
+    },
+    {
+      "name": "prepare-6",
+      "physicalFrames": 1000000,
+      "recheckBytes": 320016800,
+      "admissions": 0,
+      "nominalCpu": 19.551168,
+      "stressCpu": 19.551168,
+      "proposedWall": 59
+    },
+    {
+      "name": "prepare-7",
+      "physicalFrames": 1000000,
+      "recheckBytes": 384020160,
+      "admissions": 0,
+      "nominalCpu": 20.1912016,
+      "stressCpu": 20.1912016,
+      "proposedWall": 61
+    },
+    {
+      "name": "prepare-8",
+      "physicalFrames": 1000000,
+      "recheckBytes": 448023520,
+      "admissions": 0,
+      "nominalCpu": 20.831235200000002,
+      "stressCpu": 20.831235200000002,
+      "proposedWall": 63
+    },
+    {
+      "name": "prepare-9",
+      "physicalFrames": 1000000,
+      "recheckBytes": 512026880,
+      "admissions": 0,
+      "nominalCpu": 21.4712688,
+      "stressCpu": 21.4712688,
+      "proposedWall": 65
+    },
+    {
+      "name": "prepare-10",
+      "physicalFrames": 998976,
+      "recheckBytes": 576030240,
+      "admissions": 0,
+      "nominalCpu": 22.096606976,
+      "stressCpu": 22.096606976,
+      "proposedWall": 67
+    },
+    {
+      "name": "prepare-11",
+      "physicalFrames": 1025,
+      "recheckBytes": 639968232,
+      "admissions": 0,
+      "nominalCpu": 8.414392095,
+      "stressCpu": 8.414392095,
+      "proposedWall": 30
+    },
+    {
+      "name": "publish",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 1,
+      "nominalCpu": 382.7019818960688,
+      "stressCpu": 499.3686408419494,
+      "proposedWall": 1499
+    },
+    {
+      "name": "append",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 3,
+      "nominalCpu": 429.2590670154839,
+      "stressCpu": 779.2590438531257,
+      "proposedWall": 2338
+    },
+    {
+      "name": "compact",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 1,
+      "nominalCpu": 172.7563483878929,
+      "stressCpu": 289.4230073337735,
+      "proposedWall": 869
+    },
+    {
+      "name": "baseline",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 0,
+      "nominalCpu": 21.265559924990093,
+      "stressCpu": 21.265559924990093,
+      "proposedWall": 64
+    },
+    {
+      "name": "recover",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 1,
+      "nominalCpu": 252.28032386046883,
+      "stressCpu": 368.9469828063494,
+      "proposedWall": 1107
+    },
+    {
+      "name": "projection",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 0,
+      "nominalCpu": 70.28544921927583,
+      "stressCpu": 70.28544921927583,
+      "proposedWall": 211
+    },
+    {
+      "name": "verify",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 0,
+      "nominalCpu": 34.160340000000005,
+      "stressCpu": 34.160340000000005,
+      "proposedWall": 103
+    },
+    {
+      "name": "history",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 0,
+      "nominalCpu": 12.019730087117805,
+      "stressCpu": 12.019730087117805,
+      "proposedWall": 37
+    },
+    {
+      "name": "queries",
+      "physicalFrames": null,
+      "recheckBytes": 640034000,
+      "admissions": 0,
+      "nominalCpu": 121.06169554699122,
+      "stressCpu": 121.06169554699122,
+      "proposedWall": 364
+    }
+  ]
+}

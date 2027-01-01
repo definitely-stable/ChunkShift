@@ -14,7 +14,26 @@ namespace ChunkShift.Repository;
 internal sealed partial class HttpRangeSource : IDisposable
 {
     private readonly HttpClient _client;
-    private sealed record Pin(Uri Uri, EntityTagHeaderValue ETag, string? Version);
+    private sealed record Pin(Uri Uri, EntityTagHeaderValue? ETag, string? Version,
+        FirstResponse? Discovery = null);
+
+    // A cold reader can have the trusted index without provider ETags.
+    // Learn a transport validator once per binding. Parallel initial
+    // responses must agree even if both requests left without If-Match.
+    private sealed class FirstResponse(Func<CancellationToken, ValueTask<Uri>>? authorize)
+    {
+        internal readonly Func<CancellationToken, ValueTask<Uri>>? Authorize = authorize;
+        private EntityTagHeaderValue? _tag;
+        internal EntityTagHeaderValue? Tag => Volatile.Read(ref _tag);
+
+        internal bool Accepts(string? tag)
+        {
+            if (Tag is { } known) return tag == known.Tag;
+            if (tag == null || tag.Length > 512 || !ValidTag(tag)) return false;
+            var parsed = new EntityTagHeaderValue(tag);
+            return (Interlocked.CompareExchange(ref _tag, parsed, null) ?? parsed).Tag == tag;
+        }
+    }
     private readonly int _maximum, _attempts, _maxBytes;
     private readonly TimeSpan _timeout;
     private readonly CancellationTokenSource _stop = new();
@@ -35,10 +54,15 @@ internal sealed partial class HttpRangeSource : IDisposable
     internal HttpRangeSource(Uri uri, string strongETag, string? versionId = null, int maxConcurrency = 4,
         int maxAttempts = 3, TimeSpan? timeout = null, int maxRangeBytes = 4 * 1024 * 1024,
         Func<Uri, CancellationToken, ValueTask<Uri?>>? renew = null, Action<HttpRangeAttempt>? observe = null)
+        : this(ValidateObject(uri, strongETag, versionId), maxConcurrency, maxAttempts, timeout, maxRangeBytes,
+            renew, observe) { }
+
+    private HttpRangeSource(Pin primary, int maxConcurrency, int maxAttempts, TimeSpan? timeout, int maxRangeBytes,
+        Func<Uri, CancellationToken, ValueTask<Uri?>>? renew, Action<HttpRangeAttempt>? observe)
     {
         _renew = renew;
         _observe = observe;
-        _primary = ValidateObject(uri, strongETag, versionId);
+        _primary = primary;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRangeBytes);
@@ -57,13 +81,17 @@ internal sealed partial class HttpRangeSource : IDisposable
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
             UseCookies = false,
-            UseProxy = uri.Scheme == Uri.UriSchemeHttps,
+            UseProxy = primary.Uri.Scheme == Uri.UriSchemeHttps,
             ActivityHeadersPropagator = null,
             MaxConnectionsPerServer = maxConcurrency,
             MaxResponseDrainSize = 0,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         }) { Timeout = Timeout.InfiniteTimeSpan };
     }
+
+    private static bool ValidTag(string tag) =>
+        tag.Length >= 2 && tag[0] == '"' && tag[^1] == '"' &&
+        !tag.AsSpan(1, tag.Length - 2).Contains('"') && !tag.AsSpan().ContainsAnyExceptInRange('!', '~');
 
     private static Pin ValidateObject(Uri uri, string strongETag, string? versionId)
     {
@@ -73,9 +101,7 @@ internal sealed partial class HttpRangeSource : IDisposable
             !(uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp &&
                 IPAddress.TryParse(uri.IdnHost, out var address) && IPAddress.IsLoopback(address)))
             throw new ArgumentException("Expected HTTPS or a literal HTTP loopback address.", nameof(uri));
-        if (strongETag.Length < 2 || strongETag[0] != '"' || strongETag[^1] != '"' ||
-            strongETag.AsSpan(1, strongETag.Length - 2).Contains('"') ||
-            strongETag.AsSpan().ContainsAnyExceptInRange('!', '~'))
+        if (!ValidTag(strongETag))
             throw new ArgumentException("Expected a single quoted strong ETag.", nameof(strongETag));
         if (versionId is "" or "null" || versionId.AsSpan().ContainsAnyExceptInRange('!', '~') ||
             versionId.AsSpan().Contains(','))
@@ -122,6 +148,8 @@ internal sealed partial class HttpRangeSource : IDisposable
     private async ValueTask<bool> RequestAsync(Pin pin, long offset, long totalLength, Memory<byte> destination,
         TransferPart[]? parts, CancellationToken ct)
     {
+        if (pin.ETag == null && pin.Discovery == null)
+            throw new InvalidOperationException("Bind a pack before reading a directory.");
         bool refreshed = false;
         // Each attempt covers admission, headers, the entire body and EOF. A backoff
         // is bounded by the same interval. The caller can set a shorter deadline with ct.
@@ -142,11 +170,13 @@ internal sealed partial class HttpRangeSource : IDisposable
                     await EnterAsync(deadline.Token).ConfigureAwait(false);
                     entered = true;
                     active = Volatile.Read(ref _active);
-                    using var request = new HttpRequestMessage(HttpMethod.Get, pin.Uri);
+                    var target = pin.Discovery?.Authorize is { } authorize
+                        ? await authorize(deadline.Token).ConfigureAwait(false) : pin.Uri;
+                    using var request = new HttpRequestMessage(HttpMethod.Get, target);
                     request.Headers.Range = parts == null
                         ? new RangeHeaderValue(offset, offset + destination.Length - 1)
                         : RequestedRanges(parts);
-                    request.Headers.IfMatch.Add(pin.ETag);
+                    if ((pin.ETag ?? pin.Discovery?.Tag) is { } match) request.Headers.IfMatch.Add(match);
                     request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
                     deadline.Token.ThrowIfCancellationRequested();
                     Interlocked.Increment(ref _requests);
@@ -203,7 +233,7 @@ internal sealed partial class HttpRangeSource : IDisposable
                 {
                     outcome = RangeOutcome.Authorization;
                     lifetime.Token.ThrowIfCancellationRequested();
-                    if (_renew == null || refreshed || attempt == _attempts)
+                    if ((_renew == null && pin.Discovery?.Authorize == null) || refreshed || attempt == _attempts)
                         throw new HttpRequestException("Range authorization failed.", null, error.StatusCode);
                     outcome = RangeOutcome.RefreshAuthorization;
                 }
@@ -262,6 +292,7 @@ internal sealed partial class HttpRangeSource : IDisposable
                 if (outcome == RangeOutcome.RefreshAuthorization)
                 {
                     refreshed = true;
+                    if (pin.Discovery?.Authorize != null) continue;
                     try
                     {
                         pin = await RenewAsync(pin, deadline.Token).ConfigureAwait(false);
@@ -305,8 +336,9 @@ internal sealed partial class HttpRangeSource : IDisposable
 
     private static void ValidatePin(Pin pin, HttpResponseMessage response)
     {
-        if (Single(response.Headers, "ETag") != pin.ETag.Tag ||
-            pin.Version != null && Single(response.Headers, "x-amz-version-id") != pin.Version)
+        string? tag = Single(response.Headers, "ETag");
+        bool matches = pin.Discovery?.Accepts(tag) ?? (pin.ETag != null && tag == pin.ETag.Tag);
+        if (!matches || pin.Version != null && Single(response.Headers, "x-amz-version-id") != pin.Version)
             throw new InvalidDataException("Range representation changed or lacked the required validator.");
         var content = response.Content.Headers;
         var size = Single(content, "Content-Length");

@@ -537,6 +537,16 @@
       "question": "similarity-aware bounded dictionary/group selection"
     },
     {
+      "id": "REPO-COMP-004",
+      "issues": [138, 10, 144],
+      "area": "repository-compression",
+      "status": "DEFER",
+      "question": "What do opt-in L1/L3, fallback, transfer and restore cost on Fixed24 after deduplication?",
+      "protocol": "tools/repository-codec-screen/PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-001.md",
+      "decision": "DEFER a default change. Verify Raw fallback and byte accounting on the actual writer independently of timing and A2.4d."
+    },
+    {
       "id": "REPO-INDEX-005",
       "issues": [
         145,
@@ -641,6 +651,35 @@
       "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
       "evidence": "docs/research/results/REPO-PUBLISH-004-EVIDENCE-20270101-001.md",
       "decision": "ADOPT the bounded recovery check. Larger unique payload sets remain unmeasured."
+    },
+    {
+      "id": "REPO-PUBLISH-005",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can one million distinct physical keys survive competing appends, compaction and loss of the complete derived index?",
+      "protocol": "tools/repository-pack-lab/V1-PHYSICAL.md",
+      "priorEvidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-002.md",
+      "decision": "ADOPT the bounded correctness probe. Defer performance and larger physical scale claims."
+    },
+    {
+      "id": "REPO-PUBLISH-006",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "DEFER",
+      "question": "Can bounded 12-bit partitioning reduce fully verified build and rebuild CPU for direct A without compromising extreme input shapes?",
+      "evidence": "docs/research/results/REPO-PUBLISH-006-EVIDENCE-20270101-001.md",
+      "decision": "DEFER prefix partitioning and the full-span sort. Keep the existing comparator and Array.Sort."
+    },
+    {
+      "id": "REPO-PUBLISH-007",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Which physical ordinals require a sorter and when does the 16 MiB admission map spill?",
+      "evidence": "docs/research/results/REPO-PUBLISH-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the boundary and spill controls. Keep the current coverage policy and investigate right-sizing the fallback buffer."
     },
     {
       "id": "REPO-VERIFY-001",
@@ -841,8 +880,11 @@
         148
       ],
       "area": "repository-execution",
-      "status": "PLANNED",
-      "question": "vectored RandomAccess"
+      "status": "DEFER",
+      "question": "Does scatter/gather improve verified local execution at equivalent physical coverage?",
+      "protocol": "tools/repository-local-ranges/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-001-EVIDENCE-20270101-001.md",
+      "decision": "DEFER production selection. Retain the Linux syscall and verification controls."
     },
     {
       "id": "REPO-REMOTE-002",
@@ -864,8 +906,11 @@
         148
       ],
       "area": "repository-reconstruction",
-      "status": "PLANNED",
-      "question": "reflink/sparse local reconstruction"
+      "status": "DEFER",
+      "question": "Can verified private reflink or sparse reconstruction preserve publication and reduce writes?",
+      "protocol": "tools/repository-sparse-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-003-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic selection. This filesystem required the dense fallback for every clone."
     },
     {
       "id": "REPO-REMOTE-004",
