@@ -72,3 +72,60 @@ class CollectionEvidenceTests(unittest.TestCase):
                     self.assertGreater(sample["allocated"], 0)
                     self.assertGreater(sample["ms"], 0)
         self.assertEqual(len(fixtures), 6)
+
+    def test_exact_join_at_scale(self):
+        import v1_join_scale as scale
+        evidence = DATA.parents[1] / "REPO-GC-003-EVIDENCE-20270101-001.md"
+        folder = DATA.parent / "REPO-GC-003-20270101-001"
+        runs = set()
+        cohort = None
+        for parts in (1, 10, 100):
+            image = (folder / f"{parts}.json").read_bytes()
+            self.assertIn(hashlib.sha256(image).hexdigest(), evidence.read_text(encoding="utf-8"))
+            event = json.loads(image)
+            self.assertEqual((event["experiment"], event["parts"], event["dirty"], event["exit"],
+                              event["verdict"]), (scale.NAME, parts, False, 0, "passed"))
+            self.assertEqual(event["definition"], hashlib.sha256(
+                json.dumps(event["inputs"], sort_keys=True).encode()).hexdigest())
+            self.assertTrue(event["run"].startswith(scale.NAME + "/RUN-"))
+            self.assertIn(event["source"][:7], event["run"])
+            runs.add(event["run"])
+            inputs = (event["source"], event["definition"], event["binaries"], event["controls"])
+            if cohort is None:
+                cohort = inputs
+            self.assertEqual(inputs, cohort)
+            data = event["result"]
+            scale.check(data, parts)
+            self.assertGreaterEqual(data["memory"]["peak"], data["memory"]["rss"])
+            self.assertGreater(data["memory"]["rss"], 0)
+            for phase, metric, items in (("mark", "markKeysPerSecond", "keys"),
+                                         ("join", "joinRowsPerSecond", "physical")):
+                self.assertAlmostEqual(data[metric], data[items] * 1000 / data[phase]["ms"])
+            for name in ("kept", "replaced", "retired", "temporaryPeak", "images", "statsAllocated"):
+                with self.assertRaises(ValueError):
+                    scale.check({**data, name: 0}, parts)
+            for name in data["estimatedBytes"]:
+                with self.assertRaises(ValueError):
+                    scale.check({**data, "estimatedBytes": {**data["estimatedBytes"], name: 0}}, parts)
+        self.assertEqual(len(runs), 3)
+
+        original = folder / "initial"
+        self.assertEqual({p.name for p in original.glob("*.json")},
+                         {"1.json", "10.json", "100-timeout.json", "100-timeout2.json"})
+        for path in original.glob("*.json"):
+            image = path.read_bytes()
+            self.assertIn(hashlib.sha256(image).hexdigest(), evidence.read_text(encoding="utf-8"))
+            event = json.loads(image)
+            self.assertEqual(event["dirty"], False)
+            self.assertTrue(event["source"].startswith("f4b8f63"))
+            self.assertNotIn(event["run"], runs)
+            runs.add(event["run"])
+            if "timeout" in path.stem:
+                self.assertEqual((event["parts"], event["verdict"], event["reason"]),
+                                 (100, "failed", "TimeoutExpired"))
+                self.assertGreaterEqual(event["wallSeconds"], event["maxWallSeconds"])
+                self.assertNotIn("result", event)
+            else:
+                self.assertEqual((event["verdict"], event["exit"]), ("passed", 0))
+                scale.check(event["result"], int(path.stem))
+        self.assertEqual(len(runs), 7)

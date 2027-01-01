@@ -52,7 +52,9 @@ internal sealed class LocationSort(IndexLimits limits, CancellationToken ct,
         ct.ThrowIfCancellationRequested();
         if (_live >= limits.MaxRuns || count > (limits.MaxTemporaryBytes - _temporary) / Stride)
             throw new IndexLimitException("External sort file or byte limit exceeded.");
-        _scratch ??= Directory.CreateTempSubdirectory("chunkshift-index-");
+        _scratch ??= limits.SortDirectory is { } parent
+            ? Directory.CreateDirectory(Path.Combine(parent, $"sort-{Guid.NewGuid():N}"))
+            : Directory.CreateTempSubdirectory("chunkshift-index-");
         string path = Path.Combine(_scratch.FullName, $"{RunsWritten}.run");
         ++_live;
         _temporary += count * Stride;

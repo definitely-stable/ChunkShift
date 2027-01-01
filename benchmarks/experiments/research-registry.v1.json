@@ -109,6 +109,17 @@
       "note": "REJECT as always-on ChunkScanner.ScanAsync(Stream) default (regresses saturated 8x32 MiB file BLAKE3 to 0.79x-0.95x paired at 2x-4x rented pool and ~2.2-2.5 MiB allocs; nonseek-mem 8x32 SHA256 flat 0.93x-1.01x). DEFER as future explicit opt-in for single large non-seekable streams (double-buffered Pipe-768K-W1/W2/1792K-W4 reaches 1.22x-1.64x BLAKE3 / 1.49x-2.25x SHA256 with exact power-of-2 2-4 MiB pool, 1.45x-2.08x CsmEncoderSession on nonseek-64k, zero speculative cutting). Zero src/ changes."
     },
     {
+      "id": "CSM-RANGE-001",
+      "issues": [
+        134
+      ],
+      "area": "csm",
+      "status": "EVIDENCE_READY",
+      "question": "Logical range cost for complete forward validation and repeated verified BIDX reads",
+      "protocol": "docs/benchmarks/CSM-RANGE-001-PROTOCOL.md",
+      "evidence": "docs/research/results/CSM-RANGE-001-EVIDENCE-20270101-001.md"
+    },
+    {
       "id": "CORE011-CSM-001",
       "issues": [
         154
@@ -694,6 +705,16 @@
       "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
       "evidence": "docs/research/results/REPO-GC-002-EVIDENCE-20270101-001.md",
       "decision": "Adopt a bounded traversal frontier and root-sized sort scratch for the private prototype."
+    },
+    {
+      "id": "REPO-GC-003",
+      "issues": [12, 147],
+      "area": "repository-gc",
+      "status": "EVIDENCE_READY",
+      "question": "Can the exact physical join account for all copies and estimated retirement through 100M metadata rows?",
+      "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
+      "evidence": "docs/research/results/REPO-GC-003-EVIDENCE-20270101-001.md",
+      "decision": "Adopt exact plan accounting in the managed prototype. Defer production sizing and latency claims."
     },
     {
       "id": "REPO-LOC-002",

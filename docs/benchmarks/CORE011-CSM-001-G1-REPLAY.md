@@ -1,7 +1,7 @@
 # Replaying the G1 reader controls
 
 Refs #154 and #152. The historical G1-J qualification contract remains at v1
-with decision runs disabled. The v2 source list applies only to exploratory
+with decision runs disabled. The v2 and v3 source lists apply only to exploratory
 builds. It grants no performance or product verdict. The writer is independent.
 
 ## Historical checkout
@@ -65,3 +65,15 @@ The same command with `--decision-ready` must still fail. Source identity
 and the CSM/CSP byte oracles are separate gates. Changes in the scanner,
 verification code or dependencies since the historical builds preclude
 reusing the old timings for a new comparison.
+
+## Logical ranges, issue #134
+
+[Version 3](../../benchmarks/experiments/core011-csm-g1-reader-sources.v3.json)
+pins the reader with opt-in, transient block digests. The ordinary read path
+collects no digests. The previously private entry type is internal so the
+session can retain the verified BIDX projection. Its private validator now
+takes the concrete list it always receives (CA1859). All five variants
+must reverse these exact edits to recover the v2 hashes, then reverse the
+three getters to recover the original hashes. The v2 control bytes also
+have their own pinned digest. Replays use their original checkout. No
+historical timing or qualification result transfers to this reader.

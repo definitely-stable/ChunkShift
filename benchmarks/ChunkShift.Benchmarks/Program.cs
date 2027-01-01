@@ -109,6 +109,11 @@ internal static class Program
             return CsmG1jIsolatedHarness.Consume(args[1..]);
         }
 
+        if (string.Equals(mode, "csm-range", StringComparison.OrdinalIgnoreCase))
+        {
+            return CsmRangeHarness.Run(args[1..]);
+        }
+
         if (string.Equals(mode, "core011-csm-multiblock", StringComparison.OrdinalIgnoreCase))
         {
             return CsmMultiblockMetadataHarness.Run(args[1..]);
@@ -242,6 +247,7 @@ internal static class Program
         Console.WriteLine("  core011-g1j1-consume --fixture-dir <fixture> --workers <1|4|16> --rounds 2 --repetitions 2 --run-id <id> --output <json>");
         Console.WriteLine("  core011-g1h-bucket --output <pool-bucket.json>");
         Console.WriteLine("  core011-g1i-buckets --output <pool-buckets.json>");
+        Console.WriteLine("  csm-range <10000|1000000|100000000> <rounds 1..5> [indexed]");
         Console.WriteLine("  core011-csm-product --operation <verify-pair|plan|create|apply> --size-mib <1|8> --rounds 5 --repetitions 4 --run-id <id> --output <json>");
         Console.WriteLine("  core011-csm-gc --operation <create|manifest-verify|enumerate|content-verify> --suite <blake3|sha256> --bidx <true|false> --workers <1|4|16> --repetitions 2 --rounds 2 --size-mib 8 --output <result.json>");
         Console.WriteLine("  core011-csm-multiblock --operation <manifest-verify|enumerate> --size-mib 384 --min-chunks 4097 --workers <1|4|16> --rounds 2 --repetitions 4 --suite <blake3|sha256> --bidx <true|false> --output <result.json>");
