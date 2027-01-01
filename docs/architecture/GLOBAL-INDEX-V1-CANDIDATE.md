@@ -178,9 +178,18 @@ files on A. The envelope never participates in head selection.
   input span unchanged until the call returns. BatchLocate advances
   monotone cursors using a scan of up to 32 keys, exponential bracketing
   and lower bound for longer gaps. A missing
-  key emits nothing. A single layer can find the end of each run of
-  queries within an inclusive range once and reuse the verified window
-  throughout that run. Multiple layers keep the normal per-key merge.
+  key emits nothing. Each layer finds the end of its run inside an
+  inclusive segment range and reuses the verified window. The cursor
+  skips gaps before the next range. On a miss in a sparse layer it may
+  skip queries strictly below the first unconsumed verified key. Equality
+  stays eligible. The two query offsets per layer reset at every call.
+  No later image opens speculatively.
+* Keep the first matching row group until the other layers have been
+  checked. When only one layer matches, its verified group is already
+  distinct, length-consistent and bounded by the containing segment.
+  A second matching layer triggers the full copy merge and combined
+  limits before the first callback for that key. See the
+  [locality and retirement checks](REPOSITORY-LOCALITY-146.md).
   Discard partial output on cancellation or any error.
 * A sorted full walk may consume a contiguous run in a single segment
   strictly before the next competing layer's first key. Reconsider all
