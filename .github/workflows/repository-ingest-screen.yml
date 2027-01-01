@@ -12,6 +12,7 @@ permissions:
 
 concurrency:
   group: repo-ingest-screen
+  queue: max
   cancel-in-progress: false
 
 jobs:
