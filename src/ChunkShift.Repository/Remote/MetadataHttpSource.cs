@@ -47,6 +47,8 @@ internal sealed partial class MetadataHttpSource : IDisposable
             throw new ArgumentException("Expected a directory on HTTPS or a literal HTTP loopback address.", nameof(origin));
     }
 
+    internal Uri Origin => _client.BaseAddress!;
+
     public void Dispose() => _client.Dispose();
 
     internal static EntityTagHeaderValue? RefValidator(string? version)

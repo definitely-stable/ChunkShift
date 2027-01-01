@@ -173,8 +173,9 @@ internal sealed class MetadataObjects : IDisposable
                 RequireKind(path, false);
                 using var input = PublicationFiles.Read(path);
                 long length = node.Value.Bytes;
-                if (input.Length != length || length > maximum || exact != null && exact != length)
+                if (input.Length != length || exact != null && exact != length)
                     throw new InvalidDataException("Cached metadata extent changed.");
+                if (length > maximum) throw new IndexLimitException("Metadata object exceeds the read limit.");
                 result = await parse(input, ct).ConfigureAwait(false);
                 disk._recent.Remove(node);
                 disk._recent.AddLast(node);

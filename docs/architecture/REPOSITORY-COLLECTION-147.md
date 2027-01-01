@@ -265,6 +265,11 @@ directories remain untouched. Reconciliation never scans for arbitrary
 unreferenced data. An offline repair may hold the exclusive lease for the
 duration of full historical traversal and replacement verification.
 
+The [optional managed ingest path](REPOSITORY-MANAGED-INGEST-133.md)
+takes the same guard before production. It uses separate receipts for
+original and replacement packs and a distinct offline recovery entry point.
+The two repair operations cannot claim each other's files.
+
 ## Verification
 
 [Tests](../../tests/ChunkShift.Repository.Tests/Collection) cover sort,

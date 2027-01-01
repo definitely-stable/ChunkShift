@@ -12,7 +12,8 @@ internal enum PublicationPoint
     GenerationInstalled, RefStaged, RefSwapped, RefSynced,
     IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked,
     MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled, HistoryVerified,
-    LivenessJoined, PlanReady, IntentReady, ReplacementInstalled, OrphanReturned, RefReady, SweepSynced
+    LivenessJoined, PlanReady, IntentReady, ReplacementInstalled, OrphanReturned, RefReady, SweepSynced,
+    IngestStaged, IngestIntentReady, IngestMoved, IngestInstalled, IngestReturnReady, IngestOrphanReturned, IngestFinished
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)
