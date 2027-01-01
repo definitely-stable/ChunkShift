@@ -231,25 +231,36 @@ internal sealed class RepositoryReadView : IDisposable
 
     // A scrub checks persisted bytes even when lookups have populated the
     // reader's windows. Reopen this exact pin, never the moving ref.
-    internal Task VerifyAsync(CancellationToken ct = default) => ScrubAsync(ct);
+    internal Task VerifyAsync(CancellationToken ct = default) => InspectAsync(false, ct);
+
+    // Per-generation and per-pack work follow immutable pack truth, even
+    // when an index reader later opens only a small subset of segments.
+    internal readonly record struct VerifiedTotals(long ScratchBytes, long DecodedBytes,
+        long LargestDecodedPack, int LargestRawFrame, int LargestStoredFrame, int MostCopies);
 
     // Return the peak scratch file length for the physical sort. The
     // planner accounts for this phase before allocating any live marks.
-    internal async Task<long> ScrubAsync(CancellationToken ct)
+    internal async Task<long> ScrubAsync(CancellationToken ct) =>
+        (await InspectAsync(false, ct).ConfigureAwait(false)).ScratchBytes;
+
+    internal Task<VerifiedTotals> VerifyWithTotalsAsync(CancellationToken ct) => InspectAsync(true, ct);
+
+    private async Task<VerifiedTotals> InspectAsync(bool collectBounds, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var session = _files.Pin();
         CheckOpen();
         using var fresh = new RepositoryReadView(_files, _files.Generation(Generation.Head), ct);
-        return await fresh.VerifyCoreAsync(ct).ConfigureAwait(false);
+        return await fresh.VerifyCoreAsync(collectBounds, ct).ConfigureAwait(false);
     }
 
     // Sort the index projection by physical ordinal and compare every field
     // against verified pack truth, independently of segment boundaries.
-    private async Task<long> VerifyCoreAsync(CancellationToken ct)
+    private async Task<VerifiedTotals> VerifyCoreAsync(bool collectBounds, CancellationToken ct)
     {
         using var expected = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long decoded = 0;
+        long decoded = 0, largest = 0;
+        int raw = 0, stored = 0;
         foreach (var pack in Root.Packs)
         {
             ct.ThrowIfCancellationRequested();
@@ -261,17 +272,38 @@ internal sealed class RepositoryReadView : IDisposable
             var verified = await PackVerification.VerifyAsync(input, limits, pack, false, ct, batchReads: true)
                 .ConfigureAwait(false);
             decoded += verified.Index.DecodedBytes;
+            largest = Math.Max(largest, verified.Index.DecodedBytes);
             for (int i = 0; i < pack.FrameCount; ++i)
             {
                 ct.ThrowIfCancellationRequested();
-                Append(expected, new(pack.PackId, verified.Index.At(i)));
+                var frame = verified.Index.At(i);
+                if (collectBounds)
+                {
+                    raw = Math.Max(raw, frame.RawLength);
+                    stored = Math.Max(stored, frame.StoredLength);
+                }
+                Append(expected, new(pack.PackId, frame));
             }
         }
         using var actual = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long peak;
+        int mostCopies = 0;
         using (var sort = new LocationSort(_store.Limits, ct, IndexStore.PhysicalOrder, Root.Locations))
         {
-            VisitAll(hit => sort.Add(new(hit.Pack.PackId, hit.Frame)), ct);
+            if (collectBounds)
+            {
+                // VisitAll merges copies across all levels in logical key order.
+                ChunkObjectKey prior = default;
+                int copies = 0;
+                VisitAll(hit =>
+                {
+                    copies = copies != 0 && prior == hit.Frame.Key ? copies + 1 : 1;
+                    mostCopies = Math.Max(mostCopies, copies);
+                    prior = hit.Frame.Key;
+                    sort.Add(new(hit.Pack.PackId, hit.Frame));
+                }, ct);
+            }
+            else VisitAll(hit => sort.Add(new(hit.Pack.PackId, hit.Frame)), ct);
             sort.Finish(row => Append(actual, row));
             peak = sort.PeakBytes;
         }
@@ -279,7 +311,7 @@ internal sealed class RepositoryReadView : IDisposable
             throw new InvalidDataException("Index projection differs from retained pack frames.");
         foreach (var item in Root.Manifests) await CheckManifestAsync(item, null, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        return peak;
+        return new(peak, decoded, largest, raw, stored, mostCopies);
     }
 
     private static void Append(IncrementalHash hash, RebuiltLocation location)

@@ -31,7 +31,7 @@ internal sealed class GlobalIndex
     // During a single-layer miss the previous active slot has already
     // left the layer. Only the LRU can satisfy a later slot without I/O.
     internal bool NeedsLaterImage(int slot, ReadOnlySpan<ChunkObjectKey> queries) =>
-        _spares?.Contains(slot) != true && ImageCache.Needed(Catalog.Entries[slot].Segment, queries);
+        _spares?.Contains(slot) != true && Intersects(Catalog.Entries[slot].Segment, queries);
 
     internal GlobalIndex(IndexStore store, IndexCatalog catalog, bool reuseImages = false)
         : this(store.Limits, catalog, slot => store.OpenImage(catalog.Entries[slot].Segment.Id), reuseImages)
@@ -312,6 +312,16 @@ internal sealed class GlobalIndex
         return lo;
     }
 
+    // The same inclusive interval is used for admission and image reuse.
+    // Queries must be sorted by IndexOrder.
+    internal static bool Intersects(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
+    {
+        var first = new ChunkObjectKey(d.Suite, new(d.First));
+        int lo = Before(queries, first);
+        return lo < queries.Length && queries[lo].HashSuite == d.Suite &&
+            IndexOrder.Compare(queries[lo].ChunkId.Value, d.Last) <= 0;
+    }
+
     // A view pins exactly one immutable catalog, so a slot identifies a
     // previously validated image. No sharing across generations or readers.
     private sealed class ImageCache(long capacity)
@@ -338,7 +348,7 @@ internal sealed class GlobalIndex
                 var old = _lru.First!.Value;
                 // Do not evict a verified range needed later in this
                 // sorted batch just to retain a range we are leaving.
-                if (old.Slot > target && old.Slot < end && Needed(old.Image.Descriptor, remaining))
+                if (old.Slot > target && old.Slot < end && Intersects(old.Image.Descriptor, remaining))
                     return result;
                 _lru.RemoveFirst();
                 _nodes.Remove(old.Slot);
@@ -350,14 +360,6 @@ internal sealed class GlobalIndex
         }
 
         internal bool Contains(int slot) => _nodes.ContainsKey(slot);
-
-        internal static bool Needed(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
-        {
-            var first = new ChunkObjectKey(d.Suite, new(d.First));
-            int lo = Before(queries, first);
-            return lo < queries.Length && queries[lo].HashSuite == d.Suite &&
-                IndexOrder.Compare(queries[lo].ChunkId.Value, d.Last) <= 0;
-        }
     }
 
     private sealed class Layer(IndexLimits limits, IndexCatalog catalog, int start, int end,
