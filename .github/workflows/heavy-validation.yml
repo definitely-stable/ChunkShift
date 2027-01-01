@@ -105,7 +105,7 @@ jobs:
           python -c "import sys; from compression import zstd; print(sys.version, zstd.zstd_version_info)"
           python tools/csp-fixtures/generate.py --verify tests/ChunkShift.Patching.Tests/Fixtures/CspV1
 
-      - name: Verify the scanner on both TFMs and compare x64 dispatch paths
+      - name: Verify the scanner on all TFMs and compare x64 dispatch paths
         shell: bash
         run: |
           set -euo pipefail

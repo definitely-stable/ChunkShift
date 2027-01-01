@@ -107,7 +107,7 @@ def main():
     results = args.results.resolve()
     results.mkdir(parents=True, exist_ok=True)
     expected = None
-    for tfm in ("net8.0", "net10.0"):
+    for tfm in ("net8.0", "net10.0", "net11.0"):
         for disabled in ([False, True] if arch == "X64" else [False]):
             rows = run_lane(results, tfm, arch, disabled, seeds, args.iterations)
             if expected is not None and rows != expected:
