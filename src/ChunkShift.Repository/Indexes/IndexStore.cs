@@ -239,7 +239,7 @@ internal sealed class IndexStore
                 if (seen.MapStart >= 0) seen.Defer(item.Frame, map!);
                 else if (item.Frame.Ordinal > seen.Next)
                 {
-                    pending ??= new LocationSort(Limits.ForSort(catalog.Locations), ct, PhysicalOrder);
+                    pending ??= new LocationSort(Limits, ct, PhysicalOrder);
                     pending.Add(new(pack.PackId, item.Frame));
                 }
                 else seen.Accept(item.Frame);

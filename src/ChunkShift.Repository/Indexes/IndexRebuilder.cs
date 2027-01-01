@@ -10,20 +10,11 @@ internal sealed record IndexCompaction(IndexCatalog Catalog, int Inputs, int Out
 /// <summary>Stage immutable generations. Only an explicit conditional head update can select one.</summary>
 internal static class IndexRebuilder
 {
-    internal static Task<IndexBuild> RebuildAsync(IndexStore store, IEnumerable<IndexSource> sources,
-        CatalogId? parent = null, CancellationToken ct = default) =>
-        RebuildAsync(store, sources, parent, null, ct);
-
     internal static async Task<IndexBuild> RebuildAsync(IndexStore store, IEnumerable<IndexSource> sources,
-        CatalogId? parent, long? expectedLocations, CancellationToken ct)
+        CatalogId? parent = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        // A repository already knows the exact frame count from its
-        // descriptors. Size the run to it, but still verify every pack.
-        var limits = expectedLocations is long rows ? store.Limits.ForSort(rows) : store.Limits;
-        var build = await BuildAsync(limits, sources, parent, (s, _) => store.Put(s, ct), ct).ConfigureAwait(false);
-        if (expectedLocations.HasValue && build.Catalog.Locations != expectedLocations.Value)
-            throw new InvalidDataException("Verified location count differs from the requested projection.");
+        var build = await BuildAsync(store.Limits, sources, parent, (s, _) => store.Put(s, ct), ct).ConfigureAwait(false);
         store.Put(build.Catalog, ct);
         return build;
     }

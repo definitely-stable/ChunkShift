@@ -211,7 +211,7 @@ internal sealed class RepositoryStore
         {
             // Even a completely missing namespace or a corrupt object at its
             // correct content address is recoverable. Never overwrite it.
-            catalog = (await IndexRebuilder.RebuildAsync(store, Sources(root!.Packs), null, root.Locations, ct)
+            catalog = (await IndexRebuilder.RebuildAsync(store, Sources(root!.Packs), ct: ct)
                 .ConfigureAwait(false)).Catalog;
         }
         else if (change == Change.Compact)
@@ -292,9 +292,7 @@ internal sealed class RepositoryStore
         // Reuse only an exact surviving set in the same index namespace.
         if (plan.Delta == null || plan.Space != space || !added.SequenceEqual(plan.Built))
         {
-            long deltaLocations = locations - (root?.Locations ?? 0);
-            plan.Delta = (await IndexRebuilder.RebuildAsync(store, Sources(added), null, deltaLocations, ct)
-                .ConfigureAwait(false)).Catalog;
+            plan.Delta = (await IndexRebuilder.RebuildAsync(store, Sources(added), ct: ct).ConfigureAwait(false)).Catalog;
             plan.Built = added.ToArray();
             plan.Space = space;
         }

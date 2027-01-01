@@ -32,48 +32,6 @@ public sealed partial class IndexRecoveryTests : IDisposable
     private static GlobalIndex Read(IndexStore store, IndexCatalog catalog) => new(store, store.OpenCatalog(catalog.Id));
 
     [Fact]
-    public void SortCapacityIsBoundedByBothTheCountAndTheRunLimit()
-    {
-        var limits = new IndexLimits { SortRows = 8 };
-        Assert.Equal(1, limits.ForSort(0).SortRows);
-        Assert.Equal(2, limits.ForSort(2).SortRows);
-        Assert.Same(limits, limits.ForSort(8));
-        Assert.Same(limits, limits.ForSort(long.MaxValue));
-        Assert.Throws<ArgumentOutOfRangeException>(() => limits.ForSort(-1));
-        Assert.Equal(8, limits.SortRows);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    [InlineData(8)]
-    [InlineData(9)]
-    public async Task KnownFrameCountsProduceIdenticalIndexBytesAndSpillVolumes(int count)
-    {
-        IndexSource[] inputs = count == 0 ? [] :
-            [await WriteAsync(1, Sha, Enumerable.Range(0, count).Select(BitConverter.GetBytes))];
-        var original = await IndexRebuilder.RebuildAsync(Store(), inputs);
-        var sized = await IndexRebuilder.RebuildAsync(Store(name: "sized"), inputs, null, count, default);
-        Assert.Equal(original.Catalog.Id, sized.Catalog.Id);
-        Assert.Equal(original.Runs, sized.Runs);
-        Assert.Equal(original.SpillBytesWritten, sized.SpillBytesWritten);
-        Assert.Equal(count > 8, sized.Runs > 0);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    public async Task ARequestedCountCannotTruncateOrInventVerifiedLocations(int expected)
-    {
-        var store = Store();
-        var input = await WriteAsync(1, Sha, [[1], [2]]);
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            IndexRebuilder.RebuildAsync(store, [input], null, expected, default));
-        Assert.Empty(Directory.GetFiles(store.DirectoryPath, "*.gic"));
-        Assert.Null(store.HeadId());
-    }
-
-    [Fact]
     public async Task RebuildReproducesEveryVerifiedLocationAcrossPartitionsAndSuites()
     {
         byte[] empty = [], shared = new byte[4096];
