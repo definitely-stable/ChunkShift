@@ -1,0 +1,41 @@
+{
+  "joins": [
+    0.4643,
+    0.3858,
+    0.6793,
+    0.3487,
+    0.3665
+  ],
+  "samples": [
+    {
+      "transfer": true,
+      "ms": 10.5117,
+      "cpuMs": 10.478,
+      "physicalBytes": 542376
+    },
+    {
+      "transfer": false,
+      "ms": 25.0147,
+      "cpuMs": 25.013,
+      "physicalBytes": 542376
+    },
+    {
+      "transfer": false,
+      "ms": 25.3146,
+      "cpuMs": 25.324,
+      "physicalBytes": 542376
+    },
+    {
+      "transfer": true,
+      "ms": 10.5023,
+      "cpuMs": 10.888,
+      "physicalBytes": 542376
+    }
+  ],
+  "oldBytes": 2168912,
+  "newBytes": 1626832,
+  "publishMs": 317.6003,
+  "sweepMs": 100.2689,
+  "deleted": 1,
+  "copiedFrames": 256
+}

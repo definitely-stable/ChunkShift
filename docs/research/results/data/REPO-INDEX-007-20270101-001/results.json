@@ -1,0 +1,272 @@
+{
+  "experiment": "REPO-INDEX-007",
+  "issues": [
+    145,
+    146
+  ],
+  "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+  "dirty": true,
+  "changes": "Lab-only overlay on a clean git archive. No product modifications.",
+  "tree": "7750c41d8d4ed9e026dd1c86bbe32db4fa766674",
+  "patchSha256": "865fff5b957c386fc00574054275ae58426d93437ed0b2fea3400b172987b87b",
+  "sourceSha256": {
+    "src/ChunkShift.Repository/Indexes/Experimental/SectionFile.cs": "d25e091edf9c63854a424511d8ddf7a056179e27c79c35a0a6c0c81908590eef",
+    "src/ChunkShift.Repository/Indexes/Experimental/SectionLifecycle.cs": "55e1e4ad09eef90aeecd4b76f50c972002f04dd2c6ad84ba1580a7a7f07a26f9",
+    "src/ChunkShift.Repository/Indexes/Experimental/SectionRanges.cs": "4773fb6524bd5bfa25f15d4992ae5ca1b11bf373218099b616b6dcc5e44361e2",
+    "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "e1a65cd847db356f2a6d18cd2bc41f6453fe9b8519483d56fb95bddb95b32759",
+    "src/ChunkShift.Repository/Indexes/IndexCatalog.cs": "900dd873c4bd62851052bd1fb533d9d71cf64fe09540cc495daa305ea5ecdb10",
+    "src/ChunkShift.Repository/Indexes/IndexLimits.cs": "4fdcfe56964b965bd09eb5efb69fa5fcc4e2cfdfb535781d0c9988c3851c9c0a",
+    "src/ChunkShift.Repository/Indexes/IndexRebuilder.cs": "1f028360ada2167c4e664bb1435a619cc3d73d4ebc4f2e1d1b85523eb046d43e",
+    "src/ChunkShift.Repository/Indexes/IndexSegment.cs": "e499da6f6f31f7834c264682e950d39f014243eb5e84261e4de157dabacdee70",
+    "src/ChunkShift.Repository/Indexes/IndexStore.cs": "5e471cf5a01a964f2e902ab5c543766af513b26ac3a664d0b6a52f5b8488ad7f",
+    "src/ChunkShift.Repository/Indexes/IndexWire.cs": "dde2828f3afc98e66b2e1ba76284ededd4ff1126b3a38a905a8173f1c890cc14",
+    "src/ChunkShift.Repository/Indexes/LocationSort.cs": "790364a6d563b626706811265e36f5d26f23c23d909995bd864ee6dd19e338a3",
+    "src/ChunkShift.Repository/Indexes/SegmentOutput.cs": "9c53c9872da986a46d657b5430e5ab9cca06f619847b6d4c53768415a4b8287d",
+    "src/ChunkShift.Repository/Packs/PackDecoder.cs": "ecd1da756d9781f1f47d4b31001ff5f405aff16c9add2439cf912dedba93d6cf",
+    "src/ChunkShift.Repository/Packs/PackEncoder.cs": "f4e40ea607faf97a7d2511e757f43e256fb73a7f853daa76fc97625a302f187d",
+    "src/ChunkShift.Repository/Packs/PackFile.cs": "449276857ee9e590eb9f6d841335ae6d1f3bf762baf6cb946ba79948187abedb",
+    "src/ChunkShift.Repository/Packs/PackIndex.cs": "74a416eeb3829418718f36c69ba6863a92fbf2151f40fad779bdbfa6c9e4911f",
+    "src/ChunkShift.Repository/Packs/PackIngest.cs": "1ca64152b73b5eef35a4f956d4f930ce6ad688c5b029cc26d2f74292fa1cb988",
+    "src/ChunkShift.Repository/Packs/PackLayout.cs": "b53165d66b04c0cf0fccc0d036cac937ddd49b23831e852658b872ec3cf0ad5d",
+    "src/ChunkShift.Repository/Packs/PackReader.cs": "1ffb94748cbf540c33da8784109487bcad4601127f8ca1d24921b908cb6d8966",
+    "src/ChunkShift.Repository/Packs/PackRebuilder.cs": "f81c0976f29a4b4dc5f754a9e78bebf959fa9e22160a3cfe5829248185d0bc9a",
+    "src/ChunkShift.Repository/Packs/PackVerification.cs": "b0bce72dd66a9f4a2affd0822d843ea23e0842e23b1f0bd7e3b4984db38fa57a",
+    "src/ChunkShift.Repository/Packs/PackWire.cs": "8e814284b1b270beffbab0bd9666459d9affa5dc6f16c1f61ccb5e42b148dfcf",
+    "src/ChunkShift.Repository/Packs/PackWriter.cs": "0535cb6aa4a6fcf3e67396676017b5414f7ab76624d96b0511bbaefac1080cc2",
+    "src/ChunkShift.Repository/Packs/ZstdWindowGuard.cs": "0ce5bfef3c701fccb31004029709e64b477899fe54ce695b038e63a943737a5d",
+    "tools/repository-pack-lab/Program.cs": "c26d2b1d8139e8f40edc9ab47cd5213c60c21ba02625df29c120da262401d7be",
+    "tools/repository-pack-lab/V1-SEGMENTS.md": "039b1caeefcd0abdbeeabf05219fa9853fdf807c2ec3af12cdbe1ec51c0a1f03",
+    "tools/repository-pack-lab/V1Billion.cs": "26f275ab202575d7f58f5f0f78f7cb06b3a7a8050a7c59c3209e202cbb381935",
+    "tools/repository-pack-lab/V1SegmentQueries.cs": "8674a48fda88d147a2465695577ace550174a0104bfe0df37707ae27b8aaf096",
+    "tools/repository-pack-lab/V1SegmentScale.cs": "409ef3a3640aafcfe5217486dcdef6fcb70e74d85ff4354f515a01c8560d2043",
+    "tools/repository-pack-lab/V1Segments.cs": "75f5a0cfd4c4d6f53cb16ad023e12a8ea2686fa503246a5ed260efe07a9b05b8",
+    "tools/repository-pack-lab/v1_billion.py": "cbcdf6a7bed097f23af668960e4aa1ee2dec09d7f945bf3dcb19a8e142fc0066",
+    "tools/repository-pack-lab/v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "tools/repository-pack-lab/v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "tools/repository-pack-lab/v1_segment_oracle.py": "75162e9de4c96a49a948e2e11859c267d26f474582f8065684a045ab8e77e97b",
+    "tools/repository-pack-lab/v1_segments.py": "d408288a11809fe6f0ad96d60dc0d90f09858fab6df71803907bbb81adb79fa7"
+  },
+  "definitionSha256": "5958f2cf3ab40afce90fa1e12df0ed0d10951b056acccefa093a9d01804d5c77",
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "e6dc5da24da4fb05683b0baa8e0a0f10ebe048700fde17ddb60196b453893224",
+    "ChunkShift.Repository.dll": "9d0f1049439955f8ca2ef494be2f48ea5ec2ddd7c8e032dd457da08deb8f5c91",
+    "ChunkShift.dll": "fe51e6410ad03b812498b3eee8d5ddde3215b7e9d59823afb4a0f82c14445dd6",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "runtime": "Microsoft.AspNetCore.App 10.0.16 [<SDK>/shared/Microsoft.AspNetCore.App]\nMicrosoft.AspNetCore.App 11.0.1 [<SDK>/shared/Microsoft.AspNetCore.App]\nMicrosoft.NETCore.App 8.0.34 [<SDK>/shared/Microsoft.NETCore.App]\nMicrosoft.NETCore.App 10.0.16 [<SDK>/shared/Microsoft.NETCore.App]\nMicrosoft.NETCore.App 11.0.1 [<SDK>/shared/Microsoft.NETCore.App]",
+  "sdk": "11.0.101",
+  "python": "3.14.10",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "build": "dotnet build tools/repository-pack-lab -c Release --artifacts-path $work-build",
+  "engine": "Release JIT .NET 10",
+  "gate": "At most 1 GiB worker peak RSS, 64 MiB image, one authenticated read per segment, every expected response and output position, independent GIC check and full byte replay on retained samples. No production latency decision.",
+  "evidenceId": "REPO-INDEX-007/EVIDENCE-20270101-001",
+  "raw": "results.json",
+  "sampleUnit": "One fresh worker per size. Shared Linux host under concurrent builds and tests. No latency thresholds or throughput comparison.",
+  "cpuQuota": "400000 100000",
+  "memoryMax": "34359738368",
+  "workerTimeoutSeconds": 445,
+  "assumptions": "Synthetic ordered direct A metadata only, local placement, no copies, no payloads. Creation uses the production writer for slot zero and reuses constant columns. Subsequent slots are regenerated and streamed from disposable files. No durable generation or full admission. Keep first, middle and last GIX for a complete independent Python replay of those samples. Catalog and hit stream checked in full.",
+  "preflight": "Initial build failed on missing Packs import, before execution. Corrected and rebuilt the isolated lab with zero warnings and errors.",
+  "overlay": "Apply dispatcherPatch at the base commit and add the two measured V1Billion.cs and v1_billion.py files from tools/repository-pack-lab. Check file hashes and tree. The monolithic lab later gained unrelated commands.",
+  "dispatcherPatch": "diff --git a/tools/repository-pack-lab/Program.cs b/tools/repository-pack-lab/Program.cs\nindex 6176d47..bc15f50 100644\n--- a/tools/repository-pack-lab/Program.cs\n+++ b/tools/repository-pack-lab/Program.cs\n@@ -23,6 +23,7 @@ internal static class Program\n                 \"  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\\n\" +\n                 \"  repo-check <dir> <name> <generation|->\\n\" +\n                 \"  repo-reconcile <dir> <name> <generation>\\n\" +\n+                \"  index-billion <freshDir> <segments>\\n\" +\n                 \"  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\\n\" +\n                 \"  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\\n\" +\n                 \"  index-partition <privateDir> <parent> <targetBytes>\\n\" +\n@@ -65,6 +66,9 @@ internal static class Program\n         string cmd = args[0];\n         switch (cmd)\n         {\n+            case \"index-billion\" when args.Length == 3:\n+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Billion(args), JsonOptions));\n+                return 0;\n             case \"repo-series\" when args.Length == 7:\n                 Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));\n                 return 0;\n",
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.1",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "calibrationNegativeControls": [
+    {
+      "fault": "generatedBytes",
+      "rejected": "Mismatch in generatedBytes"
+    },
+    {
+      "fault": "parsedBytes",
+      "rejected": "Mismatch in parsedBytes"
+    },
+    {
+      "fault": "packTableBytes",
+      "rejected": "Mismatch in packTableBytes"
+    },
+    {
+      "fault": "hits",
+      "rejected": "Mismatch in hits"
+    },
+    {
+      "fault": "misses",
+      "rejected": "Mismatch in misses"
+    },
+    {
+      "fault": "segmentsOpened",
+      "rejected": "Mismatch in segmentsOpened"
+    },
+    {
+      "fault": "logicalIndexBytes",
+      "rejected": "Mismatch in logicalIndexBytes"
+    },
+    {
+      "fault": "outputSha256",
+      "rejected": "Mismatch in outputSha256"
+    },
+    {
+      "fault": "catalog pin",
+      "rejected": "Digest or pin"
+    },
+    {
+      "fault": "retained GIX",
+      "rejected": "Sample length, footer or pin"
+    },
+    {
+      "fault": "resealed key",
+      "rejected": "Sample key"
+    }
+  ],
+  "runs": [
+    {
+      "runId": "REPO-INDEX-007/RUN-20270101-001-f3b6a75-linux-x64",
+      "startedUtc": "2027-01-01T14:41:49.542560+00:00",
+      "command": "DOTNET_PROCESSOR_COUNT=2 DOTNET_TieredCompilation=0 dotnet $work-build/bin/ChunkShift.Repository.PackLab/release/ChunkShift.Repository.PackLab.dll index-billion $work/segments-001 10",
+      "auditCommand": "python3.14 -B tools/repository-pack-lab/v1_billion.py $work/result-001.json $work/segments-001",
+      "corpus": "REPO-INDEX-006 deterministic local synthetic metadata, 10 contiguous segments of 500000 unique SHA-256-suite keys, 1250 synthetic pack descriptors, no payloads.",
+      "exit": 0,
+      "result": {
+        "started": "2027-01-01T14:41:50.0431503+00:00",
+        "runtime": "10.0.16",
+        "segments": 10,
+        "keys": 5000000,
+        "packRows": 1250,
+        "packTableBytes": 95000,
+        "catalog": "ad511466004988eb0dc05eb89192be4e31bc9de6844ce6993cf3c4f29d99cad6",
+        "catalogBytes": 1216,
+        "generatedBytes": 310095960,
+        "logicalIndexBytes": 310097176,
+        "retainedFiles": 3,
+        "queries": 80,
+        "hits": 50,
+        "misses": 30,
+        "maximumResidentBytes": 31009596,
+        "segmentsOpened": 10,
+        "bytesOpened": 310095960,
+        "imageBytes": 310095960,
+        "parsedBytes": 310095960,
+        "outputSha256": "aa14243d7dbb107cbcfbb9b10d95ec80bb15072b6112e2762b0e00ebef322ecc",
+        "frequency": 1000000000,
+        "hashTicks": 820021159,
+        "structureTicks": 303127088,
+        "openTicks": 252823408,
+        "readTicks": 1444979818,
+        "seal": {
+          "ms": 4272.2175,
+          "cpuMs": 1488.743,
+          "allocated": 114107584
+        },
+        "replay": {
+          "ms": 2126.5987,
+          "cpuMs": 1233.086,
+          "allocated": 31057720
+        },
+        "finish": {
+          "rss": 192253952,
+          "peak": 192253952,
+          "managed": 145250016,
+          "minor": 41028,
+          "major": 4
+        },
+        "elapsedMs": 6526.5237
+      },
+      "audit": {
+        "catalog": "ad511466004988eb0dc05eb89192be4e31bc9de6844ce6993cf3c4f29d99cad6",
+        "segments": 10,
+        "sampledKeys": 1500000,
+        "outputSha256": "aa14243d7dbb107cbcfbb9b10d95ec80bb15072b6112e2762b0e00ebef322ecc",
+        "retainedSlots": [
+          0,
+          5,
+          9
+        ]
+      },
+      "endedUtc": "2027-01-01T14:42:01.526346+00:00",
+      "catalogPrefixes": {
+        "2": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03"
+      },
+      "raw": "results.json#runs/0"
+    },
+    {
+      "runId": "REPO-INDEX-007/RUN-20270101-002-f3b6a75-linux-x64",
+      "startedUtc": "2027-01-01T14:42:11.133570+00:00",
+      "command": "DOTNET_PROCESSOR_COUNT=2 DOTNET_TieredCompilation=0 dotnet $work-build/bin/ChunkShift.Repository.PackLab/release/ChunkShift.Repository.PackLab.dll index-billion $work/segments-002 2000",
+      "auditCommand": "python3.14 -B tools/repository-pack-lab/v1_billion.py $work/result-002.json $work/segments-002",
+      "corpus": "REPO-INDEX-006 deterministic local synthetic metadata, 2000 contiguous segments of 500000 unique SHA-256-suite keys, 250000 synthetic pack descriptors, no payloads.",
+      "exit": 0,
+      "result": {
+        "started": "2027-01-01T14:42:11.6382149+00:00",
+        "runtime": "10.0.16",
+        "segments": 2000,
+        "keys": 1000000000,
+        "packRows": 250000,
+        "packTableBytes": 19000000,
+        "catalog": "5f2977f973274855fe31f25bc24566e90453ed6b09082ae7f2eb4cfcf72a0ea2",
+        "catalogBytes": 224096,
+        "generatedBytes": 62019192000,
+        "logicalIndexBytes": 62019416096,
+        "retainedFiles": 3,
+        "queries": 16000,
+        "hits": 10000,
+        "misses": 6000,
+        "maximumResidentBytes": 31009596,
+        "segmentsOpened": 2000,
+        "bytesOpened": 62019192000,
+        "imageBytes": 62019192000,
+        "parsedBytes": 62019192000,
+        "outputSha256": "318337bd758f6f10147360c4a54f87efbe0007a20f3f64a51a180445df1e0895",
+        "frequency": 1000000000,
+        "hashTicks": 55579468435,
+        "structureTicks": 39875721850,
+        "openTicks": 30128433820,
+        "readTicks": 69842825478,
+        "seal": {
+          "ms": 163209.4559,
+          "cpuMs": 87974.044,
+          "allocated": 115180872
+        },
+        "replay": {
+          "ms": 143012.8278,
+          "cpuMs": 136332.188,
+          "allocated": 41670168
+        },
+        "finish": {
+          "rss": 205484032,
+          "peak": 205484032,
+          "managed": 158434432,
+          "minor": 44328,
+          "major": 0
+        },
+        "elapsedMs": 306268.9509
+      },
+      "audit": {
+        "catalog": "5f2977f973274855fe31f25bc24566e90453ed6b09082ae7f2eb4cfcf72a0ea2",
+        "segments": 2000,
+        "sampledKeys": 1500000,
+        "outputSha256": "318337bd758f6f10147360c4a54f87efbe0007a20f3f64a51a180445df1e0895",
+        "retainedSlots": [
+          0,
+          1000,
+          1999
+        ]
+      },
+      "endedUtc": "2027-01-01T14:47:19.658680+00:00",
+      "catalogPrefixes": {
+        "2": "845ed30179951b5e6f47b4a9883ceb59a36b1351e62da8d4426d8d586b3a5e03",
+        "20": "4ba6a9c1abc73b72ac38e6449dc35d969fa446a51b22f827a7c37d4a67bcce03",
+        "200": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990"
+      },
+      "raw": "results.json#runs/1"
+    }
+  ],
+  "priorPinsSource": "docs/research/results/data/REPO-INDEX-006-20261231-001/results.json",
+  "prefixProtocol": "Set slot count at byte 16 to n, then hash the first 64 + 112n GIC bytes and compare to retained canonical SHA-256 from the earlier dataset."
+}

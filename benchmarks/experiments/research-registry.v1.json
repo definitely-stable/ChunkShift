@@ -529,8 +529,104 @@
         148
       ],
       "area": "repository-index",
-      "status": "PLANNED",
-      "question": "cache-aware batch lookup and bounded I/O scheduling"
+      "status": "RUNNING",
+      "question": "cache-aware batch lookup and bounded I/O scheduling",
+      "protocol": "tools/repository-pack-lab/V1-BATCH.md",
+      "evidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-001.md",
+      "thresholdProtocol": "tools/repository-pack-lab/V1-THRESHOLD.md",
+      "thresholdEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-002.md",
+      "fanoutProtocol": "tools/repository-pack-lab/V1-FANOUT.md",
+      "fanoutEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-003.md",
+      "stageProtocol": "tools/repository-pack-lab/V1-STAGES.md",
+      "stageEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-004.md",
+      "ordinalProtocol": "tools/repository-pack-lab/V1-ORDINALS.md",
+      "ordinalEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-005.md",
+      "layoutProtocol": "tools/repository-pack-lab/V1-LAYOUTS.md",
+      "replayProtocol": "tools/repository-pack-lab/V1-REPLAY.md",
+      "layoutEvidence": "docs/research/results/REPO-INDEX-005-EVIDENCE-20261230-006.md",
+      "decision": "DEFER production selection. Keep direct A, the 1:32 lab control, dense Gap32 and position-only B. Neither grouped pair met the replacement rule on fixed keys. Resident-first halved opens on repeated half-budget sweeps and won all three B0 cells, but the timing rule across all B layouts was not met. The 1M replay confirmed only the eight-byte stripes win."
+    },
+    {
+      "id": "REPO-INDEX-006",
+      "issues": [
+        145
+      ],
+      "area": "repository-index",
+      "status": "EVIDENCE_READY",
+      "question": "Can direct immutable segments preserve all pack locations within explicit memory and disk budgets?",
+      "protocol": "tools/repository-pack-lab/V1-SEGMENTS.md",
+      "evidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-001.md",
+      "reuseProtocol": "tools/repository-pack-lab/V1-SEGMENT-REUSE.md",
+      "reuseEvidence": "docs/research/results/REPO-INDEX-006-EVIDENCE-20261231-002.md",
+      "decision": "DEFER production selection. Keep the private direct A baseline and opt-in image reuse for bounded repeated windows. The 100M test is physical. 1B space is projected and depends on pack-table locality."
+    },
+    {
+      "id": "REPO-INDEX-007",
+      "issues": [
+        145,
+        146
+      ],
+      "area": "repository-index",
+      "status": "EVIDENCE_READY",
+      "question": "Can one direct catalog address a billion distinct synthetic keys with bounded live images?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-INDEX-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded-disk metadata validation. DEFER production capacity and latency conclusions."
+    },
+    {
+      "id": "REPO-PUBLISH-001",
+      "issues": [
+        11,
+        139
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "What can a writer reuse when appending to a verified direct A generation?",
+      "protocol": "tools/repository-pack-lab/V1-PUBLICATION.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded per-writer reuse for eligible local appends. Reauthenticate every active image."
+    },
+    {
+      "id": "REPO-PUBLISH-002",
+      "issues": [
+        11,
+        139,
+        145
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "How do first and repeated publications scale past two million locations and across a series of small appends?",
+      "protocol": "tools/repository-pack-lab/V1-SERIES.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-002-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded extent coverage and verified L0 rotation for the measured local candidate."
+    },
+    {
+      "id": "REPO-PUBLISH-003",
+      "issues": [
+        11,
+        139,
+        145
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can sizing sort runs to known frame counts reduce allocation without slowing small publications?",
+      "protocol": "tools/repository-pack-lab/V1-SORT.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md",
+      "decision": "DEFER smaller sort allocations because the time gates failed."
+    },
+    {
+      "id": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can four catalog generations preserve the physical map and repeated output through index loss?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-004-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the bounded recovery check. Larger unique payload sets remain unmeasured."
     },
     {
       "id": "REPO-VERIFY-001",
@@ -542,6 +638,23 @@
       "area": "repository-correctness",
       "status": "PLANNED",
       "question": "bounded concurrent publication/retention model checking"
+    },
+    {
+      "id": "REPO-VERIFY-002",
+      "issues": [
+        139,
+        11,
+        13,
+        144,
+        145,
+        148
+      ],
+      "area": "repository-verification",
+      "status": "ADOPT",
+      "question": "exact physical verification reuse within one open reader",
+      "protocol": "tools/repository-verification-lab/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-002-EVIDENCE-20270101-002.md",
+      "decision": "ADOPT opt-in exact witnesses for repeated SHA-256 and Zstd reads, bounded mixed windows and detached-array reuse. DEFER automatic point protection and one-pass defaults. REJECT ordinal-only trust."
     },
     {
       "id": "REPO-LOC-001",
@@ -560,13 +673,37 @@
       "decision": "Pack v1/GlobalIndex v1 physical multi-location capability ADOPT (placement policy OFF by default, StrictDedupA hot ingest); online ingest duplication DEFER; maintenance repack Policy C DEFER to #147/#148; eager duplication REJECT; Pack v1 #144 NOT frozen."
     },
     {
+      "id": "REPO-GC-001",
+      "issues": [147, 12],
+      "area": "repository-gc",
+      "status": "EVIDENCE_READY",
+      "question": "Can bounded external marks cover 100M synthetic keys and support generation-safe reclamation?",
+      "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
+      "evidence": "docs/research/results/REPO-GC-001-EVIDENCE-20270101-001.md",
+      "decision": "Adopt bounded external marks for the managed prototype. Defer production storage and latency claims."
+    },
+    {
+      "id": "REPO-LOC-002",
+      "issues": [
+        146,
+        145
+      ],
+      "area": "repository-locality",
+      "status": "EVIDENCE_READY",
+      "question": "Can direct batches skip sparse layer gaps and preserve every eligible alternate?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-LOC-002-EVIDENCE-20270101-001.md",
+      "decision": "Retain exact copy validation and default-off alternate placement. No universal speed claim."
+    },
+    {
       "id": "REPO-INDEX-001",
       "issues": [
         145
       ],
       "area": "repository-index",
       "status": "PLANNED",
-      "question": "MPHF/PtrHash exact-key accelerator"
+      "question": "MPHF exact-key accelerator with PtrHash and PHastR",
+      "candidateReview": "docs/research/REPO-INDEX-001-STATIC-FUNCTIONS-20261230.md"
     },
     {
       "id": "REPO-INDEX-002",
@@ -574,8 +711,25 @@
         145
       ],
       "area": "repository-index",
-      "status": "PLANNED",
-      "question": "intra-segment partitioned index"
+      "status": "EVIDENCE_READY",
+      "question": "intra-segment partitioned index",
+      "protocol": "tools/repository-pack-lab/V1-FIRST-READ.md",
+      "sectionsProtocol": "tools/repository-pack-lab/V1-SECTIONS.md",
+      "rangesProtocol": "tools/repository-pack-lab/V1-RANGES.md",
+      "httpProtocol": "tools/repository-pack-lab/V1-HTTP.md",
+      "sessionProtocol": "tools/repository-pack-lab/V1-HTTP-SESSION.md",
+      "bandwidthProtocol": "tools/repository-pack-lab/V1-BANDWIDTH.md",
+      "lifecycleProtocol": "tools/repository-pack-lab/V1-LIFECYCLE.md",
+      "replicationProtocol": "tools/repository-pack-lab/V1-REPLICATION.md",
+      "evidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md",
+      "sectionsEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-002.md",
+      "rangesEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-003.md",
+      "httpEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-004.md",
+      "sessionEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-005.md",
+      "bandwidthEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-006.md",
+      "lifecycleEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-007.md",
+      "replicationEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-008.md",
+      "decision": "ADOPT direct A, bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional stable size targets in the private candidate. DEFER general E2 storage and a universal transfer schedule. With a pooled connection set, pinned directory and shared 100 MiB/s link, only dense E2 2x8 cleared the paired same-concurrency screen. E2 4x4 led 2x8 on both mixtures. A4 led the gapped case. E2 reproduced the canonical bytes and reduced serial whole-snapshot transfers, but needs 3.82x the new immutable bytes on the localized update and supports one homogeneous L1."
     },
     {
       "id": "REPO-INDEX-003",
@@ -584,8 +738,13 @@
         144
       ],
       "area": "repository-index",
-      "status": "PLANNED",
-      "question": "direct location vs PackOrdinal+FrameOrdinal"
+      "status": "RUNNING",
+      "question": "direct location vs PackOrdinal+FrameOrdinal",
+      "protocol": "tools/repository-pack-lab/V1-LOCATIONS.md",
+      "evidence": "docs/research/results/REPO-INDEX-003-EVIDENCE-20261230-001.md",
+      "cacheProtocol": "tools/repository-pack-lab/V1-CACHE.md",
+      "cacheEvidence": "docs/research/results/REPO-INDEX-003-EVIDENCE-20261230-002.md",
+      "decision": "DEFER layout and cache policy selection. Keep direct A as baseline. Serving resident groups first reduced reopens for undersized caches in local study 002. Measure remote ranges, shared reader costs and a disambiguated hybrid before selection."
     },
     {
       "id": "REPO-INDEX-004",
@@ -606,6 +765,12 @@
       "status": "EVIDENCE_READY",
       "question": "FrameDirectory and compressed monotone offsets",
       "evidence": "docs/research/results/REPO-PACK-001-PREFREEZE-EVIDENCE-20261227-001.md",
+      "fixed24Protocol": "docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md",
+      "fixed24PriorEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-001.md",
+      "fixed24Evidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-002.md",
+      "fixed24RebuildEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-003.md",
+      "fixed24ScaleEvidence": "docs/research/results/REPO-PACK-001-EVIDENCE-20261230-004.md",
+      "fixed24Decision": "DEFER freeze and production defaults. Record 002 covers Linux x64 JIT and NativeAOT after FSE corrections. Short JIT check 003 shows faster dense rebuild. Short check 004 reached 1M locations and 1,024 packs at 344.11 MiB peak on Linux x64. Repeat on remaining hosts. REPO-INDEX-003 stays open.",
       "decision": "Provisional pre-freeze evidence ready (pack-size policy 32-64 MiB, PrefixSumCompact24 recommended, R1-B4c ADOPT_AFTER_HOSTED_CONFIRMATION, P0 hardening complete); Pack v1 #144 NOT frozen. See docs/architecture/REPOSITORY-PRE-144-READINESS-20261227.md."
     },
     {
@@ -646,11 +811,15 @@
       "id": "REPO-REMOTE-002",
       "issues": [
         148,
-        139
+        139,
+        13
       ],
       "area": "repository-verification",
-      "status": "PLANNED",
-      "question": "Bao/BLAKE3 authenticated partial ranges"
+      "status": "DEFER",
+      "question": "Bao/BLAKE3 authenticated partial ranges",
+      "protocol": "tools/repository-verification-lab/RESTORE.md",
+      "evidence": "docs/research/results/REPO-REMOTE-002-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic outboard caching. Keep explicit verified ranges and optional physical block coverage. REJECT partial promotion to whole-pack trust."
     },
     {
       "id": "REPO-REMOTE-003",

@@ -1,0 +1,423 @@
+{
+  "experiment": "REPO-PACK-001",
+  "issues": [
+    144
+  ],
+  "startedUtc": "2026-12-30T16:50:08.764520+00:00",
+  "runId": "REPO-PACK-001/RUN-20261230-010-b115d71-linux-x64",
+  "commit": "b115d71ac10eda0abc00a9012d05de3c30b45dbe",
+  "dirty": false,
+  "definitionSha256": "08de44fbf9003ee1cde066d8e23fae7aaac07c1c7faac987d58e72a9879c0292",
+  "sourceSha256": {
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "Program.cs": "e7752c8b7d11f95cde67ad426b35e7e984fd653397d8d726626d44f57e13ed60",
+    "V1-SCALE.md": "26809192525ea6d8a6cdb93ad1d99c611675dda0ff4efea450d0a81f25a42fa4",
+    "V1Scale.cs": "a73ff3da9e622575752f0ccf7b3d68e94af62a807882454138f5de23af400475",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_scale_oracle.py": "cc6d5af1f373f21f7dadaf9a561f9e4e1305f921a2eaa4171caa72cb75a96e1a",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "61dbc52bf069474461a0fb6cd7058c35f7abb339a9e02c19f33611abac56ea69",
+    "ChunkShift.Repository.dll": "bd3ff372d14816580d483b6c8fcbc650b05b5ce792975db5e55d2529b46d8f38",
+    "ChunkShift.dll": "888920034c420a6b89a8a29deff5ce03c0121be1dcd0c044a407a177e8b1de69",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "10.0.204",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.0",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "tools/repository-pack-lab/v1_scale.py",
+    "/workspace/scratch/144/scale/run"
+  ],
+  "raw": "results.json",
+  "oracle": {
+    "single": {
+      "mapSha256": "e27ede2d0391f75a063e65fd783e03aae32a079875a37f61a946d9b93e1761b6",
+      "packs": 1,
+      "locations": 65536,
+      "physicalBytes": 4456616,
+      "decodedBytes": 524288,
+      "zstdFrames": 0
+    },
+    "middle": {
+      "mapSha256": "e4bcfba7e62a335849e6e4987e9fdd4366a283ce6b59a8d7728889c78c56b90f",
+      "packs": 64,
+      "locations": 65536,
+      "physicalBytes": 4467200,
+      "decodedBytes": 524288,
+      "zstdFrames": 0
+    },
+    "many": {
+      "mapSha256": "d4a0debe6677ca182ff778d0be50659829ad57b3d6ad8c391c6fef302eadc827",
+      "packs": 1024,
+      "locations": 65536,
+      "physicalBytes": 4628480,
+      "decodedBytes": 524288,
+      "zstdFrames": 0
+    },
+    "blake": {
+      "mapSha256": "d97bcfa609c50425c0cf4fab8eb9d4394917af6417f903776928c02770774d17",
+      "packs": 16,
+      "locations": 4000,
+      "physicalBytes": 685838,
+      "decodedBytes": 844800,
+      "zstdFrames": 400
+    },
+    "mixed": {
+      "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+      "packs": 128,
+      "locations": 64000,
+      "physicalBytes": 10952652,
+      "decodedBytes": 13516800,
+      "zstdFrames": 6400
+    },
+    "ceiling": {
+      "mapSha256": "006390778649727e9256744c3c9bc17d4d74cac80948b8a7b22a25d67ffbbd37",
+      "packs": 1024,
+      "locations": 1000000,
+      "physicalBytes": 68172032,
+      "decodedBytes": 8000000,
+      "zstdFrames": 0
+    }
+  },
+  "samples": [
+    {
+      "profile": "single",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22319104,
+        "peak": 22319104
+      },
+      "after": {
+        "rss": 65331200,
+        "peak": 65331200
+      },
+      "elapsedMs": 686.7354,
+      "cpuMs": 712.504,
+      "allocated": 31884120,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "e27ede2d0391f75a063e65fd783e03aae32a079875a37f61a946d9b93e1761b6",
+        "packs": 1,
+        "locations": 65536,
+        "physicalBytes": 4456616,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "middle",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22413312,
+        "peak": 22413312
+      },
+      "after": {
+        "rss": 67706880,
+        "peak": 67706880
+      },
+      "elapsedMs": 599.8717,
+      "cpuMs": 651.333,
+      "allocated": 38430408,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "e4bcfba7e62a335849e6e4987e9fdd4366a283ce6b59a8d7728889c78c56b90f",
+        "packs": 64,
+        "locations": 65536,
+        "physicalBytes": 4467200,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "many",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22573056,
+        "peak": 22573056
+      },
+      "after": {
+        "rss": 72830976,
+        "peak": 72830976
+      },
+      "elapsedMs": 789.658,
+      "cpuMs": 988.156,
+      "allocated": 46323512,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "d4a0debe6677ca182ff778d0be50659829ad57b3d6ad8c391c6fef302eadc827",
+        "packs": 1024,
+        "locations": 65536,
+        "physicalBytes": 4628480,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "blake",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22376448,
+        "peak": 22376448
+      },
+      "after": {
+        "rss": 38961152,
+        "peak": 38961152
+      },
+      "elapsedMs": 659.5677,
+      "cpuMs": 678.922,
+      "allocated": 2611680,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 240000,
+      "observed": {
+        "mapSha256": "d97bcfa609c50425c0cf4fab8eb9d4394917af6417f903776928c02770774d17",
+        "packs": 16,
+        "locations": 4000,
+        "physicalBytes": 685838,
+        "decodedBytes": 844800,
+        "zstdFrames": 400
+      }
+    },
+    {
+      "profile": "mixed",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22441984,
+        "peak": 22441984
+      },
+      "after": {
+        "rss": 64565248,
+        "peak": 64565248
+      },
+      "elapsedMs": 784.4665,
+      "cpuMs": 857.436,
+      "allocated": 42506832,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3840000,
+      "observed": {
+        "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+        "packs": 128,
+        "locations": 64000,
+        "physicalBytes": 10952652,
+        "decodedBytes": 13516800,
+        "zstdFrames": 6400
+      }
+    },
+    {
+      "profile": "ceiling",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22577152,
+        "peak": 22577152
+      },
+      "after": {
+        "rss": 358473728,
+        "peak": 358473728
+      },
+      "elapsedMs": 6871.1932,
+      "cpuMs": 7211.148,
+      "allocated": 621509104,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 60000000,
+      "observed": {
+        "mapSha256": "006390778649727e9256744c3c9bc17d4d74cac80948b8a7b22a25d67ffbbd37",
+        "packs": 1024,
+        "locations": 1000000,
+        "physicalBytes": 68172032,
+        "decodedBytes": 8000000,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "ceiling",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22528000,
+        "peak": 22528000
+      },
+      "after": {
+        "rss": 360824832,
+        "peak": 360824832
+      },
+      "elapsedMs": 5978.0891,
+      "cpuMs": 6424.494,
+      "allocated": 621462144,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 60000000,
+      "observed": {
+        "mapSha256": "006390778649727e9256744c3c9bc17d4d74cac80948b8a7b22a25d67ffbbd37",
+        "packs": 1024,
+        "locations": 1000000,
+        "physicalBytes": 68172032,
+        "decodedBytes": 8000000,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "mixed",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22376448,
+        "peak": 22376448
+      },
+      "after": {
+        "rss": 64663552,
+        "peak": 64663552
+      },
+      "elapsedMs": 1203.9582,
+      "cpuMs": 1275.648,
+      "allocated": 42517976,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3840000,
+      "observed": {
+        "mapSha256": "64bc9e2a750e1c15afed97c82806dd36892539a5a40028fb3830013f3465b99c",
+        "packs": 128,
+        "locations": 64000,
+        "physicalBytes": 10952652,
+        "decodedBytes": 13516800,
+        "zstdFrames": 6400
+      }
+    },
+    {
+      "profile": "blake",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22355968,
+        "peak": 22355968
+      },
+      "after": {
+        "rss": 39022592,
+        "peak": 39022592
+      },
+      "elapsedMs": 522.0843,
+      "cpuMs": 558.943,
+      "allocated": 2620152,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 240000,
+      "observed": {
+        "mapSha256": "d97bcfa609c50425c0cf4fab8eb9d4394917af6417f903776928c02770774d17",
+        "packs": 16,
+        "locations": 4000,
+        "physicalBytes": 685838,
+        "decodedBytes": 844800,
+        "zstdFrames": 400
+      }
+    },
+    {
+      "profile": "many",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22581248,
+        "peak": 22581248
+      },
+      "after": {
+        "rss": 72957952,
+        "peak": 72957952
+      },
+      "elapsedMs": 695.523,
+      "cpuMs": 863.396,
+      "allocated": 46318848,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "d4a0debe6677ca182ff778d0be50659829ad57b3d6ad8c391c6fef302eadc827",
+        "packs": 1024,
+        "locations": 65536,
+        "physicalBytes": 4628480,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "middle",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22409216,
+        "peak": 22409216
+      },
+      "after": {
+        "rss": 63221760,
+        "peak": 63221760
+      },
+      "elapsedMs": 1277.853,
+      "cpuMs": 1347.888,
+      "allocated": 38457112,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "e4bcfba7e62a335849e6e4987e9fdd4366a283ce6b59a8d7728889c78c56b90f",
+        "packs": 64,
+        "locations": 65536,
+        "physicalBytes": 4467200,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    },
+    {
+      "profile": "single",
+      "runtime": "10.0.8",
+      "before": {
+        "rss": 22315008,
+        "peak": 22315008
+      },
+      "after": {
+        "rss": 64204800,
+        "peak": 64204800
+      },
+      "elapsedMs": 481.5441,
+      "cpuMs": 504.067,
+      "allocated": 31890600,
+      "frameStride": 72,
+      "locationStride": 104,
+      "indexBytes": 3932160,
+      "observed": {
+        "mapSha256": "e27ede2d0391f75a063e65fd783e03aae32a079875a37f61a946d9b93e1761b6",
+        "packs": 1,
+        "locations": 65536,
+        "physicalBytes": 4456616,
+        "decodedBytes": 524288,
+        "zstdFrames": 0
+      }
+    }
+  ],
+  "guards": {
+    "rejected": 2
+  },
+  "finishedUtc": "2026-12-30T16:51:13.131135+00:00"
+}
