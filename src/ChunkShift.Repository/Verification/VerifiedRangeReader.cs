@@ -98,7 +98,8 @@ internal sealed partial class VerifiedRangeReader : IDisposable
         return new(generation, Array.ConvertAll(sources, item => item.Endpoint), Locate, policy);
     }
 
-    private FetchCandidate[] Resolve(FetchWindow window, CancellationToken ct)
+    private FetchCandidate[] Resolve(FetchWindow window, Dictionary<ChunkObjectKey, InputStatus>? deferred,
+        CancellationToken ct)
     {
         var candidates = new Dictionary<Hash256, FetchCandidate>();
         var seen = new HashSet<(Hash256, ChunkObjectKey)>();
@@ -111,8 +112,11 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 (uint)frame.Ordinal >= (uint)pack.Frames || frame.Offset < 0 ||
                 frame.StoredLength is <= 0 or > VerifiedPackSession.WindowBytes ||
                 frame.StoredLength > pack.Bytes - frame.Offset ||
-                !seen.Add((id, frame.Key)) || seen.Count > FetchPolicy.MaximumCandidates)
-                throw new InvalidDataException("Inconsistent range lookup or candidate limit exceeded.");
+                !seen.Add((id, frame.Key)))
+                throw new InvalidDataException("Inconsistent range lookup.");
+            if (seen.Count > FetchPolicy.MaximumCandidates)
+                throw new FetchLimitException("Too many candidate locations in one restore window.");
+            deferred?.Remove(frame.Key);
             if (!candidates.TryGetValue(id, out var candidate))
                 candidates.Add(id, candidate = new(pack, source.Proof, [], source.Remote, source.MaxReadBytes));
             if (_policy.PrimaryOnly && _perWindow) window.RememberHit(frame.Key, id);
@@ -131,6 +135,15 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 end = frame.Offset + frame.StoredLength;
                 ordinal = frame.Ordinal;
             }
+        }
+        // Preserve the most specific outcome only for keys that still
+        // have no eligible source. A replica for A cannot repair B.
+        ct.ThrowIfCancellationRequested();
+        if (deferred is { Count: > 0 })
+        {
+            if (deferred.ContainsValue(InputStatus.Corrupt))
+                throw new InvalidDataException("Corrupt reconstruction input without an eligible alternative.");
+            throw new TimeoutException("Reconstruction input unavailable without an eligible alternative.");
         }
         if (_policy.PrimaryOnly && _perWindow) return candidates.Values.ToArray();
         if (_policy.PrimaryOnly)
@@ -299,6 +312,7 @@ internal sealed partial class VerifiedRangeReader : IDisposable
 
             try
             {
+                Dictionary<ChunkObjectKey, InputStatus>? deferred = null;
                 if (inputs != null)
                 {
                     // A candidate is read once per unique key in this window.
@@ -306,14 +320,18 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                     foreach (var key in window.Occurrences.Keys.ToArray())
                     {
                         int length = window.Occurrences[key][0].RawLength;
-                        var raw = await inputs.ResolveAsync(new(key, length), timeout.Token).ConfigureAwait(false);
-                        if (raw == null) continue;
+                        var (raw, status) = await inputs.ResolveAsync(new(key, length), timeout.Token).ConfigureAwait(false);
+                        if (raw == null)
+                        {
+                            if (status != InputStatus.NotFound) (deferred ??= []).Add(key, status);
+                            continue;
+                        }
                         await PlaceAsync(key, raw, timeout.Token).ConfigureAwait(false);
                         window.Occurrences.Remove(key);
                         supplied++;
                     }
                 }
-                var candidates = Resolve(window, timeout.Token);
+                var candidates = Resolve(window, deferred, timeout.Token);
                 locations = candidates.Sum(item => item.Frames.Count);
                 for (int pass = 0; ; ++pass)
                 {
@@ -357,7 +375,8 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 throw new TimeoutException("Range restore made no new verified progress.");
             }
             catch (Exception error) when (fault != null && error.InnerException != fault &&
-                error is KeyNotFoundException or IOException or HttpRequestException or TimeoutException or InvalidDataException)
+                error is KeyNotFoundException or IOException or HttpRequestException or TimeoutException or
+                    UnauthorizedAccessException or InvalidDataException or FetchLimitException)
             {
                 throw new InvalidDataException("Could not recover from an invalid range.",
                     new AggregateException(fault, error));

@@ -24,6 +24,7 @@ internal static class Program
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
                 "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
+                "  ingest-probe <fixture> <seed|reader|writer|write|recover|check> <cut|none>\n" +
                 "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
                 "  gc-history <dir> <seed|measure>\n" +
                 "  gc-cost <freshDir>\n" +
@@ -31,6 +32,7 @@ internal static class Program
                 "  gc-mark <freshDir> <1|10|100>\n" +
                 "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
+                "  repo-ingest-trial <write|check> <directory> <1|2|4> <0|50|100>\n" +
                 "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
@@ -76,6 +78,8 @@ internal static class Program
             case "repo-lifecycle" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Lifecycle.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
+            case "ingest-probe" when args.Length == 4:
+                return await V1IngestRecoveryProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
             case "gc-probe" when args.Length == 4:
                 return await V1CollectionProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
             case "gc-history" when args.Length == 3:
@@ -95,6 +99,9 @@ internal static class Program
                 return 0;
             case "repo-series" when args.Length == 7:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "repo-ingest-trial" when args.Length == 5:
+                Console.WriteLine(JsonSerializer.Serialize(await V1IngestContention.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
             case "repo-append-trial" when args.Length == 5:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Publication.RunAsync(args).ConfigureAwait(false), JsonOptions));

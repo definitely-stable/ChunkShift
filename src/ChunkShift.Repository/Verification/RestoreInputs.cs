@@ -83,10 +83,12 @@ internal sealed class RestoreInputs
         _recoverUnavailable = recoverUnavailable;
     }
 
-    internal async ValueTask<byte[]?> ResolveAsync(RestoreRequest request, CancellationToken ct)
+    internal async ValueTask<(byte[]? Bytes, InputStatus Status)> ResolveAsync(RestoreRequest request,
+        CancellationToken ct)
     {
         if (request.Key.HashSuite == null || request.RawLength is <= 0 or > VerifiedPackSession.WindowBytes)
             throw new InvalidDataException("Invalid input request.");
+        var deferred = InputStatus.NotFound;
         for (int i = 0; i < _inputs.Length; i++)
         {
             var input = _inputs[i];
@@ -144,13 +146,17 @@ internal sealed class RestoreInputs
                 ct.ThrowIfCancellationRequested();
                 switch (status)
                 {
-                    case InputStatus.Verified: return verified!;
+                    case InputStatus.Verified: return (verified!, status);
                     case InputStatus.Cancelled: throw new OperationCanceledException(ct);
                     case InputStatus.Failed: throw new IOException("Permanent reconstruction input failure.", failure);
                     case InputStatus.Unavailable when !_recoverUnavailable:
                         throw new TimeoutException("Reconstruction input unavailable.", failure);
                     case InputStatus.Corrupt when !_recoverCorrupt:
                         throw new InvalidDataException("Corrupt reconstruction input.", failure);
+                    case InputStatus.Corrupt:
+                    case InputStatus.Unavailable when deferred != InputStatus.Corrupt:
+                        deferred = status;
+                        break;
                 }
                 if (!result.More) break;
                 if (attempt + 1 == RestoreInput.MaximumAttempts)
@@ -159,6 +165,6 @@ internal sealed class RestoreInputs
                 void Report(InputStatus outcome) => _observe?.Invoke(new(input.Kind, i, attempt, request, outcome));
             }
         }
-        return null;
+        return (null, deferred);
     }
 }

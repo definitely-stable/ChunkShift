@@ -77,7 +77,7 @@ internal sealed partial class VerifiedRangeReader
                 {
                     if (absent.Contains(pack.PackId)) return;
                     if (absent.Count + bound.Count >= FetchPolicy.MaximumCandidates)
-                        throw new InvalidDataException("Excessive pack fanout in one restore window.");
+                        throw new FetchLimitException("Excessive pack fanout in one restore window.");
                     if (pack.PhysicalBytes > packLimits.MaxPhysicalBytes || pack.FrameCount > packLimits.MaxFrames)
                         throw new PackLimitException("Range source exceeds the pack limits.");
                     var expected = new RangePack(pinned.Id.Value, pack.PackId.Value,

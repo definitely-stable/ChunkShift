@@ -1082,6 +1082,16 @@
       "decision": "PERFORMANCE_ELIGIBLE; production default DEFER"
     },
     {
+      "id": "REPO-INGEST-004",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "Do independently sealed overlapping writers converge after CAS and rebuild?",
+      "protocol": "tools/repository-pack-lab/V1-INGEST.md",
+      "evidence": "docs/research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md",
+      "decision": "Adopt verified convergence for ordinary local ingest in the private prototype. Defer performance claims."
+    },
+    {
       "id": "REPO-CRASH-001",
       "issues": [
         133,
