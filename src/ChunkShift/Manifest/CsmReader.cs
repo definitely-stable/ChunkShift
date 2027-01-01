@@ -164,6 +164,19 @@ internal sealed class CsmStreamReaderCore : IDisposable
 
     internal ProfileFingerprint ProfileFingerprint => _profileFingerprint;
 
+    // Opt in before the first block. The ordinary forward reader stores no
+    // extra proof state. Observed entries become a trusted BIDX only after
+    // every on-disk entry matches and verification completes successfully.
+    private List<Hash256>? _rangeDigests;
+
+    internal void CaptureRangeDigests() => _rangeDigests = [];
+
+    internal (IReadOnlyList<BlockIndexEntry> Entries, ulong End, IReadOnlyList<Hash256> Digests) VerifiedIndex =>
+        Result is { IsValid: true, HasBlockIndex: true } &&
+        _rangeDigests?.Count == _observedBlocks.Count
+            ? (_observedBlocks, _cendOffset, _rangeDigests)
+            : throw new InvalidOperationException("No verified range index.");
+
     internal CsmReadResult Result
     {
         get
@@ -519,6 +532,8 @@ internal sealed class CsmStreamReaderCore : IDisposable
         if (_observedBlocks.Count
             < CsmFormat.MaximumBlockIndexEntries)
         {
+            _rangeDigests?.Add(Hashing.HashSuiteHasher.Hash(
+                _hashSuite, _blockBuffer.AsSpan(0, recordLength)));
             _observedBlocks.Add(
                 new BlockIndexEntry(
                     _observedContentLength,
@@ -989,7 +1004,7 @@ internal sealed class CsmStreamReaderCore : IDisposable
     private static async Task ReadAndValidateBlockIndexAsync(
         CsmInput input,
         SectionHeader header,
-        IReadOnlyList<BlockIndexEntry> expected,
+        List<BlockIndexEntry> expected,
         bool trackingOverflow,
         CancellationToken cancellationToken)
     {
@@ -1313,7 +1328,7 @@ internal sealed class CsmStreamReaderCore : IDisposable
         ulong PhysicalLength,
         Hash256 FileDigest);
 
-    private readonly record struct BlockIndexEntry(
+    internal readonly record struct BlockIndexEntry(
         ulong FirstContentOffset,
         ulong CblkSectionFileOffset);
 }

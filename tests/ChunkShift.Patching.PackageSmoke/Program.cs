@@ -382,6 +382,64 @@ internal static class PatchingSmoke
         evidence.Add(Invariant(
             $"suite={suite} inplace-sha256={inPlaceDigest}"));
 
+        // Forward-only streaming apply: non-seekable patch streams (base-dependent
+        // and self-contained) must reconstruct the exact target under JIT,
+        // NativeAOT, and published Core 0.1.1.
+        string forwardOutputPath = Path.Combine(directory, $"{prefix}-forward.bin");
+        string forwardSelfOutputPath = Path.Combine(directory, $"{prefix}-forward-self.bin");
+
+        PatchApplyResult forwardApplied;
+        await using (FileStream rawPatch = OpenRead(patchPath))
+        await using (var nonSeekablePatch = new NonSeekableReadStream(rawPatch))
+        await using (FileStream rawBaseManifest = OpenRead(baseManifestPath))
+        await using (var nonSeekableManifest = new NonSeekableReadStream(rawBaseManifest))
+        await using (FileStream baseContentStream = OpenRead(basePath))
+        {
+            Check(!nonSeekablePatch.CanSeek, "forward-only smoke patch stream must be non-seekable");
+            forwardApplied = await ChunkPatch.ApplyAsync(
+                nonSeekablePatch,
+                nonSeekableManifest,
+                baseContentStream,
+                forwardOutputPath);
+        }
+
+        Check(
+            forwardApplied.IsApplied,
+            $"forward-only apply with the base failed: {forwardApplied.Failures}");
+        Check(
+            forwardApplied.Target is not null &&
+            forwardApplied.Target.ManifestId == targetManifest.ManifestId,
+            "forward-only ApplyAsync reported a different target manifest");
+        string forwardDigest = FileDigest(forwardOutputPath);
+        Check(
+            forwardDigest == targetDigest,
+            "forward-only reconstruction hash differs from the target");
+        Check(
+            new FileInfo(forwardOutputPath).Length == targetContent.LongLength,
+            "forward-only reconstruction length differs from the target");
+
+        PatchApplyResult forwardSelfApplied;
+        await using (FileStream rawSelfPatch = OpenRead(selfPatchPath))
+        await using (var nonSeekableSelfPatch = new NonSeekableReadStream(rawSelfPatch))
+        {
+            forwardSelfApplied = await ChunkPatch.ApplyAsync(
+                nonSeekableSelfPatch,
+                forwardSelfOutputPath);
+        }
+
+        Check(
+            forwardSelfApplied.IsApplied,
+            $"forward-only self-contained apply failed: {forwardSelfApplied.Failures}");
+        string forwardSelfDigest = FileDigest(forwardSelfOutputPath);
+        Check(
+            forwardSelfDigest == targetDigest,
+            "forward-only self-contained reconstruction hash differs from the target");
+
+        evidence.Add(Invariant(
+            $"suite={suite} forward-apply-sha256={forwardDigest}"));
+        evidence.Add(Invariant(
+            $"suite={suite} forward-self-apply-sha256={forwardSelfDigest}"));
+
         // P0 release-facing contract: run against the *packed package* on JIT
         // and NativeAOT, not against internals or the project reference.
         await CheckPublicFacadeAsync(
@@ -676,4 +734,42 @@ internal static class XorShift
         state ^= state << 5;
         return state;
     }
+}
+
+internal sealed class NonSeekableReadStream(Stream inner) : Stream
+{
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        inner.Read(buffer, offset, count);
+
+    public override int Read(Span<byte> buffer) => inner.Read(buffer);
+
+    public override ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default) =>
+        inner.ReadAsync(buffer, cancellationToken);
+
+    public override Task<int> ReadAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken) =>
+        inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

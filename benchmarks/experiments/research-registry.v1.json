@@ -109,6 +109,17 @@
       "note": "REJECT as always-on ChunkScanner.ScanAsync(Stream) default (regresses saturated 8x32 MiB file BLAKE3 to 0.79x-0.95x paired at 2x-4x rented pool and ~2.2-2.5 MiB allocs; nonseek-mem 8x32 SHA256 flat 0.93x-1.01x). DEFER as future explicit opt-in for single large non-seekable streams (double-buffered Pipe-768K-W1/W2/1792K-W4 reaches 1.22x-1.64x BLAKE3 / 1.49x-2.25x SHA256 with exact power-of-2 2-4 MiB pool, 1.45x-2.08x CsmEncoderSession on nonseek-64k, zero speculative cutting). Zero src/ changes."
     },
     {
+      "id": "CSM-RANGE-001",
+      "issues": [
+        134
+      ],
+      "area": "csm",
+      "status": "EVIDENCE_READY",
+      "question": "Logical range cost for complete forward validation and repeated verified BIDX reads",
+      "protocol": "docs/benchmarks/CSM-RANGE-001-PROTOCOL.md",
+      "evidence": "docs/research/results/CSM-RANGE-001-EVIDENCE-20270101-001.md"
+    },
+    {
       "id": "CORE011-CSM-001",
       "issues": [
         154
