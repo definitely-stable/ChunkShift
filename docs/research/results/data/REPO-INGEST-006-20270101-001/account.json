@@ -1,0 +1,98 @@
+[
+  {
+    "acceptedBytes": 99490,
+    "copiedStoredBytes": 189736,
+    "outsideBySuffix": {
+      ".gen": 192,
+      ".gic": 944,
+      ".gix": 63660,
+      ".root": 332
+    },
+    "recordSha256": "46f27a71b0a9bcef75c7c642e81a921cbceaf43ad2fd394baa9a65aa233c3af5",
+    "runId": "REPO-INGEST-006/RUN-20270101-001-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 66294,
+    "copiedStoredBytes": 151552,
+    "outsideBySuffix": {
+      ".gen": 192,
+      ".gic": 736,
+      ".gix": 63660,
+      ".root": 332
+    },
+    "recordSha256": "bf8379866418bddce2bc5d27304f4a4837555a59d1217579452369cb1e716472",
+    "runId": "REPO-INGEST-006/RUN-20270101-002-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 166470,
+    "copiedStoredBytes": 417656,
+    "outsideBySuffix": {
+      ".gen": 576,
+      ".gic": 2416,
+      ".gix": 190980,
+      ".root": 996
+    },
+    "recordSha256": "05ed652175461d6b3018d8c1dc54cdfe01afc6acebd2fbd15077c41d40105141",
+    "runId": "REPO-INGEST-006/RUN-20270101-003-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 66290,
+    "copiedStoredBytes": 303104,
+    "outsideBySuffix": {
+      ".gen": 576,
+      ".gic": 1792,
+      ".gix": 190980,
+      ".root": 996
+    },
+    "recordSha256": "20de593d3d176bd9ae70e2f7fe6bc79fca98fcd1cc4103aac0bc5db766b46721",
+    "runId": "REPO-INGEST-006/RUN-20270101-004-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 99490,
+    "copiedStoredBytes": 189736,
+    "outsideBySuffix": {
+      ".gen": 192,
+      ".gic": 944,
+      ".gix": 63660,
+      ".root": 332
+    },
+    "recordSha256": "a8f0c4eefbd3e30029594125f260224ff6f19ef7a7b227be09764d1a2b270fa4",
+    "runId": "REPO-INGEST-006/RUN-20270101-005-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 66294,
+    "copiedStoredBytes": 151552,
+    "outsideBySuffix": {
+      ".gen": 192,
+      ".gic": 736,
+      ".gix": 63660,
+      ".root": 332
+    },
+    "recordSha256": "4404230605e897bb249cf8f0d05fd3254cc5b922ee3b2af3482417fe5f96c5f0",
+    "runId": "REPO-INGEST-006/RUN-20270101-006-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 166470,
+    "copiedStoredBytes": 417656,
+    "outsideBySuffix": {
+      ".gen": 576,
+      ".gic": 2416,
+      ".gix": 190980,
+      ".root": 996
+    },
+    "recordSha256": "b24f0285d4979cc4d8a2059f5031b56e3cf25b44e9b922d006296e7667b6b48f",
+    "runId": "REPO-INGEST-006/RUN-20270101-007-5020369-linux-x64"
+  },
+  {
+    "acceptedBytes": 66290,
+    "copiedStoredBytes": 303104,
+    "outsideBySuffix": {
+      ".gen": 576,
+      ".gic": 1792,
+      ".gix": 190980,
+      ".root": 996
+    },
+    "recordSha256": "cd9e8a09b0412478a7b1eaba663d09866232316eb48a92a3d140fe29ef73665e",
+    "runId": "REPO-INGEST-006/RUN-20270101-008-5020369-linux-x64"
+  }
+]
