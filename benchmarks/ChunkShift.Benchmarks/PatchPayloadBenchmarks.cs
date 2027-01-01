@@ -141,6 +141,63 @@ public class PatchApplyBenchmarks
         }
     }
 
+    [Benchmark]
+    public async Task ApplyForwardOnly()
+    {
+        using var patch = new ForwardOnlyMemoryStream(_patch);
+        using var manifest = new ForwardOnlyMemoryStream(_baseManifest);
+        using var source = new MemoryStream(_baseContent, writable: false);
+        PatchApplyResult result = _baseManifest.Length == 0
+            ? await ChunkPatch.ApplyAsync(patch, _output).ConfigureAwait(false)
+            : await ChunkPatch.ApplyAsync(patch, manifest, source, _output).ConfigureAwait(false);
+        if (!result.IsApplied)
+        {
+            throw new InvalidDataException($"Forward-only apply failed with {result.Failures}.");
+        }
+    }
+
     [GlobalCleanup]
     public void Cleanup() => File.Delete(_output);
+
+    private sealed class ForwardOnlyMemoryStream(byte[] data) : Stream
+    {
+        private int _position;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int count = Math.Min(buffer.Length, data.Length - _position);
+            data.AsSpan(_position, count).CopyTo(buffer);
+            _position += count;
+            return count;
+        }
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(Read(buffer.Span));
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

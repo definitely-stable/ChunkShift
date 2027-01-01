@@ -35,7 +35,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: heavy-validation
+  # GitHub replaces an older pending run even with cancel-in-progress
+  # disabled. A new revision may supersede its own PR, never another PR.
+  group: heavy-validation-${{ github.event.pull_request.number || 'maintenance' }}
   cancel-in-progress: false
 
 env:

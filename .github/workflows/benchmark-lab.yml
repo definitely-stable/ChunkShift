@@ -12,6 +12,7 @@ on:
       - "src/ChunkShift/Profiles/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
       - "docs/architecture/PROFILE-FINGERPRINT-V1.md"
+      - "tools/release-compat/**"
       - "tools/reference/fastcdc_reference.py"
       - "tools/reference/fastcdc-rs-probe/**"
       - "Directory.Packages.props"
@@ -26,6 +27,7 @@ on:
       - "src/ChunkShift/Manifest/CsmReader.cs"
       - "src/ChunkShift/Chunking/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
+      - "tools/release-compat/**"
       - "tools/reference/fastcdc_reference.py"
       - "tools/reference/fastcdc-rs-probe/**"
       - "Directory.Packages.props"
@@ -111,6 +113,7 @@ jobs:
             benchmarks/scripts/verify_zucchini_calibration_evidence.py \
             benchmarks/scripts/verify_patch_tree_001_f1.py \
             benchmarks/scripts/test_verify_patch_tree_001_f1.py
+          python3 -B -m unittest discover -s tools/release-compat -p 'test_*.py'
           python3 -m unittest benchmarks/scripts/test_core011_csm_g1*.py
           python3 -m unittest \
             benchmarks/scripts/test_summarize_apply_check.py \

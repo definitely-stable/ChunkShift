@@ -96,6 +96,54 @@ authorize DELETE on remote providers.
   Installed packs and immutable index objects need separate capacity.
   Any limit violation aborts without granting deletion permission.
 
+## One plan per decision
+
+`PlanRepackAsync` and `RepackAsync` use the same full scrub, sorted
+mark/merge join and private ordinal spool. The preview performs no
+publication or deletion. It returns the ref, basis, policy digest and
+all observed heads (including uninitialized names), selection and
+scratch settings, unique live count, ordered per-pack decisions, digest
+of selected partial-pack ordinals and peak logical scratch length during
+planning. The peak covers marks, physical ordering runs and ordinals.
+It excludes installed objects, filesystem overhead and later index
+construction. No ordinal array is retained. The plan has one entry per
+bounded root pack and one observation per registered name.
+
+Each entry records the exact pack, live and selected frame counts and
+stored extents. `Keep` preserves all locations in a pack. `Retire`
+omits the complete pack from the proposed root. `Replace` retains a
+proper subset under a fresh physical identity. Unselected live copies
+are accounted for separately from unreachable frames. Full retirement
+requires no payload rewrite. For partial packs report estimated savings
+divided by the sum of source verification bytes, selected stored reads
+and new physical pack bytes. This ratio excludes the common scrub,
+index and publication I/O. It describes the requested plan without
+introducing a dead-space threshold or a new locality policy.
+
+Gross retiring bytes include every old pack that the new root omits.
+The replacement pack cost is known before writing because the encoded
+frame lengths do not change. Net savings assume eventual release of the
+old bytes. The entire previous root remains held at a depth of two or
+more, or if any protected name is uninitialized. Otherwise subtract
+packs still named by other heads to estimate release after grace.
+A repack plan alone grants zero immediate deletion authority.
+
+A caller can submit a preview. The executor recomputes it and rejects
+any difference before rewriting. It also checks the spool against the
+decision digest after copying. Immediately before a repack CAS, acquire
+the bounded set of ref locks without waiting, recheck policy and every
+head and release after the swap protocol. A failed acquisition or a
+stale observation requires a new plan. Ordinary append and index work
+retain the single-ref CAS. Preview does not take the write locks.
+
+`PlanSweepAsync` and `SweepAsync` independently recompute the same
+PackId-ordered, physically present victims for a retirement ticket.
+An unexpired grace gives zero eligible bytes. Eligibility still requires
+exclusion, a fresh observation check and a durable directory barrier for
+each group. Absence after an earlier partial unlink counts as already
+reclaimed. An empty retry still syncs the directory in case a prior attempt
+stopped immediately after its final unlink. A changed extent aborts the operation.
+
 ## Rewrite, publish, retire
 
 For each completely live pack, keep the exact descriptor. Omit unselected
@@ -159,20 +207,63 @@ All managed publications and repacks hold shared leases across staging,
 admission and the ref swap. A writer can hold `BeginWriter` before preparing
 its first pack. New IDs outside published history are never sweep candidates.
 The permanent file uses explicit nonblocking flock on Linux and Windows
-share exclusion. The exclusive lease covers the final check, barriers and
+share exclusion. For normal sweeps the exclusive lease covers the final check, barriers and
 unlink phase only, in groups of at most 32 pack IDs. Each group
 reacquires the lease and rechecks the policy and entire head vector.
 Heavy marking, joining, publication and scrubbing allow
 concurrent readers. The coarse lease can delay deletion under continuous
 load, including when a reader needs only the new generation.
 
-If a process dies, its leases disappear. Before swap the old ref is
-authoritative. After a swap reconcile its actual outcome. Abandoned files
-may leak. Never infer ownership from file age or a failed attempt. Reclaim
-private orphan scratch separately only after proving abandonment. The
-prototype deliberately leaves unknown staging files and orphan packs
-untouched. No general orphan discovery, metadata deletion, distributed
-leases or remote object-store adapter is provided.
+## Reconcile a stopped repack
+
+A repack uses its own private `gc-work-<id>` directory under the same
+stable, non-aliased filesystem. Only the named owner token bound to the
+random directory ID and retention policy identifies a workspace. All
+sorts, the ordinal file, replacement pack writer, replacement index and
+staged ref use this directory. The operation retains its lease across the
+entire transition, including cleanup. The implementation requires atomic
+rename across these two directories and durable barriers on both. Mount
+points inside the private store are unsupported.
+
+1. Before installing any replacement into the public object namespace,
+   sync its dependencies and persist a copy of the exact membership and
+   candidate generation. A sealed `intent` binds the generation to the
+   workspace ID. The generation pins the root, catalog and exact predecessor.
+   A private job without this marker has installed nothing.
+2. Install replacements and the index namespace without overwrite.
+   A collision leaves the corresponding source name present. Sync the
+   destinations and then admit the installed candidate. The single ref
+   replacement is still the visibility boundary. Acknowledgement requires
+   readback. An error after attempting the swap has an unknown outcome.
+3. `RecoverCollectionsAsync` is an explicit offline repair operation.
+   Obtain the exclusive collection lease first. Only this repair step
+   enumerates GC workspace names. Inspect the owner and intent, authenticate
+   membership and follow every registered head to genesis, enforcing the
+   history depth and root budgets. Missing refs, excessive history or a
+   broken chain block reconciliation. A published candidate, even an
+   ancestor beyond the current horizon, can only be retired through the
+   normal ticket and grace mechanism. Keep every object adopted anywhere
+   in that history. Recovery reads historical metadata without requiring
+   previously swept payloads.
+4. For an unpublished candidate, return only objects with an absent staged
+   source, a matching installed identity and no historical owner. Reopen
+   the generation, root, catalog and replacement packs before returning
+   them to the original private paths. A retry sees the returned names
+   and skips them. A no-replace loser cannot take the winner.
+5. Rename the workspace to `gc-done-<id>` and sync the parent before
+   removing staged names. A partially discarded job can only be discarded
+   further. The owner marker is the last file removed. Failure while
+   creating the marker or removing the final empty directory can leave
+   an unrecognized entry for manual inspection. Never collect by age,
+   filename alone, an unrecognized marker or an unverified bucket listing.
+
+The stamps detect corruption and accidental transplantation within the
+cooperating-writer model. They are local scratch state and confer no trust
+over a malicious filesystem. Unknown standalone packs, orphan objects of
+other publication paths, unrelated temporary files and unrecognized job
+directories remain untouched. Reconciliation never scans for arbitrary
+unreferenced data. An offline repair may hold the exclusive lease for the
+duration of full historical traversal and replacement verification.
 
 ## Verification
 
@@ -182,7 +273,38 @@ copies, CSM closure, single-copy damage, concurrent leases, grace, bounded
 history, shared packs across refs, stale secondary heads, partial retry,
 migration handoff races and damaged historical projections. [Process probe](../../tools/repository-pack-lab/v1_collection_process.py)
 uses fresh child processes with automatic runtime sharing locks disabled,
-terminates processes around migration and ref installation and checks cross-process
-reader and writer exclusion. It models process loss, not host power failure.
+terminates writers before and after each installation stage, interrupts
+orphan return and verifies the inventory after two recoveries. It also checks
+cross-process reader and writer exclusion, lost acknowledgements and
+partial sweep. The model covers process loss. Host power failure still
+requires filesystem-specific qualification.
 [Evidence](../research/results/REPO-GC-001-EVIDENCE-20270101-001.md)
 separates large synthetic mark measurements from small payload trials.
+
+## REPO-GC-003 scale protocol
+
+Can the exact join account for every alternate and predicted reclaim
+byte at 1M, 10M and 100M physical **metadata** rows within a bounded
+resource envelope? Compare production A segments, root membership,
+external marks and the production join against closed-form counts.
+Use a fresh Linux x64 Release .NET 10 process per size. The
+[worker](../../tools/repository-pack-lab/V1JoinScale.cs) reuses the
+ordered synthetic descriptors from the segment lab. Each key occurs
+twice. In each five-pack group keep two full packs, half of a third
+and none of the last two. Collapse the duplicate copies. Generate
+one million physical rows per segment and reverse the 250,000-key
+live groups before the bounded sort. There are no physical payloads.
+
+Reject any mismatched descriptor, count, byte estimate, spill length
+or residual mark file. Require at most 1 GiB process peak and at most
+256 bytes per pack for a separate allocation of the statistics table.
+The runner sets a 768 MiB managed heap limit. This allocation measurement
+excludes other stages, and cumulative allocations are reported separately
+from RSS. Record one exploratory observation per size. Keep failed
+runs. There is no throughput threshold. The 1B row is an arithmetic
+projection, subject to raising deployment budgets where necessary.
+Do not infer payload throughput, crash durability or economic policy.
+A successful outcome qualifies the accounting check only.
+
+See the [three accepted cells and four earlier attempts](../research/results/REPO-GC-003-EVIDENCE-20270101-001.md).
+The 100M result covers 50M distinct keys and 25M selected keys.
