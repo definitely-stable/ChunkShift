@@ -82,7 +82,13 @@ def _receipt(directory, report, plan, states, blocks):
                          Next="done", Packs=[b.digest.hex() for b in blocks],
                          Generations=[s["generation"] for s in states], Projection=report["projection"],
                          Digest=report["sha256"]))
-    require(type(receipt.get("Accelerated")) is bool, "Invalid CRC choice")
+    accelerated = receipt.get("Accelerated")
+    backend = report.get("crcBackend")
+    # Opt-in may fall back on a host without hardware support. A portable
+    # request can never have selected an accelerated implementation.
+    require(type(accelerated) is bool and
+            (backend == "portable" or accelerated and backend in ("sse42-x64", "sse42", "arm64-crc", "arm-crc")),
+            "Invalid CRC choice")
 
 
 def verify(report_path: Path, directory: Path, report_sha256=None):
