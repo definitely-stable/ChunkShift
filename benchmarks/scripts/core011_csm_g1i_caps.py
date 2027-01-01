@@ -21,10 +21,9 @@ VARIANTS = ("eager", "hybrid1", "hybrid2", "hybrid4")
 CAPACITY = {"eager": 0, "hybrid1": 1, "hybrid2": 2, "hybrid4": 4}
 CASES = h.CASES
 ROUNDS = 5
-# v1 remains the historical G1-J qualification contract. This input set
-# covers exploratory builds after the reader acquired three internal getters.
-CONTROL_FILE = Path(__file__).resolve().parents[1] / "experiments/core011-csm-g1-reader-sources.v2.json"
-CONTROL_SHA = "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e"
+# Exploratory only. Versions 1 and 2 remain historical inputs.
+CONTROL_FILE = Path(__file__).resolve().parents[1] / "experiments/core011-csm-g1-reader-sources.v3.json"
+CONTROL_SHA = "4aa37a98b17863ed7c334ae663f1519fa15bd1c7364bd82ec70b83737f778eb6"
 CONTROL_BYTES = CONTROL_FILE.read_bytes()
 if h.g1g.sha(CONTROL_BYTES) != CONTROL_SHA:
     raise ValueError("G1 reader source control drift")
