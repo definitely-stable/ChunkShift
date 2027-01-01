@@ -200,6 +200,28 @@ public sealed partial class VerifiedRangeTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AuthorizationErrorsDoNotExposeSignedUrls(int mode)
+    {
+        const string query = "?signature=sentinel";
+        await using var server = new RangeLoopback((_, stream, ct) => SendAsync(stream,
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n", ct));
+        using var source = new HttpRangeSource(new Uri(server.Uri, query), Tag, renew: (uri, _) =>
+            ValueTask.FromException<Uri?>(mode switch
+            {
+                0 => new TimeoutException(uri.ToString()),
+                1 => new OperationCanceledException(uri.ToString()),
+                _ => new FormatException(uri.ToString())
+            }));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => GetPairAsync(source, new byte[5]));
+        Assert.Equal(HttpStatusCode.Forbidden, error.StatusCode);
+        Assert.DoesNotContain("sentinel", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(1, source.Requests);
+    }
+
+    [Theory]
     [InlineData("/changed", 1)]
     [InlineData("https://example.org/pack", 1)]
     [InlineData("?retry", 2)]
@@ -292,6 +314,52 @@ public sealed partial class VerifiedRangeTests
         await read(2, 8, output, default);
         Assert.Equal("cdefg"u8.ToArray(), output);
         Assert.Equal(6, source.Requests);
+    }
+
+    [Fact]
+    public async Task AnObserverFailureCannotSelectAnotherPack()
+    {
+        var first = await WriteAsync(A);
+        var next = await WriteAsync(A, B);
+        if (string.CompareOrdinal(first.Identity.Id.ToHexLower(), next.Identity.Id.ToHexLower()) > 0)
+            (first, next) = (next, first);
+        await using var server = new RangeLoopback(first.Bytes, Tag);
+        using var remote = new HttpRangeSource(server.Uri, Tag, observe: _ => throw new InvalidDataException("private"));
+        using var reader = VerifiedRangeReader.FromRaw(Generation,
+            [(first.Index, remote.Endpoint(first.Identity)), (next.Index, new(next.Identity, next.Read))],
+            new(Alternates: 1));
+        using var output = new MemoryStream();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            reader.RestoreAsync(new[] { Slice(A) }, output));
+        Assert.DoesNotContain("private", error.ToString(), StringComparison.Ordinal);
+        Assert.Empty(output.ToArray());
+        Assert.Equal(1, server.Requests);
+    }
+
+    [Theory]
+    [InlineData(1, (1 << 20) - 1, 16 << 10, 4 << 20, 2)]
+    [InlineData(16 << 10, 1, 16 << 10, 4 << 20, 2)]
+    [InlineData(1, 16 << 10, 16 << 10, 4 << 20, 2)]
+    [InlineData(1, (16 << 10) - 2, 16 << 10, 4 << 20, 1)]
+    [InlineData(6, 6, 4 << 20, 6, 2)]
+    [InlineData(6, 6, 4 << 20, 18, 1)]
+    public async Task GapMustSaveARequestAtTheEffectiveReadLimit(int size, int gap, int limit, int cap, int expected)
+    {
+        byte[] left = new byte[size], right = new byte[size];
+        right[0] = 1;
+        var filler = new byte[gap];
+        filler[0] = 2;
+        var pack = await WriteAsync(left, filler, right);
+        await using var server = new RangeLoopback(pack.Bytes);
+        using var remote = new HttpRangeSource(server.Uri, "\"test-v1\"", maxRangeBytes: cap);
+        using var reader = VerifiedRangeReader.FromRaw(Generation, [(pack.Index, remote.Endpoint(pack.Identity))],
+            new(GapBytes: 1 << 20, RequestBytes: limit));
+        using var output = new MemoryStream();
+        var result = await reader.RestoreAsync(new[] { Slice(left), Slice(right, size) }, output);
+        Assert.Equal((byte[])[.. left, .. right], output.ToArray());
+        Assert.Equal(expected, result.Ranges);
+        Assert.Equal(expected, server.Requests);
+        Assert.Equal(2L * size + (expected == 1 ? gap : 0), remote.ReceivedBytes);
     }
 
     [Fact]

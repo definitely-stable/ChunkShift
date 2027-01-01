@@ -56,6 +56,17 @@ internal static class V1CollectionProbe
         }
         else if (mode == "repack")
             await store.RepackAsync(head, collapseAlternates: true, runKeys: 1).ConfigureAwait(false);
+        else if (mode == "recover")
+        {
+            try
+            {
+                var report = await store.RecoverCollectionsAsync().ConfigureAwait(false);
+                if (report.Unrecognized != 0) throw new InvalidDataException("Unrecognized workspace.");
+                Console.WriteLine(report.Workspaces);
+            }
+            catch (IOException) when (cut == "blocked") { return 74; }
+            return 0;
+        }
         else if (mode == "sweep")
         {
             var parent = new PublicationFiles(directory, new(), null).Generation(head).Parent!.Value;

@@ -132,7 +132,7 @@ internal sealed partial class HttpRangeSource : IDisposable
             {
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                 deadline.CancelAfter(_timeout);
-                bool entered = false, success = false, reduce = false;
+                bool entered = false, success = false, reduce = false, observerFailed = false;
                 var outcome = RangeOutcome.Permanent;
                 int active = 0;
                 long started = Stopwatch.GetTimestamp();
@@ -157,30 +157,31 @@ internal sealed partial class HttpRangeSource : IDisposable
                     {
                         deadline.Token.ThrowIfCancellationRequested();
                         outcome = RangeOutcome.CapabilityMismatch;
-                        return false;
-                    }
-                    if (response.StatusCode != HttpStatusCode.PartialContent)
-                    {
-                        if (response.IsSuccessStatusCode)
-                            throw new InvalidDataException("Range GET requires a single 206 response.");
-                        var retry = response.Headers.RetryAfter;
-                        retryAfter = retry?.Delta ?? retry?.Date - DateTimeOffset.UtcNow;
-                        throw new HttpRequestException("Range GET rejected.", null, response.StatusCode);
-                    }
-
-                    if (parts == null)
-                    {
-                        ValidateHeaders(pin, response, offset, totalLength, destination.Length);
-                        await ReadBodyAsync(response, destination, deadline.Token).ConfigureAwait(false);
                     }
                     else
                     {
-                        await ReadMultipartAsync(response, totalLength, parts, deadline.Token).ConfigureAwait(false);
+                        if (response.StatusCode != HttpStatusCode.PartialContent)
+                        {
+                            if (response.IsSuccessStatusCode)
+                                throw new InvalidDataException("Range GET requires a single 206 response.");
+                            var retry = response.Headers.RetryAfter;
+                            retryAfter = retry?.Delta ?? retry?.Date - DateTimeOffset.UtcNow;
+                            throw new HttpRequestException("Range GET rejected.", null, response.StatusCode);
+                        }
+
+                        if (parts == null)
+                        {
+                            ValidateHeaders(pin, response, offset, totalLength, destination.Length);
+                            await ReadBodyAsync(response, destination, deadline.Token).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            await ReadMultipartAsync(response, totalLength, parts, deadline.Token).ConfigureAwait(false);
+                        }
+                        deadline.Token.ThrowIfCancellationRequested();
+                        success = true;
+                        outcome = RangeOutcome.Success;
                     }
-                    deadline.Token.ThrowIfCancellationRequested();
-                    success = true;
-                    outcome = RangeOutcome.Success;
-                    return true;
                 }
                 catch (OperationCanceledException) when (!lifetime.IsCancellationRequested && deadline.IsCancellationRequested)
                 {
@@ -240,11 +241,24 @@ internal sealed partial class HttpRangeSource : IDisposable
                 finally
                 {
                     if (entered) Leave(success, reduce);
-                    _observe?.Invoke(new(attempt, parts?.Length ?? 1, active, ConcurrencyLimit,
-                        lifetime.IsCancellationRequested ? RangeOutcome.Cancelled : outcome,
-                        Stopwatch.GetElapsedTime(started)));
+                    try
+                    {
+                        _observe?.Invoke(new(attempt, parts?.Length ?? 1, active, ConcurrencyLimit,
+                            lifetime.IsCancellationRequested ? RangeOutcome.Cancelled : outcome,
+                            Stopwatch.GetElapsedTime(started)));
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        // Preserve any pending transfer exception. A failure
+                        // in telemetry alone must not trigger an alternate.
+                        observerFailed = true;
+                    }
                 }
 
+                lifetime.Token.ThrowIfCancellationRequested();
+                if (observerFailed) throw new InvalidOperationException("The HTTP attempt observer failed.");
+                if (success) return true;
+                if (outcome == RangeOutcome.CapabilityMismatch) return false;
                 if (outcome == RangeOutcome.RefreshAuthorization)
                 {
                     refreshed = true;

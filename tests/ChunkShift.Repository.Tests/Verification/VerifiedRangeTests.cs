@@ -275,6 +275,53 @@ public sealed partial class VerifiedRangeTests
         Assert.Equal(0, output.Length);
     }
 
+    private sealed class StalledStream : MemoryStream
+    {
+        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            return new(Task.Delay(Timeout.Infinite, cancellationToken));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ABlockedOutputRemainsUnderWatchdogAndCallerCancellation(bool callerCancels, bool alternate)
+    {
+        var pack = await WriteAsync(A);
+        var other = await WriteAsync(A, B);
+        if (alternate)
+        {
+            var first = string.CompareOrdinal(pack.Identity.Id.ToHexLower(), other.Identity.Id.ToHexLower()) < 0
+                ? pack : other;
+            first.Bytes[64] ^= 1;
+        }
+        using var reader = VerifiedRangeReader.FromRaw(Generation,
+            [(pack.Index, new(pack.Identity, pack.Read)), (other.Index, new(other.Identity, other.Read))],
+            new(Alternates: alternate ? 1 : 0,
+                NoProgress: callerCancels ? TimeSpan.FromSeconds(30) : TimeSpan.FromSeconds(1)));
+        using var blocked = new StalledStream();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var work = reader.RestoreAsync(new[] { Slice(A) }, blocked, deadline.Token);
+        await blocked.Started.Task.WaitAsync(deadline.Token);
+        if (callerCancels)
+        {
+            deadline.Cancel();
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
+            Assert.Equal(deadline.Token, error.CancellationToken);
+        }
+        else await Assert.ThrowsAsync<TimeoutException>(() => work);
+        Assert.Empty(blocked.ToArray());
+        using var output = new MemoryStream();
+        var retry = await reader.RestoreAsync(new[] { Slice(A) }, output);
+        Assert.Equal(alternate ? 1 : 0, retry.RejectedPacks.Length);
+        Assert.Equal(A, output.ToArray());
+    }
+
     [Fact]
     public async Task PrivateFileCanCommitOutOfOrderAtExplicitOffsets()
     {

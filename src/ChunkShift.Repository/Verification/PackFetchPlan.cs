@@ -48,6 +48,7 @@ internal sealed record RangeEndpoint(RangePack Pack, RangeRead Read, RangeOutboa
 {
     internal RangeBatchRead? Batch { get; init; }
     internal bool Remote { get; init; }
+    internal int MaxReadBytes { get; init; } = FetchPolicy.MaximumRequest;
 
     internal static RangeEndpoint FromFile(RangePack pack, SafeFileHandle handle, RangeOutboard? proof = null)
     {
@@ -94,7 +95,7 @@ internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int Re
 internal sealed record FetchRange(long Offset, int Length, StoredFrame[] Frames);
 internal sealed record PackFetchPlan(RangePack Pack, FetchRange[] Ranges);
 internal sealed record FetchCandidate(RangePack Pack, RangeOutboard? Proof, List<StoredFrame> Frames,
-    bool Remote = false);
+    bool Remote = false, int MaxReadBytes = FetchPolicy.MaximumRequest);
 
 // An execution group contains only references to ranges from the original
 // plan. Single-range readers keep per-range parallelism. Cap batch fanout
@@ -107,13 +108,14 @@ internal readonly record struct FetchJob(RangeEndpoint Endpoint, FetchRange[] Ra
         foreach (var item in plan)
         {
             var endpoint = endpoints[item.Pack.Id];
+            int budget = Math.Min(limit, endpoint.MaxReadBytes);
             for (int i = 0; i < item.Ranges.Length;)
             {
                 int count = 1, bytes = item.Ranges[i].Length;
                 if (endpoint.Batch != null)
                 {
                     while (count < FetchPolicy.MaximumParts && i + count < item.Ranges.Length &&
-                        item.Ranges[i + count].Length <= limit - bytes)
+                        item.Ranges[i + count].Length <= budget - bytes)
                     {
                         bytes += item.Ranges[i + count].Length;
                         count++;
@@ -156,7 +158,9 @@ internal sealed class FetchWindow
         }
     }
 
-    private static FetchRange[]? Merge(FetchCandidate source, HashSet<ChunkObjectKey> pending, int gap)
+    private static long Requests(long length, int cap) => 1 + (length - 1) / cap;
+
+    private static FetchRange[]? Merge(FetchCandidate source, HashSet<ChunkObjectKey> pending, int gap, int cap)
     {
         List<FetchRange> ranges = [];
         List<StoredFrame> current = [];
@@ -168,7 +172,11 @@ internal sealed class FetchWindow
             if (!pending.Contains(frame.Key)) continue;
             long left = frame.Offset, right = left + frame.StoredLength;
             if (source.Proof != null) (left, right) = source.Proof.Cover(left, right);
-            if (current.Count != 0 && left - end > gap)
+            // Touching/overlapping ranges always share their union. A
+            // positive gap must fit the price budget and save a read even
+            // after the endpoint splits the combined request at its cap.
+            if (current.Count != 0 && left > end && (left - end > gap ||
+                Requests(right - start, cap) >= Requests(end - start, cap) + Requests(right - left, cap)))
             {
                 ranges.Add(new(start, (int)(end - start), current.ToArray()));
                 current.Clear();
@@ -230,7 +238,8 @@ internal sealed class FetchWindow
                 foreach (var frame in candidate.Frames)
                     if (pending.Contains(frame.Key)) ++count;
                 if (count == 0 || rank == priority && count < most) continue;
-                var ranges = Merge(candidate, pending, policy.GapBytes);
+                int cap = Math.Min(policy.RequestBytes, candidate.MaxReadBytes);
+                var ranges = Merge(candidate, pending, policy.GapBytes, cap);
                 if (ranges == null)
                 {
                     overBudget = true;
@@ -240,7 +249,7 @@ internal sealed class FetchWindow
                 foreach (var range in ranges)
                 {
                     bytes += range.Length;
-                    cost += range.Length + (long)policy.GapBytes * (1 + (range.Length - 1) / policy.RequestBytes);
+                    cost += range.Length + (long)policy.GapBytes * Requests(range.Length, cap);
                 }
                 if (bytes > remaining)
                 {

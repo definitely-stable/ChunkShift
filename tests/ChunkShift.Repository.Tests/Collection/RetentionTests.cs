@@ -192,4 +192,24 @@ public sealed class RetentionTests : IDisposable
         Assert.Equal(_shared, await view.ReadAsync(Key(_shared), _shared.Length));
         await view.VerifyAsync();
     }
+
+    [Fact]
+    public async Task EmptyRetryOrdersAnInterruptedLastDeletion()
+    {
+        var (_, old, current) = await SeedAsync();
+        int synced = 0;
+        var store = new RepositoryStore(Root, checkpoint: point =>
+        {
+            if (point == PublicationPoint.PackDeleted) throw new IOException("last unlink");
+            if (point == PublicationPoint.SweepSynced) ++synced;
+        });
+        var ticket = store.Retire(old);
+        await Assert.ThrowsAsync<IOException>(() => store.SweepAsync(ticket));
+        Assert.Empty((await store.PlanSweepAsync(ticket)).Victims);
+        Assert.Equal(0, synced);
+        Assert.Equal(0, await store.SweepAsync(ticket));
+        Assert.Equal(1, synced);
+        using var view = store.Open(current);
+        await view.VerifyAsync();
+    }
 }

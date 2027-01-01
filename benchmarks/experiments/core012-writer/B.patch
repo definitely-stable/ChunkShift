@@ -1,0 +1,102 @@
+diff --git a/src/ChunkShift/Manifest/CsmEncoderSession.cs b/src/ChunkShift/Manifest/CsmEncoderSession.cs
+--- a/src/ChunkShift/Manifest/CsmEncoderSession.cs
++++ b/src/ChunkShift/Manifest/CsmEncoderSession.cs
+@@ -11,11 +11,11 @@
+ /// </summary>
+ internal sealed class CsmEncoderSession : IDisposable
+ {
+-    private const int MaximumCblkRecordSize =
+-        CsmFormat.SectionHeaderSize
+-        + CsmFormat.CblkPrefixSize
+-        + (int)CsmFormat.MaximumChunksPerBlock * (CsmFormat.HashSize + sizeof(uint))
+-        + sizeof(uint);
++    private const int IdsOffset = checked(CsmFormat.SectionHeaderSize + CsmFormat.CblkPrefixSize);
++    private const int LengthsOffset = checked(
++        IdsOffset + (int)CsmFormat.MaximumChunksPerBlock * CsmFormat.HashSize);
++    private const int MaximumCblkRecordSize = checked(
++        LengthsOffset + (int)CsmFormat.MaximumChunksPerBlock * sizeof(uint) + sizeof(uint));
+
+     private readonly CsmOutput _output;
+     private readonly ManifestIdAccumulator _manifestId;
+@@ -23,10 +23,6 @@
+     private readonly ChunkingProfileId _profileId;
+     private readonly ProfileFingerprint _profileFingerprint;
+     private readonly bool _includeBlockIndex;
+-    private readonly ChunkId[] _blockIds =
+-        new ChunkId[CsmFormat.MaximumChunksPerBlock];
+-    private readonly uint[] _blockLengths =
+-        new uint[CsmFormat.MaximumChunksPerBlock];
+     private readonly byte[] _blockRecord = new byte[MaximumCblkRecordSize];
+     private readonly List<BlockIndexEntry>? _blockIndex;
+
+@@ -114,8 +110,10 @@
+         }
+
+         _manifestId.Append(chunkId, length);
+-        _blockIds[_blockCount] = chunkId;
+-        _blockLengths[_blockCount] = length;
++        chunkId.Value.CopyTo(_blockRecord.AsSpan(
++            checked(IdsOffset + _blockCount * CsmFormat.HashSize), CsmFormat.HashSize));
++        BinaryPrimitives.WriteUInt32LittleEndian(
++            _blockRecord.AsSpan(checked(LengthsOffset + _blockCount * sizeof(uint))), length);
+         _blockCount++;
+
+         _totalChunkCount = checked(_totalChunkCount + 1);
+@@ -253,8 +251,6 @@
+
+         int recordLength = EncodeChunkBlock(
+             _blockRecord,
+-            _blockIds,
+-            _blockLengths,
+             _blockCount,
+             _blockFirstChunkIndex,
+             _blockFirstContentOffset);
+@@ -339,8 +335,6 @@
+
+     private static int EncodeChunkBlock(
+         byte[] destination,
+-        ChunkId[] ids,
+-        uint[] lengths,
+         int count,
+         ulong firstChunkIndex,
+         ulong firstContentOffset)
+@@ -359,7 +353,9 @@
+             CsmFormat.SectionHeaderSize + payloadLength);
+
+         Span<byte> record = destination.AsSpan(0, recordLength);
+-        record.Clear();
++        // The IDs and lengths are already staged. Clear only the header
++        // and prefix, including the reserved four bytes after ChunkCount.
++        record[..IdsOffset].Clear();
+
+         WriteSectionHeader(
+             record,
+@@ -379,21 +375,13 @@
+             payload.Slice(16),
+             firstContentOffset);
+
+-        int idsOffset = CsmFormat.CblkPrefixSize;
+-        int lengthsOffset = checked(
+-            idsOffset + count * CsmFormat.HashSize);
+-
+-        for (int index = 0; index < count; index++)
+-        {
+-            ids[index].Value.CopyTo(
+-                payload.Slice(
+-                    idsOffset + index * CsmFormat.HashSize,
+-                    CsmFormat.HashSize));
+-
+-            BinaryPrimitives.WriteUInt32LittleEndian(
+-                payload.Slice(
+-                    lengthsOffset + index * sizeof(uint)),
+-                lengths[index]);
++        if (count < CsmFormat.MaximumChunksPerBlock)
++        {
++            // A partial block stores lengths immediately after its active IDs.
++            // These slices can overlap. Span.CopyTo handles that case.
++            int packedOffset = checked(IdsOffset + count * CsmFormat.HashSize);
++            destination.AsSpan(LengthsOffset, checked(count * sizeof(uint)))
++                .CopyTo(record[packedOffset..]);
+         }
+
+         int crcOffset = recordLength - sizeof(uint);

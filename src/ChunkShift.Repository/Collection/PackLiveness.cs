@@ -4,9 +4,16 @@ using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Collection;
 
-internal sealed class PackLiveness(PackDescriptor pack)
+internal enum PackAction { Keep, Replace, Retire }
+
+internal sealed record PackLiveness(PackDescriptor Pack)
 {
-    internal PackDescriptor Pack { get; } = pack;
+    internal PackAction Action => SelectedFrames == 0 ? PackAction.Retire :
+        SelectedFrames == Pack.FrameCount ? PackAction.Keep : PackAction.Replace;
+    internal bool HeldAfterPublication { get; private init; }
+    internal long ReplacementBytes => Action == PackAction.Replace ? Pack.PhysicalBytes - ReclaimableBytes : 0;
+    internal PackLiveness Hold() => Action == PackAction.Keep || HeldAfterPublication ? this :
+        this with { HeldAfterPublication = true };
     internal int LiveFrames { get; private set; }
     internal long LiveStoredBytes { get; private set; }
     internal int SelectedFrames { get; private set; }

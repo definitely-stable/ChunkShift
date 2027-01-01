@@ -121,13 +121,24 @@ public sealed class ShortReadTests : IDisposable
 
     [Theory]
     [MemberData(nameof(ScenarioChecks))]
-    public async Task Apply_WithShortReads_ReconstructsTheTarget(string scenarioName, string checkName)
+    public Task Apply_WithShortReads_ReconstructsTheTarget(string scenarioName, string checkName) =>
+        AssertApplyWithShortReadsAsync(scenarioName, checkName, seekablePatch: true);
+
+    [Theory]
+    [MemberData(nameof(ScenarioChecks))]
+    public Task ApplyForwardOnly_WithShortReads_ReconstructsTheTarget(string scenarioName, string checkName) =>
+        AssertApplyWithShortReadsAsync(scenarioName, checkName, seekablePatch: false);
+
+    private async Task AssertApplyWithShortReadsAsync(
+        string scenarioName,
+        string checkName,
+        bool seekablePatch)
     {
         ChunkingCheck check = Enum.Parse<ChunkingCheck>(checkName);
         PatchScenario scenario = PatchScenarios.Find(scenarioName);
         (byte[] baseManifest, byte[] targetManifest, byte[] patch) = await CreateBufferedAsync(scenario);
         string destination = Path.Combine(_directory, "target.bin");
-        var patchStream = new ShortReadStream(patch, 0x5EED4011u);
+        var patchStream = new ShortReadStream(patch, 0x5EED4011u, seekable: seekablePatch);
         PatchApplyResult result;
 
         if (scenario.SelfContained)
@@ -172,7 +183,7 @@ public sealed class ShortReadTests : IDisposable
     /// <summary>
     /// Every committed vector, valid or not, reaches the same outcome, the
     /// same failure kinds and the same output with short reads of the patch,
-    /// the base manifest and the base content.
+    /// the base manifest and the base content (both seekable and forward-only).
     /// </summary>
     [Theory]
     [MemberData(nameof(VectorNames))]
@@ -198,8 +209,16 @@ public sealed class ShortReadTests : IDisposable
             baseContent is null ? null : new ShortReadStream(baseContent, 0x5EED4023u),
             Path.Combine(_directory, "short"),
             check);
+        string forwardShortReads = await ApplyVectorAsync(
+            vector,
+            new ShortReadStream(patch, 0x5EED4024u, seekable: false),
+            baseManifest is null ? null : new ShortReadStream(baseManifest, 0x5EED4025u, seekable: false),
+            baseContent is null ? null : new ShortReadStream(baseContent, 0x5EED4026u),
+            Path.Combine(_directory, "forward-short"),
+            check);
 
         Assert.Equal(buffered, shortReads);
+        Assert.Equal(buffered, forwardShortReads);
     }
 
     [Fact]
