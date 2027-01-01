@@ -10,7 +10,7 @@ namespace ChunkShift.Repository.RemoteLab;
 // Only the independently pinned head, ref name, origin and grant channel enter.
 internal static class ColdReader
 {
-    private const string Cache = "metadata";
+    private static readonly string Cache = Path.GetFullPath("metadata");
     private static readonly FetchPolicy Policy = new(Parallelism: 2, GapBytes: 0,
         RequestBytes: 4 << 20, PrimaryOnly: true);
 
@@ -40,10 +40,11 @@ internal static class ColdReader
             maxRangeBytes: limit, observe: attempts.Enqueue);
         foreach (bool warm in new[] { false, true })
         {
+            var phase = warm ? "warm" : "cold";
+            Phase = phase;
             using var cache = new RemoteMetadataCache(Cache, origin, maxBytes: 8 << 20, maxFiles: 16,
                 maxPins: 2, grant: Sign);
             signer.Reset();
-            var phase = warm ? "warm" : "cold";
             long start = Start(phase);
             using var pin = await cache.PinAsync("main", head, ct: ct).ConfigureAwait(false);
             long elapsed = Microseconds(start);
