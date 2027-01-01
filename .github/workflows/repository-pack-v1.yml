@@ -46,7 +46,7 @@ jobs:
           python -B "$lab/v1_vectors.py" --verify
           python -B "$lab/v1_windows.py" "$dll" | tee "$directory/windows.json"
           python -B "$lab/v1_differential.py" --seed 144 --cases 65536 --verifier dotnet "$dll" v1-verify-lines 2>&1 | tee "$directory/run.log"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: pack-v1-differential
@@ -95,7 +95,7 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'pack-results'
           python -B tools/repository-pack-v1-bench/run.py --mode full --engine $env:ENGINE --sections micro,matrix,stress,replay --serial $serial --out $out --storage "GitHub hosted $env:IMAGE"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: pack-v1-${{ matrix.os }}-${{ matrix.engine }}
