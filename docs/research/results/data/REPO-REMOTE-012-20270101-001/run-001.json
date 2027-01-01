@@ -1,0 +1,56 @@
+{
+  "affinity": [
+    2
+  ],
+  "assembliesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.VerificationLab.dll": "8624835b8c2552a3b8edd5b9e8a3540253b2b62adcfc7fe9a7344a0e2cdfd2be",
+    "ChunkShift.Repository.dll": "43dcdd6c0494409f1598ba9e86c09b456d413d146d53e9e1ce7a85a22a8b1ac0",
+    "ChunkShift.dll": "59442f68566589f58aa9ab4b73a28cf55de321ade54019bcd38dadd6dd1d9d8f",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "attempts": 4,
+  "build": "Release .NET 10 JIT, offline restore, --disable-build-servers -m:1 -p:UseSharedCompilation=false",
+  "buildNote": "Core and Repository built at the protocol commit with untracked lab sources. Only worker code then changed for CA1861. Worker built after commit with --no-restore --no-dependencies. All product blobs match cf52ee5.",
+  "command": "timeout 35s taskset -c 2 dotnet \"$dll\"",
+  "commit": "147d4d580fa7c0f4c3cdde429ca6ee6e151dfa31",
+  "coreTree": "f81cae5c61633eadf0784e9eb611477cc316a0f1",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpuSeconds": 1.7233100000000001,
+  "dependencies": "dfecdb7c939c47b81acccbb11d4351f30c2ab626",
+  "dependenciesDirty": true,
+  "dirty": false,
+  "elapsedSeconds": 10.372881888994016,
+  "ended": "2027-01-01T22:55:51.898389+00:00",
+  "exitCode": 0,
+  "experiment": "REPO-REMOTE-012",
+  "issues": [
+    13,
+    148
+  ],
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "maxConcurrency": 2,
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "peakKiB": 62988,
+  "processors": 1,
+  "protocol": "dfecdb7c939c47b81acccbb11d4351f30c2ab626",
+  "python": "3.14.10",
+  "repositoryTree": "51b48508b0de36a9c5bf63150246a83d90d1a233",
+  "runId": "REPO-REMOTE-012/RUN-20270101-001-147d4d5-linux-x64",
+  "scenario": "one process, unprimed baseline then 429 and 503 recovery/watchdog/caller, corruption",
+  "scope": "synthetic loopback, one host and one reader at a time",
+  "sdk": "11.0.101",
+  "sourceSha256": {
+    "tests/ChunkShift.Repository.Tests/Verification/RangeLoopback.cs": "8e4df293d7a0fa86386627affe77a4bf117bfa5fb550a9261a0b26124d90256a",
+    "tools/repository-progress-lab/ChunkShift.Repository.ProgressLab.csproj": "307ce7685fe5e2e0f0145082c9c2c8cb6bd1df92cbc0645bf9acf44d3d2193dc",
+    "tools/repository-progress-lab/Program.cs": "6ac9d10126cdfcd1a358fcf6b0d6b31ae2452503a0461582cdfcf7d409b1ed1a",
+    "tools/repository-progress-lab/README.md": "8dbed66e655fc44d78f22a7bddd2b7444f4a95c31dd2cd4e5d317e295a4b6b72",
+    "tools/repository-progress-lab/audit.py": "6e091e4645353bf980ad566681494f4abd30bfd343fdb94a1b10541e52d9bdda"
+  },
+  "started": "2027-01-01T22:55:41.524521+00:00",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "traceSha256": "35c69163b1b579c72947017216a27f1de32925e46e785418a6a1f10e6690a241",
+  "tree": "69aa276a415ad8e1cfd276474d6f4a8974de481e",
+  "workload": "progress-v1"
+}
