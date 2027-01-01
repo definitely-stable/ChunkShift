@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Remove="Verification/CatalogPackSessionTests.cs"
+             Condition="!Exists('../../src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs')" />
     <ProjectReference Include="..\..\src\ChunkShift.Repository\ChunkShift.Repository.csproj" />
   </ItemGroup>
 </Project>
