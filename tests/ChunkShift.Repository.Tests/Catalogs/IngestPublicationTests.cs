@@ -73,7 +73,30 @@ public sealed partial class PublicationTests
         Assert.Equal(PackEncoding.ZstdSingleChunk, encoded.Encoding);
         var csm1 = await ManifestAsync(common, Sha);
         var csm2 = await ManifestAsync(outside, Sha);
-        var csm3 = await ManifestAsync(winnerOnly, Sha);
+        var csm3 = await ManifestAsync(winnerOnly, Sha, bidx: false);
+        var originals = new[] { csm1, csm2, csm3 }.ToDictionary(x => x.Info.ManifestId,
+            x => (x.Info, Bytes: File.ReadAllBytes(x.File)));
+        async Task CheckManifestsAsync(RepositoryReadView selected)
+        {
+            Assert.Equal(originals.Count, selected.Root.Manifests.Count);
+            for (int i = 0; i < selected.Root.Manifests.Count; ++i)
+            {
+                var expected = originals[selected.Root.Manifests[i].Id];
+                using var file = await selected.OpenManifestAsync(i);
+                var actual = await ChunkManifest.VerifyManifestAsync(file);
+                Assert.True(actual.IsValid);
+                Assert.Equal(expected.Info.ProfileId, actual.Manifest.ProfileId);
+                Assert.Equal(expected.Info.ProfileFingerprint, actual.Manifest.ProfileFingerprint);
+                Assert.Equal(expected.Info.ManifestId, actual.Manifest.ManifestId);
+                Assert.Equal(expected.Info.FileDigest, actual.Manifest.FileDigest);
+                Assert.Equal(expected.Bytes.Length, file.Length);
+                file.Position = 0;
+                var bytes = new byte[expected.Bytes.Length];
+                await file.ReadExactlyAsync(bytes);
+                Assert.Equal(expected.Bytes, bytes);
+            }
+        }
+
         int copied = 0;
         using var gate = new PauseOnce(PublicationPoint.RefStaged);
         var loser = Store(point =>
@@ -103,9 +126,7 @@ public sealed partial class PublicationTests
             Assert.Equal(winner.Head.Id, view.Generation.Parent);
             Assert.Equal(3, view.Root.Packs.Count);
             Assert.Null(view.Root.Find(original.PackId));
-            Assert.Equal(3, view.Root.Manifests.Count);
-            foreach (var csm in new[] { csm1, csm2, csm3 })
-                Assert.Contains(view.Root.Manifests, item => item.Id == csm.Info.ManifestId);
+            await CheckManifestsAsync(view);
             foreach (var bytes in new[] { retained, common, outside, winnerOnly })
             {
                 Assert.Single(view.Locate(Key(bytes)));
@@ -125,7 +146,7 @@ public sealed partial class PublicationTests
         using var restored = Store().Open(rebuilt.Head);
         await restored.VerifyAsync();
         Assert.Equal(4, restored.Root.Locations);
-        Assert.Equal(3, restored.Root.Manifests.Count);
+        await CheckManifestsAsync(restored);
         Assert.Null(restored.Root.Find(original.PackId));
     }
 
