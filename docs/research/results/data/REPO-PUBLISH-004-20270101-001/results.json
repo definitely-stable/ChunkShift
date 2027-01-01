@@ -1,0 +1,743 @@
+{
+  "experimentId": "REPO-PUBLISH-004",
+  "evidenceId": "REPO-PUBLISH-004/EVIDENCE-20270101-001",
+  "scope": "Short synthetic Repository lifecycle validation. Direct A, Fixed24, Linux x64. No throughput decision or format change.",
+  "hypothesis": "Append, compaction, loss of the complete derived index directory and a rebuild preserve all locations and reconstructed bytes under repeated 10M and 100M logical lookups.",
+  "decisionRule": "Reject a completed trial on any generation, descriptor, location, length, digest or reconstructed byte mismatch. A timed-out process is incomplete and cannot qualify. Retain all attempts. Counts for repeated workloads do not establish unique-key scale.",
+  "input": "For each block of at most 50,000 keys replay all sorted keys through BatchLocate once per repetition. Validate positions, identities and physical hit consistency. Read every distinct frame through an opened pack lease once. Write each repetition in original order from a private block of up to 400,000 verified bytes. Compare the entire file to original ordinals. Python separately validates the named generation and complete correspondence of the rebuilt GIC/GIX to physical frames, and compares all output bytes.",
+  "limits": "100M unique keys with 8 B bodies require >= 13 GB for one set of packs plus one direct projection alone. 10M distinct physical frames not attempted under the short time ceiling. Do not equate repeated lookups with independent physical reads. Do not extrapolate latencies, compare profiles, or infer cold performance.",
+  "build": "source /workspace/.chunkshift-home/activate11.sh, DOTNET_PROCESSOR_COUNT=2 dotnet build tools/repository-pack-lab -c Release --artifacts-path <build> -m:1. One incomplete compile before the worker became available due to concurrent V1Billion.cs import, no measurement. Successful build had zero warnings or errors.",
+  "dirtyReason": "A development build on the indicated integration parent with the hashed worktree sources. Other work was in progress in unrelated PackLab commands and placement code. All workers use the same binary identity, including reruns. This is exploratory validation on a shared host.",
+  "negativeChecks": [
+    {
+      "guard": "truncated",
+      "reason": "Restored bytes differ"
+    },
+    {
+      "guard": "last byte flipped",
+      "reason": "Restored bytes differ"
+    },
+    {
+      "guard": "trailing zero",
+      "reason": "Trailing bytes"
+    },
+    {
+      "guard": "wrong witness",
+      "reason": "Output witness mismatch"
+    },
+    {
+      "guard": "wrong unique",
+      "reason": "Wrong occurrence count"
+    },
+    {
+      "guard": "wrong packed length",
+      "reason": "Pack totals"
+    }
+  ],
+  "runs": [
+    {
+      "runId": "REPO-PUBLISH-004/RUN-20270101-001-f3b6a75-linux-x64",
+      "experimentId": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+      "dirty": true,
+      "sourceSha256": {
+        "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "b4560e550950897ba7db5630b0254e766255b2fdb3b85106598ce6f8a3db7bef",
+        "src/ChunkShift.Repository/Indexes/Locality.cs": "de4b1c70e04f689bdd2576514afd411791434d4d56655c789e109ba1b6df6810",
+        "tools/repository-pack-lab/V1LifecycleRepository.cs": "c16627414b39dbfe2ab0cda024f5da04d29efb1041d8075071ebec0c1de0bda4",
+        "tools/repository-pack-lab/v1_lifecycle_repository.py": "b70b0155e099e4570f3d1d22089bb8a13feb728a950a712ce8a21eb9cbf5e5ad",
+        "tools/repository-pack-lab/Program.cs": "acd6ac6ad57084a92f89f384968824def3d2cd8b00fe3de21b192cb9fb9cb611"
+      },
+      "binarySha256": {
+        "ChunkShift.Repository.dll": "ecc14d599965725aac325a4f282e44dac611216f5d5a08ecb29d7186763c0f22",
+        "ChunkShift.dll": "8c499ea68123596044a0c9eef2b5c34b5bd663350acb82e8b675a4778728c6e0",
+        "ChunkShift.Repository.PackLab.dll": "0271ca86e89f509d840fd40ea6dbed6d999c1a9db1023ff1f68ef5e97ced3a7c"
+      },
+      "fingerprint": "a25c46b14c8b79255efed9a880ee4caa5b6c54e6d90bcfac334cb438d4859cf7",
+      "role": "pilot",
+      "unique": 10000,
+      "logicalLookups": 1000000,
+      "provenance": "Synthetic UInt64 little-endian [0, unique), SHA-256 Raw Fixed24. Each block repeats lookups/unique times. Fixture id SHA-256 of ASCII scale-v1/lifecycle-{unique}/{packIndex}.",
+      "sdk": "11.0.101",
+      "python": "3.14.10",
+      "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "mode": ".NET 10 Release JIT linux-x64, one fresh process per arm, shared host, no throughput decision",
+      "sampleCount": 1,
+      "env": {
+        "DOTNET_PROCESSOR_COUNT": "1",
+        "DOTNET_GCHeapHardLimit": "90000000",
+        "DOTNET_TieredCompilation": "0"
+      },
+      "command": "timeout 90 dotnet <dll> repo-lifecycle <freshDir> 10000 1000000 > <result>",
+      "oracle": "python3.14 -B tools/repository-pack-lab/v1_lifecycle_repository.py <freshDir> <result> 10000 1000000",
+      "rawResult": "inline result",
+      "startUtc": "2027-01-01T14:42:39.669590+00:00",
+      "result": {
+        "runtime": "10.0.16",
+        "unique": 10000,
+        "lookups": 1000000,
+        "repeats": 100,
+        "packCount": 2,
+        "packBytes": 680336,
+        "restoredBytes": 8000000,
+        "sha256": "3eb4ffd575e01f45313debb03631995b6b118f3dcdadd7ff8804280d70a91953",
+        "elapsedMs": 4844.7103,
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 895.3194,
+            "peak": 51589120,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "locations": null,
+            "catalog": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 1589.1141,
+            "peak": 58859520,
+            "sequence": 1,
+            "generation": "9e948845776cec739296ae3633498c839ec79803bf027c5302115be06e810f34",
+            "root": "deb711d027583079b1aee5075099af8f8a295ff47fec293a347826c81333e817",
+            "locations": 5000,
+            "catalog": "0c9780fce8d5eac392e86636f82015a9c2477d592023081749314ee57f411ee1"
+          },
+          {
+            "phase": "append",
+            "elapsedMs": 140.2122,
+            "peak": 61935616,
+            "sequence": 2,
+            "generation": "44dc0a39e1cb680665cdf8b3830a1f1f8ee8b5768ce0e26d11262783946d9fa4",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "998a570033952dd60ea12eb6ae576283164bdb736d54e9f5715efbf4016d58f9"
+          },
+          {
+            "phase": "read",
+            "elapsedMs": 192.0427,
+            "peak": 64434176,
+            "sequence": 2,
+            "generation": "44dc0a39e1cb680665cdf8b3830a1f1f8ee8b5768ce0e26d11262783946d9fa4",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "998a570033952dd60ea12eb6ae576283164bdb736d54e9f5715efbf4016d58f9"
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 382.9769,
+            "peak": 71704576,
+            "sequence": 3,
+            "generation": "c855c9ff48528640a77a67ba4a097f987069c2fe5098d91306e8fe19b3064029",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "540d044e29a3fc6d54cbfcb19ce456f8cced7a7254ebd622a88374f1a98b11a9"
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 230.7035,
+            "peak": 74973184,
+            "sequence": 4,
+            "generation": "b7e5c7af100c8484ec65b6449d1ca731d10174e15710ca9314615563cb280496",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "scrub",
+            "elapsedMs": 247.4851,
+            "peak": 81018880,
+            "sequence": 4,
+            "generation": "b7e5c7af100c8484ec65b6449d1ca731d10174e15710ca9314615563cb280496",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "restore",
+            "elapsedMs": 1155.7221,
+            "peak": 90353664,
+            "sequence": 4,
+            "generation": "b7e5c7af100c8484ec65b6449d1ca731d10174e15710ca9314615563cb280496",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "compare",
+            "elapsedMs": 8.3686,
+            "peak": 90447872,
+            "sequence": 4,
+            "generation": "b7e5c7af100c8484ec65b6449d1ca731d10174e15710ca9314615563cb280496",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          }
+        ]
+      },
+      "oracleResult": {
+        "sha256": "3eb4ffd575e01f45313debb03631995b6b118f3dcdadd7ff8804280d70a91953",
+        "verifiedOccurrences": 1000000,
+        "verifiedLocations": 10000,
+        "segments": 1,
+        "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-004/RUN-20270101-002-f3b6a75-linux-x64",
+      "experimentId": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+      "dirty": true,
+      "sourceSha256": {
+        "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "b4560e550950897ba7db5630b0254e766255b2fdb3b85106598ce6f8a3db7bef",
+        "src/ChunkShift.Repository/Indexes/Locality.cs": "de4b1c70e04f689bdd2576514afd411791434d4d56655c789e109ba1b6df6810",
+        "tools/repository-pack-lab/V1LifecycleRepository.cs": "c16627414b39dbfe2ab0cda024f5da04d29efb1041d8075071ebec0c1de0bda4",
+        "tools/repository-pack-lab/v1_lifecycle_repository.py": "b70b0155e099e4570f3d1d22089bb8a13feb728a950a712ce8a21eb9cbf5e5ad",
+        "tools/repository-pack-lab/Program.cs": "acd6ac6ad57084a92f89f384968824def3d2cd8b00fe3de21b192cb9fb9cb611"
+      },
+      "binarySha256": {
+        "ChunkShift.Repository.dll": "ecc14d599965725aac325a4f282e44dac611216f5d5a08ecb29d7186763c0f22",
+        "ChunkShift.dll": "8c499ea68123596044a0c9eef2b5c34b5bd663350acb82e8b675a4778728c6e0",
+        "ChunkShift.Repository.PackLab.dll": "0271ca86e89f509d840fd40ea6dbed6d999c1a9db1023ff1f68ef5e97ced3a7c"
+      },
+      "fingerprint": "a25c46b14c8b79255efed9a880ee4caa5b6c54e6d90bcfac334cb438d4859cf7",
+      "role": "ten",
+      "unique": 100000,
+      "logicalLookups": 10000000,
+      "provenance": "Synthetic UInt64 little-endian [0, unique), SHA-256 Raw Fixed24. Each block repeats lookups/unique times. Fixture id SHA-256 of ASCII scale-v1/lifecycle-{unique}/{packIndex}.",
+      "sdk": "11.0.101",
+      "python": "3.14.10",
+      "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "mode": ".NET 10 Release JIT linux-x64, one fresh process per arm, shared host, no throughput decision",
+      "sampleCount": 1,
+      "env": {
+        "DOTNET_PROCESSOR_COUNT": "1",
+        "DOTNET_GCHeapHardLimit": "90000000",
+        "DOTNET_TieredCompilation": "0"
+      },
+      "command": "timeout 90 dotnet <dll> repo-lifecycle <freshDir> 100000 10000000 > <result>",
+      "oracle": "python3.14 -B tools/repository-pack-lab/v1_lifecycle_repository.py <freshDir> <result> 100000 10000000",
+      "rawResult": "inline result",
+      "startUtc": "2027-01-01T14:42:56.313237+00:00",
+      "result": {
+        "runtime": "10.0.16",
+        "unique": 100000,
+        "lookups": 10000000,
+        "repeats": 100,
+        "packCount": 2,
+        "packBytes": 6800336,
+        "restoredBytes": 80000000,
+        "sha256": "8f2ab2eccacb695c18ba61eb7f095734f65d3fdf0825f02c24316bba837a79ca",
+        "elapsedMs": 53493.5685,
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 3171.059,
+            "peak": 70656000,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "locations": null,
+            "catalog": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 3806.8679,
+            "peak": 90124288,
+            "sequence": 1,
+            "generation": "4cdda3c92a31930a57ea9676ca759c2f7f80015ab11609c981c12e0e2fbb114c",
+            "root": "a9c1be7de5f2664c646203a1a50f1ea3b20f759173d2c82454d157ffb444d1e7",
+            "locations": 50000,
+            "catalog": "475e020778750b4f1deab74132f43dbb2fff5f9f0c69d7defe925103ac745353"
+          },
+          {
+            "phase": "append",
+            "elapsedMs": 2014.9132,
+            "peak": 122363904,
+            "sequence": 2,
+            "generation": "d02d0c5bccaf6c03ab18e878175eca2a60c66ff8d6ffc7c2fc4dc0b3febb6c3f",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "2b38ef02f77431fa2e2fd3459a836c2b606cd32d57903587d2913739394d9acf"
+          },
+          {
+            "phase": "read",
+            "elapsedMs": 376.1586,
+            "peak": 136302592,
+            "sequence": 2,
+            "generation": "d02d0c5bccaf6c03ab18e878175eca2a60c66ff8d6ffc7c2fc4dc0b3febb6c3f",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "2b38ef02f77431fa2e2fd3459a836c2b606cd32d57903587d2913739394d9acf"
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 2990.0386,
+            "peak": 168574976,
+            "sequence": 3,
+            "generation": "b0014f2835143dcd237e89412d60b158a72fc8ab1f5eade15ce6ee87401ae7d4",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "16ef67ce4ca5fca4c8816e4094b4b599a379356f6daa1f3fbf61c3988d085ce0"
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 3505.2316,
+            "peak": 168574976,
+            "sequence": 4,
+            "generation": "72536de6fc164766e8efc764c58362a4c65f60fbab4d09ab9a9cd79f092f2249",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "a4145d5f4ed4e05c657bf998fc2d851947b992d5c650fa095418fcf6202564f9"
+          },
+          {
+            "phase": "scrub",
+            "elapsedMs": 3942.2032,
+            "peak": 176627712,
+            "sequence": 4,
+            "generation": "72536de6fc164766e8efc764c58362a4c65f60fbab4d09ab9a9cd79f092f2249",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "a4145d5f4ed4e05c657bf998fc2d851947b992d5c650fa095418fcf6202564f9"
+          },
+          {
+            "phase": "restore",
+            "elapsedMs": 33360.5382,
+            "peak": 191156224,
+            "sequence": 4,
+            "generation": "72536de6fc164766e8efc764c58362a4c65f60fbab4d09ab9a9cd79f092f2249",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "a4145d5f4ed4e05c657bf998fc2d851947b992d5c650fa095418fcf6202564f9"
+          },
+          {
+            "phase": "compare",
+            "elapsedMs": 290.3199,
+            "peak": 191156224,
+            "sequence": 4,
+            "generation": "72536de6fc164766e8efc764c58362a4c65f60fbab4d09ab9a9cd79f092f2249",
+            "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8",
+            "locations": 100000,
+            "catalog": "a4145d5f4ed4e05c657bf998fc2d851947b992d5c650fa095418fcf6202564f9"
+          }
+        ]
+      },
+      "oracleResult": {
+        "sha256": "8f2ab2eccacb695c18ba61eb7f095734f65d3fdf0825f02c24316bba837a79ca",
+        "verifiedOccurrences": 10000000,
+        "verifiedLocations": 100000,
+        "segments": 1,
+        "root": "3080b6b7c624f4da4d23bb9d8aa88ca548073d206628b53259edd9057df6d5e8"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-004/RUN-20270101-003-f3b6a75-linux-x64",
+      "experimentId": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+      "dirty": true,
+      "sourceSha256": {
+        "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "b4560e550950897ba7db5630b0254e766255b2fdb3b85106598ce6f8a3db7bef",
+        "src/ChunkShift.Repository/Indexes/Locality.cs": "de4b1c70e04f689bdd2576514afd411791434d4d56655c789e109ba1b6df6810",
+        "tools/repository-pack-lab/V1LifecycleRepository.cs": "c16627414b39dbfe2ab0cda024f5da04d29efb1041d8075071ebec0c1de0bda4",
+        "tools/repository-pack-lab/v1_lifecycle_repository.py": "b70b0155e099e4570f3d1d22089bb8a13feb728a950a712ce8a21eb9cbf5e5ad",
+        "tools/repository-pack-lab/Program.cs": "acd6ac6ad57084a92f89f384968824def3d2cd8b00fe3de21b192cb9fb9cb611"
+      },
+      "binarySha256": {
+        "ChunkShift.Repository.dll": "ecc14d599965725aac325a4f282e44dac611216f5d5a08ecb29d7186763c0f22",
+        "ChunkShift.dll": "8c499ea68123596044a0c9eef2b5c34b5bd663350acb82e8b675a4778728c6e0",
+        "ChunkShift.Repository.PackLab.dll": "0271ca86e89f509d840fd40ea6dbed6d999c1a9db1023ff1f68ef5e97ced3a7c"
+      },
+      "fingerprint": "a25c46b14c8b79255efed9a880ee4caa5b6c54e6d90bcfac334cb438d4859cf7",
+      "role": "hundred",
+      "unique": 10000,
+      "logicalLookups": 100000000,
+      "provenance": "Synthetic UInt64 little-endian [0, unique), SHA-256 Raw Fixed24. Each block repeats lookups/unique times. Fixture id SHA-256 of ASCII scale-v1/lifecycle-{unique}/{packIndex}.",
+      "sdk": "11.0.101",
+      "python": "3.14.10",
+      "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "mode": ".NET 10 Release JIT linux-x64, one fresh process per arm, shared host, no throughput decision",
+      "sampleCount": 1,
+      "env": {
+        "DOTNET_PROCESSOR_COUNT": "1",
+        "DOTNET_GCHeapHardLimit": "90000000",
+        "DOTNET_TieredCompilation": "0"
+      },
+      "command": "timeout 90 dotnet <dll> repo-lifecycle <freshDir> 10000 100000000 > <result>",
+      "oracle": "python3.14 -B tools/repository-pack-lab/v1_lifecycle_repository.py <freshDir> <result> 10000 100000000",
+      "rawResult": "inline result",
+      "startUtc": "2027-01-01T14:44:15.534377+00:00",
+      "failure": {
+        "code": 124,
+        "stderr": "",
+        "incompleteBytes": 710360000,
+        "reason": "90 s wall ceiling. Partial file was not accepted or verified."
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-004/RUN-20270101-004-f3b6a75-linux-x64",
+      "experimentId": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+      "dirty": true,
+      "sourceSha256": {
+        "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "b4560e550950897ba7db5630b0254e766255b2fdb3b85106598ce6f8a3db7bef",
+        "src/ChunkShift.Repository/Indexes/Locality.cs": "de4b1c70e04f689bdd2576514afd411791434d4d56655c789e109ba1b6df6810",
+        "tools/repository-pack-lab/V1LifecycleRepository.cs": "c16627414b39dbfe2ab0cda024f5da04d29efb1041d8075071ebec0c1de0bda4",
+        "tools/repository-pack-lab/v1_lifecycle_repository.py": "b70b0155e099e4570f3d1d22089bb8a13feb728a950a712ce8a21eb9cbf5e5ad",
+        "tools/repository-pack-lab/Program.cs": "acd6ac6ad57084a92f89f384968824def3d2cd8b00fe3de21b192cb9fb9cb611"
+      },
+      "binarySha256": {
+        "ChunkShift.Repository.dll": "ecc14d599965725aac325a4f282e44dac611216f5d5a08ecb29d7186763c0f22",
+        "ChunkShift.dll": "8c499ea68123596044a0c9eef2b5c34b5bd663350acb82e8b675a4778728c6e0",
+        "ChunkShift.Repository.PackLab.dll": "0271ca86e89f509d840fd40ea6dbed6d999c1a9db1023ff1f68ef5e97ced3a7c"
+      },
+      "fingerprint": "a25c46b14c8b79255efed9a880ee4caa5b6c54e6d90bcfac334cb438d4859cf7",
+      "role": "ten-windows",
+      "unique": 10000,
+      "logicalLookups": 100000000,
+      "provenance": "Synthetic UInt64 little-endian [0, unique), SHA-256 Raw Fixed24. Each block repeats lookups/unique times. Fixture id SHA-256 of ASCII scale-v1/lifecycle-{unique}/{packIndex}.",
+      "sdk": "11.0.101",
+      "python": "3.14.10",
+      "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "mode": ".NET 10 Release JIT linux-x64, one fresh process per arm, shared host, no throughput decision",
+      "sampleCount": 1,
+      "env": {
+        "DOTNET_PROCESSOR_COUNT": "1",
+        "DOTNET_GCHeapHardLimit": "90000000",
+        "DOTNET_TieredCompilation": "0"
+      },
+      "command": "timeout 300 dotnet <dll> repo-lifecycle <freshDir> 10000 100000000 > <result>",
+      "oracle": "python3.14 -B tools/repository-pack-lab/v1_lifecycle_repository.py <freshDir> <result> 10000 100000000",
+      "rawResult": "inline result",
+      "startUtc": "2027-01-01T14:45:49.610556+00:00",
+      "checkpointPolicy": "Upper bounds from one-second external polling when completed writes cross each 10M-occurrence threshold. Includes process startup. The worker independently verifies all bytes before returning.",
+      "checkpoints": [
+        {
+          "occurrences": 10000000,
+          "upperSeconds": 10.125
+        },
+        {
+          "occurrences": 20000000,
+          "upperSeconds": 18.379
+        },
+        {
+          "occurrences": 30000000,
+          "upperSeconds": 24.509
+        },
+        {
+          "occurrences": 40000000,
+          "upperSeconds": 31.56
+        },
+        {
+          "occurrences": 50000000,
+          "upperSeconds": 36.611
+        },
+        {
+          "occurrences": 60000000,
+          "upperSeconds": 42.618
+        },
+        {
+          "occurrences": 70000000,
+          "upperSeconds": 49.628
+        },
+        {
+          "occurrences": 80000000,
+          "upperSeconds": 54.642
+        },
+        {
+          "occurrences": 90000000,
+          "upperSeconds": 61.647
+        },
+        {
+          "occurrences": 100000000,
+          "upperSeconds": 67.668
+        }
+      ],
+      "result": {
+        "runtime": "10.0.16",
+        "unique": 10000,
+        "lookups": 100000000,
+        "repeats": 10000,
+        "packCount": 2,
+        "packBytes": 680336,
+        "restoredBytes": 800000000,
+        "sha256": "498c717773d5a6e7917a13d3b15cd88224fef93b023ece247ea498c26cb06cb7",
+        "elapsedMs": 67688.9564,
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 193.9869,
+            "peak": 51736576,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "locations": null,
+            "catalog": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 676.6429,
+            "peak": 58912768,
+            "sequence": 1,
+            "generation": "7023eb244a6746a0a818310596a2c34bdcd9ed3634ff7fd65967fa779c1af98e",
+            "root": "deb711d027583079b1aee5075099af8f8a295ff47fec293a347826c81333e817",
+            "locations": 5000,
+            "catalog": "0c9780fce8d5eac392e86636f82015a9c2477d592023081749314ee57f411ee1"
+          },
+          {
+            "phase": "append",
+            "elapsedMs": 152.0257,
+            "peak": 62009344,
+            "sequence": 2,
+            "generation": "cfab349b99da1b39a4f3174b5d924c9579b6fc595faf77b082655d01dcfe8b29",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "998a570033952dd60ea12eb6ae576283164bdb736d54e9f5715efbf4016d58f9"
+          },
+          {
+            "phase": "read",
+            "elapsedMs": 161.3922,
+            "peak": 64503808,
+            "sequence": 2,
+            "generation": "cfab349b99da1b39a4f3174b5d924c9579b6fc595faf77b082655d01dcfe8b29",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "998a570033952dd60ea12eb6ae576283164bdb736d54e9f5715efbf4016d58f9"
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 186.0713,
+            "peak": 71794688,
+            "sequence": 3,
+            "generation": "92732375520340afdca90119edc3b958a34f6079b746a1b6ab69764856687c31",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "540d044e29a3fc6d54cbfcb19ce456f8cced7a7254ebd622a88374f1a98b11a9"
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 131.6018,
+            "peak": 75026432,
+            "sequence": 4,
+            "generation": "f5b89c2f6fcb7e7ea26a497fe66caa862fbf49ebfe0f6e9c62076da4411ddcf8",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "scrub",
+            "elapsedMs": 86.9729,
+            "peak": 81113088,
+            "sequence": 4,
+            "generation": "f5b89c2f6fcb7e7ea26a497fe66caa862fbf49ebfe0f6e9c62076da4411ddcf8",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "restore",
+            "elapsedMs": 65345.3928,
+            "peak": 93708288,
+            "sequence": 4,
+            "generation": "f5b89c2f6fcb7e7ea26a497fe66caa862fbf49ebfe0f6e9c62076da4411ddcf8",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          },
+          {
+            "phase": "compare",
+            "elapsedMs": 751.5533,
+            "peak": 93798400,
+            "sequence": 4,
+            "generation": "f5b89c2f6fcb7e7ea26a497fe66caa862fbf49ebfe0f6e9c62076da4411ddcf8",
+            "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58",
+            "locations": 10000,
+            "catalog": "e40fb4b5edd88932c2359a2c4d9648252f13723666c9adcf4d962b83a8c25d41"
+          }
+        ]
+      },
+      "oracleResult": {
+        "sha256": "498c717773d5a6e7917a13d3b15cd88224fef93b023ece247ea498c26cb06cb7",
+        "verifiedOccurrences": 100000000,
+        "verifiedLocations": 10000,
+        "segments": 1,
+        "root": "efea8b0d5f1386d1cc0764cb0aefb70888d25c9a9aeb97bad57594fcb1a4fc58"
+      }
+    },
+    {
+      "runId": "REPO-PUBLISH-004/RUN-20270101-005-f3b6a75-linux-x64",
+      "experimentId": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "commit": "f3b6a75c7eff9591878c30f917a2424dc4c506ad",
+      "dirty": true,
+      "sourceSha256": {
+        "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "b4560e550950897ba7db5630b0254e766255b2fdb3b85106598ce6f8a3db7bef",
+        "src/ChunkShift.Repository/Indexes/Locality.cs": "de4b1c70e04f689bdd2576514afd411791434d4d56655c789e109ba1b6df6810",
+        "tools/repository-pack-lab/V1LifecycleRepository.cs": "c16627414b39dbfe2ab0cda024f5da04d29efb1041d8075071ebec0c1de0bda4",
+        "tools/repository-pack-lab/v1_lifecycle_repository.py": "b70b0155e099e4570f3d1d22089bb8a13feb728a950a712ce8a21eb9cbf5e5ad",
+        "tools/repository-pack-lab/Program.cs": "acd6ac6ad57084a92f89f384968824def3d2cd8b00fe3de21b192cb9fb9cb611"
+      },
+      "binarySha256": {
+        "ChunkShift.Repository.dll": "ecc14d599965725aac325a4f282e44dac611216f5d5a08ecb29d7186763c0f22",
+        "ChunkShift.dll": "8c499ea68123596044a0c9eef2b5c34b5bd663350acb82e8b675a4778728c6e0",
+        "ChunkShift.Repository.PackLab.dll": "0271ca86e89f509d840fd40ea6dbed6d999c1a9db1023ff1f68ef5e97ced3a7c"
+      },
+      "fingerprint": "a25c46b14c8b79255efed9a880ee4caa5b6c54e6d90bcfac334cb438d4859cf7",
+      "role": "unique-million",
+      "unique": 1000000,
+      "logicalLookups": 1000000,
+      "provenance": "Synthetic UInt64 little-endian [0, unique), SHA-256 Raw Fixed24. Each block repeats lookups/unique times. Fixture id SHA-256 of ASCII scale-v1/lifecycle-{unique}/{packIndex}.",
+      "sdk": "11.0.101",
+      "python": "3.14.10",
+      "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "mode": ".NET 10 Release JIT linux-x64, one fresh process per arm, shared host, no throughput decision",
+      "sampleCount": 1,
+      "env": {
+        "DOTNET_PROCESSOR_COUNT": "1",
+        "DOTNET_GCHeapHardLimit": "90000000",
+        "DOTNET_TieredCompilation": "0"
+      },
+      "command": "timeout 90 dotnet <dll> repo-lifecycle <freshDir> 1000000 1000000 > <result>",
+      "oracle": "python3.14 -B tools/repository-pack-lab/v1_lifecycle_repository.py <freshDir> <result> 1000000 1000000",
+      "rawResult": "inline result",
+      "startUtc": "2027-01-01T14:47:04.555011+00:00",
+      "result": {
+        "runtime": "10.0.16",
+        "unique": 1000000,
+        "lookups": 1000000,
+        "repeats": 1,
+        "packCount": 20,
+        "packBytes": 68003360,
+        "restoredBytes": 8000000,
+        "sha256": "6f8f1531c1170336132e3a5cf9fde98aa28840393edd4387ab4d7c7e743586fb",
+        "elapsedMs": 67337.4687,
+        "phases": [
+          {
+            "phase": "create",
+            "elapsedMs": 9093.1272,
+            "peak": 81039360,
+            "sequence": null,
+            "generation": null,
+            "root": null,
+            "locations": null,
+            "catalog": null
+          },
+          {
+            "phase": "publish",
+            "elapsedMs": 10179.8437,
+            "peak": 208027648,
+            "sequence": 1,
+            "generation": "dec7d81b319d71d173c91f4a2d849ee2de18f3168822f5cc5a017292379f4bfa",
+            "root": "8f140e5c1cd96c1e4756674f279762ce68a91f1be430c7b828124fd2eeeb103d",
+            "locations": 950000,
+            "catalog": "63a291e71c61a3a3e8b74091fad64bfbb65044636730eb3bf63e36be13946648"
+          },
+          {
+            "phase": "append",
+            "elapsedMs": 924.5847,
+            "peak": 258793472,
+            "sequence": 2,
+            "generation": "f7875fa58510040ea775f6c41cc3fc90acb4e805f6448c98cc4c03b1072a4bc0",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "a4163107631317b51dc02ade89ad234ccd68afc7b0d517b93fff1717e517aadf"
+          },
+          {
+            "phase": "read",
+            "elapsedMs": 333.8435,
+            "peak": 273997824,
+            "sequence": 2,
+            "generation": "f7875fa58510040ea775f6c41cc3fc90acb4e805f6448c98cc4c03b1072a4bc0",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "a4163107631317b51dc02ade89ad234ccd68afc7b0d517b93fff1717e517aadf"
+          },
+          {
+            "phase": "compact",
+            "elapsedMs": 1932.0423,
+            "peak": 293830656,
+            "sequence": 3,
+            "generation": "0311187d816350ad67eefe2fbdb07382afc22824aab0da1de05949a9a906106a",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "fb7a78d18ad311e3ccd5fbbae2e1970d842353ffe25c3dce155552d4bebbf9b7"
+          },
+          {
+            "phase": "recover",
+            "elapsedMs": 9857.8713,
+            "peak": 319479808,
+            "sequence": 4,
+            "generation": "6efff3f810a97c88fbd8c4149547af09b8388576c2f0f102a257588081632692",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "b78ddbe261cc73fbad3b1ad1a286c2a51d5a65b8696d9f8931be2dd4ff9821e5"
+          },
+          {
+            "phase": "scrub",
+            "elapsedMs": 7706.5283,
+            "peak": 324915200,
+            "sequence": 4,
+            "generation": "6efff3f810a97c88fbd8c4149547af09b8388576c2f0f102a257588081632692",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "b78ddbe261cc73fbad3b1ad1a286c2a51d5a65b8696d9f8931be2dd4ff9821e5"
+          },
+          {
+            "phase": "restore",
+            "elapsedMs": 27276.4239,
+            "peak": 340516864,
+            "sequence": 4,
+            "generation": "6efff3f810a97c88fbd8c4149547af09b8388576c2f0f102a257588081632692",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "b78ddbe261cc73fbad3b1ad1a286c2a51d5a65b8696d9f8931be2dd4ff9821e5"
+          },
+          {
+            "phase": "compare",
+            "elapsedMs": 24.1438,
+            "peak": 340516864,
+            "sequence": 4,
+            "generation": "6efff3f810a97c88fbd8c4149547af09b8388576c2f0f102a257588081632692",
+            "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb",
+            "locations": 1000000,
+            "catalog": "b78ddbe261cc73fbad3b1ad1a286c2a51d5a65b8696d9f8931be2dd4ff9821e5"
+          }
+        ]
+      },
+      "oracleResult": {
+        "sha256": "6f8f1531c1170336132e3a5cf9fde98aa28840393edd4387ab4d7c7e743586fb",
+        "verifiedOccurrences": 1000000,
+        "verifiedLocations": 1000000,
+        "segments": 4,
+        "root": "e1f1416351eb07b806b36bd4a4275d793667710e30b3c2cbd2b84402eac933cb"
+      }
+    }
+  ]
+}

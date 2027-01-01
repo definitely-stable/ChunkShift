@@ -1,0 +1,1243 @@
+{
+  "experiment": "REPO-INDEX-006",
+  "issues": [
+    145
+  ],
+  "startedUtc": "2026-12-31T06:34:44.058098+00:00",
+  "runId": "REPO-INDEX-006/RUN-20261231-002-65f517d-linux-x64",
+  "commit": "65f517d84840a08a3599d28e90017c44019fbae9",
+  "dirty": false,
+  "definitionSha256": "766475ac28976f51f1ee2151d98986ab36daed596036a15152bc1adf7822df5c",
+  "sourceSha256": {
+    "../../docs/architecture/GLOBAL-INDEX-V1-CANDIDATE.md": "ee80e2d4c669db14291dd7a3293111d36aff7c2477513a4d4380e84a30a7b271",
+    "../../src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "0c3da73f6a4ed6ff0995f54ed188edd25fbae37bee17812719ef9d4cd2e47559",
+    "../../src/ChunkShift.Repository/Indexes/IndexCatalog.cs": "b327e60a5b7f75b64e95be371d299b6c0ad83c09f8cf41a20be45a34c1eb4837",
+    "../../src/ChunkShift.Repository/Indexes/IndexLimits.cs": "5f0c9ad44a1895fd41829fafbfa52650f4d54ae35a9bf52bf9e3aed921689a61",
+    "../../src/ChunkShift.Repository/Indexes/IndexRebuilder.cs": "9c4166836926036ac712eed2451012a3749150a57e7d6385a7ce28ca219ea28b",
+    "../../src/ChunkShift.Repository/Indexes/IndexSegment.cs": "369a2a670b06c9c0b1c9456fd22fbd3e0ffba84a64bd4fb4a6e4b0b1e3b259d2",
+    "../../src/ChunkShift.Repository/Indexes/IndexStore.cs": "244b3c9d9ea45828a752526edac214f93a2f5a14df705c98dceb0b90c3c681c4",
+    "../../src/ChunkShift.Repository/Indexes/IndexWire.cs": "82ce00e16664efba0e6de7e742b42dc80486438f17f9521a9c8d2854b8e5e84e",
+    "../../src/ChunkShift.Repository/Indexes/LocationSort.cs": "a07c903c447bba145768636e4e1aa57197d7d6f2434dc1545ce2ef611527c7e0",
+    "../../src/ChunkShift.Repository/Indexes/SegmentOutput.cs": "1e4ba687f144800b1f81b5c90e6350868ea4c9781e31fe079479449a1401ac65",
+    "../../src/ChunkShift.Repository/Packs/PackDecoder.cs": "ecd1da756d9781f1f47d4b31001ff5f405aff16c9add2439cf912dedba93d6cf",
+    "../../src/ChunkShift.Repository/Packs/PackEncoder.cs": "f4e40ea607faf97a7d2511e757f43e256fb73a7f853daa76fc97625a302f187d",
+    "../../src/ChunkShift.Repository/Packs/PackFile.cs": "449276857ee9e590eb9f6d841335ae6d1f3bf762baf6cb946ba79948187abedb",
+    "../../src/ChunkShift.Repository/Packs/PackIndex.cs": "74a416eeb3829418718f36c69ba6863a92fbf2151f40fad779bdbfa6c9e4911f",
+    "../../src/ChunkShift.Repository/Packs/PackIngest.cs": "1ca64152b73b5eef35a4f956d4f930ce6ad688c5b029cc26d2f74292fa1cb988",
+    "../../src/ChunkShift.Repository/Packs/PackLayout.cs": "b53165d66b04c0cf0fccc0d036cac937ddd49b23831e852658b872ec3cf0ad5d",
+    "../../src/ChunkShift.Repository/Packs/PackReader.cs": "1ffb94748cbf540c33da8784109487bcad4601127f8ca1d24921b908cb6d8966",
+    "../../src/ChunkShift.Repository/Packs/PackRebuilder.cs": "f81c0976f29a4b4dc5f754a9e78bebf959fa9e22160a3cfe5829248185d0bc9a",
+    "../../src/ChunkShift.Repository/Packs/PackVerification.cs": "b0bce72dd66a9f4a2affd0822d843ea23e0842e23b1f0bd7e3b4984db38fa57a",
+    "../../src/ChunkShift.Repository/Packs/PackWire.cs": "8e814284b1b270beffbab0bd9666459d9affa5dc6f16c1f61ccb5e42b148dfcf",
+    "../../src/ChunkShift.Repository/Packs/PackWriter.cs": "0535cb6aa4a6fcf3e67396676017b5414f7ab76624d96b0511bbaefac1080cc2",
+    "../../src/ChunkShift.Repository/Packs/ZstdWindowGuard.cs": "0ce5bfef3c701fccb31004029709e64b477899fe54ce695b038e63a943737a5d",
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "Program.cs": "382f9764f552e2071ffc33440091618ac0afea6e0e22ae2554aebee36ef80c0e",
+    "V1-SEGMENT-REUSE.md": "debab69652fef430b8a5d0729552a4a709fa0d4b760bf87a25fc0f53e82a4855",
+    "V1-SEGMENTS.md": "039b1caeefcd0abdbeeabf05219fa9853fdf807c2ec3af12cdbe1ec51c0a1f03",
+    "V1Scale.cs": "c9c155ffabd4fafbd1311d48506cfdb99856bd3c009227ec15a57f246c3a8f31",
+    "V1SegmentQueries.cs": "8674a48fda88d147a2465695577ace550174a0104bfe0df37707ae27b8aaf096",
+    "V1SegmentReuse.cs": "83b63d196a73a1125f2894dca4ea6721bc16c2ff67617ccad903266c6ca148c2",
+    "V1SegmentScale.cs": "409ef3a3640aafcfe5217486dcdef6fcb70e74d85ff4354f515a01c8560d2043",
+    "V1Segments.cs": "75f5a0cfd4c4d6f53cb16ad023e12a8ea2686fa503246a5ed260efe07a9b05b8",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_segment_oracle.py": "75162e9de4c96a49a948e2e11859c267d26f474582f8065684a045ab8e77e97b",
+    "v1_segment_reuse.py": "bcf501f8f79dbde41625e1eec25be283a9d9e3023d25bd47723d4e21833361d7",
+    "v1_segments.py": "d408288a11809fe6f0ad96d60dc0d90f09858fab6df71803907bbb81adb79fa7",
+    "v1_vectors.py": "64dbdc7e51ec31a6b65b9539a635a318910c9ba637ddc5e64001dcf6399cb6ff",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "6efd87b52199bba064b73be644e077a44c9b0afa209eab450039cd9a5c93acae",
+    "ChunkShift.Repository.dll": "ffbe1a308b979c7948592eb53fbcce925b6daae2785c85a2bb0e5d10cc14901c",
+    "ChunkShift.dll": "ca8c99d529213aefd78965a7f00312aa31c8606bc29651c73de230823b0cde2d",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "10.0.204",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.8 [/workspace/.chunkshift-dotnet/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.0",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "tools/repository-pack-lab/v1_segment_reuse.py",
+    "/workspace/scratch/145/segments/run-002",
+    "--images",
+    "/workspace/scratch/145/segments/run-001"
+  ],
+  "raw": "results.json",
+  "referenceSha256": "3897882800d474b4f2e5d350e38a88397662004826fd35d5d27dd0f94b8531bc",
+  "cases": {
+    "near": {
+      "single": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "single",
+        "budget": 67108864,
+        "maximumResidentBytes": 31009596,
+        "start": {
+          "rss": 24678400,
+          "peak": 24678400,
+          "managed": 97440,
+          "minor": 5908,
+          "major": 0
+        },
+        "keys": "83fd7c3507a3d7d65133485d10a21910f36508d21a0ecb66a77ac1c98b090e1b",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 251.482,
+              "cpuMs": 254.84,
+              "allocated": 62022352
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 63930368,
+              "peak": 63930368,
+              "managed": 31406960,
+              "minor": 23447,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 209.9663,
+              "cpuMs": 208.319,
+              "allocated": 62022344
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95059968,
+              "peak": 95059968,
+              "managed": 62425048,
+              "minor": 38596,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 231.1413,
+              "cpuMs": 231.179,
+              "allocated": 62022344
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 126083072,
+              "peak": 126083072,
+              "managed": 62418160,
+              "minor": 53712,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 101.2459,
+              "cpuMs": 102.098,
+              "allocated": 62022344
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 126111744,
+              "peak": 126111744,
+              "managed": 62418376,
+              "minor": 61257,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 94.9726,
+              "cpuMs": 97.239,
+              "allocated": 62022344
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 126128128,
+              "peak": 126128128,
+              "managed": 62425648,
+              "minor": 68799,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 87.1713,
+              "cpuMs": 89.24,
+              "allocated": 62022344
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 126128128,
+              "peak": 126128128,
+              "managed": 62419216,
+              "minor": 76337,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 126144512,
+          "peak": 126144512,
+          "managed": 62443680,
+          "minor": 76339,
+          "major": 0
+        }
+      },
+      "spares": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "spares",
+        "budget": 67108864,
+        "maximumResidentBytes": 67108864,
+        "start": {
+          "rss": 24657920,
+          "peak": 24657920,
+          "managed": 97440,
+          "minor": 5900,
+          "major": 0
+        },
+        "keys": "83fd7c3507a3d7d65133485d10a21910f36508d21a0ecb66a77ac1c98b090e1b",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 141.1451,
+              "cpuMs": 142.052,
+              "allocated": 62022544
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95002624,
+              "peak": 95002624,
+              "managed": 62417136,
+              "minor": 23493,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 2.6739,
+              "cpuMs": 2.682,
+              "allocated": 264
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95084544,
+              "peak": 95084544,
+              "managed": 62442344,
+              "minor": 23517,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 1.6259,
+              "cpuMs": 1.63,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95109120,
+              "peak": 95109120,
+              "managed": 62467408,
+              "minor": 23523,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 1.6912,
+              "cpuMs": 1.696,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95133696,
+              "peak": 95133696,
+              "managed": 62492472,
+              "minor": 23529,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 1.3593,
+              "cpuMs": 1.363,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95158272,
+              "peak": 95158272,
+              "managed": 62517536,
+              "minor": 23535,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 1.6924,
+              "cpuMs": 1.697,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "1708ad9b268b80bf9c08e208f9242d82d76dca51896bc8d80812d971371b78c6",
+            "memory": {
+              "rss": 95186944,
+              "peak": 95186944,
+              "managed": 62542688,
+              "minor": 23542,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 95215616,
+          "peak": 95215616,
+          "managed": 62567360,
+          "minor": 23549,
+          "major": 0
+        }
+      }
+    },
+    "real": {
+      "spares": {
+        "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+        "policy": "spares",
+        "budget": 67108864,
+        "maximumResidentBytes": 62311680,
+        "start": {
+          "rss": 24670208,
+          "peak": 24670208,
+          "managed": 97448,
+          "minor": 5902,
+          "major": 0
+        },
+        "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 281.7785,
+              "cpuMs": 283.252,
+              "allocated": 74323592
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107307008,
+              "peak": 107307008,
+              "managed": 74668424,
+              "minor": 26505,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 4.0435,
+              "cpuMs": 4.052,
+              "allocated": 376
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 4,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107364352,
+              "peak": 107364352,
+              "managed": 74695432,
+              "minor": 26527,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 2.2176,
+              "cpuMs": 2.223,
+              "allocated": 288
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 4,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107393024,
+              "peak": 107393024,
+              "managed": 74714360,
+              "minor": 26532,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 1.4355,
+              "cpuMs": 1.44,
+              "allocated": 288
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 4,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107417600,
+              "peak": 107417600,
+              "managed": 74739536,
+              "minor": 26538,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 0.9649,
+              "cpuMs": 0.968,
+              "allocated": 288
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 4,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107442176,
+              "peak": 107442176,
+              "managed": 74764712,
+              "minor": 26544,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 0.8511,
+              "cpuMs": 0.853,
+              "allocated": 288
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 4,
+            "resident": 62311680,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107470848,
+              "peak": 107470848,
+              "managed": 74789976,
+              "minor": 26551,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 107499520,
+          "peak": 107499520,
+          "managed": 74818280,
+          "minor": 26558,
+          "major": 0
+        }
+      },
+      "single": {
+        "catalog": "f30e252afba49024b4b44e77675c788208b170ad2f71bb474257f6d247935690",
+        "policy": "single",
+        "budget": 67108864,
+        "maximumResidentBytes": 15577920,
+        "start": {
+          "rss": 24662016,
+          "peak": 24662016,
+          "managed": 97448,
+          "minor": 5900,
+          "major": 0
+        },
+        "keys": "4955b3a2b57df227380356a4f4eb89203608f8494c7006bd8ccfa16a4f043c30",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 423.2667,
+              "cpuMs": 409.06,
+              "allocated": 74317096
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 107225088,
+              "peak": 107225088,
+              "managed": 74669960,
+              "minor": 26484,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 335.7851,
+              "cpuMs": 339.051,
+              "allocated": 74320192
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 98578432,
+              "peak": 125157376,
+              "managed": 18926200,
+              "minor": 31758,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 283.5848,
+              "cpuMs": 289.198,
+              "allocated": 74320192
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 83136512,
+              "peak": 125157376,
+              "managed": 18930920,
+              "minor": 33163,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 410.7116,
+              "cpuMs": 414.982,
+              "allocated": 74320192
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 83136512,
+              "peak": 125157376,
+              "managed": 18923256,
+              "minor": 34565,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 378.552,
+              "cpuMs": 382.316,
+              "allocated": 74320192
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 83136512,
+              "peak": 125157376,
+              "managed": 18923472,
+              "minor": 35967,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 284.7727,
+              "cpuMs": 288.867,
+              "allocated": 74320192
+            },
+            "opens": 4,
+            "bytes": 62311680,
+            "reused": 0,
+            "resident": 15577920,
+            "digest": "741f829162fbd3b3d15ee976e7fa78ca3b38c019ebab6be1b9027ca48f1dd593",
+            "memory": {
+              "rss": 83136512,
+              "peak": 125157376,
+              "managed": 18923888,
+              "minor": 37369,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 83132416,
+          "peak": 125157376,
+          "managed": 18949544,
+          "minor": 37370,
+          "major": 0
+        }
+      }
+    },
+    "edges": {
+      "single": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "single",
+        "budget": 67108864,
+        "maximumResidentBytes": 31009596,
+        "start": {
+          "rss": 24674304,
+          "peak": 24674304,
+          "managed": 97448,
+          "minor": 5908,
+          "major": 0
+        },
+        "keys": "eb377ba33c4ba7ee37644721bc673327ab586efe5f062cc61ef9b76ac23c42b9",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 355.9709,
+              "cpuMs": 348.341,
+              "allocated": 62022328
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 64053248,
+              "peak": 64053248,
+              "managed": 31410504,
+              "minor": 23487,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 312.4189,
+              "cpuMs": 312.191,
+              "allocated": 62022120
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95084544,
+              "peak": 95084544,
+              "managed": 31408352,
+              "minor": 38607,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 176.9807,
+              "cpuMs": 179.098,
+              "allocated": 62022120
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95109120,
+              "peak": 125550592,
+              "managed": 31407680,
+              "minor": 46151,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 102.9308,
+              "cpuMs": 104.995,
+              "allocated": 62022120
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95125504,
+              "peak": 125616128,
+              "managed": 31407896,
+              "minor": 53693,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 81.3881,
+              "cpuMs": 84.004,
+              "allocated": 62022120
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95125504,
+              "peak": 125673472,
+              "managed": 31408224,
+              "minor": 61231,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 101.4398,
+              "cpuMs": 103.201,
+              "allocated": 62022120
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95125504,
+              "peak": 125673472,
+              "managed": 31408584,
+              "minor": 68769,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 95121408,
+          "peak": 125673472,
+          "managed": 31437040,
+          "minor": 68770,
+          "major": 0
+        }
+      },
+      "spares": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "spares",
+        "budget": 67108864,
+        "maximumResidentBytes": 67108864,
+        "start": {
+          "rss": 24662016,
+          "peak": 24662016,
+          "managed": 97448,
+          "minor": 5904,
+          "major": 0
+        },
+        "keys": "eb377ba33c4ba7ee37644721bc673327ab586efe5f062cc61ef9b76ac23c42b9",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 148.4444,
+              "cpuMs": 149.465,
+              "allocated": 62028712
+            },
+            "opens": 2,
+            "bytes": 62019192,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95002624,
+              "peak": 95002624,
+              "managed": 62419432,
+              "minor": 23506,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 3.4804,
+              "cpuMs": 3.487,
+              "allocated": 264
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95059968,
+              "peak": 95059968,
+              "managed": 62446712,
+              "minor": 23524,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 1.3855,
+              "cpuMs": 1.388,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95076352,
+              "peak": 95076352,
+              "managed": 62465744,
+              "minor": 23526,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 1.0341,
+              "cpuMs": 1.036,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95100928,
+              "peak": 95100928,
+              "managed": 62490808,
+              "minor": 23532,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 0.9338,
+              "cpuMs": 0.936,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95125504,
+              "peak": 95125504,
+              "managed": 62522320,
+              "minor": 23538,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 0.7344,
+              "cpuMs": 0.736,
+              "allocated": 176
+            },
+            "opens": 0,
+            "bytes": 0,
+            "reused": 2,
+            "resident": 62019192,
+            "digest": "272721930dbdc4ca2ccada38c96fe10f52d4c98c311d35d1d1085e13a7baa7d4",
+            "memory": {
+              "rss": 95150080,
+              "peak": 95150080,
+              "managed": 62541024,
+              "minor": 23544,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 95178752,
+          "peak": 95178752,
+          "managed": 62565696,
+          "minor": 23551,
+          "major": 0
+        }
+      }
+    },
+    "cycle": {
+      "spares": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "spares",
+        "budget": 67108864,
+        "maximumResidentBytes": 67108864,
+        "start": {
+          "rss": 24662016,
+          "peak": 24662016,
+          "managed": 97464,
+          "minor": 5900,
+          "major": 0
+        },
+        "keys": "5a73d9dd636995a54f5fee1ac47566668505857e744279204b03ef6472e0ee23",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 273.895,
+              "cpuMs": 274.466,
+              "allocated": 93033424
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 126054400,
+              "peak": 126054400,
+              "managed": 93425144,
+              "minor": 31083,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 216.8764,
+              "cpuMs": 216.377,
+              "allocated": 93031840
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 219099136,
+              "peak": 219099136,
+              "managed": 186480848,
+              "minor": 53800,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 378.1318,
+              "cpuMs": 378.056,
+              "allocated": 93031840
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 312160256,
+              "peak": 312160256,
+              "managed": 279534728,
+              "minor": 76518,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 142.7728,
+              "cpuMs": 143.304,
+              "allocated": 93033048
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 374284288,
+              "peak": 374284288,
+              "managed": 93424432,
+              "minor": 99238,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 119.9447,
+              "cpuMs": 120.054,
+              "allocated": 93033048
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 374423552,
+              "peak": 374423552,
+              "managed": 124435720,
+              "minor": 99272,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 128.0078,
+              "cpuMs": 130.023,
+              "allocated": 93033048
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 62019192,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 374460416,
+              "peak": 374460416,
+              "managed": 124436056,
+              "minor": 106820,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 374460416,
+          "peak": 374460416,
+          "managed": 124461296,
+          "minor": 106821,
+          "major": 0
+        }
+      },
+      "single": {
+        "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+        "policy": "single",
+        "budget": 67108864,
+        "maximumResidentBytes": 31009596,
+        "start": {
+          "rss": 24666112,
+          "peak": 24666112,
+          "managed": 97448,
+          "minor": 5901,
+          "major": 0
+        },
+        "keys": "5a73d9dd636995a54f5fee1ac47566668505857e744279204b03ef6472e0ee23",
+        "samples": [
+          {
+            "round": 0,
+            "cost": {
+              "ms": 184.5629,
+              "cpuMs": 185.472,
+              "allocated": 93033088
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 94920704,
+              "peak": 94920704,
+              "managed": 62414816,
+              "minor": 31019,
+              "major": 0
+            }
+          },
+          {
+            "round": 1,
+            "cost": {
+              "ms": 148.5239,
+              "cpuMs": 150.864,
+              "allocated": 93033864
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 95100928,
+              "peak": 125612032,
+              "managed": 31406048,
+              "minor": 46145,
+              "major": 0
+            }
+          },
+          {
+            "round": 2,
+            "cost": {
+              "ms": 228.1671,
+              "cpuMs": 221.968,
+              "allocated": 93032880
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 125997056,
+              "peak": 125997056,
+              "managed": 62421200,
+              "minor": 61226,
+              "major": 0
+            }
+          },
+          {
+            "round": 3,
+            "cost": {
+              "ms": 131.7607,
+              "cpuMs": 133.653,
+              "allocated": 93033864
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 95121408,
+              "peak": 125677568,
+              "managed": 31410392,
+              "minor": 68764,
+              "major": 0
+            }
+          },
+          {
+            "round": 4,
+            "cost": {
+              "ms": 157.5467,
+              "cpuMs": 157.371,
+              "allocated": 93032880
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 125997056,
+              "peak": 125997056,
+              "managed": 62420864,
+              "minor": 83840,
+              "major": 0
+            }
+          },
+          {
+            "round": 5,
+            "cost": {
+              "ms": 187.8288,
+              "cpuMs": 190.624,
+              "allocated": 93033864
+            },
+            "opens": 3,
+            "bytes": 93028788,
+            "reused": 0,
+            "resident": 31009596,
+            "digest": "a0fe0bf7991d2925c7ae338658236831e7ae94ae1454f3f1384f8ba5dd89a419",
+            "memory": {
+              "rss": 95121408,
+              "peak": 125681664,
+              "managed": 31404472,
+              "minor": 91378,
+              "major": 0
+            }
+          }
+        ],
+        "finish": {
+          "rss": 95117312,
+          "peak": 125681664,
+          "managed": 31436216,
+          "minor": 91379,
+          "major": 0
+        }
+      }
+    }
+  },
+  "finishedUtc": "2026-12-31T06:34:53.785238+00:00"
+}

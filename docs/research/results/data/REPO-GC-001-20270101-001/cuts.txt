@@ -1,0 +1,11 @@
+MarkRun old generation intact
+MarkMerge old generation intact
+MarksReady old generation intact
+FrameCopied old generation intact
+PacksReady old generation intact
+SegmentInstalled old generation intact
+IndexReady old generation intact
+RootInstalled old generation intact
+GenerationInstalled old generation intact
+RefStaged old generation intact
+reader and writer exclusion, lost ACK, retirement and partial deletion passed

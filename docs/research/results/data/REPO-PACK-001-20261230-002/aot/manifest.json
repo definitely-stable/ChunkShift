@@ -1,0 +1,167 @@
+{
+  "experiment": "REPO-PACK-001",
+  "issues": [
+    144,
+    138,
+    145
+  ],
+  "run_id": "REPO-PACK-001/RUN-20261230-006-0693cb2-linux-x64",
+  "raw_file": "raw.jsonl.gz",
+  "mode": "full",
+  "engine": "aot",
+  "sections": [
+    "micro",
+    "matrix",
+    "stress",
+    "replay"
+  ],
+  "started": "2026-12-30T13:27:32.041385+00:00",
+  "host": {
+    "cpu": {
+      "model name": "AMD EPYC 9V74 80-Core Processor"
+    },
+    "machine": "x86_64",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpus": 5,
+    "limits": {
+      "cpu.max": "400000 100000",
+      "memory.max": "34359738368",
+      "cpuset.cpus.effective": "0-4",
+      "host_memory": "34905980 kB"
+    }
+  },
+  "rid": "linux-x64",
+  "head": "0693cb227d2c444aad64a989fc755f7a1696b183",
+  "dirty": false,
+  "command": [
+    "tools/repository-pack-v1-bench/run.py",
+    "--mode",
+    "full",
+    "--engine",
+    "aot",
+    "--serial",
+    "006",
+    "--sections",
+    "micro,matrix,stress,replay",
+    "--out",
+    "/tmp/pack144/second/full-aot",
+    "--storage",
+    "Linux cloud overlay"
+  ],
+  "python": "3.14.10",
+  "storage": "Linux cloud overlay",
+  "definitions": {
+    "Directory.Build.props": "1db5312ad6c3e563da3f9077d8d9bc8c41ee961d50b66e0ba9e1661749195d88",
+    "Directory.Packages.props": "62e16b030bcda62da301b824f72816493ec7499d891c0a8dae846bb005f38fb4",
+    "docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md": "e01f06093b1f90a627dee071d0a142ffaabca035dba9786873fb243e5f9a24de",
+    "global.json": "1e5d876af56c017f19522d8224024e6552454c2eac1e89988e37fbe615ccc47c",
+    "tools/repository-compression-lab/A24dCorpusGenerator.cs": "f844a117d202837fd2287d60824714146b17badd132eae0b159fc19fc8dfd623",
+    "tools/repository-compression-lab/A24dPackFormat.cs": "a4df8c48f5fb13ea07f6b3390be5ce44d3b1c3f3c7ce6f48fc4b6ba46d54e203",
+    "tools/repository-compression-lab/ReaderOperationProfile.cs": "f6759337d508f15f643ffc135e5324268b5098658ef79faaf325400319f5780d",
+    "tools/repository-pack-v1-bench/BinaryProfile.cs": "03980a78c113845c14876855af1bf47bb7c8d0cf5465fbd7901e18b7f879fa1d",
+    "tools/repository-pack-v1-bench/ChunkShift.Repository.PackV1Bench.csproj": "e0423286316bad390d20dcb5af980f5d94ce94d6d2fd493cec2d0f485f55fe97",
+    "tools/repository-pack-v1-bench/Clock.cs": "6e6f67c46232d334c7c9c2b20be84faa4ce503aa5fd037cdb4129e7cc5c1f09a",
+    "tools/repository-pack-v1-bench/DirectoryControls.cs": "4585e7108b8cdb23e262bf5579628db1a849cb86f569d70d359eca4310412851",
+    "tools/repository-pack-v1-bench/FileCache.cs": "992e5cf447ce420a80fe3dbabbd039a3d684d7ec86c581695c96476898db58cb",
+    "tools/repository-pack-v1-bench/PathBench.cs": "fc6e2d27ca5f62c5a2a9aa869fc41f435549d3d1cb95cf84a8d0a4d9ba9c5248",
+    "tools/repository-pack-v1-bench/PathReads.cs": "f79176cf1cd57a5d2e0ef3559a4ed833e3efc8a9282cdb4d95ddaae5ae62a7f3",
+    "tools/repository-pack-v1-bench/PathRepack.cs": "59c0a02c2688754e39f7ce28bda331bda52b37d794ba65a06856ce8f462aafc5",
+    "tools/repository-pack-v1-bench/Program.cs": "29adddd0326c07134939236ce943b2dbb1d4db722d03b2e675ad6a12a22a0354",
+    "tools/repository-pack-v1-bench/Workloads.cs": "02eb3f13e2e3dead5e49272eb4863dfa28eecfe52b84f6cfb0ee99c59b32761f",
+    "tools/repository-pack-v1-bench/audit.py": "bf73bb744c4c1811db1db09bec6973659ff3df04e1cd872a5aeca8b2168964ef",
+    "tools/repository-pack-v1-bench/corpus-lock.json": "1da8b4c1a8f7141406e0d00879610f96615d3914f80e43b909fdbed2466b61b4",
+    "tools/repository-pack-v1-bench/run.py": "33d5d5eef4464a093fd46ec09243031e63e3067dc55381988a8c71fc5513bb07",
+    "tools/repository-pack-v1-bench/test_audit.py": "bebe7016706514272ad09d53e27d6b589d55741177c4ae489f8763293e2069d2"
+  },
+  "sdk": "10.0.405",
+  "load_before": {
+    "loadavg": [
+      1.529296875,
+      1.49658203125,
+      1.396484375
+    ],
+    "usage": {
+      "usage_usec": "38190035948",
+      "user_usec": "31388404889",
+      "system_usec": "6801631058",
+      "nice_usec": "152935",
+      "nr_periods": "270116",
+      "nr_throttled": "24841",
+      "throttled_usec": "2020360831",
+      "nr_bursts": "0",
+      "burst_usec": "0"
+    }
+  },
+  "isolation": "one fresh process per lane per round, serial",
+  "seeds": {
+    "micro": 144024,
+    "mixed": 144001,
+    "queries": 991144,
+    "replay_queries": 20261227
+  },
+  "crc": "portable unless explicit h lane",
+  "providers": {
+    "Blake3": "3.1.0",
+    "ZstdSharp.Port": "0.9.1"
+  },
+  "project_target": "net10.0",
+  "tiered_compilation": 0,
+  "definition_sha256": "695a735769c1a46f0bad9889c552c205e352f57cfb0d055ca26932ceaaa5b53d",
+  "build": [
+    "dotnet",
+    "publish",
+    "/workspace/ChunkShift/tools/repository-pack-v1-bench",
+    "-c",
+    "Release",
+    "-m:1",
+    "--disable-build-servers",
+    "-p:TreatWarningsAsErrors=true",
+    "--artifacts-path",
+    "/workspace/ChunkShift/tools/repository-pack-v1-bench/obj/isolated",
+    "-r",
+    "linux-x64",
+    "--self-contained",
+    "true",
+    "-p:PublishAot=true",
+    "-p:PublishTrimmed=true",
+    "-p:ILLinkTreatWarningsAsErrors=true",
+    "-p:IlcTreatWarningsAsErrors=true",
+    "-o",
+    "/tmp/pack144/second/full-aot/tmpwhtoqrgq/native",
+    "-p:CppCompilerAndLinker=gcc"
+  ],
+  "worker": [
+    "/tmp/pack144/second/full-aot/tmpwhtoqrgq/native/ChunkShift.Repository.PackV1Bench"
+  ],
+  "binary_sha256": {
+    "ChunkShift.Repository.PackV1Bench": "a35b376bb43f4ac5a34ab3d322f2457497df3d5a4b80f24a5234a4df13e2adf5"
+  },
+  "binary_corpus": {
+    "ChunkShift": "fb46a53abd39699e64697e83dbac2876d79d21e1e5d57d308272bd71678f302d",
+    "ChunkShift.Repository": "401f707329ce47c48a8591c1d27c15c4a30f6739fb462286655e5f4e84a872d0",
+    "ChunkShift.Repository.CompressionLab": "5d1318ab2ae12f6e120e3c5f6f6b73954a897aedd5fb34a8020e20ac2c41ad1f",
+    "ZstdSharp": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d",
+    "Blake3": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c"
+  },
+  "changed": false,
+  "finished": "2026-12-30T15:18:25.815741+00:00",
+  "load_after": {
+    "loadavg": [
+      1.59130859375,
+      1.45849609375,
+      1.3935546875
+    ],
+    "usage": {
+      "usage_usec": "45255019205",
+      "user_usec": "36777734492",
+      "system_usec": "8477284713",
+      "nice_usec": "152935",
+      "nr_periods": "336645",
+      "nr_throttled": "24995",
+      "throttled_usec": "2028431001",
+      "nr_bursts": "0",
+      "burst_usec": "0"
+    }
+  },
+  "raw_sha256": "861ea111d57c71208b5e420043bdf950dfcda9e47abab4a6810c0178d6dd500d"
+}

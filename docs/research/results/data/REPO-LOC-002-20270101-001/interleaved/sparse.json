@@ -1,0 +1,332 @@
+{
+  "worker": "e1894f5132e077fe79c4f8bbbced675081b7f917405d93f9f01600644807b29d",
+  "pairs": [
+    {
+      "base": {
+        "Ms": 19.5945,
+        "CpuMs": 19.632,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 11.1326,
+        "CpuMs": 11.299,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 12.4406,
+        "CpuMs": 12.458,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 18.0913,
+        "CpuMs": 18.059,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 15.6602,
+        "CpuMs": 15.672,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 9.8237,
+        "CpuMs": 9.733,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 12.1908,
+        "CpuMs": 12.202,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 13.2028,
+        "CpuMs": 13.165,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 13.2172,
+        "CpuMs": 13.23,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 18.9897,
+        "CpuMs": 18.806,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 9.2273,
+        "CpuMs": 9.236,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 37.4104,
+        "CpuMs": 37.386,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 24.0955,
+        "CpuMs": 24.104,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 13.4383,
+        "CpuMs": 13.406,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 20.5758,
+        "CpuMs": 20.585,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 35.0888,
+        "CpuMs": 29.255,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 13.0111,
+        "CpuMs": 13.022,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 8.97,
+        "CpuMs": 8.936,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 7.8833,
+        "CpuMs": 7.892,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 12.1061,
+        "CpuMs": 12.039,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 16.457,
+        "CpuMs": 16.468,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 8.5088,
+        "CpuMs": 8.131,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 10.5934,
+        "CpuMs": 10.603,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 16.8466,
+        "CpuMs": 16.815,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 13.9445,
+        "CpuMs": 13.953,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 9.1558,
+        "CpuMs": 9.08,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 8.911,
+        "CpuMs": 8.921,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 13.1082,
+        "CpuMs": 13.087,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 25.3634,
+        "CpuMs": 25.374,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 7.853,
+        "CpuMs": 7.822,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 8.3797,
+        "CpuMs": 8.388,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 13.6652,
+        "CpuMs": 13.618,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 17.4738,
+        "CpuMs": 17.482,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 11.1436,
+        "CpuMs": 11.114,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 9.038,
+        "CpuMs": 9.047,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 15.5041,
+        "CpuMs": 15.432,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 13.419,
+        "CpuMs": 13.43,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 9.8645,
+        "CpuMs": 9.827,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 11.5602,
+        "CpuMs": 11.57,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 20.4456,
+        "CpuMs": 20.412,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 14.8609,
+        "CpuMs": 14.871,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 9.4918,
+        "CpuMs": 9.291,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 10.659,
+        "CpuMs": 10.67,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 12.7101,
+        "CpuMs": 12.684,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 16.7707,
+        "CpuMs": 16.899,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 9.4773,
+        "CpuMs": 9.443,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 7.4856,
+        "CpuMs": 7.494,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 14.8355,
+        "CpuMs": 14.778,
+        "Allocated": 0
+      }
+    },
+    {
+      "base": {
+        "Ms": 14.9625,
+        "CpuMs": 14.963,
+        "Allocated": 0
+      },
+      "candidate": {
+        "Ms": 12.654,
+        "CpuMs": 12.595,
+        "Allocated": 0
+      }
+    },
+    {
+      "candidate": {
+        "Ms": 12.2275,
+        "CpuMs": 12.236,
+        "Allocated": 0
+      },
+      "base": {
+        "Ms": 17.3132,
+        "CpuMs": 17.25,
+        "Allocated": 0
+      }
+    }
+  ],
+  "base": "4f7c1e8722c257009c189ac16a223558eba03e0ebe991bf6782633d3463b8526",
+  "candidate": "de8b03e097538ed91fa41438ed13da4f1ebddf284d80a72082e161365212db6d",
+  "rows": [
+    {
+      "profile": "sparse",
+      "length": 64,
+      "repeats": 256,
+      "expected": 58,
+      "oracle": 3219848,
+      "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+      "segmentsOpened": 4,
+      "residentImageBytes": 8328232,
+      "samples": []
+    }
+  ]
+}

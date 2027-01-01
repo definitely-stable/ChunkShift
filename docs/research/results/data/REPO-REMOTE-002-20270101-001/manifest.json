@@ -1,0 +1,104 @@
+{
+  "revision": "57c5dba9b0bdd83a0b77fd2df49e4dda381d7e4f",
+  "dirty": false,
+  "integration": {
+    "revision": "57c5dba9b0bdd83a0b77fd2df49e4dda381d7e4f",
+    "stack": "b86e4db1c94929af7c6c977b1b57a65621d11623",
+    "fifo": "868dd108d8694c3646c4b7da20fcde4bc72fbbcf",
+    "sources": "46d6acf843b707e17922a17a47ed09a4f30ffefef6fb203e15e0a5727a01cca2",
+    "passed": {
+      "net10.0": 124,
+      "net11.0": 124
+    }
+  },
+  "sdk": "11.0.101",
+  "hardware": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368"
+  },
+  "python": "3.14.10",
+  "environment": {
+    "DOTNET_TieredCompilation": "0",
+    "DOTNET_PROCESSOR_COUNT": "4"
+  },
+  "mode": "Release JIT",
+  "definition_git_tree": "c598951a291476b5383297e4f4ece720519a3e7f",
+  "protocol": "tools/repository-verification-lab/RESTORE.md",
+  "protocol_sha256": "bc143022a9ce1fae2242e3cddd60743d33c185349aac0a667d1dd548e64ab64b",
+  "packages_props_sha256": "62e16b030bcda62da301b824f72816493ec7499d891c0a8dae846bb005f38fb4",
+  "experiment": "REPO-REMOTE-002",
+  "issues": [
+    148,
+    139,
+    13
+  ],
+  "runs": [
+    {
+      "id": "REPO-REMOTE-002/RUN-20270101-001-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "ranges",
+      "start": "2027-01-01T13:06:32.201859+00:00",
+      "finish": "2027-01-01T13:06:36.433026+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "ranges"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "8b9c9d10d9d5d52eebd0903d390db7de76e066fe430f04d6cedc7b4d6412403f",
+      "details": [
+        "full 1968568 fdcaa75c0453fe41c976512d9f77b47c0384174208687da5a00d24a7d23ad55b",
+        "stored 98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601",
+        "halves b8f3192ba84b1b06ef3227e316a9de2ddc66e7ea15abebf29506e52d332ef4ee dfeab4ba7a8b808eb2f9e1da76d1c45b23982baf18cd7ebb06854572d8c5b7de",
+        "root16 5ef0d25cafa3387e83a6a603bedc7bbc4208ef0a04327f7c293007335c26c927",
+        "root64 fc5670d6b3f8a3c07f1fdb2d66ea6b1ac6884929ddc852da621f6be1eb39433c",
+        "root256 b1610f07164f017d74f92789eb5a2a1752c0c7dc36bbcefb9de9551e216633f3",
+        "root1024 44a1afd651d355c50b90a8d369aa9be79ee9a60be09c627bfc998656ed534632"
+      ],
+      "warmups": 1,
+      "samples": 7,
+      "raw": {
+        "file": "ranges.tsv.gz",
+        "sha256": "b74380c1be625ca3a3f0c56cfd8d749b2d19ec86f209a793e0df7a4225943327",
+        "tsv_sha256": "6b87314bed6acb078ac47a1f0c1e82d66542db6e71648dea6d59fba7913723f0"
+      },
+      "output_equivalence": "pass"
+    },
+    {
+      "id": "REPO-REMOTE-002/RUN-20270101-002-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "ranges",
+      "start": "2027-01-01T13:06:36.438157+00:00",
+      "finish": "2027-01-01T13:06:40.431757+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "ranges"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "8b9c9d10d9d5d52eebd0903d390db7de76e066fe430f04d6cedc7b4d6412403f",
+      "details": [
+        "full 1968568 123476e7b9b5a75851cfc4bcb8c43f75f3884731198a07b8b21b2eb6287953d3",
+        "stored 98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601,98304,24601",
+        "halves 2a817d2ef528de4010f880558dfe1db45e77ef62212aa96e156840df57429be9 20bbc7a4a84d4b6f6b09b93dce62eeccb66a55552750055e2bf25130cb730b9e",
+        "root16 9848a8cace9c494087fad59aa06f76e5acb09e52df0f0815f235dd8aa64d0036",
+        "root64 ca00ee7e1afeea8a8c6ae6d45b67ec794f3e0fc75c73421d84df834396f420fb",
+        "root256 c317d19ca1c57cccb719fdf7ce4d0457728a8103efe075e31f224db2e91bfd60",
+        "root1024 17cd076ba7fce82b0c16bd9df90c3e5ebd1fb2e2bda628b82de0e8fb92a15153"
+      ],
+      "warmups": 1,
+      "samples": 7,
+      "raw": {
+        "file": "ranges.tsv.gz",
+        "sha256": "4adf81580d0c3e4f3d0892835e9a41a9c0401ba92fee1cab698529f3d4c6b178",
+        "tsv_sha256": "d42cdf0c8271431550b6768177ef9bacf561f040aeb95a79b296a15766830a80"
+      },
+      "output_equivalence": "pass"
+    }
+  ]
+}

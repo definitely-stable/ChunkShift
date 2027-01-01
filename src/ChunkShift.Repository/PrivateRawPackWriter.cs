@@ -17,6 +17,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
     private readonly HashSuiteId _suite;
     private readonly RawPackId _packId;
     private readonly IncrementalHash _physicalHash;
+    private ChunkDigest? _logicalHash;
     private readonly List<RawPackWrittenFrame> _frames = new();
     private readonly HashSet<ChunkId> _seen = new();
     private long _payloadBytes;
@@ -76,7 +77,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
 
             long offset = _writtenBytes;
             uint crc = uint.MaxValue;
-            using var digest = new ChunkDigest(_suite);
+            ChunkDigest digest = _logicalHash ??= new ChunkDigest(_suite);
             long remaining = length;
             while (remaining != 0)
             {
@@ -110,7 +111,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (trailing != 0 || !key.ChunkId.Value.FixedTimeEquals(digest.Finish().Value))
+            if (trailing != 0 || !key.ChunkId.Value.FixedTimeEquals(digest.FinishAndReset().Value))
             {
                 throw new InvalidDataException("Raw frame length or digest mismatch.");
             }
@@ -172,7 +173,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
 
             long offset = _writtenBytes;
             uint crc = uint.MaxValue;
-            using var digest = new ChunkDigest(_suite);
+            ChunkDigest digest = _logicalHash ??= new ChunkDigest(_suite);
             int position = 0;
             while (position < content.Length)
             {
@@ -186,7 +187,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!key.ChunkId.Value.FixedTimeEquals(digest.Finish().Value))
+            if (!key.ChunkId.Value.FixedTimeEquals(digest.FinishAndReset().Value))
             {
                 throw new InvalidDataException("Raw frame digest mismatch.");
             }
@@ -421,6 +422,7 @@ internal sealed class PrivateRawPackWriter : IDisposable
             if (_state != State.Disposed)
             {
                 _state = State.Disposed;
+                _logicalHash?.Dispose();
                 _physicalHash.Dispose();
             }
         }

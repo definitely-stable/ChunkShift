@@ -3,9 +3,11 @@
 
 Each package has an explicit runtime dependency contract (CONTRACTS below):
 
-- ChunkShift depends on exactly Blake3, for net8.0 and net10.0;
-- ChunkShift.Patching depends on exactly Blake3 and ZstdSharp.Port, and on
-  ChunkShift at the version being packed, for net10.0.
+- ChunkShift depends on exactly Blake3, for net8.0, net10.0 and net11.0;
+- ChunkShift.Patching depends on exactly Blake3, ZstdSharp.Port and ChunkShift
+  (at the version being packed) for net10.0, and on exactly Blake3 and
+  ChunkShift (at the version being packed) for net11.0 (using inbox
+  System.IO.Compression Zstandard).
 
 Package dependencies are pinned at the plain minimum version from
 Directory.Packages.props (no range, no upper bound). Build and analyzer
@@ -37,26 +39,43 @@ from pathlib import Path
 class Contract:
     """The complete runtime dependency contract of one package."""
 
-    frameworks: tuple[str, ...]
-    # Package dependencies at their plain minimum versions from Directory.Packages.props.
-    dependencies: tuple[str, ...]
+    # Per-TFM package dependencies at their plain minimum versions from
+    # Directory.Packages.props.
+    framework_dependencies: dict[str, tuple[str, ...]]
     # Dependencies on packages built from this repository, at the version being packed.
     project_dependencies: tuple[str, ...] = ()
 
-    def all_dependencies(self) -> tuple[str, ...]:
-        return self.dependencies + self.project_dependencies
+    @property
+    def frameworks(self) -> tuple[str, ...]:
+        return tuple(self.framework_dependencies.keys())
+
+    def all_package_dependencies(self) -> tuple[str, ...]:
+        seen: list[str] = []
+        for deps in self.framework_dependencies.values():
+            for dep in deps:
+                if dep not in seen:
+                    seen.append(dep)
+        return tuple(seen)
+
+    def dependencies_for(self, framework: str) -> tuple[str, ...]:
+        return self.framework_dependencies[framework] + self.project_dependencies
 
 
 # Changing a contract is a public dependency-contract change and needs an
 # issue; this table is what keeps that decision executable.
 CONTRACTS = {
     "ChunkShift": Contract(
-        frameworks=("net8.0", "net10.0"),
-        dependencies=("Blake3",),
+        framework_dependencies={
+            "net8.0": ("Blake3",),
+            "net10.0": ("Blake3",),
+            "net11.0": ("Blake3",),
+        },
     ),
     "ChunkShift.Patching": Contract(
-        frameworks=("net10.0",),
-        dependencies=("Blake3", "ZstdSharp.Port"),
+        framework_dependencies={
+            "net10.0": ("Blake3", "ZstdSharp.Port"),
+            "net11.0": ("Blake3",),
+        },
         project_dependencies=("ChunkShift",),
     ),
 }
@@ -250,7 +269,6 @@ def collect_violations(
 ) -> list[str]:
     """Return every violation of the runtime dependency contract."""
     violations: list[str] = []
-    expected_ids = sorted(dependency.lower() for dependency in contract.all_dependencies())
 
     dependencies = _find_child(metadata, "dependencies")
     groups: list[tuple[str, str, list[ET.Element]]] = []
@@ -299,15 +317,19 @@ def collect_violations(
             )
         )
 
-    for raw, _, entries in groups:
+    for raw, lowered, entries in groups:
         label = raw or "(missing targetFramework)"
         for entry in entries:
             violations.extend(_dependency_violations(entry, versions))
+        if lowered not in contract.framework_dependencies:
+            continue
+        expected_for_group = contract.dependencies_for(lowered)
+        expected_ids = sorted(dependency.lower() for dependency in expected_for_group)
         observed_ids = sorted(_dependency_id(entry).lower() for entry in entries)
         if observed_ids != expected_ids:
             violations.append(
                 f"dependency group '{label}' must contain exactly "
-                + ", ".join(contract.all_dependencies())
+                + ", ".join(expected_for_group)
                 + "; found "
                 + (", ".join(_dependency_id(entry) for entry in entries) or "none")
             )
@@ -317,15 +339,25 @@ def collect_violations(
 
 
 def success_line(package_id: str, contract: Contract, versions: dict[str, str]) -> str:
-    dependencies = ", ".join(
-        f"{dependency} >= {versions[dependency.lower()]}"
-        for dependency in contract.all_dependencies()
-    )
-    return (
-        f"{package_id} package runtime dependencies OK: "
-        + ", ".join(contract.frameworks)
-        + f" -> {dependencies}"
-    )
+    per_framework = [
+        (
+            framework,
+            ", ".join(
+                f"{dependency} >= {versions[dependency.lower()]}"
+                for dependency in contract.dependencies_for(framework)
+            ),
+        )
+        for framework in contract.frameworks
+    ]
+    unique_dep_lines = {deps for _, deps in per_framework}
+    if len(unique_dep_lines) == 1:
+        return (
+            f"{package_id} package runtime dependencies OK: "
+            + ", ".join(contract.frameworks)
+            + f" -> {per_framework[0][1]}"
+        )
+    summary = "; ".join(f"{framework} -> {deps}" for framework, deps in per_framework)
+    return f"{package_id} package runtime dependencies OK: {summary}"
 
 
 def main() -> int:
@@ -356,7 +388,9 @@ def main() -> int:
             raise CheckError(
                 f"{args.package}: no dependency contract for package id '{package_id}'"
             )
-        versions = expected_versions(args.packages_props, contract.dependencies)
+        versions = expected_versions(
+            args.packages_props, contract.all_package_dependencies()
+        )
         for project_dependency in contract.project_dependencies:
             versions[project_dependency.lower()] = package_version
     except CheckError as error:

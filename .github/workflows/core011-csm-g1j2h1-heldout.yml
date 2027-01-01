@@ -8,6 +8,7 @@ on:
       - "benchmarks/experiments/core011-csm-g1j2h1-frozen-corpus.v1.json"
       - "benchmarks/ChunkShift.Benchmarks/CsmG1j2hProfileHarness.cs"
       - "benchmarks/ChunkShift.Benchmarks/Program.cs"
+      - "benchmarks/scripts/core011_csm_g1j2g_patch_cost.py"
       - "benchmarks/scripts/core011_csm_g1j2h1_holdout_eval.py"
       - "benchmarks/scripts/test_core011_csm_g1j2h1_holdout_eval.py"
       - "docs/benchmarks/CORE011-CSM-001-G1J2H1-HOLDOUT-PATCH-PROTOCOL.md"
@@ -32,10 +33,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
-      - name: Setup pinned .NET 10
+      - name: Set up the pinned SDK and .NET 10 for the measured CLI
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
       - name: H0 frozen corpus and negative controls; enforce J1 no-decision lock
         shell: bash
         run: |

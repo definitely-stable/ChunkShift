@@ -311,6 +311,14 @@ CSP/Patching was not part of the publication gate.
 
 **Release checkpoint (2026-11-23):** `ChunkShift` and `ChunkShift.Patching` **0.1.1** have been published from the publication repository. Engineering #251 research, #140 CLI and #470 PublicAPI gates have completed; #7 remains open pending separate parent-issue reconciliation. The CLI is not published. The first-release instructions below document historical prerequisites, not current blockers to Repository R0.
 
+**0.1.2 development.** Core, Patching and Repository share `Blake3` 3.1.0.
+Patching on `net10.0` and the zstd probes use `ZstdSharp.Port` 0.9.1.
+Patching on `net11.0` uses the inbox `System.IO.Compression` Zstandard codec.
+See [Patching decisions D5–D8](docs/architecture/PATCHING-DECISIONS.md#d5-zstdsharpport-and-inbox-net-11-zstandard),
+[hash, codec and raw-pack compatibility](docs/research/results/SDK012-ALLOC-001-EVIDENCE-20261230-001.md)
+and [integrity verification allocations](docs/research/results/SDK012-ALLOC-002-EVIDENCE-20261230-001.md).
+The published Core 0.1.0 package remains the binary compatibility baseline.
+
 Started from the frozen Core source contract/evidence on `main` (#6, #8 and #17). Patching is developed here and ported to the publication repository only when its own evidence and compatibility fixtures are ready.
 
 Deliverables:
@@ -467,6 +475,8 @@ Same-process peak RSS is not sufficient for a release-sensitive memory conclusio
 
 ## 15. Runtime support
 
-.NET 10 is the recommended development/runtime baseline.
+.NET 10 remains the recommended LTS runtime. Development requires the .NET 11
+SDK selected by [global.json](global.json). Running the full test suite also
+requires the .NET 8 and .NET 10 runtimes.
 
 `net8.0` remains a package compatibility target while useful, but runtime compatibility must not be described as vendor support. See [docs/SUPPORT.md](docs/SUPPORT.md) for the Microsoft lifecycle date and tested-platform matrix.

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ChunkShift.Repository/ChunkShift.Repository.csproj" />
+    <PackageReference Include="ZstdSharp.Port" />
+    <Compile Include="../repository-compression-lab/A24dCorpusGenerator.cs" Link="Replay/A24dCorpusGenerator.cs" />
+    <Compile Include="../repository-compression-lab/A24dPackFormat.cs" Link="Replay/A24dPackFormat.cs" />
+    <Compile Include="../repository-compression-lab/ReaderOperationProfile.cs" Link="Replay/ReaderOperationProfile.cs" />
+  </ItemGroup>
+</Project>

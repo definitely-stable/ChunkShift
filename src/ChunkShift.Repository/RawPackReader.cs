@@ -59,6 +59,7 @@ internal static class RawPackReader
             ParseIndex(index, geometry, suite, limits.MaximumFrameBytes, cancellationToken);
 
         using var physicalHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var logical = new ChunkDigest(suite);
         physicalHash.AppendData(header);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(Window);
         try
@@ -67,7 +68,6 @@ internal static class RawPackReader
             foreach (RawPackLocation location in locations)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var logical = new ChunkDigest(suite);
                 uint crc = uint.MaxValue;
                 long remaining = location.Length;
                 while (remaining != 0)
@@ -81,7 +81,7 @@ internal static class RawPackReader
                 }
 
                 Require(~crc == location.Crc32C, "Frame CRC32C mismatch.");
-                Require(logical.Finish().Value.FixedTimeEquals(location.Key.ChunkId.Value),
+                Require(logical.FinishAndReset().Value.FixedTimeEquals(location.Key.ChunkId.Value),
                     "Frame logical digest mismatch.");
             }
 
@@ -353,11 +353,9 @@ internal sealed class VerifiedRawPack
         RawPackReader.Require(source.Length == Descriptor.PhysicalBytes, "Pack length changed.");
         byte[] bytes = new byte[(int)location.Length];
         await RawPackReader.ReadAtAsync(source, location.Offset, bytes, cancellationToken).ConfigureAwait(false);
-        using var logical = new ChunkDigest(Descriptor.HashSuite);
-        logical.Append(bytes);
         RawPackReader.Require(~RawPackCrc32C.Append(uint.MaxValue, bytes, _acceleratedCrc) == location.Crc32C,
             "Frame CRC32C mismatch.");
-        RawPackReader.Require(logical.Finish().Value.FixedTimeEquals(key.ChunkId.Value),
+        RawPackReader.Require(ChunkDigest.Hash(Descriptor.HashSuite, bytes).Value.FixedTimeEquals(key.ChunkId.Value),
             "Frame logical digest mismatch.");
         cancellationToken.ThrowIfCancellationRequested();
         return bytes;
