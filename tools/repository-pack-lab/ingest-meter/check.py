@@ -1,5 +1,6 @@
 """Independent accounting and optional physical replay of REPO-INGEST-005."""
 from array import array
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -48,6 +49,8 @@ def physical(root, row):
 def check_row(row, index):
     build, code, unique = ORDER[index]
     require((row["build"], row["code"], row["unique"]) == (build, code, unique), "cell order")
+    require(all(type(row[k]) is int for k in ("ordinal", "exit", "code", "unique", "Peak",
+                                              "Temp", "Moves", "overhead")), "counter type")
     require(row["ordinal"] == index and row["exit"] == 0, "missing or failed")
     require(all(type(row[k]) is int and row[k] > 0 for k in ("allocated", "wallNs", "cpuNs", "rss")),
             "time or footprint")
@@ -61,7 +64,9 @@ def check_row(row, index):
                 hexadecimal(pack["id"]) and hexadecimal(pack["digest"]), "descriptor")
     if build == "timed":
         calls = COUNT + 2 * unique
-        require(row["calls"][0] == calls and min(row["calls"]) > 0, "hash operations")
+        # Per pack, one header, 32 frames, a contiguous index and tail components.
+        # The physical verifier is invoked twice, at seal and promotion.
+        require(row["calls"] == [calls, 36 * n, 2 * 35 * n], "hash operations")
         require(row["bytes"] == [SIZE * calls, n * PHYSICAL, 2 * n * PHYSICAL], "hash coverage")
         require(row["overhead"] > 0 and min(row["times"]) > 0 and sum(row["times"]) <= row["cpuNs"],
                 "clock accounting")
@@ -69,7 +74,15 @@ def check_row(row, index):
         require(row["overhead"] == 0 and not any(row["bytes"] + row["times"] + row["calls"]), "plain")
 
 
-def audit(doc, cells=None):
+def audit(doc, cells=None, sources=None):
+    if sources is not None:
+        require(sha256(sources).hexdigest() == doc["sources"], "source inventory")
+        inventory = json.loads(sources)
+        require(len(inventory) > 0 and all(map(hexadecimal, inventory.values())), "source pin")
+    require(doc["os"] == "Linux" and doc["machine"] == "x86_64" and
+            len(doc["cpu"]) == 1 and type(doc["cpu"][0]) is int and doc["cpu"][0] >= 0, "worker")
+    require(doc["protocol"] == sha256(Path(__file__).with_name("README.md").read_bytes()).hexdigest(),
+            "protocol")
     require(hexadecimal(doc["sources"]) and re.fullmatch(r"[a-f0-9]{40}", doc["revision"])
             and re.fullmatch(r"REPO-INGEST-005/RUN-[0-9]{8}-[0-9]{3}-" +
                              doc["revision"][:7] + r"-linux-x64", doc["run"]), "run pin")
@@ -90,5 +103,9 @@ if __name__ == "__main__":
         raise SystemExit("usage: check.py RESULTS.json [CELLS]")
     data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     replay = Path(sys.argv[2]) if len(sys.argv) == 3 else None
-    audit(data, replay)
+    manifest = Path(sys.argv[1]).with_name("sources.json")
+    if replay is not None and not manifest.is_file():
+        manifest = replay.parent / "plain/sources.json"
+        require(manifest.read_bytes() == (replay.parent / "timed/sources.json").read_bytes(), "builds")
+    audit(data, replay, manifest.read_bytes() if manifest.is_file() else None)
     print(f"PASS {len(ORDER)} cells, physical replay = {replay is not None}")

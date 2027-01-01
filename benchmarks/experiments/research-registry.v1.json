@@ -1076,6 +1076,16 @@
       "decision": "Adopt verified convergence for ordinary local ingest in the private prototype. Defer performance claims."
     },
     {
+      "id": "REPO-INGEST-005",
+      "issues": [133, 10],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "How much CPU and private space do sealed raw packs use under repetition?",
+      "protocol": "tools/repository-pack-lab/ingest-meter/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-005-EVIDENCE-20270101-001.md",
+      "decision": "Adopt accounting for the raw pack fixture. Defer performance generalization."
+    },
+    {
       "id": "REPO-CRASH-001",
       "issues": [
         133,
