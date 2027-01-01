@@ -1,7 +1,7 @@
 # ChunkShift implementation plan
 
 Status: Active  
-Last reviewed: 2026-10-03
+Last reviewed: 2027-01-01 (Patching, scanner and Repository checkpoint)
 
 Program order: [ROADMAP.md](ROADMAP.md)  
 Release policy: [docs/RELEASES.md](docs/RELEASES.md)  
@@ -301,7 +301,7 @@ What shipped unchanged from this repository's source contract:
 
 The port was checked for semantic equivalence: packages built from this repository and from the publication repository produce identical package-smoke evidence (chunk-ID sequences, `ManifestId`, `FileDigest` for both HashSuites, BIDX/no-BIDX).
 
-The publication-only decisions of #69 were taken in the publication repository: `0.1.0` was published directly without a preview, the CLI is not published, and package validation uses `0.1.0` as its baseline. This repository mirrors that baseline (`PublicAPI.Shipped.txt`, `PackageValidationBaselineVersion=0.1.0`) so later Core changes are checked against the shipped surface before they are ported.
+The publication repository shipped Core 0.1.0 directly without a preview (#69). The engineering CLI remains unpublished. #647 advanced both engineering projects to the shipped 0.1.1 surface in `PublicAPI.Shipped.txt` and `PackageValidationBaselineVersion`.
 
 This repository does not publish NuGet packages, create release tags or cut releases. Local `dotnet pack`, package-consumer and NativeAOT runs remain engineering validation only. Porting rules are in [CONTRIBUTING.md](CONTRIBUTING.md#porting-to-the-publication-repository).
 
@@ -309,7 +309,7 @@ CSP/Patching was not part of the publication gate.
 
 ## 12. Patching — [#7](https://github.com/definitely-stable/ChunkShift/issues/7)
 
-**Release checkpoint (2026-11-23):** `ChunkShift` and `ChunkShift.Patching` **0.1.1** have been published from the publication repository. Engineering #251 research, #140 CLI and #470 PublicAPI gates have completed; #7 remains open pending separate parent-issue reconciliation. The CLI is not published. The first-release instructions below document historical prerequisites, not current blockers to Repository R0.
+**Release checkpoint (2026-11-23):** `ChunkShift` and `ChunkShift.Patching` **0.1.1** have been published from the publication repository. Engineering #251 research, #140 CLI and #470 PublicAPI gates have completed. The CLI remains an engineering deliverable. See the [completion record](docs/architecture/ENGINEERING-CHECKPOINT-20270101.md) for the clean-consumer evidence for #7 and the independent scanner gate for #137. The first-release instructions below are historical.
 
 **0.1.2 development.** Core, Patching and Repository share `Blake3` 3.1.0.
 Patching on `net10.0` and the zstd probes use `ZstdSharp.Port` 0.9.1.
@@ -317,7 +317,7 @@ Patching on `net11.0` uses the inbox `System.IO.Compression` Zstandard codec.
 See [Patching decisions D5–D8](docs/architecture/PATCHING-DECISIONS.md#d5-zstdsharpport-and-inbox-net-11-zstandard),
 [hash, codec and raw-pack compatibility](docs/research/results/SDK012-ALLOC-001-EVIDENCE-20261230-001.md)
 and [integrity verification allocations](docs/research/results/SDK012-ALLOC-002-EVIDENCE-20261230-001.md).
-The published Core 0.1.0 package remains the binary compatibility baseline.
+Both build projects now validate against published 0.1.1 (#647). The existing Core 0.1.0 binary compatibility checks still apply.
 
 Started from the frozen Core source contract/evidence on `main` (#6, #8 and #17). Patching is developed here and ported to the publication repository only when its own evidence and compatibility fixtures are ready.
 
@@ -364,7 +364,7 @@ The [source-bound synthesis](docs/architecture/PATCHING-FIRST-RELEASE-RESEARCH-F
 
 ### Parallel Core 0.1.1 maintenance track — [#152](https://github.com/definitely-stable/ChunkShift/issues/152)
 
-Core 0.1.0 is a published compatibility baseline. The next Core patch train is an evidence-gated maintenance/performance track and **does not block #7 Patching**.
+Core and Patching 0.1.1 are published. Retain the original experiment names. Further work under #152 needs its own evidence against the current baseline.
 
 Default rule:
 
@@ -392,7 +392,7 @@ Candidate classes: S (same semantics, internal), A (additive API), B (breaking A
 
 New CDC semantics such as RepMaxCDC stay under [#14](https://github.com/definitely-stable/ChunkShift/issues/14)/[#136](https://github.com/definitely-stable/ChunkShift/issues/136) with a new candidate identity. They do not mutate the shipped FastCDC profile.
 
-A Core optimization is releasable only after 0.1.0 package/API validation, byte-identical CSM/golden evidence, x64/ARM64 semantic parity and the relevant JIT/NativeAOT checks. Release-worthy changes are ported separately to the publication repository; this engineering repository does not publish 0.1.1.
+A Core optimization is releasable only after validation against the 0.1.1 package and API baseline, continued 0.1.0 compatibility, byte-identical CSM/golden evidence, x64/ARM64 semantic parity and the relevant JIT/NativeAOT checks. Release-worthy changes are ported separately to the publication repository; this engineering repository does not publish 0.1.1.
 
 Execution and results are indexed through [docs/research/README.md](docs/research/README.md) and [docs/research/EXPERIMENT-INDEX.md](docs/research/EXPERIMENT-INDEX.md); decision-bearing experiments must retain ExperimentId/RunId/EvidenceId linkage.
 
@@ -402,9 +402,9 @@ Repository remains downstream of the useful local Patching loop, but its impleme
 
 ### R0 — Repository publication/correctness preflight (before M5 implementation)
 
-Proposed gate: [Repository R0 preflight](docs/architecture/REPOSITORY-R0-PREFLIGHT-20261124.md), governed by accepted RFC-0001 §12. Define logical-vs-physical identity, publication/ref CAS, reader and live-writer retention, crash/durability tiers and preregistered benchmark criteria. Run an independent-from-production abstract state-model oracle with GitHub-hosted Linux/Windows tests. Model acceptance is **not** proof of real filesystem crash safety. Do not freeze Pack v1 or publish Repository API in R0.
+Accepted in #475, [Repository R0 preflight](docs/architecture/REPOSITORY-R0-PREFLIGHT-20261124.md), governed by accepted RFC-0001 §12. Define logical-vs-physical identity, publication/ref CAS, reader and live-writer retention, crash/durability tiers and preregistered benchmark criteria. Run an independent-from-production abstract state-model oracle with GitHub-hosted Linux/Windows tests. Model acceptance is **not** proof of real filesystem crash safety. Do not freeze Pack v1 or publish Repository API in R0.
 
-Exit: PR exact-head model CI and architecture review pass, and operational durability gaps are tracked for #133/#144; next actual code slice is #133 bounded verified ingest.
+Track the operational gaps in #133 and #144 against the [Repository qualification checklist](docs/architecture/REPOSITORY-PACK-QUALIFICATION-10.md).
 
 ### M5 — Repository foundation
 

@@ -29,9 +29,11 @@ internal static class Program
                 "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
                 "  gc-history <dir> <seed|measure>\n" +
                 "  gc-cost <freshDir>\n" +
+                "  gc-join <freshDir> <1|10|100>\n" +
                 "  gc-mark <freshDir> <1|10|100>\n" +
                 "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
+                "  repo-ingest-trial <write|check> <directory> <1|2|4> <0|50|100>\n" +
                 "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
@@ -87,6 +89,9 @@ internal static class Program
             case "gc-cost" when args.Length == 2:
                 Console.WriteLine(JsonSerializer.Serialize(await V1RepackCost.RunAsync(args[1]).ConfigureAwait(false), JsonOptions));
                 return 0;
+            case "gc-join" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.JoinScale(args), JsonOptions));
+                return 0;
             case "gc-mark" when args.Length == 3:
                 Console.WriteLine(JsonSerializer.Serialize(V1GarbageMark.Measure(args), JsonOptions));
                 return 0;
@@ -95,6 +100,9 @@ internal static class Program
                 return 0;
             case "repo-series" when args.Length == 7:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "repo-ingest-trial" when args.Length == 5:
+                Console.WriteLine(JsonSerializer.Serialize(await V1IngestContention.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
             case "repo-append-trial" when args.Length == 5:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Publication.RunAsync(args).ConfigureAwait(false), JsonOptions));

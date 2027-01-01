@@ -243,8 +243,10 @@ public sealed class CspApplyFuzzTests : IDisposable
         string Mode, string Verdict, string? TargetId, PatchApplyFailure? Flags,
         long Allocated, string[] Entries, string? Problem, string? Detail);
 
-    // Every enabled mode receives a separate fresh destination directory.
-    // Off deliberately omits a verification check and is not equivalent.
+    // Every enabled mode receives a separate fresh destination directory,
+    // comparing seekable random-access apply with non-seekable forward-only
+    // apply on every mutated patch. Off deliberately omits a verification check
+    // and is not equivalent.
     private static List<ModeObservation> ObserveAllModes(
         CorpusEntry entry, byte[] patch, string caseDirectory, IReadOnlyList<CorpusEntry> corpus)
     {
@@ -253,19 +255,23 @@ public sealed class CspApplyFuzzTests : IDisposable
                      .Where(check => check != ChunkingCheck.Off)
                      .OrderBy(check => check == CspApplier.DefaultChunkingCheck ? 0 : 1))
         {
-            string directory = Path.Combine(caseDirectory, check.ToString());
-            Directory.CreateDirectory(directory);
-            string destination = Path.GetFullPath(Path.Combine(directory, "output.bin"));
-            (PatchApplyResult? result, Exception? failure, long allocated) =
-                Apply(entry, patch, destination, check);
-            observations.Add(InspectMode(check, result, failure, allocated, destination, corpus));
+            foreach (bool seekable in (bool[])[true, false])
+            {
+                string modeName = seekable ? check.ToString() : "Forward" + check;
+                string directory = Path.Combine(caseDirectory, modeName);
+                Directory.CreateDirectory(directory);
+                string destination = Path.GetFullPath(Path.Combine(directory, "output.bin"));
+                (PatchApplyResult? result, Exception? failure, long allocated) =
+                    Apply(entry, patch, destination, check, seekable);
+                observations.Add(InspectMode(modeName, result, failure, allocated, destination, corpus));
+            }
         }
 
         return observations;
     }
 
     private static ModeObservation InspectMode(
-        ChunkingCheck check, PatchApplyResult? result, Exception? failure, long allocated,
+        string modeName, PatchApplyResult? result, Exception? failure, long allocated,
         string destination, IReadOnlyList<CorpusEntry> corpus)
     {
         string verdict = failure switch
@@ -333,7 +339,7 @@ public sealed class CspApplyFuzzTests : IDisposable
             detail = detail is null ? error.ToString() : detail + Environment.NewLine + error;
         }
 
-        return new ModeObservation(check.ToString(), verdict, target, result?.Failures, allocated, entries,
+        return new ModeObservation(modeName, verdict, target, result?.Failures, allocated, entries,
             problems.Count == 0 ? null : string.Join("; ", problems), detail);
     }
 
@@ -367,7 +373,7 @@ public sealed class CspApplyFuzzTests : IDisposable
         Directory.CreateDirectory(directory);
         string destination = Path.Combine(directory, "output.bin");
         File.WriteAllText(destination, "must not be published");
-        ModeObservation observed = InspectMode(ChunkingCheck.Sequential, null,
+        ModeObservation observed = InspectMode(nameof(ChunkingCheck.Sequential), null,
             new InvalidDataException("injected"), AllocationBudgetBytes + 1, destination, Corpus.Value);
         Assert.NotNull(observed.Problem);
         Assert.Contains("allocated", observed.Problem!, StringComparison.Ordinal);
@@ -389,22 +395,22 @@ public sealed class CspApplyFuzzTests : IDisposable
             Apply(entry, entry.Patch, destination, CspApplier.DefaultChunkingCheck);
         Assert.Null(failure);
         Assert.True(result!.IsApplied);
-        Assert.Null(InspectMode(ChunkingCheck.Boundary, result, null, allocated, destination, corpus).Problem);
+        Assert.Null(InspectMode(nameof(ChunkingCheck.Boundary), result, null, allocated, destination, corpus).Problem);
         string residue = Path.Combine(directory, "extra.tmp");
         File.WriteAllText(residue, "residue");
-        Assert.NotNull(InspectMode(ChunkingCheck.Boundary, result, null, allocated, destination, corpus).Problem);
+        Assert.NotNull(InspectMode(nameof(ChunkingCheck.Boundary), result, null, allocated, destination, corpus).Problem);
         File.Delete(residue);
         File.Delete(destination);
-        Assert.NotNull(InspectMode(ChunkingCheck.Boundary, result, null, allocated, destination, corpus).Problem);
+        Assert.NotNull(InspectMode(nameof(ChunkingCheck.Boundary), result, null, allocated, destination, corpus).Problem);
         Directory.CreateDirectory(destination);
-        Assert.NotNull(InspectMode(ChunkingCheck.Boundary, result, null, allocated, destination, corpus).Problem);
+        Assert.NotNull(InspectMode(nameof(ChunkingCheck.Boundary), result, null, allocated, destination, corpus).Problem);
     }
 
     [Fact]
     public void ModeOracleCapturesInspectionException()
     {
         string destination = Path.Combine(_directory, "missing", "output.bin");
-        ModeObservation observed = InspectMode(ChunkingCheck.Overlapped, null,
+        ModeObservation observed = InspectMode(nameof(ChunkingCheck.Overlapped), null,
             new InvalidDataException("primary"), 0, destination, Corpus.Value);
         Assert.Contains("output inspection threw", observed.Problem!, StringComparison.Ordinal);
         Assert.Contains("primary", observed.Detail!, StringComparison.Ordinal);
@@ -426,19 +432,25 @@ public sealed class CspApplyFuzzTests : IDisposable
 
     /// <summary>
     /// Applies one case and reports the exception/result and allocations on the
-    /// calling thread. MemoryStream completes reads synchronously, but work
-    /// after an asynchronous hop is not charged to this counter.
+    /// calling thread. MemoryStream/ForwardOnlyReadStream complete reads
+    /// synchronously, but work after an asynchronous hop is not charged to this
+    /// counter.
     /// </summary>
     private static (PatchApplyResult? Result, Exception? Failure, long Allocated) Apply(
         CorpusEntry entry,
         byte[] patch,
         string destination,
-        ChunkingCheck check)
+        ChunkingCheck check,
+        bool seekablePatch = true)
     {
-        using var patchStream = new MemoryStream(patch, writable: false);
-        using MemoryStream? baseManifest = entry.BaseManifest is null
+        using Stream patchStream = seekablePatch
+            ? new MemoryStream(patch, writable: false)
+            : new ForwardOnlyReadStream(patch);
+        using Stream? baseManifest = entry.BaseManifest is null
             ? null
-            : new MemoryStream(entry.BaseManifest, writable: false);
+            : seekablePatch
+                ? new MemoryStream(entry.BaseManifest, writable: false)
+                : new ForwardOnlyReadStream(entry.BaseManifest);
         using MemoryStream? baseContent = entry.BaseContent is null
             ? null
             : new MemoryStream(entry.BaseContent, writable: false);

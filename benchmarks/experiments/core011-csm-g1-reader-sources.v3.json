@@ -1,0 +1,16 @@
+{
+  "schema": "chunkshift.core011.g1-reader-sources.v3",
+  "experimentId": "CORE011-CSM-001",
+  "decisionRunsAllowed": false,
+  "path": "src/ChunkShift/Manifest/CsmReader.cs",
+  "encoding": "utf-8-lf",
+  "previousControlSha256": "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e",
+  "sourceChange": "#134 opt-in CBLK proofs and internal exposure of the validated BIDX projection",
+  "sha256": {
+    "eager": "d5eb5b99b7dc6b600881c6d394657945d28c1a4ca6c7e3256b820b3639111f7f",
+    "lazy": "d382499130ba53f9884eee8a60e1c3e6005881a870733586364fef3fb2c157b9",
+    "hybrid1": "8e499e6e9cb50a960c72be2604bf2c92a4a8ad19437dceae64178f2a6ad4c3a2",
+    "hybrid2": "796b33bb0256f002e8af9fa0a3bc8bdb89f507ae1a7279defd6a4f4810d7f1ca",
+    "hybrid4": "2754b13b45959b6080bbfd13471d0a1da2fe6f88187912ad4364b673580acf8a"
+  }
+}

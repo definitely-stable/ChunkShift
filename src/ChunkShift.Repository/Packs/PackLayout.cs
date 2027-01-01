@@ -126,6 +126,12 @@ internal sealed record PackLimits
         }
     }
 
+    internal void CheckCopyBindings(int frames)
+    {
+        if (PackLayout.FixedBytes + (long)frames * 96 > MaxMetadataBytes)
+            throw new PackLimitException("Copy bindings exceed metadata budget.");
+    }
+
     // A row is at most 64 bytes. Allow simultaneous old/new arrays on
     // growth, one I/O batch, header and tail. The final sort is in place.
     internal int WriterCapacity => (int)Math.Min(Math.Min(MaxFrames, Math.Min(MaxIndexBytes, Array.MaxLength) / PackLayout.IndexStride),

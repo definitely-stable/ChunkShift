@@ -42,7 +42,15 @@ public sealed class ApplyVectorTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Names))]
-    public async Task Vector_MatchesTheIndependentVerdict(string name, string checkName)
+    public Task Vector_MatchesTheIndependentVerdict(string name, string checkName) =>
+        AssertVectorMatchesAsync(name, checkName, seekablePatch: true);
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public Task Vector_ForwardOnly_MatchesTheIndependentVerdict(string name, string checkName) =>
+        AssertVectorMatchesAsync(name, checkName, seekablePatch: false);
+
+    private async Task AssertVectorMatchesAsync(string name, string checkName, bool seekablePatch)
     {
         ChunkingCheck check = Enum.Parse<ChunkingCheck>(checkName);
         CspApplyVector vector = CspApplyVectors.Find(name);
@@ -52,13 +60,17 @@ public sealed class ApplyVectorTests : IDisposable
         string verdict;
         string[] failures = [];
 
-        using (var patchStream = new MemoryStream(patch, writable: false))
+        using (Stream patchStream = seekablePatch
+            ? new MemoryStream(patch, writable: false)
+            : new ForwardOnlyReadStream(patch))
         {
             try
             {
-                using MemoryStream? baseManifest = vector.BaseName is null
+                using Stream? baseManifest = vector.BaseName is null
                     ? null
-                    : new MemoryStream(CspApplyVectors.ReadBaseManifest(vector), writable: false);
+                    : seekablePatch
+                        ? new MemoryStream(CspApplyVectors.ReadBaseManifest(vector), writable: false)
+                        : new ForwardOnlyReadStream(CspApplyVectors.ReadBaseManifest(vector));
                 using MemoryStream? baseContent = vector.BaseName is null
                     ? null
                     : new MemoryStream(CspApplyVectors.ReadBaseContent(vector), writable: false);

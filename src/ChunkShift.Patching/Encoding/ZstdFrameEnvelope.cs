@@ -55,7 +55,9 @@ internal static class ZstdFrameEnvelope
     /// </summary>
     /// <param name="stored">The stored bytes of one encoding-1 payload entry.</param>
     /// <param name="chunkLength">Target chunk length the frame must declare.</param>
-    internal static void Validate(ReadOnlySpan<byte> stored, int chunkLength)
+    /// <param name="checkCapacity">Also prove the blocks could supply this much
+    /// output before committing an unusually large allocation.</param>
+    internal static void Validate(ReadOnlySpan<byte> stored, int chunkLength, bool checkCapacity = false)
     {
         if (stored.Length < DescriptorOffset + 1 ||
             BinaryPrimitives.ReadUInt32LittleEndian(stored) != FrameMagic)
@@ -158,7 +160,7 @@ internal static class ZstdFrameEnvelope
             throw Malformed("The zstd frame window exceeds 1 MiB.");
         }
 
-        position = WalkBlocks(stored, position);
+        position = WalkBlocks(stored, position, checkCapacity ? chunkLength : 0);
 
         if (contentChecksum)
         {
@@ -182,7 +184,7 @@ internal static class ZstdFrameEnvelope
     /// block, throwing when a block is reserved, truncated or overruns the
     /// stored bytes.
     /// </summary>
-    private static int WalkBlocks(ReadOnlySpan<byte> stored, int position)
+    private static int WalkBlocks(ReadOnlySpan<byte> stored, int position, int remainingOutput)
     {
         while (true)
         {
@@ -216,8 +218,21 @@ internal static class ZstdFrameEnvelope
 
             position = checked(position + (int)contentSize);
 
+            // RFC 8878 §3.1.1.2.3. Compressed blocks regenerate at most
+            // 128 KiB. For raw and RLE, Block_Size specifies the exact count.
+            if (remainingOutput > 0)
+            {
+                const int blockMaximum = 128 * 1024;
+                remainingOutput -= blockType == 2 ? blockMaximum : Math.Min((int)blockSize, blockMaximum);
+            }
+
             if (lastBlock)
             {
+                if (remainingOutput > 0)
+                {
+                    throw Malformed("Too few zstd blocks for the target length.");
+                }
+
                 return position;
             }
         }

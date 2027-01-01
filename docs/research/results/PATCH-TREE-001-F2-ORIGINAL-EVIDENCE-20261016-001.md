@@ -47,6 +47,25 @@ the original failed run's diagnostics; it does **not** change that original
 run's FAILURE conclusion or permit sealed/production adoption.
 No raw CSP/staged targets remain available for a separate decoder rerun.
 
+## Replay after expiration of the original diagnostic ZIP
+
+On 2027-01-01 the first-attempt run metadata still reported failure.
+Artifact 12041179264 was no longer listed. The retained input for subsequent
+checks is the [unaltered ZIP of the first structural replay](data/PATCH-TREE-001-F2-20261016-001/12043961072.zip)
+from run 38895399430. The [GitHub metadata snapshot](data/PATCH-TREE-001-F2-20261016-001/github.json)
+records both run heads and GitHub's separate digest for this artifact,
+`sha256:b723a8b39a6d0ac05effe3ebf30f5b12a7cbd4e81a01943eedb98670f22a6b57`.
+The embedded audit cites the original merge checkout
+`e919de52dd7ac56405e0eaafe314b152600273cf`. GitHub lists the PR head as
+`26a6bcf4e0a40645911bf47fecdec10eb21c7be6`.
+
+CI verifies the archive before extraction, the two inner manifests and the
+original failure marker. It recomputes the four-pair calibration and F2
+structural verdict, requiring equality with the archived result across all
+1,051 observations. The new audit is written separately. This cannot recover
+the expired ZIP byte stream or the absent CSPs. The original FAILURE and
+NO_ADOPT decision remain unchanged.
+
 ## Physical warm totals, all original calibration files (bytes)
 
 Whole update is four original .NET transitions with **1,049 changed files and
