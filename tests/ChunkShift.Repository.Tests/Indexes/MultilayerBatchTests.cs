@@ -35,7 +35,7 @@ public sealed partial class IndexRecoveryTests
         var oracle = levels.Select(pair => Read(store, pair.Item2)).ToArray();
         var all = ordered.Select(x => Key(x)).Concat(data.Select(x => Key(x, Blake)))
             .Order(Comparer<ChunkObjectKey>.Create(IndexOrder.Compare)).ToArray();
-        foreach (int stride in new[] { 1, 23, 3, 1000, 1 })
+        foreach (int stride in new[] { 1, 30, 23, 3, 1000, 1 })
         {
             var queries = all.Where((_, i) => i % stride == 0).ToArray();
             var expected = queries.SelectMany((key, i) => oracle.SelectMany(reader => reader.Locate(key))
