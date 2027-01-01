@@ -1,0 +1,103 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using ChunkShift.Primitives;
+using ChunkShift.Repository;
+using ChunkShift.Repository.Packs;
+
+internal static class Program
+{
+    private const int Size = 65536, Capacity = 32, Requests = 256;
+    private const int Target = 168 + Capacity * (Size + 60);
+
+    private static async Task Main(string[] args)
+    {
+        if (args is not [var path, "1" or "2", "64" or "256"] ||
+            !OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture != Architecture.X64 ||
+            !Directory.Exists(path) || Directory.EnumerateFileSystemEntries(path).Any())
+            throw new ArgumentException("Expected fresh empty folder, suite and distinct count on Linux x64.");
+        int unique = int.Parse(args[2], CultureInfo.InvariantCulture);
+        int code = args[1][0] - '0';
+        var suite = code == 1 ? HashSuiteIds.Blake3256V1 : HashSuiteIds.Sha256V1;
+        var data = new byte[unique][];
+        var keys = new ChunkObjectKey[unique];
+        for (int i = 0; i < unique; ++i)
+        {
+            var block = data[i] = new byte[Size];
+            for (int j = 0; j < Size; j += 4)
+                BinaryPrimitives.WriteInt32LittleEndian(block.AsSpan(j), i * Size + j);
+            keys[i] = new(suite, ChunkDigest.Hash(suite, block));
+        }
+        string warm = Directory.CreateDirectory(Path.Combine(path, "warm")).FullName;
+        await RunAsync(warm, data, keys, 8, 16).ConfigureAwait(false);
+        string root = Directory.CreateDirectory(Path.Combine(path, "measured")).FullName;
+        using var process = Process.GetCurrentProcess();
+        _ = process.TotalProcessorTime;
+        _ = GC.GetTotalAllocatedBytes(true);
+        var counters = new long[3];
+        long[] calls = counters, bytes = counters, times = counters;
+        long overhead = 0;
+#if METERED
+        overhead = IngestClock.Calibrate();
+        calls = IngestClock.Calls;
+        bytes = IngestClock.Bytes;
+        times = IngestClock.Time;
+#endif
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        TimeSpan cpu = process.TotalProcessorTime;
+        long start = Stopwatch.GetTimestamp();
+        var result = await RunAsync(root, data, keys, unique, Requests).ConfigureAwait(false);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        cpu = process.TotalProcessorTime - cpu;
+        allocated = GC.GetTotalAllocatedBytes(true) - allocated;
+        process.Refresh();
+        var report = new
+        {
+            code, unique, calls, bytes, times, overhead, allocated,
+            cpuNs = cpu.Ticks * 100, wallNs = elapsed.Ticks * 100, rss = process.PeakWorkingSet64,
+            result.Peak, result.Moves, result.Temp,
+            packs = result.Batch.Packs.Select(pack => new
+            {
+                id = pack.PackId.Value.ToHexLower(), digest = pack.PackDigest.Value.ToHexLower(),
+                length = pack.PhysicalBytes, frames = pack.FrameCount
+            })
+        };
+        Console.WriteLine(JsonSerializer.Serialize(report));
+    }
+
+    private sealed record Cell(PackIngestResult Batch, long Peak, int Moves, long Temp);
+
+    private static async Task<Cell> RunAsync(string directory, byte[][] data, ChunkObjectKey[] keys,
+        int unique, int count)
+    {
+        long live = 0, peak = 0;
+        int moves = 0;
+        void Observe(PackBoundary point, string path)
+        {
+            if (point == PackBoundary.AfterClose)
+            {
+                if (moves != 0) throw new InvalidDataException("Staging resumed after promotion.");
+                live += new FileInfo(path).Length;
+                peak = Math.Max(peak, live);
+            }
+            if (point == PackBoundary.AfterPromote)
+            {
+                live -= new FileInfo(path).Length;
+                if (live < 0) throw new InvalidDataException("Lost staging charge.");
+                moves++;
+            }
+        }
+
+        using var session = new PackIngest(directory, new() { TargetBytes = Target }, Observe);
+        for (int i = 0; i < count; ++i)
+            await session.AppendAsync(data[i % unique], keys[i % unique]).ConfigureAwait(false);
+        var batch = await session.CompleteAsync().ConfigureAwait(false);
+        if (batch.Locations.Count != unique || batch.UniqueRawBytes != (long)unique * Size ||
+            batch.StoredBytes != batch.UniqueRawBytes || batch.PhysicalBytes != peak ||
+            moves != batch.Packs.Count || live != 0 || session.ReservedBytes != 0)
+            throw new InvalidDataException("Inconsistent ingest receipt.");
+        return new(batch, peak, moves, live);
+    }
+}
