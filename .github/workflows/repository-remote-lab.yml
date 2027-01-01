@@ -8,11 +8,12 @@ on:
       - 'tools/repository-remote-ci/**'
       - 'tools/repository-remote-lab/**'
       - 'tools/repository-cost-model/**'
+      - 'tools/repository-static-lab/**'
       - 'tools/repository-verification-lab/audit_plan.py'
       - 'tools/reference/fastcdc_reference.py'
       - 'docs/architecture/FASTCDC-GEAR-V1.txt'
-      - 'docs/research/results/REPO-REMOTE-00[5-8]-*.md'
-      - 'docs/research/results/data/REPO-REMOTE-00[4-8]-*/**'
+      - 'docs/research/results/REPO-REMOTE-00[5-9]-*.md'
+      - 'docs/research/results/data/REPO-REMOTE-00[4-9]-*/**'
   workflow_dispatch:
 
 permissions:
@@ -40,3 +41,9 @@ jobs:
           set -euo pipefail
           ulimit -v 393216 -t 45
           timeout 60s python -I -S -B tools/repository-remote-ci/replay.py
+      - name: Replay static HTTP records and the rejected cold proxy trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 45
+          timeout 60s python -I -S -B -m unittest discover -s tools/repository-static-lab
