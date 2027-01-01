@@ -1045,6 +1045,14 @@
       "decision": "PERFORMANCE_ELIGIBLE; production default DEFER"
     },
     {
+      "id": "REPO-INGEST-004",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "PLANNED",
+      "question": "Do independently sealed overlapping writers converge after CAS and rebuild?",
+      "protocol": "tools/repository-pack-lab/V1-INGEST.md"
+    },
+    {
       "id": "REPO-CRASH-001",
       "issues": [
         133,
