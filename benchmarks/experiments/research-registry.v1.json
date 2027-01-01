@@ -895,6 +895,26 @@
       "decision": "Adopt both local integration fixtures for this verified publication and restore profile. Hosted providers and throughput claims remain open."
     },
     {
+      "id": "REPO-REMOTE-007",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a fresh process restore the pinned generation from only its trusted head, ref name, origin and read grants on both local object services?",
+      "protocol": "tools/repository-remote-lab/COLD.md",
+      "evidence": "docs/research/results/REPO-REMOTE-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the local interoperability test. Fresh readers need no publisher state or validator probes. Hosted storage and performance decisions remain open."
+    },
+    {
+      "id": "REPO-REMOTE-008",
+      "issues": [13, 148, 146],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "How do measured response bytes and request counts affect modelled cost per restored TiB?",
+      "protocol": "tools/repository-cost-model/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-008-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the controlled sensitivity analysis. Defer provider rates, WAN costs and storage policy."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
