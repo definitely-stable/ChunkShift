@@ -1,5 +1,9 @@
 # REPO-PUBLISH-003 · Size sort runs to known frame counts
 
+The [measured candidate](../../docs/research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md)
+at `56a28a3` missed the elapsed-time threshold. Use that revision to
+reproduce the experiment. The production tree retains the fold lane.
+
 Refs #11, #139 and #145. This is a separate, short follow-up to
 [REPO-PUBLISH-002](V1-SERIES.md) after observing the cost of reserving
 65,536 sort rows for an append of two physical locations.

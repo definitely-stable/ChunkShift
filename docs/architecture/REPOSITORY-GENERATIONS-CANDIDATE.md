@@ -205,47 +205,86 @@ call fails.
 ## Admission of small additions
 
 Every attempt opens the candidate through its generation, root and GIC
-pins. A fresh writer proves coverage across the entire index. For each
-retained pack it checks the exact descriptor, frame count, ordinal order,
-contiguous offsets, decoded length and final physical extent. It consumes
-ordered frames directly. At the first inversion it can reserve a slice of
-a bounded table for the whole pack. Each entry holds the offset, stored
-length and raw length. Offset zero marks an absent row since even an empty
-frame starts after the pack header. Reject repeated ordinals and replay
-the deferred suffix in ordinal order through the same checks. A pack that
-does not fit uses the existing bounded sorter. Capacity only decreases
-during a pass. Setting `MaxAdmissionMapBytes` to zero disables the table.
+pins. A fresh writer proves coverage across the entire index. During a
+sorted walk a layer may emit its keys and all their copies up to the
+next competing layer's first key, exclusively. It stops at each segment
+boundary. Equal keys still go through the complete merge, including
+cross-layer duplicate, length and copy checks.
 
-A writer retains one in-memory receipt for the exact accepted head and
-its decoded byte total. It records the receipt after acknowledgement, or
+For each retained pack, check the exact descriptor, frame count, ordinal
+order, contiguous offsets, decoded length and final physical extent.
+Charge raw lengths once on input, regardless of physical ordering.
+Consume ordered frames immediately. At the first inversion, a pack of at
+most UInt32.MaxValue bytes can reserve a table slice for all its frames.
+Each 8-byte entry holds a checked UInt32 offset and stored length.
+Offset zero marks a missing row since even a zero-length frame starts
+after the pack header. Reject repeated ordinals and replay the deferred
+suffix in ordinal order with Int64 arithmetic. A larger pack or a pack
+that does not fit uses the existing full-width bounded sorter. Capacity
+only decreases during a pass. A zero `MaxAdmissionMapBytes` disables the
+table. These choices do not constrain the on-disk offset.
+
+A writer retains one receipt for the exact accepted generation and its
+decoded byte total. It records the receipt after acknowledgement, or
 after validating an already satisfied publication and rechecking the
 named ref. Readers, loose files, failed attempts and uncertain outcomes
-cannot produce one. Races can evict a usable receipt. A rebase checks the
-current parent again. No segment images survive in the receipt.
+cannot produce one. Races can evict a usable receipt. A rebase binds
+the current predecessor again and discards any earlier L0 folding plan.
+No segment images survive in the receipt.
 
-An append may inherit the parent's coverage proof only under the same
-writer's limits, with a matching nonempty parent and the following checks.
+An append may inherit coverage only with the same policy instance and
+index namespace, a matching nonempty parent and the following checks.
 
-1. Reopen the parent by pin. Require the exact ordered parent slot suffix
-   including levels and segment descriptors, with only L0 slots in front.
-   Require every old pack descriptor in the strictly ordered new root.
-2. Prove complete physical coverage of the new slots against the additional
-   packs. Reject any old PackId there. Add the decoded byte total to the
-   parent's total under the same limit. The full root still enforces the
-   pack, physical byte and location budgets.
-3. Probe every changed key and the first key of **each** slot together in
-   sorted order on a fresh direct A view. The normal merge checks logical
-   lengths and the combined copy limit across all levels. Require every
-   probe to resolve and every active GIX to open through full pinned
-   digest and structural verification, even for disjoint ranges.
-4. Apply the same file extent, incoming pack, CSM dependency, cancellation
+1. Reopen the parent by pin. Require the exact ordered suffix including
+   levels and segment descriptors, with only L0 slots in front. Require
+   every old pack descriptor in the strictly ordered new root. A bounded
+   L0 replacement must also pass the physical comparison below.
+2. Prove complete physical coverage of the incoming slots against the
+   additional packs. Reject any old PackId there. Add the decoded byte
+   total to the parent's total under the same limit. The full root still
+   enforces pack count, physical byte and location budgets.
+3. Probe each changed key and the first key of **each** slot together in
+   sorted order on a fresh direct A view. Require all answers and exactly
+   one window open per active slot on this pass. The normal merge checks
+   logical lengths and combined copy limits across all levels.
+4. Every window checks header, exact dimensions, length, footer and SHA-256
+   over the full typed prefix against the expected pin. Only after these
+   checks can a matching descriptor in the exact admitted suffix inherit
+   its previous deterministic structural validation. Parse every new
+   segment, including a replacement L0, in full. Retained files outside
+   the incoming key ranges undergo the same byte authentication.
+5. Apply the same file extent, incoming pack, CSM dependency, cancellation
    and conditional replacement checks as on a full pass.
 
-Only the previous cross-segment coverage work is reusable. The writer
-still reads all active GIX bytes. Missing receipts, larger additions and
-layout changes take the full path, as do compaction and rebuild. A failed
-integrity check aborts publication. A full scrub always compares against
-the retained pack data independently of this receipt.
+An unproven predecessor, large addition, regular compaction, rebuild or
+other layout change requires full admission. Integrity errors abort
+publication. A full scrub always opens a new view and compares the
+entire physical projection against pack truth.
+
+### Automatic L0 rotation
+
+When the incoming slots would not all fit, first consider replacing
+only the existing L0. This is possible for at least two same-suite L0
+slots with an interval touching L1 and at most 4,096 old and 4,096 new
+physical locations separately. Sort the old rows by logical key and
+PackId. A single merged L0 and all incoming slots must fit the segment,
+catalog and simultaneous view budgets. Otherwise use ordinary compaction.
+A fold is attempted only before the first incoming slot is installed
+in the overlay. It cannot loop or relax a limit.
+
+Retain the complete stable suffix and publish the incoming slots over
+the intermediate folded GIC. After ref staging recheck the lineage and
+reopen all removed L0 images and the replacement by pin. Compare the
+exact physical set including pack descriptors, keys, ordinals, offsets,
+lengths, CRC and encoding. Reject duplicate, missing or changed rows.
+One pack may span L0 and L1, so a subset of slots need not contain a
+complete pack. This check also applies to a fresh writer. A failed
+physical comparison cannot fall back to structural checks.
+
+Explicit compaction still merges L0 with intersecting L1 ranges. Folding
+can defer that work and change the order of equivalent copies. It never
+changes the root membership, creates a new physical copy or rewrites a
+pack.
 
 ## Budgets and scale boundary
 
@@ -259,7 +298,8 @@ These are local defaults. Counts and byte limits apply independently.
 | Ancestor walk including current generation | 4,096 generations |
 | Attempts including initial attempt | 8 by default, configurable from 1 to 64 |
 | Segment images per view | 256 MiB |
-| Admission extent array payload per pass | 16 MiB, at most 1,048,576 entries |
+| Admission extent array payload per pass | 16 MiB, at most 2,097,152 entries |
+| Automatic L0 fold | Up to 4,096 old and 4,096 added locations separately |
 | Eligibility for inherited coverage | At most 4,096 added physical locations and 65,536 active slots |
 | Physical and decoded pack bytes | 128 TiB each |
 | Sort buffer, fan-in, live scratch | 65,536 rows, 16 inputs, 256 GiB |
@@ -270,7 +310,9 @@ decoded arrays. Admission, rebase and sorting can also hold descriptor
 maps, input and output roots, and one pack verification at a time.
 The admission table and sorter can be live together. Inherited coverage
 uses at most 69,632 probe keys before deduplication. Only the proposed
-delta requires a separate coverage pass.
+delta requires a separate coverage pass. A fold builds at most 4,096
+rows and their pack table, then uses a temporary set of at most 4,096
+physical hits during verification.
 Concurrent readers and a scrub's fresh verification view have separate
 image budgets. Total process RSS can exceed any individual budget.
 Peak disk planning must include staging, spill runs, retained generations,
@@ -291,9 +333,16 @@ another root file.
 The [small-append study](../research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md)
 measures local publication through 1,064,000 physical locations. It
 distinguishes fresh and repeated writes, including the cost of checking
-all active segment bytes and retained paths. Publication latency,
-temporary space and RSS at 100M or 1B remain unmeasured. The study does
-not qualify production scale or durability.
+all active segment bytes and retained paths. The
+[follow-up](../research/results/REPO-PUBLISH-002-EVIDENCE-20270101-001.md)
+measures first and subsequent writes through 2,200,000 starting locations,
+plus two 32-append workloads followed by explicit compaction. Both
+sequences improved overall, while some individual writes became slower.
+An [allocation experiment](../research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md)
+kept the existing 65,536-row sort capacity after a smaller allocation
+missed its time budget. Full-image reauthentication still scales with
+active bytes. Publication latency, temporary space and RSS at 100M or 1B
+remain unmeasured.
 
 ## Reproduction and review
 
@@ -306,7 +355,7 @@ writer interleavings, cancellation, recovery and corrupt warm caches.
 
 The [independent process probe](../../tools/repository-pack-lab/v1_repository_process.py)
 writes a Python genesis for the C# scrub and decodes C# output. It includes
-ten publication termination points including CSM installation, three
+fourteen publication termination points including CSM installation, three
 compaction cuts, competing writers, a pinned process reader, reconciliation
 after a failed report, damaged or missing GIX, missing GIC, orphan exclusion
 and refusal to drop a missing pack. The optional contention run submits

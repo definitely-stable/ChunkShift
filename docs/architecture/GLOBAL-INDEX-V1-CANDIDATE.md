@@ -182,6 +182,12 @@ files on A. The envelope never participates in head selection.
   queries within an inclusive range once and reuse the verified window
   throughout that run. Multiple layers keep the normal per-key merge.
   Discard partial output on cancellation or any error.
+* A sorted full walk may consume a contiguous run in a single segment
+  strictly before the next competing layer's first key. Reconsider all
+  layers at the segment boundary. Tied keys always use the full merge.
+  New readers and scrubs validate each loaded image. Only the generation
+  writer may [inherit structural validation](REPOSITORY-GENERATIONS-CANDIDATE.md#admission-of-small-additions)
+  after authenticating the complete image against an admitted pin.
 * Resolve L0 in catalog order, then stable levels ascending. Within each
   segment visit primary then extras. Collapse identical descriptor/frame
   pairs. Reject divergent metadata for one PackId or different raw lengths
@@ -224,6 +230,10 @@ files on A. The envelope never participates in head selection.
   needs to be opened or rewritten. The accounting reports selected input
   image bytes and newly installed segment bytes. Extra verification reads
   of reused objects, catalog I/O and staging are outside these counters.
+  When appending small deltas, the generation writer can first
+  [combine old L0 slots](REPOSITORY-GENERATIONS-CANDIDATE.md#automatic-l0-rotation)
+  within a fixed row budget, retaining the entire stable suffix. This
+  leaves the explicit compaction operation unchanged.
 
 ## Local selection and limits
 

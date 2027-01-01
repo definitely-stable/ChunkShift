@@ -38,11 +38,22 @@ These experiments use verified Fixed24 packs and preserve direct addressing as t
 
 See [REPO-PUBLISH-001](V1-PUBLICATION.md) for the matched fresh and
 repeated append protocol and the [short Linux x64 results](../../docs/research/results/REPO-PUBLISH-001-EVIDENCE-20270101-001.md).
-Replay the generation pins and decision from the repository root with
+[REPO-PUBLISH-002](V1-SERIES.md) measures the subsequent admission changes
+and bounded L0 rotation, including the cost of a final compact. See its
+[results](../../docs/research/results/REPO-PUBLISH-002-EVIDENCE-20270101-001.md)
+for individual append latency as well as total elapsed time.
+[REPO-PUBLISH-003](V1-SORT.md) records the
+[deferred sort allocation change](../../docs/research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md).
+Rerun each trial at its recorded candidate revision. Replay the generation
+pins and decisions from the repository root with
 
 ```sh
 python3.14 -B tools/repository-pack-lab/v1_publication.py \
   docs/research/results/data/REPO-PUBLISH-001-20270101-001/results.json --audit
+python3.14 -B tools/repository-pack-lab/v1_series.py \
+  docs/research/results/data/REPO-PUBLISH-002-20270101-001/results.json --audit
+python3.14 -B tools/repository-pack-lab/v1_series.py \
+  docs/research/results/data/REPO-PUBLISH-003-20270101-001/results.json --audit
 ```
 
 Add `--verify-source` when the measured commit is available locally.

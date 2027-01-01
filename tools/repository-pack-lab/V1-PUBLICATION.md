@@ -1,5 +1,10 @@
 # REPO-PUBLISH-001 · Small local publications
 
+This protocol describes the measured candidate at `a8d7a96`. Check out
+that revision to rerun it. [REPO-PUBLISH-002](V1-SERIES.md) measures
+the later 8-byte extent table, authenticated structural reuse and L0
+rotation.
+
 Refs #11 and #139. This is a short Linux x64 Release JIT comparison for
 [repository generations](../../docs/architecture/REPOSITORY-GENERATIONS-CANDIDATE.md).
 Test whether a bounded physical extent map and reuse of previously
