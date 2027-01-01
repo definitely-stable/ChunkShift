@@ -75,7 +75,7 @@ def catalog(directory, head, parent, plan, sequence, packs, locations):
     base = directory / ("idx-" + head.space.hex())
     require(base.is_dir() and not base.is_symlink(), "Index namespace")
     deltas = sequence - 1 if sequence in (2, 3) else 0
-    data = authenticated(base / (head.catalog.hex() + ".gic"), 96 + 112 * (plan.max_slots + deltas),
+    data = authenticated(base / (head.catalog.hex() + ".gic"), 96 + 112 * plan.slot_limit(sequence),
                          head.catalog, exact=False)
     require(len(data) >= 208 and (len(data) - 96) % 112 == 0, "Catalog size")
     count = (len(data) - 96) // 112
@@ -188,6 +188,12 @@ def verify_index(directory, heads, plan, blocks):
             # G2 and G3 each prepend exactly one single-pack L0 delta. The
             # authenticated suffix and namespace must be the same as before.
             require(entries[1:] == sets[-1][1] and entries[0].keys == members[-1].frames, "Append history")
+        if seq == 4:
+            deltas = sets[2][1][:2]
+            compacted = set(entries)
+            for slot in sets[0][1]:
+                if all(delta.last < slot.first or delta.first > slot.last for delta in deltas):
+                    require(slot in compacted, "Compaction changed an unaffected stable range")
         sets.append((base, entries))
 
     # Visit each distinct selected image once. The common suffix is authenticated

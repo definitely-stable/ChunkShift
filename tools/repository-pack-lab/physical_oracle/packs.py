@@ -53,15 +53,22 @@ class Plan:
     def pack_bytes(self):
         return 168 * self.count + 64 * (self.distinct + 1)
 
-    @property
-    def max_slots(self):
-        # At most one extra can prevent a key from fitting the preceding segment.
-        return 1 + self.distinct // (self.rows - 1)
+    def slot_limit(self, sequence):
+        require(1 <= sequence <= 5, "Generation outside the fixture")
+        if sequence == 5:
+            # A dense rebuild can cut one row early at the duplicate zero.
+            return 1 + self.distinct // (self.rows - 1)
+        # G1 has no copies. Each append adds a single delta. Compaction
+        # keeps unaffected G1 ranges and merges at most two windows. Even
+        # both deltas and one early cut fit in one extra slot per window.
+        base_slots = (self.base + self.rows - 1) // self.rows
+        return base_slots + min(sequence - 1, 2)
 
     def bounds(self):
         per_segment = 96 + 76 * self.count
         # The base and its two deltas are read once across the first three generations.
-        images = 3 * 62 * (self.distinct + 1) + (3 * self.max_slots + 2) * per_segment
+        slots = sum(self.slot_limit(seq) for seq in (3, 4, 5))
+        images = 3 * 62 * (self.distinct + 1) + slots * per_segment
         return dict(distinct=self.distinct, framesPerPack=self.capacity, packs=self.count,
                     locations=self.distinct + 1, packBytes=self.pack_bytes, maxSegmentLocations=self.rows,
                     maxPackBytes=168 + 64 * self.capacity, maxSegmentBytes=62 * self.rows + per_segment,

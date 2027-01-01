@@ -1,14 +1,49 @@
 """Small unit controls that do not need a .NET build or an existing repository."""
 
+from hashlib import sha256
 from pathlib import Path
+from struct import pack
 from tempfile import TemporaryDirectory
 import unittest
 
 from . import _parse
+from .index import Head, catalog
 from .packs import Plan, crc32c, mark, read
 
 
 class OracleTests(unittest.TestCase):
+    def test_compaction_retains_an_unaffected_stable_tail(self):
+        # 4,097 G1 keys. Neither delta intersects the last one. G4 emits
+        # two merged slots plus that singleton. G5 needs only two slots.
+        plan = Plan(5461, 1024)
+        keys = [sha256(pack("<I", i)).digest() for i in range(plan.distinct)]
+        ordered = sorted(keys)
+        self.assertEqual(plan.base, 4097)
+        self.assertGreater(max(keys[:plan.base]), max(keys[plan.base:] + keys[:1]))
+        self.assertIn(keys[0], ordered[4096:-1])
+        parent = sha256(b"G3").digest()
+        body = pack("<8sHHH2xI12x32s", b"CSIGEN01", 1, 64, 1, 3, parent)
+        for start, count, copies, packs in ((0, 4096, 0, 7), (4096, 1364, 1, 6), (5460, 1, 0, 1)):
+            body += pack("<HHIII32s32s32s", 1, 2, count, copies, packs, ordered[start],
+                         ordered[start + count - 1], sha256(ordered[start]).digest())
+        head = Head(bytes(32), bytes(32), sha256(body).digest(), bytes(32))
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            namespace = root / ("idx-" + head.space.hex())
+            namespace.mkdir()
+            path = namespace / (head.catalog.hex() + ".gic")
+            path.write_bytes(body + head.catalog)
+            _, slots = catalog(root, head, parent, plan, 4, plan.count, plan.distinct + 1)
+            self.assertEqual([4096, 1364, 1], [s.keys for s in slots])
+            with self.assertRaisesRegex(ValueError, "file type or size"):
+                catalog(root, head, None, plan, 5, plan.count, plan.distinct + 1)
+            path.write_bytes(bytes(96 + 112 * 5))
+            with self.assertRaisesRegex(ValueError, "file type or size"):
+                catalog(root, head, parent, plan, 4, plan.count, plan.distinct + 1)
+        # Independently charge the three passes for at most 4 + 4 + 2 slots.
+        upper = 3 * 62 * 5462 + 10 * (96 + 76 * 7)
+        self.assertEqual(upper, plan.bounds()["segmentReadUpperBytes"])
+
     def test_capacity_and_bounds(self):
         for n, cap in ((4095, 2000), (4096, 1023), (10_000_000, 1024), (100_000_001, 50_000),
                        (4096, 65537), (4096.0, 2048), (4096, True)):
