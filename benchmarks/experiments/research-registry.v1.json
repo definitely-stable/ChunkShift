@@ -643,6 +643,34 @@
       "decision": "ADOPT the bounded recovery check. Larger unique payload sets remain unmeasured."
     },
     {
+      "id": "REPO-PUBLISH-005",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can one million distinct physical keys survive competing appends, compaction and loss of the complete derived index?",
+      "protocol": "tools/repository-pack-lab/V1-PHYSICAL.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the bounded correctness probe. Defer performance and larger physical scale claims."
+    },
+    {
+      "id": "REPO-PUBLISH-006",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "DEFER",
+      "question": "Can bounded 12-bit partitioning reduce fully verified build and rebuild CPU for direct A without compromising extreme input shapes?",
+      "evidence": "docs/research/results/REPO-PUBLISH-006-EVIDENCE-20270101-001.md",
+      "decision": "DEFER prefix partitioning and the full-span sort. Keep the existing comparator and Array.Sort."
+    },
+    {
+      "id": "REPO-PUBLISH-007",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Which physical ordinals require a sorter and when does the 16 MiB admission map spill?",
+      "evidence": "docs/research/results/REPO-PUBLISH-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the boundary and spill controls. Keep the current coverage policy and investigate right-sizing the fallback buffer."
+    },
+    {
       "id": "REPO-VERIFY-001",
       "issues": [
         11,
