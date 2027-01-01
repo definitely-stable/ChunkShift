@@ -5,7 +5,7 @@ namespace ChunkShift.Repository.Catalogs;
 
 internal sealed partial class RepositoryStore
 {
-    private sealed record IngestSources(PackDescriptor[] Packs, long MaxDecodedBytes);
+    private sealed record IngestSources(PackDescriptor[] Packs, long MaxDecodedBytes, ManagedIngest? Job);
 
     // Normal ingest names logical objects. Explicit PublishAsync continues
     // to name physical placements, including deliberate alternate copies.
@@ -15,9 +15,15 @@ internal sealed partial class RepositoryStore
         PackIngestResult batch, IEnumerable<string>? manifests = null, int maxAttempts = 8,
         PackSetLimits? budget = null, CancellationToken ct = default)
     {
+        var plan = PrepareIngest(name, batch, manifests, maxAttempts, budget ?? new(), null, ct);
+        return UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct);
+    }
+
+    private AppendPlan PrepareIngest(string name, PackIngestResult batch, IEnumerable<string>? manifests,
+        int maxAttempts, PackSetLimits budget, ManagedIngest? job, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(batch);
-        budget ??= new();
         budget.Validate();
         int declared = batch.Packs.Count;
         if ((uint)declared > (uint)budget.MaxPacks)
@@ -34,8 +40,8 @@ internal sealed partial class RepositoryStore
                 bytes > budget.MaxPhysicalBytes)
                 throw new PackLimitException("Ingest input exceeds the publication budget.");
         }
-        plan.Ingest = new(plan.Inputs.Values.ToArray(), Math.Min(budget.MaxDecodedBytes, Limits.Index.MaxDecodedBytes));
-        return UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct);
+        plan.Ingest = new(plan.Inputs.Values.ToArray(), Math.Min(budget.MaxDecodedBytes, Limits.Index.MaxDecodedBytes), job);
+        return plan;
     }
 
     // StageAsync runs again after a lost CAS. Start from the original immutable
@@ -52,6 +58,7 @@ internal sealed partial class RepositoryStore
         // A single PackIndex already enforces distinct keys. Bound the
         // cross-pack set by the finite input budget, independent of history.
         HashSet<ChunkObjectKey>? seen = sources.Packs.Length > 1 ? [] : null;
+        IngestWorkspace? replacements = null;
         long remaining = sources.MaxDecodedBytes;
         foreach (var pack in sources.Packs)
         {
@@ -80,10 +87,19 @@ internal sealed partial class RepositoryStore
             }
 
             var reused = new bool[pack.FrameCount];
-            int matches = await MatchIngestAsync(plan, view, verified.Index, reused, ct).ConfigureAwait(false);
+            var (matches, omitted) = await MatchIngestAsync(plan, view, verified.Index, reused, ct).ConfigureAwait(false);
             if (matches == pack.FrameCount) continue;
-            Include(plan, matches == 0 ? pack : await CopyMissingAsync(verified, reused, ct).ConfigureAwait(false));
+            if (matches == 0) Include(plan, pack);
+            else
+            {
+                replacements ??= sources.Job?.StartGroup(ct);
+                var filtered = await CopyMissingAsync(verified, reused, pack.PhysicalBytes - omitted, replacements, ct)
+                    .ConfigureAwait(false);
+                Include(plan, filtered);
+                replacements?.Add(filtered);
+            }
         }
+        if (replacements != null) await replacements.InstallAsync(ct).ConfigureAwait(false);
     }
 
     private void Include(AppendPlan plan, PackDescriptor pack)
@@ -97,12 +113,13 @@ internal sealed partial class RepositoryStore
         plan.Inputs.Add(pack.PackId, pack);
     }
 
-    private async Task<int> MatchIngestAsync(AppendPlan plan, RepositoryReadView view, PackIndex incoming,
-        bool[] reused, CancellationToken ct)
+    private async Task<(int Matches, long Omitted)> MatchIngestAsync(AppendPlan plan,
+        RepositoryReadView view, PackIndex incoming, bool[] reused, CancellationToken ct)
     {
         var keys = new ChunkObjectKey[Math.Min(1024, incoming.FrameCount)];
         var owners = new List<IndexHit>(keys.Length);
         int matches = 0;
+        long omitted = 0;
         for (int start = 0; start < incoming.FrameCount; start += keys.Length)
         {
             ct.ThrowIfCancellationRequested();
@@ -138,30 +155,28 @@ internal sealed partial class RepositoryStore
                     if (!bytes.AsSpan().SequenceEqual(prior))
                         throw new InvalidDataException("Ingest bytes conflict with a retained key.");
                     reused[source.Ordinal] = true;
+                    omitted += PackLayout.IndexStride + (long)source.StoredLength;
                     ++matches;
                 } while (i < owners.Count && owners[i].Pack == pack);
             }
         }
-        return matches;
+        return (matches, omitted);
     }
 
     private static readonly IComparer<ChunkObjectKey> IngestOrder = Comparer<ChunkObjectKey>.Create(IndexOrder.Compare);
 
-    private async Task<PackDescriptor> CopyMissingAsync(PackVerification source, bool[] reused, CancellationToken ct)
+    private async Task<PackDescriptor> CopyMissingAsync(PackVerification source, bool[] reused,
+        long expected, IngestWorkspace? workspace, CancellationToken ct)
     {
+        workspace?.CheckNext(expected);
         var limits = Limits.Index.Pack;
-        using var file = new PackFile(_files.DirectoryPath);
+        using var file = new PackFile(workspace?.Stage.DirectoryPath ?? _files.DirectoryPath);
         file.Create();
         using var writer = new PackWriter(file.Output, source.Descriptor.HashSuite, limits, limits.MaxPhysicalBytes);
-        long expected = source.Descriptor.PhysicalBytes;
         for (int i = 0; i < reused.Length; ++i)
         {
             ct.ThrowIfCancellationRequested();
-            if (reused[i])
-            {
-                expected -= PackLayout.IndexStride + (long)source.Index.At(i).StoredLength;
-                continue;
-            }
+            if (reused[i]) continue;
             await source.CopyFrameAsync(i, writer, ct).ConfigureAwait(false);
             _files.Signal(PublicationPoint.FrameCopied);
         }
