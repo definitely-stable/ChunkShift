@@ -82,7 +82,24 @@ class J1Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reader SHA drift"):
             m.candidate_source("drift", "hybrid2")
 
-    def test_only_the_three_getters_differ_from_historical_variants(self):
+    def test_only_the_declared_edits_differ_from_historical_variants(self):
+        proofs = """    // Opt in before the first block. The ordinary forward reader stores no
+    // extra proof state. Observed entries become a trusted BIDX only after
+    // every on-disk entry matches and verification completes successfully.
+    private List<Hash256>? _rangeDigests;
+
+    internal void CaptureRangeDigests() => _rangeDigests = [];
+
+    internal (IReadOnlyList<BlockIndexEntry> Entries, ulong End, IReadOnlyList<Hash256> Digests) VerifiedIndex =>
+        Result is { IsValid: true, HasBlockIndex: true } &&
+        _rangeDigests?.Count == _observedBlocks.Count
+            ? (_observedBlocks, _cendOffset, _rangeDigests)
+            : throw new InvalidOperationException("No verified range index.");
+
+"""
+        capture = """            _rangeDigests?.Add(Hashing.HashSuiteHasher.Hash(
+                _hashSuite, _blockBuffer.AsSpan(0, recordLength)));
+"""
         addition = """    internal HashSuiteId HashSuite => _hashSuite;
 
     internal ChunkingProfileId ProfileId => _profileId;
@@ -90,15 +107,31 @@ class J1Tests(unittest.TestCase):
     internal ProfileFingerprint ProfileFingerprint => _profileFingerprint;
 
 """
-        pins = m.g1i.SOURCES
+        previous = m.g1i.CONTROL_FILE.with_name("core011-csm-g1-reader-sources.v2.json").read_bytes()
+        self.assertIs(m.g1i.SOURCES["decisionRunsAllowed"], False)
+        self.assertEqual(m.sha(previous), m.g1i.SOURCES["previousControlSha256"])
+        self.assertEqual(m.sha(previous), "653ccd4b9840c071fa63df1cb51320328307c36436145b195924dcc1c7f7950e")
+        pins = json.loads(previous)
+        self.assertEqual(m.g1i.SOURCES["schema"], "chunkshift.core011.g1-reader-sources.v3")
+        for field in ("path", "encoding", "experimentId"):
+            self.assertEqual(m.g1i.SOURCES[field], pins[field])
         self.assertIs(pins["decisionRunsAllowed"], False)
         self.assertEqual(pins["historicalSha256"]["eager"], m.j.BASELINE_SOURCE_SHA)
         self.assertEqual(Path(pins["path"]), m.READER)
         for variant in m.VARIANTS:
             with self.subTest(variant=variant):
                 current = m.candidate_source(m.READER.read_text(encoding="utf-8"), variant)
-                self.assertEqual(current.count(addition), 1)
-                historical = current.replace(addition, "", 1)
+                before = current
+                for new, old in [(proofs, ""), (capture, ""),
+                                 ("internal readonly record struct BlockIndexEntry(",
+                                  "private readonly record struct BlockIndexEntry("),
+                                 ("        List<BlockIndexEntry> expected,",
+                                  "        IReadOnlyList<BlockIndexEntry> expected,")]:
+                    self.assertEqual(before.count(new), 1)
+                    before = before.replace(new, old, 1)
+                self.assertEqual(m.sha(before.encode()), pins["sha256"][variant])
+                self.assertEqual(before.count(addition), 1)
+                historical = before.replace(addition, "", 1)
                 self.assertEqual(m.sha(historical.encode()), pins["historicalSha256"][variant])
                 with self.assertRaisesRegex(ValueError, "reader SHA drift"):
                     m.candidate_source(historical, variant)
