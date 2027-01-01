@@ -141,7 +141,8 @@ PackId-ordered, physically present victims for a retirement ticket.
 An unexpired grace gives zero eligible bytes. Eligibility still requires
 exclusion, a fresh observation check and a durable directory barrier for
 each group. Absence after an earlier partial unlink counts as already
-reclaimed. A changed extent aborts the operation.
+reclaimed. An empty retry still syncs the directory in case a prior attempt
+stopped immediately after its final unlink. A changed extent aborts the operation.
 
 ## Rewrite, publish, retire
 

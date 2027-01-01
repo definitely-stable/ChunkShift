@@ -129,6 +129,17 @@ internal sealed partial class RepositoryStore
         // or writer remains (including in another process), defer deletion.
         // A large retirement must not keep the entire repository closed
         // for its duration. Reacquire and recheck before every bounded group.
+        // The last unlink of a previous attempt can have succeeded just
+        // before a failed barrier. Even an empty retry must order it.
+        if (plan.Victims.Count == 0)
+        {
+            using var guard = _files.PinRetention(out var observed);
+            ticket.Check(observed, ct);
+            _files.Barrier(ct);
+            _files.Signal(PublicationPoint.SweepSynced);
+            return 0;
+        }
+
         int deleted = 0;
         foreach (var group in plan.Victims.Chunk(32))
         {
@@ -147,6 +158,7 @@ internal sealed partial class RepositoryStore
                 _files.Signal(PublicationPoint.PackDeleted);
             }
             _files.Barrier(CancellationToken.None);
+            _files.Signal(PublicationPoint.SweepSynced);
         }
         return deleted;
     }
