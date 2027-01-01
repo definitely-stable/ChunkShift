@@ -19,9 +19,10 @@ internal sealed partial class RepositoryStore
         ArgumentNullException.ThrowIfNull(batch);
         budget ??= new();
         budget.Validate();
-        if (batch.Packs.Count > budget.MaxPacks)
-            throw new PackLimitException("Too many ingest packs.");
-        var plan = PrepareAppend(name, batch.Packs, manifests, maxAttempts, ct);
+        int declared = batch.Packs.Count;
+        if ((uint)declared > (uint)budget.MaxPacks)
+            throw new PackLimitException("Invalid ingest pack count.");
+        var plan = PrepareAppend(name, batch.Packs, manifests, maxAttempts, declared, ct);
         long frames = 0, bytes = 0;
         foreach (var pack in plan.Inputs.Values)
         {

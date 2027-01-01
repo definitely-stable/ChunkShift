@@ -120,12 +120,12 @@ internal sealed partial class RepositoryStore
         IEnumerable<PackDescriptor> additions, IEnumerable<string>? manifests = null,
         int maxAttempts = 8, CancellationToken ct = default)
     {
-        var plan = PrepareAppend(name, additions, manifests, maxAttempts, ct);
+        var plan = PrepareAppend(name, additions, manifests, maxAttempts, null, ct);
         return UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct);
     }
 
     private AppendPlan PrepareAppend(string name, IEnumerable<PackDescriptor> additions,
-        IEnumerable<string>? manifests, int maxAttempts, CancellationToken ct)
+        IEnumerable<string>? manifests, int maxAttempts, int? declaredPacks, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         CatalogGeneration.CheckName(name);
@@ -135,12 +135,18 @@ internal sealed partial class RepositoryStore
         foreach (var pack in additions)
         {
             ct.ThrowIfCancellationRequested();
+            // Bound the actual enumeration before retaining a descriptor.
+            // IReadOnlyList.Count alone is not a trusted producer limit.
+            if (plan.Inputs.Count == declaredPacks)
+                throw new InvalidDataException("More ingest packs than declared.");
             Limits.Size(plan.Inputs.Count + 1, 0);
             Limits.Index.CheckPack(pack);
             _ = PackLayout.SuiteCode(pack.HashSuite);
             if (!plan.Inputs.TryAdd(pack.PackId, pack))
                 throw new InvalidDataException("Repeated PackId in one addition.");
         }
+        if (declaredPacks.HasValue && plan.Inputs.Count != declaredPacks.Value)
+            throw new InvalidDataException("Fewer ingest packs than declared.");
         foreach (string path in manifests ?? [])
         {
             ct.ThrowIfCancellationRequested();

@@ -338,6 +338,31 @@ public sealed partial class PublicationTests
         }
     }
 
+    private sealed class MiscountedPacks(int count, PackDescriptor[] packs) : IReadOnlyList<PackDescriptor>
+    {
+        public int Count => count;
+        public PackDescriptor this[int i] => packs[i];
+        public IEnumerator<PackDescriptor> GetEnumerator() => ((IEnumerable<PackDescriptor>)packs).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
+    public async Task IngestRequiresTheEnumerationToMatchTheBoundedCount()
+    {
+        var store = Store();
+        var left = await IngestAsync(Sha, 0, [1]);
+        var right = await IngestAsync(Sha, 0, [2]);
+        PackDescriptor a = Assert.Single(left.Packs), b = Assert.Single(right.Packs);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.PublishIngestAsync(Main, null, left with { Packs = new MiscountedPacks(1, [a, b]) },
+                budget: new() { MaxPacks = 1 }));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.PublishIngestAsync(Main, null, left with { Packs = new MiscountedPacks(2, [a]) }));
+        await Assert.ThrowsAsync<PackLimitException>(() =>
+            store.PublishIngestAsync(Main, null, left with { Packs = new MiscountedPacks(-1, [a]) }));
+        Assert.Null(store.Head(Main));
+    }
+
     [Fact]
     public async Task IngestRejectsConflictsAndBoundsWorkBeforeFiltering()
     {
