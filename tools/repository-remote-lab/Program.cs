@@ -15,7 +15,8 @@ internal sealed class Program(Uri origin, Fixture fixture)
 
     private static async Task<int> Main(string[] args)
     {
-        if (args is not ["--pipe"] || !Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;
+        if (args is not ["--pipe" or "--publish" or "--cold-wide" or "--cold-split"] ||
+            !Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(150));
@@ -31,10 +32,21 @@ internal sealed class Program(Uri origin, Fixture fixture)
             Record("runtime", Environment.Version.Major, Environment.Version.Minor, Environment.Version.Build);
             var target = await ReadTargetAsync(timeout.Token).ConfigureAwait(false);
             Require(target.Query.Length == 0 && target.AbsolutePath.EndsWith('/'));
-            var fixture = new Fixture(Directory.GetCurrentDirectory());
-            Directory.CreateDirectory(fixture.Writer);
-            Directory.CreateDirectory(fixture.Cache);
-            await new Program(target, fixture).RunAsync(timeout.Token).ConfigureAwait(false);
+            if (args[0] is "--cold-wide" or "--cold-split")
+                await ColdReader.RunAsync(target, args[0] == "--cold-split", timeout.Token).ConfigureAwait(false);
+            else
+            {
+                var fixture = new Fixture(Directory.GetCurrentDirectory());
+                Directory.CreateDirectory(fixture.Writer);
+                Directory.CreateDirectory(fixture.Cache);
+                var head = await new Program(target, fixture).RunAsync(timeout.Token).ConfigureAwait(false);
+                // Ephemeral handoff to the local driver only. Never include a URL, validator or object list.
+                if (args[0] == "--publish")
+                {
+                    Require(head.Sequence == 2);
+                    Console.WriteLine($"H\tmain\t2\t{head.Id.Value.ToHexLower()}");
+                }
+            }
             Console.WriteLine("OK");
             return 0;
         }
@@ -45,7 +57,7 @@ internal sealed class Program(Uri origin, Fixture fixture)
         }
     }
 
-    private async Task RunAsync(CancellationToken ct)
+    private async Task<RepositoryHead> RunAsync(CancellationToken ct)
     {
         Phase = "fixture";
         var first = await fixture.AppendAsync(null, ct).ConfigureAwait(false);
@@ -98,6 +110,7 @@ internal sealed class Program(Uri origin, Fixture fixture)
         using var current = await PinAsync(warm, "warm2", g2, 7, 0, 0, ct).ConfigureAwait(false);
         await ranges.RestoreAsync("stream2", current, second, split - 50_013, 159_734, 2, false, ct)
             .ConfigureAwait(false);
+        return current.Head;
     }
 
     private async Task<RemotePublication> PublishAsync(string phase, RepositoryHead candidate, RepositoryHead? parent,
