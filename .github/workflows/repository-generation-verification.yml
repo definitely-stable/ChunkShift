@@ -10,6 +10,7 @@ on:
       - 'tools/repository-pack-lab/**'
       - 'tools/repository-overlap-lab/**'
       - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
+      - 'docs/research/results/data/REPO-PUBLISH-005-20270101-003/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -78,3 +79,23 @@ jobs:
           python -B "$meter/check.py" "$data/REPO-INGEST-005-20270101-001/results.json"
           python -B -m unittest discover -s "$meter"
           python -B tools/repository-overlap-lab/check.py matrix "$data/REPO-INGEST-006-20270101-001"
+
+      - name: Check the recorded physical preparation ledger without publishing G1
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        working-directory: docs/research/results/data/REPO-PUBLISH-005-20270101-003
+        run: |
+          set -euo pipefail
+          ulimit -v 131072 -t 45
+          timeout 55s python -I -S -B replay.py > "$RUNNER_TEMP/actual.json"
+          python -I -S -B - "$RUNNER_TEMP/actual.json" <<'PYTHON'
+          import hashlib, json, pathlib, sys
+          expected = json.loads(pathlib.Path("aggregate.json").read_bytes())
+          for path, key in [("replay.py", "sourceSha256"), ("cohorts.json.gz", "archiveSha256")]:
+              if hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest() != expected[key]:
+                  raise SystemExit("Different input " + path)
+          # Only the original on-disk pass read the physical pack stream.
+          expected["summary"].pop("packStreamSha256")
+          if expected["summary"] != json.loads(pathlib.Path(sys.argv[1]).read_bytes()):
+              raise SystemExit("Different preparation ledger")
+          PYTHON
