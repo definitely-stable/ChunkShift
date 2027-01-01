@@ -71,3 +71,31 @@ under [RFC-0001 §12](RFC-0001-target-architecture-2026.md).
 [Tests](../../tests/ChunkShift.Repository.Tests/Placement/LocalityTests.cs)
 compare the forecast to actual range reads before and after append,
 compaction and rebuild, and exercise missing and corrupt survivors.
+
+## Multiple retained versions
+
+[MultiversionRestoreTests](../../tests/ChunkShift.Repository.Tests/Placement/MultiversionRestoreTests.cs)
+creates three real CSMs for a synthetic 768 KiB image with two successive
+4 KiB page changes, once per hash suite. Each ingest only adds unseen
+chunks. The latest image uses three packs under strict deduplication.
+A verified alternate for that version lets the same restore use one pack
+and one range. The image is intentionally small enough for one window.
+It exercises the decision boundary at exactly the proposed pack size and
+one byte below it. It does not calibrate a repository-wide budget.
+
+The tests compare every output byte for the three versions after append,
+compaction and reconstruction of the index. Readers pinned before the
+alternate still use their original one, two and three packs. An absent
+endpoint is excluded. Damage to a selected frame stops restoration unless
+a retry from independent sources is explicitly enabled.
+
+Checking only the latest manifest would approve retirement of all original
+packs. The sorted union of the three versions rejects that proposal. A
+damaged alternate cannot serve as sole survivor even for the latest image.
+The original packs can still cover all retained versions together.
+
+The decision from REPO-LOC-001 stands. Preserve sparse alternate locations
+and strict default ingest. Keep speculative online duplication disabled.
+The earlier experiment covers five workloads across eight versions and
+compares strict ingest, bridging, repack and bounded hybrid policies.
+The generation tests exercise the real direct index and restore planner.
