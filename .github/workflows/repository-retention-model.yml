@@ -31,6 +31,18 @@ jobs:
           python-version: '3.14'
       - name: Replay the three immutable model revisions and check a fresh run
         shell: bash
+        # The clean-tree check runs inside the same 384 MiB limit as the
+        # model. Bound Git's pack mappings and stat workers on this step.
+        env:
+          GIT_CONFIG_COUNT: '4'
+          GIT_CONFIG_KEY_0: core.preloadIndex
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: index.threads
+          GIT_CONFIG_VALUE_1: '1'
+          GIT_CONFIG_KEY_2: core.packedGitWindowSize
+          GIT_CONFIG_VALUE_2: 4m
+          GIT_CONFIG_KEY_3: core.packedGitLimit
+          GIT_CONFIG_VALUE_3: 16m
         run: |
           set -euo pipefail
           ulimit -v 393216 -t 48
