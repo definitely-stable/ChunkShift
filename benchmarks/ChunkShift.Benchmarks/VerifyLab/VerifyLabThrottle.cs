@@ -11,7 +11,7 @@ namespace ChunkShift.Benchmarks.VerifyLab;
 /// credit is capped at one Windows timer quantum, so CPU time between
 /// requests does not build up free requests.
 /// </summary>
-internal sealed class VerifyLabThrottleChannel
+internal sealed class VerifyLabThrottleChannel(long startTimestamp)
 {
     internal const int MaximumRequestBytes = 1 << 20;
     internal const double LatencySeconds = 0.002;
@@ -21,16 +21,22 @@ internal sealed class VerifyLabThrottleChannel
     private static readonly long CreditTicks = (long)(CreditSeconds * Stopwatch.Frequency);
 
     private readonly Lock _gate = new();
-    private long _deadline = Stopwatch.GetTimestamp();
+    private long _deadline = startTimestamp;
+
+    internal VerifyLabThrottleChannel() : this(Stopwatch.GetTimestamp())
+    {
+    }
 
     /// <summary>Gets the cost of one request of <paramref name="bytes"/> in Stopwatch ticks.</summary>
     internal static long CostTicks(int bytes) =>
         (long)((LatencySeconds + (bytes / BytesPerSecond)) * Stopwatch.Frequency);
 
     /// <summary>Charges one request and returns how long the reader must wait.</summary>
-    internal TimeSpan Charge(int bytes)
+    internal TimeSpan Charge(int bytes) => ChargeAt(bytes, Stopwatch.GetTimestamp());
+
+    // Separate the deadline arithmetic from scheduling and timer jitter.
+    internal TimeSpan ChargeAt(int bytes, long now)
     {
-        long now = Stopwatch.GetTimestamp();
         long deadline;
 
         lock (_gate)

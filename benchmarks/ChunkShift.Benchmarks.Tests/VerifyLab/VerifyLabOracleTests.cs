@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ChunkShift.Benchmarks.VerifyLab;
 using ChunkShift.Primitives;
 
@@ -143,21 +144,23 @@ public sealed class VerifyLabOracleTests : IDisposable
     [Fact]
     public void ThrottleChannelChargesLatencyPlusSizeAndKeepsOnlyASmallCredit()
     {
-        var channel = new VerifyLabThrottleChannel();
-        TimeSpan first = channel.Charge(VerifyLabThrottleChannel.MaximumRequestBytes);
-        TimeSpan second = channel.Charge(VerifyLabThrottleChannel.MaximumRequestBytes);
+        const int request = VerifyLabThrottleChannel.MaximumRequestBytes;
+        var channel = new VerifyLabThrottleChannel(startTimestamp: 0);
 
-        // 2 ms + 1 MiB at 100 MiB/s = 12 ms per request; the second waits for both.
-        Assert.InRange(first.TotalMilliseconds, 11.0, 12.5);
-        Assert.InRange(second.TotalMilliseconds, 23.0, 24.5);
+        // At one instant, two 2 ms + 1 MiB / (100 MiB/s) requests add up to 24 ms.
+        Assert.InRange(channel.ChargeAt(request, 0).TotalMilliseconds, 11.999, 12.001);
+        Assert.InRange(channel.ChargeAt(request, 0).TotalMilliseconds, 23.999, 24.001);
 
-        var idle = new VerifyLabThrottleChannel();
-        Thread.Sleep(100);
-        Assert.InRange(idle.Charge(0).TotalMilliseconds, 0.0, 0.001);
+        // A 5 ms preemption between charges reduces the second wait to 19 ms.
+        var interrupted = new VerifyLabThrottleChannel(startTimestamp: 0);
+        interrupted.ChargeAt(request, 0);
+        Assert.InRange(interrupted.ChargeAt(request, Stopwatch.Frequency / 200).TotalMilliseconds, 18.999, 19.001);
 
-        // After the idle time the channel owes at most the 16 ms credit.
-        TimeSpan afterIdle = idle.Charge(VerifyLabThrottleChannel.MaximumRequestBytes);
-        Assert.InRange(afterIdle.TotalMilliseconds, 0.0, 12.5);
+        // A 100 ms idle gap buys only 16 ms. Even an empty request costs 2 ms.
+        long now = Stopwatch.Frequency / 10;
+        Assert.Equal(TimeSpan.Zero, channel.ChargeAt(0, now));
+        Assert.Equal(TimeSpan.Zero, channel.ChargeAt(request, now));
+        Assert.InRange(channel.ChargeAt(request, now).TotalMilliseconds, 9.999, 10.001);
     }
 
     [Fact]
