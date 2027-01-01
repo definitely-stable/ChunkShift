@@ -500,4 +500,45 @@ public sealed class VerifiedPackSessionTests : IDisposable
         Assert.Equal(expected.Length / 2, reader.AvoidedBytes);
         Assert.Equal(4, reader.ReadOperations);
     }
+
+    [Fact]
+    public async Task ReusedPointEntryCanDeferEvictionButEveryBypassStillVerifies()
+    {
+        using var reader = await OpenAsync(await WriteAsync(), new(1, 16, ProtectRepeated: true));
+        for (int i = 0; i < 5; ++i) await reader.ReadAsync(Key(Small), Small.Length);
+        var first = await reader.ReadAsync(Key(Frame), Frame.Length);
+        Assert.Equal(Frame, first);
+        Assert.Equal(Small.Length, reader.RetainedBytes);
+        Assert.Equal(Frame.Length + Small.Length, reader.VerifiedBytes);
+        Assert.Equal(Small.Length, reader.AdmittedBytes);
+
+        first[0] ^= 1;
+        Assert.Equal(Frame, await reader.ReadAsync(Key(Frame), Frame.Length));
+        Assert.Equal(2 * Frame.Length + Small.Length, reader.VerifiedBytes);
+        Assert.Equal(Frame.Length + Small.Length, reader.AdmittedBytes);
+        Assert.Equal(Frame, await reader.ReadAsync(Key(Frame), Frame.Length));
+        Assert.Equal(5, reader.Hits);
+        Assert.Equal(8, reader.ReadOperations);
+    }
+
+    [Fact]
+    public async Task PointProtectionAgesOutAndNeverOverridesWindowLookahead()
+    {
+        using var reader = await OpenAsync(await WriteAsync(), new(1, 16, ProtectRepeated: true));
+        for (int i = 0; i < 100; ++i) await reader.ReadAsync(Key(Small), Small.Length);
+        for (int i = 0; i < 8; ++i)
+        {
+            var next = (i & 1) == 0 ? Frame : Other;
+            Assert.Equal(next, await reader.ReadAsync(Key(next), next.Length));
+        }
+        Assert.Equal(Small.Length + Other.Length, reader.AdmittedBytes);
+        for (int i = 0; i < 5; ++i) await reader.ReadAsync(Key(Other), Other.Length);
+        var output = new byte[Frame.Length * 2];
+        var request = new RestoreRequest(Key(Frame), Frame.Length);
+        long before = reader.Hits;
+        await reader.RestoreWindowAsync(new[] { request, request }, output);
+        Assert.Equal((byte[])[.. Frame, .. Frame], output);
+        Assert.Equal(before + 1, reader.Hits);
+        Assert.Equal(Frame.Length, reader.RetainedBytes);
+    }
 }

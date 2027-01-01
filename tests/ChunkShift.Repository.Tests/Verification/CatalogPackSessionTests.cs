@@ -432,8 +432,10 @@ public sealed class CatalogPackSessionTests : IDisposable
         Assert.Equal(3, server.Requests);
     }
 
-    [Fact]
-    public async Task VerifiedRangeHonorsAggregateDecodeLimitBeforeFetchingPartialSlices()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VerifiedRangeHonorsAggregateDecodeLimitBeforeFetchingPartialSlices(bool split)
     {
         byte[] other = new byte[Data.Length];
         other[0] = 1;
@@ -441,7 +443,8 @@ public sealed class CatalogPackSessionTests : IDisposable
         await ingest.AppendAsync(Data, Key(Data, Sha));
         await ingest.AppendAsync(other, Key(other, Sha));
         var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
-        var store = new RepositoryStore(_directory);
+        var writerLimits = new RepositoryLimits { Index = new() { MaxSegmentLocations = split ? 1 : 2 } };
+        var store = new RepositoryStore(_directory, writerLimits);
         var root = await store.PublishAsync("main", null, [pack]);
         var limits = new RepositoryLimits { Index = new() { Pack = new() { MaxDecodedBytes = Data.Length } } };
         var identity = new RangePack(root.Head.Id.Value, pack.PackId.Value, pack.PackDigest.Value,
@@ -449,6 +452,9 @@ public sealed class CatalogPackSessionTests : IDisposable
         var reader = VerifiedRangeReader.FromCatalog(_directory, root.Head, limits,
             [new(identity, (_, _, _, _) => throw new InvalidOperationException("unexpected fetch"))]);
         ChunkSlice[] request = [new(Key(Data, Sha), Data.Length, 0, 1, 0), new(Key(other, Sha), other.Length, 0, 1, 1)];
-        await Assert.ThrowsAsync<PackLimitException>(() => reader.RestoreAsync(request, Stream.Null));
+        // A segment can enforce its own decoded limit. With two separate
+        // segments the restore must also enforce the sum across both hits.
+        if (split) await Assert.ThrowsAsync<PackLimitException>(() => reader.RestoreAsync(request, Stream.Null));
+        else await Assert.ThrowsAsync<Indexes.IndexLimitException>(() => reader.RestoreAsync(request, Stream.Null));
     }
 }

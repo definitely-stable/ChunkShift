@@ -3,7 +3,7 @@ using ChunkShift.Primitives;
 namespace ChunkShift.Repository;
 
 /// <summary>Two independent ceilings on retained entries and private array payloads. Zero disables reuse.</summary>
-internal readonly record struct VerificationBudget(int MaxEntries, int MaxBytes)
+internal readonly record struct VerificationBudget(int MaxEntries, int MaxBytes, bool ProtectRepeated = false)
 {
     internal void Validate()
     {
@@ -37,8 +37,12 @@ internal readonly record struct StoredFrame(ChunkObjectKey Key, int Ordinal, lon
 /// </summary>
 internal sealed partial class VerifiedPackSession : IDisposable
 {
-    private sealed record Entry(StoredFrame Frame, byte[] Stored, byte[]? Decoded)
+    private sealed class Entry(StoredFrame frame, byte[] stored, byte[]? decoded)
     {
+        internal readonly StoredFrame Frame = frame;
+        internal readonly byte[] Stored = stored;
+        internal readonly byte[]? Decoded = decoded;
+        internal byte PointHits;
         internal long Charge => Stored.LongLength + (Decoded?.LongLength ?? 0);
     }
 
@@ -57,10 +61,12 @@ internal sealed partial class VerifiedPackSession : IDisposable
         internal readonly Func<CancellationToken, Task> Scrub = scrub;
         internal readonly Func<RestoreRequest[], CancellationToken, StoredFrame[]>? LocateBatch = locateBatch;
         internal readonly bool CanAdmit = budget.MaxEntries > 0 && budget.MaxBytes > 0;
+        internal readonly bool ProtectRepeated = budget.ProtectRepeated;
         internal readonly Action? BeforeAdmission = beforeAdmission;
         internal readonly bool AcceleratedCrc = acceleratedCrc;
         internal readonly Dictionary<int, Entry> Entries = [];
         private readonly Queue<int> _order = [];
+        private int _deferred = -1;
         internal long RetainedBytes { get; private set; }
 
         internal void Decode(StoredFrame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
@@ -70,10 +76,26 @@ internal sealed partial class VerifiedPackSession : IDisposable
         }
 
         internal long Remember(StoredFrame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
-            byte[]? ownedEncoded = null)
+            byte[]? pointStorage)
         {
             long charge = (long)stored.Length + (frame.Encoding == 0 ? 0 : raw.Length);
             if (!CanAdmit || charge > budget.MaxBytes) return 0;
+            // Online calls lack window lookahead. Under pressure, repeatedly
+            // used FIFO heads can defer a one-off miss. A second request for
+            // the deferred ordinal wins, and a cold scan drains the credits.
+            // These counters never authorize a hit or suppress verification.
+            if (ProtectRepeated && pointStorage != null && _order.Count != 0 &&
+                (Entries.Count >= budget.MaxEntries || charge > budget.MaxBytes - RetainedBytes))
+            {
+                var oldest = Entries[_order.Peek()];
+                if (oldest.PointHits > 1 && _deferred != frame.Ordinal)
+                {
+                    --oldest.PointHits;
+                    _deferred = frame.Ordinal;
+                    return 0;
+                }
+            }
+            _deferred = -1;
             byte[]? witness = null;
             while (Entries.Count >= budget.MaxEntries || charge > budget.MaxBytes - RetainedBytes)
             {
@@ -92,7 +114,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
             raw.CopyTo(witness);
             var proof = frame.Encoding == 0
                 ? new Entry(frame, witness, null)
-                : new Entry(frame, ownedEncoded ?? stored.ToArray(), witness);
+                : new Entry(frame, pointStorage ?? stored.ToArray(), witness);
             Entries.Add(frame.Ordinal, proof);
             _order.Enqueue(frame.Ordinal);
             RetainedBytes += charge;
@@ -241,7 +263,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
     }
 
     private void Complete(Lease lease, StoredFrame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
-        bool hit, bool admit, CancellationToken ct, byte[]? ownedEncoded = null)
+        bool hit, bool admit, CancellationToken ct, byte[]? pointStorage = null)
     {
         if (hit)
         {
@@ -255,7 +277,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
         CheckCompletion(ct);
         if (admit && lease.CanAdmit)
         {
-            long admitted = lease.Remember(frame, stored, raw, ownedEncoded);
+            long admitted = lease.Remember(frame, stored, raw, pointStorage);
             CheckCompletion(ct);
             AdmittedBytes += admitted;
         }
@@ -287,6 +309,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
                 }
             }
 
+            if (lease.ProtectRepeated && proof is { PointHits: < 8 }) ++proof.PointHits;
             Complete(lease, frame, stored, raw, proof != null, true, ct, stored);
             return raw;
         }
