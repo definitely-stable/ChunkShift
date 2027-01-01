@@ -16,7 +16,23 @@ def membership(history):
     return sum(locations.values())
 
 
+def receipt(before, action, after, issue_event, vector):
+    """No receipt renewal can inherit authority, even at the same heads."""
+    if action == issue_event:
+        if after.ticket != vector:
+            return "ticket-binding"
+        if after.mature:
+            return "fresh-grace"
+    elif after.ticket != before.ticket:
+        return "ticket-binding"
+    if after.mature and not before.mature and action != "gc.grace":
+        return "fresh-grace"
+
+
 def publication(before, action, after):
+    failure = receipt(before, action, after, "gc.retire", before.head)
+    if failure:
+        return failure
     actor, event = action.split(".")
     if event == "publish":
         job = before.jobs[{"A": 0, "B": 1, "R": 2, "C": 2}[actor]]
@@ -55,9 +71,19 @@ def publication(before, action, after):
 
 
 def retirement(before, action, after):
+    observed = (before.epoch, before.main, before.side)
+    failure = receipt(before, action, after, "gc.observe", observed)
+    if failure:
+        return failure
+    if after.planned and (action == "gc.observe" or (not before.planned and action != "gc.plan")):
+        return "fresh-plan"
+    if action == "gc.plan" and before.ticket != observed:
+        return "ticket-binding"
     if before.present and not after.present:
-        if action != "gc.unlink" or not before.mature or not before.planned:
+        if action != "gc.unlink" or before.ticket is None or not before.planned:
             return "retirement-authority"
+        if not before.mature:
+            return "retirement-grace"
         epoch, primary, sibling = before.ticket
         if epoch != before.epoch:
             return "receipt-owner"
@@ -74,6 +100,13 @@ def retirement(before, action, after):
 
 
 def repair(before, action, after):
+    # The initial observation is the genesis pair. Neither a primary
+    # append nor a sibling adoption followed by retirement restores it.
+    if action == "worker.publish":
+        if before.head != "" or after.head != "R" or before.phase != "installed":
+            return "publication-parent"
+        if before.sibling != "" or after.sibling != before.sibling:
+            return "publication-sibling"
     if action == "repair.again" and before != after:
         return "idempotent-recovery"
     if action == "worker.stop" and (after.head != before.head or after.outcome != "unknown"):
@@ -101,6 +134,10 @@ def session(before, action, after):
         _, kind, answer = action.split(".")
         if before.phase != "busy" or (answer == "hit") != (kind == "exact"):
             return "proof-identity"
+        if kind in ("frame", "stored") and (after.phase != "failed" or after.pinned != before.pinned):
+            return "failed-witness"
+    if action == "read.deny" and (after.phase != "closed" or after.pinned != -1):
+        return "revoked-read"
     if action == "old.release" and before != after:
         return "stale-release"
     if action == "lease.close" and before.phase == "busy" and after.pinned != before.pinned:
@@ -138,13 +175,28 @@ def observations(lane, before, action, after):
             yield "historical-read"
     if lane == "append-repack" and action == "reader.read" and before.reader[1] & 1 and "R" in before.head:
         yield "survives-repack"
-    if lane == "retire" and action == "gc.unlink" and before.epoch == 1:
-        yield "fresh-after-restart"
-    if lane == "repair" and action == "repair.again" and before.ours and not before.public:
-        yield "repeat-returned"
+    if lane == "retire":
+        if action == "gc.unlink" and before.epoch == 1:
+            yield "fresh-after-restart"
+        if action == "gc.plan" and not before.mature:
+            yield "preview-before-grace"
+        if action == "gc.observe" and before.planned and before.mature:
+            if before.ticket == after.ticket:
+                yield "same-head-renewal"
+            if before.ticket[0] != before.epoch:
+                yield "restart-renewal"
+    if lane == "repair":
+        if action == "repair.again" and before.ours and not before.public:
+            yield "repeat-returned"
+        if action == "worker.lose" and not before.head and before.sibling:
+            yield "sibling-only-loss"
+        if action == "worker.lose" and before.head and not before.sibling:
+            yield "parent-only-loss"
     if lane == "fence" and action == "old.deny" and not before.head and before.pinned == "":
         yield "same-owner-stale" if before.owner == "A" else "other-owner-stale"
     if lane == "lease":
+        if action == "read.deny" and before.phase == "failed":
+            yield "failed-owner-exit"
         if action == "proof.old.deny" and before.previous[1] == before.pinned:
             yield "same-object-new-lease"
         if action == "proof.exact.hit" and before.pinned != before.head:
@@ -158,13 +210,14 @@ def obligations(lane):
         return ({"order:" + "".join(order) for order in permutations("AB" + maintenance)}
                 | {"A.rebase", "B.rebase", "historical-read", "reader.release", "B.cancel"} | extra)
     return {
-        "retire": {"gc.plan", "gc.reject", "gc.unlink", "fresh-after-restart", "side.retire"},
+        "retire": {"gc.plan", "gc.reject", "gc.unlink", "fresh-after-restart", "side.retire",
+                   "preview-before-grace", "same-head-renewal", "restart-renewal"},
         "repair": {"worker.stop", "worker.ack", "worker.cancel", "worker.lose", "worker.collision", "worker.lost-ack",
                    "repair.return", "repair.stop", "repeat-returned", "reconcile.current",
-                   "reconcile.historical", "reconcile.unknown"},
+                   "reconcile.historical", "reconcile.unknown", "sibling-only-loss", "parent-only-loss"},
         "lease": {"same-object-new-lease", "old-pinned-hit", "old.release", "read.cancel",
                   "read.deny", "read.finish", "proof.digest.deny", "proof.pack.deny",
-                  "proof.generation.deny", "proof.stored.deny", "proof.frame.deny"},
+                  "proof.generation.deny", "proof.stored.deny", "proof.frame.deny", "failed-owner-exit"},
         "fence": {"old.publish", "new.publish", "same-owner-stale", "other-owner-stale",
                   "other.deny", "reader.read"},
     }[lane]

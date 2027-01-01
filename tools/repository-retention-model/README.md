@@ -1,9 +1,35 @@
 # REPO-VERIFY-001 bounded publication and retention
 
-Protocol v1 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
+Protocol v2 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
 #11, #139 and #147. Research tool only. The hypothesis is that the safety
 rules below hold for all reachable transitions in six small models, and
 that removing one guard at a time yields a reproducible counterexample.
+
+## Revision after independent review
+
+The v1 review reproduced all 35 controls but found two additional errors
+that a faulty transition could hide from the v1 oracle. V2 keeps the
+[original evidence](../../docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-001.md)
+intact and adds ten single-fault controls.
+
+1. Reissuing a receipt can never transfer elapsed grace or an existing
+   plan, including across restart, head movement or even identical heads.
+   Observation must bind the current owner and both current heads.
+   A preview may precede grace. Deletion must still await grace on the
+   current ticket. See `Retirement.cs` lines 22–51, 95–111 and 143–151.
+2. The repack worker begins with the two genesis heads. It must compare
+   both at publication. A changed sibling alone invalidates the plan even
+   if that sibling has since retired its adopted object. See
+   `PublicationFiles.cs` lines 161–170 and 201–220.
+3. A changed admitted frame or changed stored bytes revoke the session.
+   Busy ownership lasts until the failed read exits. Logical identity and
+   old-token probes remain hypothetical eligibility checks. See
+   `VerifiedPackSession.cs` lines 231–238, 258–269 and 294–327.
+
+All line numbers refer to the contract snapshot below. The v1 findings
+concern oracle coverage. The v1 baseline reset grace on every modeled
+re-observation and checked both heads. V2 also models renewal without
+any change of heads or owner.
 
 ## Scope frozen before capture
 
@@ -19,7 +45,7 @@ work where the concrete operation requires them.
 | --- | --- | --- |
 | `append-repack` | One ref, retained depth 1. Two append writers A and B, one repacker R, one reader, one sweep victim. Each writer starts, seals, wins or loses CAS, may cancel before publication, reloads a loss and tries again. | The visible root, direct index and packs form a complete view. An extending history includes every winner. Active readers and writers block deletion even after the visible ref changes. No unlink before grace or at the last reachable copy. |
 | `append-compact` | Same workload, C replaces R on initially compactable metadata. No payload sweep. | Compaction may advance metadata while preserving all placements. |
-| `retire` | Two refs, retained depth 2, one victim P. The primary projection grows from PQ to PQQQ, sibling from Q to QPQQ. One owner restart, independent grace and planning, final exclusive recheck. | Exact ticket owner, both heads, grace and retained suffixes must allow the deletion. An observed stale ticket can be resubmitted. A new ticket restarts grace. |
+| `retire` | Two refs, retained depth 2, one victim P. The primary projection grows from PQ to PQQQ, sibling from Q to QPQQ. One owner restart, repeatable observation, independent grace and planning, final exclusive recheck. | Exact ticket owner, both heads, grace and retained suffixes must allow the deletion. An observed stale ticket can be resubmitted. A new ticket restarts grace. |
 | `repair` | One repack workspace, one install or no-replace collision, one competing append, one sibling adoption and retirement. Cancellation and stop before swap, ACK or lost reply after it. Exclusive orphan return may stop and repeat. | Only a proven private install unused in **all** publication history can be returned. Preserve every collision winner and published object, including beyond a retention horizon. Reconcile from exact history only. Cleanup of a proven orphan is repeatable. |
 | `lease` | Two successive reader sessions, one head advance. An admitted private witness, fresh proof probes, busy owner, delayed release, cancellation and close. | A hit requires the live session, generation, pack ID, physical digest, frame descriptor and freshly read stored bytes. Only the busy operation may release its decoder. A cancelled read cannot finish successfully. |
 | `fence` | Separate R1-C protected-ref projection. One old candidate bound to the initial parent, one resource-side renewal or transfer, one fresh publication, two principals and a pinned reader. | Reject old epochs even on same-owner renewal with unchanged parent. Reject a different principal with current epoch. Keep the reader's view. |
@@ -42,7 +68,9 @@ and `Catalogs/{Retention,Retirement,Repack,CollectionRecovery}.cs` govern
 the retention and repair graphs. P and Q in `retire` project the presence
 and absence of P, independent of other packs in those generations. Policy
 is fixed. The owner bit distinguishes a new store after restart. A tick
-means the grace interval elapsed for a receipt. A sibling Q in `repair`
+means the grace interval elapsed for a receipt. Planning and grace can happen
+in either order. The worker holds one receipt, so re-observation discards
+its preceding plan and clock. A sibling Q in `repair`
 records use of an installed object, and Q- preserves that historical fact
 even after the sibling moves away. The ownership bit abstracts the exact
 intent, absent staged source and matching installed bytes. One returned
@@ -72,6 +100,8 @@ including self-loops and edges back to a visited state. Required observations
 in `obligations` include all six commit permutations in each writer graph,
 loser reloads, historical reads, retirement after restart, repeated cleanup,
 the same physical object across leases and both kinds of stale writer.
+V2 also requires a fresh observation after restart and with unchanged heads,
+a pre-grace preview, CAS loss on either head alone and failed-reader exit.
 
 [The checker](checker.py) explores a FIFO queue from each fixed initial
 state. It uses exact immutable tuple equality. State hashes only accelerate
@@ -91,7 +121,7 @@ transcript SHA-256 covers the initial ASCII `repr` followed by each checked
 `(source discovery index, event, target state)` representation, one per line.
 For negative controls this covers the search up to and including failure.
 
-The 35 single-fault experiments and exact expected first violations are
+The 45 single-fault experiments and exact expected first violations are
 frozen in `checker.MUTATIONS`. They remove individual publication, rebase,
 reader, compaction, retention, retirement, recovery, lease and fencing
 guards. Every baseline must exhaust its graph with all required observations.
@@ -121,8 +151,8 @@ sequence for a new capture. No application data or .NET build is needed.
 ```bash
 lab=tools/repository-retention-model
 python3.14 -B "$lab/test_checker.py"
-PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 001 /tmp/retention-001.json
-python3.14 -B "$lab/run.py" verify /tmp/retention-001.json
+PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 002 /tmp/retention-002.json
+python3.14 -B "$lab/run.py" verify /tmp/retention-002.json
 ```
 
 Pin an available logical CPU, replacing 2 as necessary for independent
@@ -132,3 +162,11 @@ tool identity, host, timing, peak RSS and all graph observations. Verify
 recomputes every graph and compares the deterministic results. Timing
 and host fields describe the original run only. Verify the raw file's
 published digest separately for provenance.
+
+For offline regression replay, run `bash tools/repository-retention-model/replay.sh`
+after both raw records are present. This post-capture check reconstructs
+the exact v1 sources in a private temporary directory from a reverse diff,
+checks both records and both source manifests, runs both test suites and
+replays both campaigns. A shallow checkout suffices. Linux, Bash, Git,
+sha256sum and CPython 3.11+ are required. No fetch or external package
+installation is involved. Neither historical capture is overwritten.

@@ -76,7 +76,8 @@ def publication(s, variant, maintenance):
     if "R" not in s.head or not s.files & P:
         return
     if s.ticket != s.head:
-        yield "gc.retire", s._replace(ticket=s.head, mature=False)
+        reuse_age = variant == "carry-main-grace" and s.mature
+        yield "gc.retire", s._replace(ticket=s.head, mature=reuse_age)
         return
     if not s.mature:
         yield "gc.grace", s._replace(mature=True)
@@ -112,20 +113,28 @@ def retirement(s, variant):
         # Keep a stale copy of the receipt as an adversarial input.
         yield "store.restart", s._replace(epoch=1)
     vector = (s.epoch, s.main, s.side)
-    if s.ticket != vector:
-        yield "gc.observe", s._replace(ticket=vector, mature=False, planned=False)
+    # A new observation replaces this worker's one receipt. Even an
+    # identical vector must start a fresh grace clock and a fresh plan.
+    restarted = s.ticket is not None and s.ticket[0] != s.epoch
+    carry = variant == "inherit-grace" or (variant == "inherit-after-restart" and restarted)
+    current = s.ticket if s.ticket and variant == "stale-ticket" else vector
+    yield "gc.observe", s._replace(ticket=current, mature=carry and s.mature,
+                                    planned=variant == "inherit-plan" and s.planned)
     if s.ticket is None:
         return
     if not s.mature:
         yield "gc.grace", s._replace(mature=True)
-        return
+    # A preview can exist before grace expires. The final exclusive check
+    # must independently require grace on the exact receipt.
     if not s.planned:
-        if variant == "unlink-before-plan" and s.present:
+        if variant == "unlink-before-plan" and s.present and s.mature:
             yield "gc.unlink", s._replace(present=False)
         main_protects = s.main == 1 and variant != "skip-horizon"
         side_protects = s.side in (1, 2) and variant != "skip-sibling"
         if s.present and s.ticket == vector and not main_protects and not side_protects:
             yield "gc.plan", s._replace(planned=True)
+        return
+    if not s.mature and variant != "skip-final-grace":
         return
     owner, main, side = s.ticket
     if ((owner == s.epoch or variant == "stale-owner")
@@ -169,7 +178,10 @@ def repair(s, variant):
         yield "worker.install", s._replace(phase="installed", public=True, ours=True)
         yield "worker.collision", s._replace(phase="stopped", public=True, outcome="conflict")
     elif s.phase == "installed":
-        if not s.head and not s.sibling:
+        # Both ref observations precede construction of the workspace.
+        primary_ok = not s.head or variant == "skip-main-check"
+        sibling_ok = not s.sibling or variant == "skip-sibling-check"
+        if primary_ok and sibling_ok:
             yield "worker.publish", s._replace(phase="swapped", head="R")
         else:
             yield "worker.lose", s._replace(phase="stopped", outcome="conflict")
@@ -238,11 +250,16 @@ def session(s, variant):
         for probe, token in probes.items():
             accept = all(token[i] == proof[i] or variant == "ignore-" + field
                          for i, field in enumerate(fields))
-            yield "proof." + probe + (".hit" if accept else ".deny"), s
+            # A changed admitted frame is a physical read failure. The
+            # busy owner must exit even if the decoder has been revoked.
+            failed = not accept and probe in ("frame", "stored") and variant != "keep-failed"
+            target = s._replace(phase="failed") if failed else s
+            yield "proof." + probe + (".hit" if accept else ".deny"), target
         yield "read.finish", s._replace(phase="idle")
     else:
         event = "read.finish" if variant == "cancel-hit" and s.phase == "cancelled" else "read.deny"
-        yield event, closed
+        reopen = variant == "reuse-failed" and s.phase == "failed"
+        yield event, s._replace(phase="idle") if reopen else closed
 
 
 class Fence(NamedTuple):
