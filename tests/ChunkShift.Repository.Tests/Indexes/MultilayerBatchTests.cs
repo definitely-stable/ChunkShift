@@ -75,4 +75,26 @@ public sealed partial class IndexRecoveryTests
         Assert.Equal(keys.Length - 1, received);
         Assert.Single(view.Locate(keys[0]));
     }
+
+    [Fact]
+    public async Task RebasedCopiesAcrossTheSmallGroupThresholdRemainExact()
+    {
+        var store = Store();
+        var sources = new List<IndexSource>();
+        for (int i = 0; i < 10; ++i)
+            sources.Add(await WriteAsync(i + 1, Sha, [[1], [2]]));
+        var left = (await IndexRebuilder.RebuildAsync(store, sources.Take(6).ToArray())).Catalog;
+        var right = (await IndexRebuilder.RebuildAsync(store, sources.Skip(1).Reverse().ToArray())).Catalog;
+        var slots = new SegmentSlot[] { new(0, left.Entries[0].Segment), right.Entries[0] };
+        var catalog = IndexCatalog.Create(slots, null, store.Limits);
+        var view = new GlobalIndex(store, catalog);
+        foreach (var key in new[] { Key([1]), Key([2]), Key([1]) })
+        {
+            var expected = Read(store, left).Locate(key).Concat(Read(store, right).Locate(key)).Distinct().ToArray();
+            Assert.Equal(10, expected.Length);
+            Assert.Equal(expected, view.Locate(key));
+        }
+        var narrow = new GlobalIndex(Store(new() { MaxCopiesPerKey = 9 }), catalog);
+        Assert.Throws<IndexLimitException>(() => narrow.Locate(Key([1])));
+    }
 }

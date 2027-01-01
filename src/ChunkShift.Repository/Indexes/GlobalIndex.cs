@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Packs;
 
@@ -268,18 +269,35 @@ internal sealed class GlobalIndex
         {
             ct.ThrowIfCancellationRequested();
             var hit = layer.Hit(matches.Row(i));
-            if (_seen.TryGetValue(hit.Pack.PackId, out int index))
+            var prior = CollectionsMarshal.AsSpan(_matches);
+            int index = FindCopy(prior, hit.Pack.PackId);
+            if (index >= 0)
             {
-                if (_matches[index] != hit) throw new InvalidDataException("Conflicting physical copies.");
+                if (prior[index] != hit) throw new InvalidDataException("Conflicting physical copies.");
                 continue;
             }
-            if (_matches.Count != 0 && _matches[0].Frame.RawLength != hit.Frame.RawLength)
+            if (!prior.IsEmpty && prior[0].Frame.RawLength != hit.Frame.RawLength)
                 throw new InvalidDataException("Conflicting logical lengths across segments.");
             if (_matches.Count >= _limits.MaxCopiesPerKey)
                 throw new IndexLimitException("Too many active copies of one key.");
-            _seen.Add(hit.Pack.PackId, _matches.Count);
+            if (prior.Length == SmallGroup)
+                for (int j = 0; j < prior.Length; ++j) _seen.Add(prior[j].Pack.PackId, j);
+            if (prior.Length >= SmallGroup) _seen.Add(hit.Pack.PackId, prior.Length);
             _matches.Add(hit);
         }
+    }
+
+    // A handful of copies fit a short exact scan. Build the map once
+    // when a fifth distinct pack arrives, bounding work for large groups.
+    private const int SmallGroup = 4;
+
+    private int FindCopy(ReadOnlySpan<IndexHit> prior, PackId id)
+    {
+        if (prior.Length > SmallGroup)
+            return _seen.TryGetValue(id, out int index) ? index : -1;
+        for (int i = 0; i < prior.Length; ++i)
+            if (prior[i].Pack.PackId == id) return i;
+        return -1;
     }
 
     private static int Before(ReadOnlySpan<ChunkObjectKey> queries, ChunkObjectKey lower)
