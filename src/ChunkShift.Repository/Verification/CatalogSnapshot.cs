@@ -44,4 +44,27 @@ internal sealed class VerifiedRepositorySnapshot : IDisposable
     internal VerifiedRangeReader OpenRanges(ReadOnlySpan<RangeEndpoint> endpoints, FetchPolicy? policy = null,
         CancellationToken ct = default) =>
         VerifiedRangeReader.FromCatalog(_directory, Current, _limits, endpoints, policy, ct);
+
+    internal VerifiedRangeReader BindRanges(Func<RangePack, RangeEndpoint?> bind, FetchPolicy? policy = null,
+        CancellationToken ct = default) =>
+        VerifiedRangeReader.BindCatalog(_directory, Current, _limits, bind, policy, ct);
+
+    // Resolve local paths from checked PackIds. Open handles only during
+    // bounded reads so a wide window does not pin thousands of files.
+    internal VerifiedRangeReader LocalRanges(FetchPolicy? policy = null, CancellationToken ct = default)
+    {
+        var files = new PublicationFiles(_directory, _limits, null);
+        return BindRanges(pack =>
+        {
+            string path = files.PackPath(new PackId(pack.Id));
+            async ValueTask Read(long offset, long total, Memory<byte> output, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read,
+                    FileShare.Read | FileShare.Delete, FileOptions.Asynchronous | FileOptions.RandomAccess);
+                await RangeEndpoint.FromFile(pack, handle).Read(offset, total, output, token).ConfigureAwait(false);
+            }
+            return new(pack, Read);
+        }, policy, ct);
+    }
 }

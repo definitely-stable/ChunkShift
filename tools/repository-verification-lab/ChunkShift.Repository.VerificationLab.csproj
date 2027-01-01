@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DefineConstants Condition="Exists('../../src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs')">$(DefineConstants);HAS_CATALOG</DefineConstants>
+    <DefineConstants Condition="Exists('../../src/ChunkShift.Repository/Verification/ManifestRestore.cs')">$(DefineConstants);HAS_RECONSTRUCTION</DefineConstants>
     <DefineConstants Condition="Exists('ReferenceVerifiedPackSession.cs')">$(DefineConstants);HAS_REFERENCE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

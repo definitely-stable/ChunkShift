@@ -4,6 +4,8 @@ Refs #139, #13, #148. Internal execution prototype, 2027-01-01. It uses
 direct A where available and leaves Fixed24 and all logical identities
 unchanged. [Whole-pack sessions](REPOSITORY-READER-VERIFICATION-20270101.md)
 and partial restore have separate authorization and lifetime rules.
+See [staged reconstruction](REPOSITORY-RECONSTRUCTION-148.md) for the
+current input, window binding, optional multipart and installation rules.
 
 ## Scope of a successful result
 
@@ -16,7 +18,7 @@ the next one. A transport tag or version never establishes a digest.
 
 Supply an **already accepted** generation and descriptor. P0 currently needs
 the immutable index obtained by full verification of a trusted copy on the
-publisher or local side. In the isolated #645 build, open the exact
+publisher or local side. In a generation-backed repository, open the exact
 `RepositoryHead` against locally cached catalog and index objects. The view
 pins the immutable root. An endpoint must match generation, PackId,
 PackDigest, suite, physical length and frame count. A new snapshot needs a
@@ -51,7 +53,7 @@ new resolution. The catalog adapter does not read local pack payloads.
    cap. Keep disjoint intervals per pack. `RangeRead` is an exact-read
    contract. Implementations must fill the private destination or fail and
    honor cancellation. The provided adapters are local `RandomAccess` and
-   single-range HTTP. The plan carries no credentials or HTTP syntax.
+   HTTP with single ranges or explicitly enabled multipart. The plan carries no credentials or HTTP syntax.
 5. Copy each completed interval away from the transport. Verify the optional
    block coverage over that private snapshot, including gaps and the short
    last block. Always verify CRC32C of every selected stored frame. For raw
@@ -99,13 +101,13 @@ again. This is a rebuildable experiment distinct from Bao interoperability.
 | Resource or event | Contract |
 |---|---|
 | Logical window | Up to 256 slices, 8 MiB target and 8 MiB of unique full raw frames, even for one-byte slices |
-| Source resolution | Up to 64 sources per reader, 4,096 matching physical candidates per window. Caller-owned immutable catalog/index metadata uses its own limits. |
+| Source resolution | Up to 64 fixed pack endpoints per reader or 4,096 dynamic bindings per window. Up to 4,096 matching physical candidates per window. Caller-owned immutable catalog/index metadata uses its own limits. |
 | Proof storage | 16, 64, 256 or 1,024 KiB blocks. Up to 2 MiB of leaf bytes per object and 8 MiB of attached lists per reader. Building also needs two block buffers. |
 | Transfer | Up to 16 MiB per pass, up to 8 MiB stored per selected frame. One transport array plus one private copy per active interval. Transfers default to 4 MiB maximum. In-flight array payload per pass is at most 32 MiB plus at most 8 MiB decoded, up to 8 MiB stream output and bounded codec workspaces. These are live array bounds, not process RSS or a bound on cumulative allocations. |
 | Work | At most 8 interval workers per reader, no task per chunk. One operation per reader. At most two explicit re-plans after integrity failures, disabled by default. Sum transfer budgets across passes, readers and transport retries for deployment sizing. |
 | Miss | No eligible location is a `KeyNotFoundException` before output. Unknown metadata, corruption and transport failures are distinct errors. |
 | Integrity | Fail closed by default. Explicit alternate mode excludes the rejected pack for this operation, reports rejected IDs and overwrites all targets from a fresh plan. An exhausted or unavailable fallback reports an integrity failure and retains diagnostic context. No automatic quarantine or persistent negative cache. |
-| Cancellation and liveness | Propagate caller cancellation. Bound each HTTP attempt including response body and admission. An independent no-progress deadline starts after local lookup and advances only on a newly verified unique key, including across alternate passes. Custom transports and sinks must cooperate with cancellation. |
+| Cancellation and liveness | Propagate caller cancellation. Bound each HTTP attempt including response body and admission. An independent no-progress deadline starts before input probes and local lookup and advances only on a newly verified unique key, including across alternate passes. Custom transports and sinks must cooperate with cancellation. |
 | Counters | `Packs` and `Ranges` accumulate planned work across passes before splitting for transport. `TransferBytes` counts completed transfer portions. `AuthenticatedBytes` counts bytes of intervals whose whole block coverage passed. Actual network attempts and consumed 206 bytes are separate. |
 
 ## HTTP behavior
