@@ -41,6 +41,13 @@ jobs:
         with:
           global-json-file: global.json
           dotnet-version: 10.0.x
+      - name: Resolve Windows installer location in the native shell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:ProgramFiles 'OpenSSL/bin/openssl.exe'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing hosted OpenSSL at $path" }
+          "R2C_WINDOWS_OPENSSL=$path" >> $env:GITHUB_ENV
       - name: Select real external OpenSSL 3
         shell: bash
         run: |
@@ -49,7 +56,7 @@ jobs:
           # Git Bash may put its bundled OpenSSL 4 first on Windows.
           # The hosted image installs a separate OpenSSL 3 under Program Files.
           case "$RUNNER_OS" in
-            Windows) tool="$(cygpath -m "$ProgramFiles")/OpenSSL/bin/openssl.exe" ;;
+            Windows) tool="$(cygpath -m "$R2C_WINDOWS_OPENSSL")" ;;
             macOS)   tool="$(brew --prefix openssl@3)/bin/openssl" ;;
             Linux)   tool="$(command -v openssl)" ;;
             *) exit 1 ;;
