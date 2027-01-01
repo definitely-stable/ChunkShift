@@ -50,6 +50,8 @@ public sealed partial class IndexRecoveryTests
         Assert.Throws<OperationCanceledException>(() =>
             view.BatchLocate(all, (_, _) => cts.Cancel(), cts.Token));
         Assert.Throws<ArgumentException>(() => view.BatchLocate([all[1], all[0]], (_, _) => Assert.Fail()));
+        Assert.Throws<InvalidOperationException>(() =>
+            view.BatchLocate(all, (_, hit) => view.Locate(hit.Frame.Key)));
         var again = new List<IndexHit>();
         view.BatchLocate(all, (_, hit) => again.Add(hit));
         var walk = new List<IndexHit>();

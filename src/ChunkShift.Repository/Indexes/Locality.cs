@@ -41,6 +41,11 @@ internal static class Locality
             view.Root.Find(descriptor.PackId) != null)
             throw new InvalidDataException("Expected a distinct pinned alternate pack for this window.");
 
+        var limits = view.Limits;
+        limits.Index.CheckPack(descriptor);
+        limits.CheckTotals(view.Root.PhysicalBytes, view.Root.Locations, descriptor);
+        limits.Size(view.Root.Packs.Count + 1, view.Root.Manifests.Count);
+        var decoded = new Dictionary<PackId, long>();
         var order = Comparer<ChunkObjectKey>.Create(IndexOrder.Compare);
         Array.Sort(keys, order);
         var packs = new Dictionary<PackId, FetchCandidate>();
@@ -52,6 +57,7 @@ internal static class Locality
             if (++total > FetchPolicy.MaximumCandidates || frame.StoredLength is <= 0 or > VerifiedPackSession.WindowBytes ||
                 !window.Occurrences.TryGetValue(frame.Key, out var uses) || uses[0].RawLength != frame.RawLength)
                 throw new InvalidDataException("Unexpected location or oversized locality window.");
+            VerifiedRangeReader.ChargeRangeFrame(limits.Index.Pack, decoded, pack.PackId, frame);
             if (!packs.TryGetValue(pack.PackId, out var source))
             {
                 if (packs.Count == FetchPolicy.MaximumSources)
@@ -82,6 +88,7 @@ internal static class Locality
             Add(descriptor, frame);
             int i = Array.BinarySearch(keys, frame.Key, order);
             // New alternate count = existing total count, including its primary.
+            limits.Index.CheckSegment(1, copies[i], copies[i] + 1);
             fits &= copies[i] <= budget.MaxAlternateCopiesPerChunk;
         }
         var after = Measure();

@@ -11,6 +11,7 @@ internal sealed class RepositoryReadView
     private readonly PublicationFiles _files;
     private readonly IndexStore _store;
     private readonly GlobalIndex _index;
+    internal RepositoryLimits Limits => _files.Limits;
     internal CatalogGeneration Generation { get; }
     internal RepositoryRoot Root { get; }
 

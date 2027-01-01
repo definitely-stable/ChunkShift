@@ -37,7 +37,7 @@ public sealed class LocalityTests : IDisposable
     public async Task BudgetedDryRunMatchesGreedyRestoreAcrossGenerations(int compression)
     {
         var store = new RepositoryStore(_directory);
-        byte[] a = new byte[4096], b = [4, 5], c = [6], gap = [0, 1, 2];
+        byte[] a = new byte[4096], b = [4, 5, 6, 7, 8], c = [6], gap = [0, 1, 2];
         var first = await WriteAsync(0, a, gap, c);
         var second = await WriteAsync(0, b);
         var initial = await store.PublishAsync("main", null, [first, second]);
@@ -55,6 +55,20 @@ public sealed class LocalityTests : IDisposable
         Assert.Equal(compression != 0, Locality.Compare(old, slices, staged, budget with { RequestCostBytes = 0 }).Recommend);
         var trial = Locality.Compare(old, slices, staged, budget, gap.Length);
         Assert.True(trial.Recommend);
+        RepositoryReadView Restricted(IndexLimits limits) =>
+            new RepositoryStore(_directory, new() { Index = limits }).Open(initial.Head);
+        foreach (var ceiling in new IndexLimits[]
+        {
+            new() { MaxPacks = 2 }, new() { MaxCopiesPerKey = 1 }, new() { MaxLocations = 4 }
+        })
+        {
+            var restricted = Restricted(ceiling);
+            Assert.Throws<IndexLimitException>(() => Locality.Compare(restricted, slices, staged, budget));
+        }
+        // The active data selected from the first pack totals 4,097 bytes.
+        // The proposed pack would supply 4,102, even though b occurs twice.
+        var bounded = Restricted(new() { Pack = new() { MaxDecodedBytes = 4101 } });
+        Assert.Throws<PackLimitException>(() => Locality.Compare(bounded, slices, staged, budget));
         Assert.Equal(initial.Head, trial.Basis);
         Assert.Equal(3, trial.Before.UniqueChunks);
         Assert.Equal(3, trial.Before.PhysicalCopies);

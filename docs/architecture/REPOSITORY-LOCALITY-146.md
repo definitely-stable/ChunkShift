@@ -30,6 +30,11 @@ include gaps and use stored frame lengths. The reader bounds apply to both
 plans, including 256 slices, 8 MiB decoded, 64 sources and 4,096 candidates.
 Split larger workloads outside the trial.
 
+The trial checks the pinned view's root membership, physical and location
+budgets, per-key segment limits and per-pack range decode ceilings. Exceeding
+a hard limit fails the trial. A later publication still performs full
+admission, including work outside the requested window.
+
 A recommendation requires both of these conditions.
 
 * The entire new pack including its metadata fits the remaining extra-byte
