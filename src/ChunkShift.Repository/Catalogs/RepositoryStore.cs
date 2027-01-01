@@ -120,6 +120,13 @@ internal sealed partial class RepositoryStore
         IEnumerable<PackDescriptor> additions, IEnumerable<string>? manifests = null,
         int maxAttempts = 8, CancellationToken ct = default)
     {
+        var plan = PrepareAppend(name, additions, manifests, maxAttempts, null, ct);
+        return UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct);
+    }
+
+    private AppendPlan PrepareAppend(string name, IEnumerable<PackDescriptor> additions,
+        IEnumerable<string>? manifests, int maxAttempts, int? declaredPacks, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         CatalogGeneration.CheckName(name);
         CheckAttempts(maxAttempts);
@@ -128,19 +135,25 @@ internal sealed partial class RepositoryStore
         foreach (var pack in additions)
         {
             ct.ThrowIfCancellationRequested();
+            // Bound the actual enumeration before retaining a descriptor.
+            // IReadOnlyList.Count alone is not a trusted producer limit.
+            if (plan.Inputs.Count == declaredPacks)
+                throw new InvalidDataException("More ingest packs than declared.");
             Limits.Size(plan.Inputs.Count + 1, 0);
             Limits.Index.CheckPack(pack);
             _ = PackLayout.SuiteCode(pack.HashSuite);
             if (!plan.Inputs.TryAdd(pack.PackId, pack))
                 throw new InvalidDataException("Repeated PackId in one addition.");
         }
+        if (declaredPacks.HasValue && plan.Inputs.Count != declaredPacks.Value)
+            throw new InvalidDataException("Fewer ingest packs than declared.");
         foreach (string path in manifests ?? [])
         {
             ct.ThrowIfCancellationRequested();
             Limits.Size(plan.Inputs.Count, plan.Paths.Count + 1);
             plan.Paths.Add(path);
         }
-        return UpdateAsync(name, expected, Change.Append, plan, maxAttempts, ct);
+        return plan;
     }
 
     internal Task<PublicationResult> CompactAsync(string name, RepositoryHead expected,
@@ -156,6 +169,7 @@ internal sealed partial class RepositoryStore
         internal readonly Dictionary<PackId, PackDescriptor> Inputs = [];
         internal readonly List<string> Paths = [];
         internal readonly SortedSet<ManifestDescriptor> Manifests = new(ManifestOrder);
+        internal IngestSources? Ingest;
         internal PackDescriptor[] Built = [];
         internal IndexCatalog? Delta;
         internal AdmittedParent? Parent;
@@ -248,7 +262,9 @@ internal sealed partial class RepositoryStore
         }
         else
         {
-            catalog = await AppendIndexAsync(store, basis, root, plan!, space, ct).ConfigureAwait(false);
+            if (plan!.Ingest is { } sources)
+                await SelectIngestAsync(plan, sources, basis, ct).ConfigureAwait(false);
+            catalog = await AppendIndexAsync(store, basis, root, plan, space, ct).ConfigureAwait(false);
         }
         new NativeDirectoryBarrier().Execute(store.DirectoryPath, ct);
         _files.Barrier(ct);

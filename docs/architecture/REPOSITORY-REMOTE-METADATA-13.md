@@ -124,6 +124,8 @@ generation**, including every CSM and A segment. Even warm opens reread
 local metadata for integrity. A closure larger than the configured quotas,
 or one that cannot fit alongside live pins, fails. This design does not
 qualify billion-key remote indexes. Selective authenticated index reads
-require separate evidence. Endpoint signing, upload/CAS, S3-compatible and
-R2 provider qualification and the full remote measurement matrix remain
-separate M7 work.
+require separate evidence. The [publication contract](REPOSITORY-REMOTE-PUBLICATION-13.md)
+describes the optional query grant shared with metadata downloads, the
+conditional ref transition and the stronger requirements for writes.
+Hosted S3-compatible and R2 qualification and the full measurement matrix
+remain separate M7 work.

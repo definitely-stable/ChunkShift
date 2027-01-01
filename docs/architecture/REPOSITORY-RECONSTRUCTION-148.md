@@ -60,13 +60,21 @@ failures are terminal. Cancellation aborts the operation. Explicit
 recovery from corruption or unavailability requires an observation
 callback. It receives the source kind, source ordinal, occurrence,
 request and actual outcome before continuation. Reporting failures
-abort the restore. The pack path reports rejected pack identities on
-recovery and preserves the integrity error when recovery fails.
+abort the restore. Remember one deferred classification per affected
+key while trying alternatives. When no eligible pack covers such a key,
+report corruption before temporary unavailability and either before an
+ordinary miss. A key with an eligible replacement cannot relabel a miss
+for another key. The pack path reports rejected pack identities on
+recovery and preserves the integrity error when alternate access fails,
+including authorization errors.
 
 One window admits 256 occurrences, at most
 `VerifiedPackSession.WindowBytes` each of output and distinct decoded
 bytes, up to 4,096 candidate locations, up to 4,096 positive and negative
-bindings combined, and 16 MiB of planned transfer per pass. The inline
+bindings combined, and 16 MiB of planned transfer per pass. Exceeding
+either location or binding cap fails with `FetchLimitException` before
+network dispatch. No copies are silently dropped. The caller can retry
+with a smaller window, discarding any private staging first. The inline
 outboard budget is shared. At most eight ordered inputs each have at
 most eight occurrences per key. A file map admits 4,096 extents. A probe
 owns at most one frame plus its verification snapshot during the call.
