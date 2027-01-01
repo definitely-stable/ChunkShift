@@ -58,7 +58,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and m["qualification"]=="reconciliation-process-observation-only"; assert [r["mode"] for r in rows]==["bootstrap-before-install","advance-before-install","bootstrap-before-parent-flush","advance-before-parent-flush","bootstrap-before-ack","advance-before-ack"]; assert [r["observer"]["verdict"] for r in rows]==["MISSING_ANCHOR","RESIDUAL_TEMP"]+["EXACT_OBSERVED_ONLY"]*4; assert all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["authority"]=="NONE" and r["acknowledged"] is False and r["observer"]["authority"]=="NONE" and r["observer"]["stable_twice"] is True and r["observer"]["lease_closed"] is True and r["observer_final_contention"]=="acquired" for r in rows)' "$RUNNER_TEMP/repository-reconciliation-process-evidence" "$(git rev-parse HEAD)"
       - name: Preserve exact-head evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-reconciliation-process-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-reconciliation-process-evidence/
