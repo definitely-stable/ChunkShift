@@ -15,8 +15,13 @@ below have different evidence and lifetimes.
    a trusted generation identity and expected descriptor for one pack.
    This is a prerequisite, never a generation admission algorithm. On the
    [#645 generation stack](https://github.com/definitely-stable/ChunkShift/pull/645)
-   resolve the accepted `RepositoryHead` once for the operation. Open every
-   pack with that head. Validate the generation id and sequence, immutable
+   use `VerifiedRepositorySnapshot` to resolve the named ref once for
+   the operation. A generation object left by an interrupted publication
+   cannot select itself. The snapshot pins the normalized directory,
+   policy and validated head. Open local sessions and range readers from
+   this same snapshot even if a concurrent writer appends, compacts or
+   rebuilds. Lower-level head overloads require an already accepted head.
+   Open every pack with that head. Validate the generation id and sequence, immutable
    root and catalog, then resolve the key through direct A on **every**
    request. Require the exact retained descriptor and compare its full
    location with the verified physical index. A pack that is still present
@@ -191,7 +196,9 @@ their keys and packs are identical.
 
 The [reader lab](../../tools/repository-verification-lab/README.md)
 tests the main P0 implementation and a separately assembled, pinned
-[Fixed24 and direct A dependency](https://github.com/definitely-stable/ChunkShift/commit/b86e4db1c94929af7c6c977b1b57a65621d11623).
+[Fixed24 and direct A dependency](https://github.com/definitely-stable/ChunkShift/commit/46796dede33b4ffef11fbf0d446392343696e494).
+PR #645 landed on the #643 branch. Its squash and the originally measured
+commit `b86e4db` have identical Git trees.
 The latter is absent from the main base. Its adapter and additional
 tests compile when those catalog types are present. No stack history
 or fixed format implementation is imported into this change.

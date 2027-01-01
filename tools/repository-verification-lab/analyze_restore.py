@@ -15,7 +15,7 @@ import audit_restore
 from audit_restore import require, table
 from collect import TFMS
 from collect_restore import DATASETS, ENVIRONMENT, LOCAL, REMOTE
-from qualify_stack import FIFO, LAB, STACK
+from qualify_stack import FIFO, LAB, expected_stack
 
 
 def check(directory, experiment, datasets=DATASETS):
@@ -26,7 +26,7 @@ def check(directory, experiment, datasets=DATASETS):
     require(manifest["experiment"] == experiment and manifest["dirty"] is False and
             re.fullmatch("[a-f0-9]{40}", rev) and manifest["environment"] == ENVIRONMENT and
             manifest["protocol"] == LAB + "/RESTORE.md" and proof["revision"] == rev and
-            proof["fifo"] == FIFO and proof["stack"] == STACK and
+            proof["fifo"] == FIFO and proof["stack"] == expected_stack(rev) and
             all(proof["passed"][tfm] > 0 for tfm in TFMS), "qualification")
     expected = [(dataset, tfm) for dataset in (datasets if local else ("ranges",)) for tfm in TFMS]
     ids = set()

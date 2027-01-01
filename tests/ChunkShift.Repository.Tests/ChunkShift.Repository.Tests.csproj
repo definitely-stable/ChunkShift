@@ -5,6 +5,8 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Verification/CatalogPackSessionTests.cs"
+             Condition="!Exists('../../src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs')" />
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -12,8 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
-    <Compile Remove="Verification/CatalogPackSessionTests.cs"
-             Condition="!Exists('../../src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs')" />
     <ProjectReference Include="..\..\src\ChunkShift.Repository\ChunkShift.Repository.csproj" />
   </ItemGroup>
 </Project>

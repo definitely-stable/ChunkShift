@@ -77,7 +77,11 @@ alongside the logical corpus SHA-256 and exact source revisions.
 ## Reproduce
 
 Use the SDK in `global.json` and Python 3.14. Start from the clean measured
-commit named in the evidence. Fetch the pinned #645 head once if absent.
+commit named in the evidence when replaying a historical measurement.
+For integration, the current qualifier uses the accepted #645 squash
+`46796de` on the #643 branch. Its tree is identical to `b86e4db`, the
+dependency in the original measurements. Preserve each original RunId
+and commit when auditing those results.
 The script refuses to overlay a checkout or an already integrated tree.
 It archives the candidate and the missing internal dependency sources to
 an empty directory, preserving the original Fixed24 and direct A code.
@@ -89,7 +93,7 @@ measurement commits ran the focused verification tests. The normal main
 solution build contains P0 only until the catalog stack lands.
 
 ```sh
-git fetch origin refs/pull/645/head
+git fetch origin 46796dede33b4ffef11fbf0d446392343696e494
 lab=tools/repository-verification-lab
 scratch=$(mktemp -d)
 python3.14 -B "$lab/qualify_stack.py" "$scratch/stack"

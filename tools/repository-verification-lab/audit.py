@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from statistics import median
 
-from qualify_stack import STACK
+from qualify_stack import expected_stack
 
 EXPERIMENT = "REPO-VERIFY-002"
 ORDERS = ("BDC", "CDB", "DCB", "BCD", "CBD", "DBC")
@@ -108,7 +108,7 @@ def load(out):
     require(manifest["experiment"] == EXPERIMENT and not manifest["dirty"] and
             re.fullmatch("[a-f0-9]{40}", manifest["revision"]), "candidate")
     proof = manifest["integration"]
-    require(proof["revision"] == manifest["revision"] and proof["stack"] == STACK and
+    require(proof["revision"] == manifest["revision"] and proof["stack"] == expected_stack(manifest["revision"]) and
             all(proof["passed"][tfm] > 0 for tfm in TFMS), "qualification")
     groups, corpora, ordinal = defaultdict(dict), defaultdict(set), {}
     runs, ids = set(), set()

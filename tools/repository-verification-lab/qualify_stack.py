@@ -11,10 +11,23 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 FIFO = "868dd108d8694c3646c4b7da20fcde4bc72fbbcf"
-STACK = "b86e4db1c94929af7c6c977b1b57a65621d11623"
+STACK = "46796dede33b4ffef11fbf0d446392343696e494"
 REPO = "src/ChunkShift.Repository"
 TESTS = "tests/ChunkShift.Repository.Tests"
 LAB = "tools/repository-verification-lab"
+
+
+def expected_stack(revision):
+    # The squash of #645 has the identical tree but a different commit id.
+    # Historical measurements must still prove the exact original dependency.
+    if revision in {
+        "0eb45d964805611473a88babd2ee3c8bf0341e34",
+        "a4d0570b5a0b2f73af57d397b3a766fe26886661",
+        "57c5dba9b0bdd83a0b77fd2df49e4dda381d7e4f",
+        "53e18be803be5c998724b2b6b47efd346f2bbaca",
+    }:
+        return "b86e4db1c94929af7c6c977b1b57a65621d11623"
+    return STACK
 
 
 def extract(revision, paths, destination):
@@ -56,7 +69,7 @@ def add_item(project, item):
     project.write_text(text.replace("</Project>", f"  <ItemGroup>{item}</ItemGroup>\n</Project>"))
 
 
-def qualify(out):
+def qualify(out, *, tests_only=False):
     if out.is_relative_to(ROOT):
         raise ValueError("Use a new directory outside the checkout")
     out.mkdir(parents=True)
@@ -79,7 +92,8 @@ def qualify(out):
     if 'Include="ZstdSharp.Port"' not in project.read_text():
         # Same central package version and dependency as #645, isolated copy only.
         add_item(project, '<PackageReference Include="ZstdSharp.Port" />')
-    add_reference(out)
+    if not tests_only:
+        add_reference(out)
     counts = {}
     sources = fingerprint(out)
     for tfm in ("net10.0", "net11.0"):
@@ -89,7 +103,7 @@ def qualify(out):
         results = ElementTree.parse(out / "results" / f"{tfm}.trx")
         tests = results.findall(".//{*}UnitTestResult")
         names = [t.get("testName", "") for t in tests]
-        expected = ("CatalogPackSessionTests.VerifiedRange", "VerifiedPackSessionTests.",
+        expected = ("CatalogPackSessionTests.PublishedSnapshot", "CatalogPackSessionTests.VerifiedRange", "VerifiedPackSessionTests.",
                     "VerifiedRangeTests.", "HttpRangeSourceTests.", "Tests.Catalogs.",
                     "Tests.Packs.PackVectorTests.", "Tests.Indexes.")
         if (not all(any(case in name for name in names) for case in expected) or
@@ -98,6 +112,8 @@ def qualify(out):
         counts[tfm] = len(tests)
     if sources != fingerprint(out):
         raise RuntimeError("Integration sources changed during qualification")
+    if tests_only:
+        return  # A CI build without the legacy FIFO reader cannot qualify a benchmark.
     record = dict(revision=revision, stack=STACK, fifo=FIFO, sources=sources, passed=counts)
     (out / "qualification.json").write_text(json.dumps(record, indent=2) + "\n")
 
@@ -105,4 +121,6 @@ def qualify(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    qualify(parser.parse_args().directory.resolve())
+    parser.add_argument("--tests-only", action="store_true", help="Run all tests without preparing a benchmark")
+    args = parser.parse_args()
+    qualify(args.directory.resolve(), tests_only=args.tests_only)

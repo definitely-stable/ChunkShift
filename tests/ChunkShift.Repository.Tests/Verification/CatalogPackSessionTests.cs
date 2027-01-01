@@ -401,9 +401,13 @@ public sealed class CatalogPackSessionTests : IDisposable
             ? await RangeOutboard.BuildAsync(new MemoryStream(bytes), identity.Id, identity.Digest, bytes.Length, 16384)
             : null;
         var endpoint = new RangeEndpoint(identity, remote.ReadAsync, proof);
-        var reader = VerifiedRangeReader.FromCatalog(_directory, initial.Head, limits, [endpoint]);
+        var snapshot = new VerifiedRepositorySnapshot(_directory, "main", limits);
         var added = await WriteAsync(Data, Sha);
         var newer = await store.PublishAsync("main", initial.Head, [added]);
+        var reader = snapshot.OpenRanges([endpoint]);
+        var current = new VerifiedRepositorySnapshot(_directory, "main", limits);
+        Assert.Equal(newer.Head, current.Head);
+        Assert.Throws<InvalidDataException>(() => current.OpenRanges([endpoint]));
         Assert.Throws<InvalidDataException>(() =>
             VerifiedRangeReader.FromCatalog(_directory, newer.Head, limits, [endpoint]));
         Assert.Throws<InvalidDataException>(() => VerifiedRangeReader.FromCatalog(_directory, initial.Head, limits,
@@ -500,5 +504,62 @@ public sealed class CatalogPackSessionTests : IDisposable
             Assert.Equal(2 * (step + 1), reader.Hits);
             Assert.Equal((step + 1) * original.StoredLength, reader.StoredHashedBytes);
         }
+    }
+
+    [Fact]
+    public async Task PublishedSnapshotRetainsItsHeadAcrossAppendCompactionAndRebuild()
+    {
+        var limits = new RepositoryLimits();
+        var store = new RepositoryStore(_directory, limits);
+        var key = Key(Data, Sha);
+        var first = await WriteAsync(Data, Sha);
+        var second = await WriteAsync(Data, Sha);
+        var initial = await store.PublishAsync("main", null, [first]);
+        var pinned = new VerifiedRepositorySnapshot(_directory, "main", limits);
+        using var old = await pinned.OpenPackAsync(first.PackId, Budget);
+        Assert.Equal(Data, await old.ReadAsync(key, Data.Length));
+
+        var appended = await store.PublishAsync("main", initial.Head, [second]);
+        var compacted = await store.CompactAsync("main", appended.Head);
+        Assert.True(compacted.Changed);
+        var afterCompact = new VerifiedRepositorySnapshot(_directory, "main", limits);
+        Assert.Equal(compacted.Head, afterCompact.Head);
+        var rebuilt = await store.RebuildAsync("main", compacted.Head);
+        Assert.True(rebuilt.Changed);
+        var latest = new VerifiedRepositorySnapshot(_directory, "main", limits);
+        Assert.Equal(rebuilt.Head, latest.Head);
+
+        // Open new handles from older snapshots only after the ref has advanced.
+        Assert.Equal(initial.Head, pinned.Head);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => pinned.OpenPackAsync(second.PackId, Budget));
+        foreach (var snapshot in new[] { afterCompact, latest })
+        {
+            using var fresh = await snapshot.OpenPackAsync(first.PackId, Budget);
+            Assert.Equal(snapshot.Head.Id.Value, fresh.Generation);
+            Assert.Equal(Data, await fresh.ReadAsync(key, Data.Length));
+            Assert.Equal(0, fresh.Hits);
+            Assert.Equal(Data.Length, fresh.VerifiedBytes);
+            using var copy = await snapshot.OpenPackAsync(second.PackId, Budget);
+            Assert.Equal(Data, await copy.ReadAsync(key, Data.Length));
+            Assert.Equal(0, copy.Hits);
+        }
+        Assert.Equal(Data, await old.ReadAsync(key, Data.Length));
+        Assert.Equal(1, old.Hits);
+    }
+
+    [Fact]
+    public async Task PublishedSnapshotCannotOpenAnUnpublishedGeneration()
+    {
+        var pack = await WriteAsync(Data, Sha);
+        var failing = new RepositoryStore(_directory, checkpoint: point =>
+        {
+            if (point == PublicationPoint.GenerationInstalled) throw new IOException("injected");
+        });
+        await Assert.ThrowsAsync<IOException>(() => failing.PublishAsync("main", null, [pack]));
+        Assert.Single(Directory.GetFiles(_directory, "*.gen"));
+        Assert.Null(failing.Head("main"));
+        Assert.Throws<FileNotFoundException>(() => new VerifiedRepositorySnapshot(_directory, "main", new()));
+        Assert.Throws<OperationCanceledException>(() =>
+            new VerifiedRepositorySnapshot(_directory, "main", new(), new CancellationToken(true)));
     }
 }
