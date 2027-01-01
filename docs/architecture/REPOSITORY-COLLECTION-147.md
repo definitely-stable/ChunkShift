@@ -129,6 +129,26 @@ it unlink remaining historical pack files. Retry tolerates already absent
 victims. Sync after removal. Keep metadata for history and reconciliation.
 Neither normal marking nor sweep needs directory or bucket LIST.
 
+## Shared histories
+
+Sweep and migration traverse from newest to oldest with one pending
+cursor per registered ref at most. Check every original depth against
+`MaxHistory` before merging. Migration requires the full sequence depth.
+Sweep needs the lesser of sequence and retention count. Each authenticated
+parent has sequence exactly one below its child, so by the time a head
+is processed, all paths to that head have reached the queue. Combine
+only identical (sequence, generation ID) pins. Continue with the longest
+remaining window, including the current generation. Process a full scrub
+even if no deletion candidates remain. No visited set grows with depth.
+
+A shared root or common pack does not imply a shared generation. Each
+independent projection is still opened and verified. Keep every original
+ref in the ticket, including aliases. Revalidate them before every unlink
+group. Nothing learned by the traversal can authorize a different sweep.
+The physical sort buffer for scrub and repack is capped by the root's
+location count, with at least one slot and the same spill limits.
+See the [shared-window comparison](../research/results/REPO-GC-002-EVIDENCE-20270101-001.md).
+
 ## Reader and writer protection
 
 Every managed snapshot and read view has a disposable shared lease. Dispose

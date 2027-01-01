@@ -252,7 +252,7 @@ internal sealed class RepositoryReadView : IDisposable
             }
         }
         using var actual = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        using (var sort = new LocationSort(_store.Limits, ct, IndexStore.PhysicalOrder))
+        using (var sort = new LocationSort(_store.Limits, ct, IndexStore.PhysicalOrder, Root.Locations))
         {
             _index.VisitAll(hit =>
             {
