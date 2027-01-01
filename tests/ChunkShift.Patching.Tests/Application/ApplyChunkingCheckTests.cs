@@ -293,6 +293,82 @@ public sealed class ApplyChunkingCheckTests : IDisposable
         Assert.True(result.Target!.ContentLength > 4 * OverlappedChunkingCheck.PauseBytes);
     }
 
+    [Theory]
+    [MemberData(nameof(SuiteChecks))]
+    public async Task ForwardOnly_RegisteredAndRecutProfiles_MatchSeekableVerdict(
+        string hashSuite,
+        string checkName)
+    {
+        ChunkingCheck check = Enum.Parse<ChunkingCheck>(checkName);
+        var suite = new HashSuiteId(hashSuite);
+
+        // 1. Registered profile applies cleanly over non-seekable patch.
+        PatchScenario scenario = PatchScenarios.Find(PatchScenarios.EditedChunks);
+        byte[] baseManifest = await CreationTestSupport.CreateManifestAsync(scenario.BaseContent, suite);
+        byte[] targetManifest = await CreationTestSupport.CreateManifestAsync(scenario.TargetContent, suite);
+        (byte[] patch, _) = await CreationTestSupport.CreatePatchAsync(scenario, baseManifest, targetManifest);
+
+        string destination = Path.Combine(_directory, "forward-target.bin");
+        PatchApplyResult applied = await CspApplier.ApplyAsync(
+            new ForwardOnlyReadStream(patch),
+            new ForwardOnlyReadStream(baseManifest),
+            new MemoryStream(scenario.BaseContent, writable: false),
+            destination,
+            CspFormat.DefaultMaximumPayloadEntries,
+            check,
+            CancellationToken.None);
+
+        Assert.True(applied.IsApplied, applied.Failures.ToString());
+        Assert.Equal(scenario.TargetContent, File.ReadAllBytes(destination));
+        File.Delete(destination);
+
+        // 2. Recut manifest reports ProfileContent in every non-Off mode.
+        byte[] content = CspBytes.CreateXorShiftBytes(640 * 1024, 0x5EED6001u);
+        byte[] recutManifest = await RecutManifests.SplitFirstRecordAsync(content, suite);
+        byte[] recutPatch = await CreateSelfContainedAsync(recutManifest, content);
+        string recutDest = Path.Combine(_directory, "forward-recut.bin");
+
+        PatchApplyResult recutResult = await CspApplier.ApplyAsync(
+            new ForwardOnlyReadStream(recutPatch),
+            baseManifest: null,
+            baseContent: null,
+            recutDest,
+            CspFormat.DefaultMaximumPayloadEntries,
+            check,
+            CancellationToken.None);
+
+        if (check == ChunkingCheck.Off)
+        {
+            Assert.True(recutResult.IsApplied, recutResult.Failures.ToString());
+            Assert.Equal(content, File.ReadAllBytes(recutDest));
+        }
+        else
+        {
+            Assert.False(recutResult.IsApplied);
+            Assert.Equal(PatchApplyFailure.ProfileContent, recutResult.Failures);
+            Assert.Empty(Directory.GetFileSystemEntries(_directory));
+        }
+    }
+
+    [Fact]
+    public async Task ForwardOnly_LargeTarget_OverlappedCheckWaitsOnItsPipeAndApplies()
+    {
+        (byte[] patch, byte[] baseManifest, byte[] baseContent) = await CreateLargePatchAsync();
+        string destination = Path.Combine(_directory, "forward-large.bin");
+
+        PatchApplyResult result = await CspApplier.ApplyAsync(
+            new ForwardOnlyReadStream(patch),
+            new ForwardOnlyReadStream(baseManifest),
+            new MemoryStream(baseContent, writable: false),
+            destination,
+            CspFormat.DefaultMaximumPayloadEntries,
+            ChunkingCheck.Overlapped,
+            CancellationToken.None);
+
+        Assert.True(result.IsApplied, result.Failures.ToString());
+        Assert.True(result.Target!.ContentLength > 4 * OverlappedChunkingCheck.PauseBytes);
+    }
+
 
     [Fact]
     public async Task OverlappedCheck_RespectsANonZeroPatchStart()

@@ -39,7 +39,7 @@ internal static class CspApplier
     private const int ManifestBatchEntries = 256;
 
     // CSP-V1-CANDIDATE section 8, MaximumMaterializedManifestRecords.
-    private const int MaximumBaseRecords = 4_194_304;
+    internal const int MaximumManifestRecords = 4_194_304;
 
     private const string ByteCountMessage =
         "A stream returned a byte count outside the Stream contract.";
@@ -47,9 +47,37 @@ internal static class CspApplier
     /// <summary>
     /// Applies a patch; <paramref name="baseManifest"/> and
     /// <paramref name="baseContent"/> are <see langword="null"/> when the caller
-    /// supplies no base.
+    /// supplies no base. Seekable patches run the random-access preflight path
+    /// (CSP-V1-CANDIDATE section 6 SHOULD); non-seekable patches stream once
+    /// front to back through <see cref="CspForwardApplier"/> (decision (k)).
     /// </summary>
-    internal static async Task<PatchApplyResult> ApplyAsync(
+    internal static Task<PatchApplyResult> ApplyAsync(
+        Stream patch,
+        Stream? baseManifest,
+        Stream? baseContent,
+        string destinationPath,
+        int maximumPayloadEntries,
+        ChunkingCheck chunkingCheck,
+        CancellationToken cancellationToken) =>
+        patch.CanSeek
+            ? ApplySeekableAsync(
+                patch,
+                baseManifest,
+                baseContent,
+                destinationPath,
+                maximumPayloadEntries,
+                chunkingCheck,
+                cancellationToken)
+            : CspForwardApplier.ApplyAsync(
+                patch,
+                baseManifest,
+                baseContent,
+                destinationPath,
+                maximumPayloadEntries,
+                chunkingCheck,
+                cancellationToken);
+
+    private static async Task<PatchApplyResult> ApplySeekableAsync(
         Stream patch,
         Stream? baseManifest,
         Stream? baseContent,
@@ -409,7 +437,7 @@ internal static class CspApplier
     /// One buffer per role for the lifetime of an apply. Only the exact slice
     /// is exposed and all reads, decodes and writes finish before reuse.
     /// </summary>
-    private sealed class ApplyBuffer : IDisposable
+    internal sealed class ApplyBuffer : IDisposable
     {
         // Avoid rounding unusually large records up to the next pool bucket
         // or retaining them after apply. The limit covers a full dictionary.
@@ -448,7 +476,7 @@ internal static class CspApplier
     /// concatenation would exceed the CSP bound. Bounding the length before the
     /// read keeps the buffer within <see cref="CspDictionary.MaximumBytes"/>.
     /// </summary>
-    private static bool TryGetDictionaryLength(
+    internal static bool TryGetDictionaryLength(
         ReadOnlySpan<ChunkId> dictionaryChunkIds,
         Dictionary<ChunkId, ChunkInfo> baseLocator,
         out int length)
@@ -480,7 +508,7 @@ internal static class CspApplier
     /// Reads the named base chunks into <paramref name="dictionary"/> in listed
     /// order, verifying each by <see cref="ChunkId"/> (rule 28).
     /// </summary>
-    private static async ValueTask<bool> TryFillDictionaryAsync(
+    internal static async ValueTask<bool> TryFillDictionaryAsync(
         ReadOnlyMemory<ChunkId> dictionaryChunkIds,
         Dictionary<ChunkId, ChunkInfo> baseLocator,
         Stream baseContent,
@@ -521,7 +549,7 @@ internal static class CspApplier
     /// disk, which publication needs anyway (D12), while the check works
     /// through the rest of the pipe. The rename still waits for the outcome.
     /// </summary>
-    private static async Task<bool> CompleteOverlappedAsync(
+    internal static async Task<bool> CompleteOverlappedAsync(
         OverlappedChunkingCheck overlapped,
         PendingFile pending,
         CancellationToken cancellationToken)
@@ -549,7 +577,7 @@ internal static class CspApplier
     /// requires it to reproduce that manifest (CSP-V1-CANDIDATE section 9.5).
     /// An unregistered profile cannot run the check and does not block apply.
     /// </summary>
-    private static async Task<bool> CheckChunkingAsync(
+    internal static async Task<bool> CheckChunkingAsync(
         Stream content,
         Stream manifest,
         CancellationToken cancellationToken)
@@ -574,7 +602,7 @@ internal static class CspApplier
     /// Reads the base manifest into the locator, first occurrence wins
     /// (CSP-V1-CANDIDATE section 3.3).
     /// </summary>
-    private static async Task<ManifestVerificationResult> ReadBaseLocatorAsync(
+    internal static async Task<ManifestVerificationResult> ReadBaseLocatorAsync(
         Stream baseManifest,
         Dictionary<ChunkId, ChunkInfo> locator,
         CancellationToken cancellationToken)
@@ -595,7 +623,7 @@ internal static class CspApplier
                 ChunkInfo record = batch[index];
 
                 if (locator.TryAdd(record.Id, record) &&
-                    locator.Count > MaximumBaseRecords)
+                    locator.Count > MaximumManifestRecords)
                 {
                     throw new CspResourceLimitException(
                         "The base manifest has more than 4,194,304 distinct chunk " +
@@ -614,7 +642,7 @@ internal static class CspApplier
     /// <summary>
     /// Maps the reader's verification flags onto the public apply failures.
     /// </summary>
-    private static PatchApplyFailure MapFailures(CspVerificationFailure failures)
+    internal static PatchApplyFailure MapFailures(CspVerificationFailure failures)
     {
         PatchApplyFailure result = PatchApplyFailure.None;
 
@@ -656,7 +684,7 @@ internal static class CspApplier
     /// <paramref name="offset"/>; a premature end is an internal invariant
     /// violation.
     /// </summary>
-    private static async ValueTask ReadExactlyAtAsync(
+    internal static async ValueTask ReadExactlyAtAsync(
         Stream source,
         long offset,
         Memory<byte> destination,
@@ -677,7 +705,7 @@ internal static class CspApplier
     /// Reads exactly <paramref name="destination"/>.Length bytes at
     /// <paramref name="offset"/> and reports whether the source supplied them.
     /// </summary>
-    private static async ValueTask<bool> TryReadExactlyAtAsync(
+    internal static async ValueTask<bool> TryReadExactlyAtAsync(
         Stream source,
         long offset,
         Memory<byte> destination,

@@ -151,7 +151,10 @@
       "status": "DEFER",
       "question": "CSM LOH/pooling trade-off",
       "evidence": "docs/research/results/CORE011-CSM-001-CLOSEOUT-20261013-001.md",
-      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED."
+      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED.",
+      "writerEvidence": "docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-550.md",
+      "writerProtocol": "docs/benchmarks/CORE012-WRITER-PACKAGES.md",
+      "writerHostedEvidence": "docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-812.md"
     },
     {
       "id": "CORE011-CSM-005",
