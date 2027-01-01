@@ -1,5 +1,8 @@
 """Offline checks for the lab client and its pass/fail controls."""
 from contextlib import contextmanager
+import errno
+import json
+import os
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
@@ -10,11 +13,44 @@ from urllib.parse import parse_qs, urlsplit
 from . import ProviderError, local_session
 from .compare import BODY, Trial, exact
 from .session import Response, _Session
+from .services import startup, weed_command
 
 
 def config():
     return dict(accessKeyId=secrets.token_hex(10), secretAccessKey=secrets.token_hex(20),
                 prefix="/cdn-cgi/local/r2/s3", region="auto", port=12345)
+
+
+class StartupTests(TestCase):
+    def test_child_input_is_immutable_reopenable_and_anonymous(self):
+        with TemporaryDirectory() as work:
+            folder, local = Path(work), config()
+            params, args = weed_command(folder, folder, local)
+            self.assertIn("-s3.config=/dev/stdin", args)
+            self.assertNotIn(local["secretAccessKey"], " ".join(args))
+            self.assertFalse(list(folder.iterdir()))
+            for settings in (params, local):
+                with startup(settings) as fd:
+                    self.assertEqual(os.fstat(fd).st_nlink, 0)
+                    self.assertEqual(os.lseek(fd, 0, os.SEEK_CUR), 0)
+                    source = Path("/proc/self/fd") / str(fd)
+                    for _ in range(2):
+                        self.assertEqual(json.loads(source.read_bytes()), settings)
+                    with self.assertRaises(PermissionError):
+                        os.write(fd, b"x")
+                    with self.assertRaises(PermissionError):
+                        os.ftruncate(fd, 0)
+                with self.assertRaises(OSError) as exc:
+                    os.fstat(fd)
+                self.assertEqual(exc.exception.errno, errno.EBADF)
+
+    def test_descriptor_closes_on_interruption(self):
+        with self.assertRaises(EOFError):
+            with startup(config()) as fd:
+                raise EOFError
+        with self.assertRaises(OSError) as exc:
+            os.fstat(fd)
+        self.assertEqual(exc.exception.errno, errno.EBADF)
 
 
 class SessionTests(TestCase):

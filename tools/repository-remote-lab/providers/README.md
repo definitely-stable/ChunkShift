@@ -40,6 +40,21 @@ stops the group and removes its data on normal return and exceptions. After an a
 host or process kill, check for orphan processes before removing leftover `run-*`
 directories. Do not reuse an old data directory.
 
+## Lab runtime update
+
+Use a fresh installation. Miniflare currently pins ws 8.23.1. The lab overrides
+that dependency with 8.23.4 and verifies the installed version and lockfile before
+launch. The original 001 captures stay immutable. For a fresh 005 and 006 control
+require the same checks, service binary digests, byte comparisons, and outcomes
+as before. Compare the 006 counters excluding clocks, peak concurrency and overlap
+masks. Bind subsequent 007 captures to the exact corresponding control digest.
+
+A sealed Linux memory descriptor supplies the child process with its short-lived
+configuration on standard input. SeaweedFS reopens the configuration during
+startup. A one-shot pipe cannot serve a second read. The lab creates no named
+credential file and passes no keys in process arguments or the environment.
+The same trusted local host and disposable process boundary still apply.
+
 ## Session API for other labs
 
 ```python

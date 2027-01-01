@@ -1,5 +1,6 @@
 """Only localhost and disposable synthetic keys. Linux, no external API."""
 import contextlib
+import fcntl
 import ipaddress
 import json
 import os
@@ -63,8 +64,7 @@ def weed_command(tools, directory, local):
     local["port"] = assigned[0]
     user = {"name": "local-probe", "credentials": [{"accessKey": local["accessKeyId"],
             "secretKey": local["secretAccessKey"]}], "actions": ["Admin", "Read", "Write", "List", "Tagging"]}
-    (directory / "s3.json").write_text(json.dumps({"identities": [user]}))
-    return [
+    return {"identities": [user]}, [
         str(tools / "bin/weed"), "mini",
         f"-ip={HOST}", f"-ip.bind={HOST}", "-master.telemetry=false", "-admin.ui=false",
         "-admin.allowInsecureBind=false", "-admin.port.legacy=0",
@@ -73,11 +73,32 @@ def weed_command(tools, directory, local):
         "-s3.region=us-east-1", f"-s3.port={local['port']}",
         "-s3.preStopSeconds=0", "-volume.preStopSeconds=0", "-stopTimeoutSeconds=2",
         "-master.volumePreallocate=false", "-master.volumeSizeLimitMB=64", "-volume.max=10",
-        f"-s3.config={directory / 's3.json'}", f"-dir={directory}", f"-grpc.localSocketDir={directory}",
+        "-s3.config=/dev/stdin", f"-dir={directory}", f"-grpc.localSocketDir={directory}",
         f"-filer.localSocket={directory / 'f.sock'}", f"-s3.localFilerSocket={directory / 'f.sock'}",
         f"-s3.localSocket={directory / 's.sock'}",
         *(f"-{name}={port}" for name, port in zip(internal, assigned[1:], strict=True))
     ]
+
+
+@contextlib.contextmanager
+def startup(config):
+    # SeaweedFS reopens its config. A pipe would be empty on the second
+    # read. Use one sealed, anonymous memory descriptor as child stdin.
+    fd = os.memfd_create("local-probe", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+    try:
+        payload = json.dumps(config).encode("ascii")
+        if os.write(fd, payload) != len(payload):
+            raise OSError("Incomplete local service configuration")
+        # Linux UAPI <linux/fcntl.h>. Some standalone Python builds
+        # omit these constants despite exposing memfd_create.
+        add_seals = getattr(fcntl, "F_ADD_SEALS", 1033)
+        seals = (getattr(fcntl, "F_SEAL_SEAL", 1) | getattr(fcntl, "F_SEAL_SHRINK", 2)
+                 | getattr(fcntl, "F_SEAL_GROW", 4) | getattr(fcntl, "F_SEAL_WRITE", 8))
+        fcntl.fcntl(fd, add_seals, seals)
+        os.lseek(fd, 0, os.SEEK_SET)
+        yield fd
+    finally:
+        os.close(fd)
 
 
 def stop(proc):
@@ -107,19 +128,20 @@ def serve(provider, tools):
                 raise ValueError("Use a shorter tools path for the local control sockets")
             if Path("/etc/seaweedfs").exists() or Path("/usr/local/etc/seaweedfs").exists():
                 raise RuntimeError("Run on a clean host, avoiding system SeaweedFS configuration.")
-            cmd = weed_command(tools, directory, local)
+            config, cmd = weed_command(tools, directory, local)
             local.update(region="us-east-1", prefix="")
         elif provider == "miniflare":
             local.update(port=ports(1)[0], region="auto", prefix="/cdn-cgi/local/r2/s3")
-            (directory / "local.json").write_text(json.dumps(local))
+            config = local
             cmd = ["node", str(ROOT / "r2-local.mjs")]
         else:
             raise ValueError(provider)
         env = dict(PATH=os.environ["PATH"], HOME=path, TMPDIR=path, XDG_CONFIG_HOME=path, XDG_CACHE_HOME=path,
                    WRANGLER_SEND_METRICS="false", GOMAXPROCS="2", GOMEMLIMIT="256MiB", NO_PROXY=HOST,
                    AWS_EC2_METADATA_DISABLED="true", LOCAL_LAB_TOOLS=str(tools))
-        proc = subprocess.Popen(cmd, cwd=path, env=env, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        with startup(config) as stream:
+            proc = subprocess.Popen(cmd, cwd=path, env=env, stdin=stream,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             deadline = time.monotonic() + 50
             while time.monotonic() < deadline:

@@ -181,6 +181,9 @@ def metadata(tools, sequence, development):
             or workerd_digest != "2fd184b4c58d85c1379668be2e3bd8531ef4ea37a455cc1c56e293974618169e"
             or version("miniflare") != "5.20261217.1" or botocore.__version__ != "1.45.11"):
         raise RuntimeError("Use the pinned provider builds and botocore from prepare.sh")
+    if (version("ws") != "8.23.4" or (tools / "node_modules/miniflare/node_modules/ws").exists()
+            or (tools / "package-lock.json").read_bytes() != (path / "package-lock.json").read_bytes()):
+        raise RuntimeError("Install the patched, locked Miniflare dependencies in a fresh directory")
     started = datetime.now(timezone.utc)
     run_id = f"{EXPERIMENT}/RUN-{started:%Y%m%d}-{sequence:03d}-{commit[:7]}-linux-x64"
     return {
@@ -195,7 +198,7 @@ def metadata(tools, sequence, development):
             "cpu": cpu(), "cpus": sorted(os.sched_getaffinity(0)),
             "python": platform.python_version(), "botocore": botocore.__version__,
             "node": subprocess.check_output(["node", "--version"], text=True).strip(),
-            "miniflare": version("miniflare"), "workerd": version("workerd"),
+            "miniflare": version("miniflare"), "workerd": version("workerd"), "ws": version("ws"),
             "workerd_sha256": workerd_digest, "seaweedfs": "4.60", "weed_sha256": weed_digest,
         },
         "sample_fields": ["HTTP status", "S3 error or null", "response body bytes"],
