@@ -1,0 +1,88 @@
+{
+  "experiment": "REPO-GC-003",
+  "issues": [
+    12,
+    147
+  ],
+  "run": "REPO-GC-003/RUN-20270101-005-7e34885-linux-x64",
+  "source": "7e34885eebaccd2e5800a331dbeb0a0fe07fac87",
+  "dirty": false,
+  "started": "2027-01-01T19:22:55.534707+00:00",
+  "inputs": {
+    "tools/repository-pack-lab/V1JoinScale.cs": "24156f976dff27324b10612464b397daf7d728ccb37ca728fdfed2668030780a",
+    "tools/repository-pack-lab/V1SegmentScale.cs": "409ef3a3640aafcfe5217486dcdef6fcb70e74d85ff4354f515a01c8560d2043",
+    "tools/repository-pack-lab/v1_join_scale.py": "a8c05b9f1d930b33b281ef458a814bd54696daca7ec084619df8df28bfb78940",
+    "src/ChunkShift.Repository/Collection/PackLiveness.cs": "7b8a2ebfd4b8e1226c9c184afe7b69cbff3337452f3bd468e2b9ec686a7787de",
+    "src/ChunkShift.Repository/Collection/LiveKeySet.cs": "797aa5dd0c17109fd5bdeb5e91d599cd0c4d4df87640768dbe95b40e3348f4a3",
+    "src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "8c8f772e6046f9600085f44eeb40ad1ae4f73536c935856de7ba3ab20923f50c",
+    "src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs": "174516dcf32e0be45be91ea17a89168bf9a74152d998501d423741fd8c03d3c5"
+  },
+  "definition": "1f9f7531360f330b17e93e05cf63428e47febd784aed6221fd89864c1299c75e",
+  "binaries": {
+    "ChunkShift.Repository.PackLab.dll": "582172b21712ea358e702ade2f98c5ada97a138641dec9521c3293e602af68d6",
+    "ChunkShift.Repository.dll": "d5631bc3a5f19863dcf081c384cb006c70703068d686705def2cdb90c35d91c1",
+    "ChunkShift.dll": "9886fa257fb101e3bd80a031ac6e76fe8b149a2700ca9813fefbca08a965150b"
+  },
+  "sdk": "11.0.101",
+  "python": "3.12.14",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "command": "dotnet ChunkShift.Repository.PackLab.dll gc-join <fresh> 1",
+  "workload": "A, Fixed24 extent model, two locations per key, collapse alternates",
+  "mode": "Release JIT, one fresh process",
+  "controls": {
+    "DOTNET_PROCESSOR_COUNT": "2",
+    "DOTNET_GCHeapHardLimit": "30000000"
+  },
+  "maxCpuSeconds": 45,
+  "maxWallSeconds": 80,
+  "parts": 1,
+  "exit": 0,
+  "result": {
+    "start": "2027-01-01T19:22:55.9099664+00:00",
+    "runtime": "10.0.16",
+    "physical": 1000000,
+    "keys": 250000,
+    "images": 48019096,
+    "packs": 250,
+    "kept": 50,
+    "replaced": 25,
+    "retired": 175,
+    "estimatedBytes": {
+      "retiring": 48833600,
+      "reads": 6154200,
+      "writes": 3054200,
+      "reclaim": 45779400
+    },
+    "runKeys": 1000000,
+    "temporaryPeak": 8500000,
+    "temporaryWrites": 8500000,
+    "statsAllocated": 49528,
+    "build": {
+      "ms": 8525.778,
+      "cpuMs": 3115.817,
+      "allocated": 152307024
+    },
+    "mark": {
+      "ms": 1002.6547,
+      "cpuMs": 293.406,
+      "allocated": 40037664
+    },
+    "join": {
+      "ms": 3089.8732,
+      "cpuMs": 885.995,
+      "allocated": 48106008
+    },
+    "markKeysPerSecond": 249338.0821932017,
+    "joinRowsPerSecond": 323637.87614326697,
+    "memory": {
+      "rss": 259780608,
+      "peak": 259780608,
+      "managed": 240552312,
+      "minor": 57544,
+      "major": 0
+    }
+  },
+  "verdict": "passed",
+  "wallSeconds": 14.388454877000186
+}

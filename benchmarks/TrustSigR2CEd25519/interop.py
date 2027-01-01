@@ -9,6 +9,7 @@ This does not implement minisign serialization, TUF roles, or a real trust store
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -30,7 +31,7 @@ def run(cmd, *, expect=True):
 
 
 def openssl(*opts, expect=True):
-    return run(["openssl", *opts], expect=expect)
+    return run([os.environ.get("R2C_OPENSSL", "openssl"), *opts], expect=expect)
 
 
 def main():

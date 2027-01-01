@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ChunkShift.Primitives;
+using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Catalogs;
@@ -91,19 +92,56 @@ internal sealed partial class RepositoryStore
     internal Retirement Retire(string name, RepositoryHead old, CancellationToken ct = default) =>
         Retirement.Observe(this, name, old, ct);
 
-    internal async Task<int> SweepAsync(Retirement ticket, CancellationToken ct = default)
+    internal async Task<SweepPlan> PlanSweepAsync(Retirement ticket, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ticket);
         if (!ReferenceEquals(ticket.Owner, this)) throw new ArgumentException("Foreign retirement.", nameof(ticket));
         ct.ThrowIfCancellationRequested();
         var victims = await ticket.CandidatesAsync(ct).ConfigureAwait(false);
+        using var session = _files.PinRetention(out var policy);
+        var present = new List<PackDescriptor>(victims.Count);
+        foreach (var pack in victims.Values)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Present(pack)) present.Add(pack);
+        }
+        present.Sort(static (a, b) => IndexOrder.Compare(a.PackId.Value, b.PackId.Value));
+        ticket.Check(policy, ct);
+        return new(present.AsReadOnly(), Stopwatch.GetElapsedTime(ticket.Started) >= policy.Grace);
+    }
+
+    private bool Present(PackDescriptor pack)
+    {
+        try
+        {
+            if (new FileInfo(_files.PackPath(pack.PackId)).Length != pack.PhysicalBytes)
+                throw new InvalidDataException("Retired pack extent changed.");
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+    }
+
+    internal async Task<int> SweepAsync(Retirement ticket, CancellationToken ct = default)
+    {
+        var plan = await PlanSweepAsync(ticket, ct).ConfigureAwait(false);
 
         // Writers and readers can run throughout the scrub. If any reader
         // or writer remains (including in another process), defer deletion.
         // A large retirement must not keep the entire repository closed
         // for its duration. Reacquire and recheck before every bounded group.
+        // The last unlink of a previous attempt can have succeeded just
+        // before a failed barrier. Even an empty retry must order it.
+        if (plan.Victims.Count == 0)
+        {
+            using var guard = _files.PinRetention(out var observed);
+            ticket.Check(observed, ct);
+            _files.Barrier(ct);
+            _files.Signal(PublicationPoint.SweepSynced);
+            return 0;
+        }
+
         int deleted = 0;
-        foreach (var group in victims.Values.Chunk(32))
+        foreach (var group in plan.Victims.Chunk(32))
         {
             ct.ThrowIfCancellationRequested();
             using var fence = _files.LockSweep(out var policy);
@@ -114,18 +152,13 @@ internal sealed partial class RepositoryStore
             foreach (var pack in group)
             {
                 ct.ThrowIfCancellationRequested();
-                string path = _files.PackPath(pack.PackId);
-                try
-                {
-                    if (new FileInfo(path).Length != pack.PhysicalBytes)
-                        throw new InvalidDataException("Retired pack extent changed.");
-                }
-                catch (FileNotFoundException) { continue; }
-                File.Delete(path);
+                if (!Present(pack)) continue;
+                File.Delete(_files.PackPath(pack.PackId));
                 deleted++;
                 _files.Signal(PublicationPoint.PackDeleted);
             }
             _files.Barrier(CancellationToken.None);
+            _files.Signal(PublicationPoint.SweepSynced);
         }
         return deleted;
     }

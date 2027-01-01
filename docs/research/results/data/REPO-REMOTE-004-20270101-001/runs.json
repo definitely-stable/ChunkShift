@@ -1,0 +1,158 @@
+[
+  {
+    "binaries": {
+      "ChunkShift.Repository.VerificationLab.dll": "264bc17c24df317ffcbe3c27df94e8241b78ac4ba0abd3c1bf26200f7dca3ff5",
+      "ChunkShift.Repository.dll": "d2a1a226a738464d93fe26af608165da6d0358aaa33f2f0978b892f7884825d8",
+      "ChunkShift.dll": "01216cb81eab2bd0e34ed6d1549b9eb884f71a9891c1a648d6a4840a85544e11",
+      "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+    },
+    "command": "dotnet ChunkShift.Repository.VerificationLab.dll plan",
+    "committed": true,
+    "controls": {
+      "DOTNET_GCHeapHardLimit": "20000000",
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "cpuAffinity": "0-3",
+      "cpuSeconds": 90,
+      "wallSeconds": 180
+    },
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "endUTC": "2027-01-01T19:52:51Z",
+    "exit": 127,
+    "experiment": "REPO-REMOTE-004",
+    "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "inputs": {
+      "src/ChunkShift.Repository/Verification/CatalogRangeReader.cs": "d98de85a9f0478ecdad250cab98123ef92a09f5a71b60605942623330e553f5c",
+      "src/ChunkShift.Repository/Verification/HttpRangeBatches.cs": "8c0ab91a2af48fbf6a1086082953ae817b0a7e59c672aa5d59a785b556b500cb",
+      "src/ChunkShift.Repository/Verification/HttpRangeSource.cs": "a983e30b5610db8ed9e3d7af7c453176855f897e4ef881234a89bce5d843160d",
+      "src/ChunkShift.Repository/Verification/ManifestRestore.cs": "fdeb4eb6a54ac47aaded94a9111486b5c440712fa3fedcb6914d0068dda6ed86",
+      "src/ChunkShift.Repository/Verification/MultipartRanges.cs": "10cb7b5c4c1a74441aec2d9f0223670ac49b4fe6fb97a2f96ce733770af1a34d",
+      "src/ChunkShift.Repository/Verification/PackFetchPlan.cs": "7e764cb5282f31994792f2ea895bc4be677f5735b42433d3211bb2aecbe2f9e8",
+      "src/ChunkShift.Repository/Verification/RestoreInputs.cs": "3895f046e7be35716e22d4aba1416c3bf64c67ed00c3131c6ead3e7f4c4eece1",
+      "src/ChunkShift.Repository/Verification/VerifiedRangeReader.cs": "3d0f4f6851373fabc2fcf7917e670f9d25f8de14c6eea3d1692fd59e7cde96ad",
+      "tools/repository-verification-lab/PlanTrial.cs": "df66ab11c63763229424a03a3b9dc2ac1d409cec842d3ecfabbbadae2991186b",
+      "tools/repository-verification-lab/RECONSTRUCTION.md": "483f0552e1fe3f02fe45e63c6d003fc68d21e2355adee04109df5ed60187b4b8"
+    },
+    "issues": [
+      148,
+      146,
+      13
+    ],
+    "mode": "net10.0 Release JIT on Linux x64, local HTTP/1.1 TCP, ordinal A, Fixed24",
+    "reason": "Timing wrapper unavailable. No runtime started. Switched to the resource counters of the child process.",
+    "run": "REPO-REMOTE-004/RUN-20270101-001-03c6281-linux-x64",
+    "sdk": "11.0.101",
+    "source": "03c6281706f446f7ec57503dd84e5646b1538a57",
+    "startUTC": "2027-01-01T19:52:51Z",
+    "verdict": "not-started"
+  },
+  {
+    "binaries": {
+      "ChunkShift.Repository.VerificationLab.dll": "264bc17c24df317ffcbe3c27df94e8241b78ac4ba0abd3c1bf26200f7dca3ff5",
+      "ChunkShift.Repository.dll": "d2a1a226a738464d93fe26af608165da6d0358aaa33f2f0978b892f7884825d8",
+      "ChunkShift.dll": "01216cb81eab2bd0e34ed6d1549b9eb884f71a9891c1a648d6a4840a85544e11",
+      "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+    },
+    "command": "dotnet ChunkShift.Repository.VerificationLab.dll plan",
+    "committed": true,
+    "controls": {
+      "DOTNET_GCHeapHardLimit": "20000000",
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "cpuAffinity": "0-3",
+      "cpuSeconds": 90,
+      "wallSeconds": 180
+    },
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "endUTC": "2027-01-01T19:54:00Z",
+    "exit": 250,
+    "experiment": "REPO-REMOTE-004",
+    "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "inputs": {
+      "src/ChunkShift.Repository/Verification/CatalogRangeReader.cs": "d98de85a9f0478ecdad250cab98123ef92a09f5a71b60605942623330e553f5c",
+      "src/ChunkShift.Repository/Verification/HttpRangeBatches.cs": "8c0ab91a2af48fbf6a1086082953ae817b0a7e59c672aa5d59a785b556b500cb",
+      "src/ChunkShift.Repository/Verification/HttpRangeSource.cs": "a983e30b5610db8ed9e3d7af7c453176855f897e4ef881234a89bce5d843160d",
+      "src/ChunkShift.Repository/Verification/ManifestRestore.cs": "fdeb4eb6a54ac47aaded94a9111486b5c440712fa3fedcb6914d0068dda6ed86",
+      "src/ChunkShift.Repository/Verification/MultipartRanges.cs": "10cb7b5c4c1a74441aec2d9f0223670ac49b4fe6fb97a2f96ce733770af1a34d",
+      "src/ChunkShift.Repository/Verification/PackFetchPlan.cs": "7e764cb5282f31994792f2ea895bc4be677f5735b42433d3211bb2aecbe2f9e8",
+      "src/ChunkShift.Repository/Verification/RestoreInputs.cs": "3895f046e7be35716e22d4aba1416c3bf64c67ed00c3131c6ead3e7f4c4eece1",
+      "src/ChunkShift.Repository/Verification/VerifiedRangeReader.cs": "3d0f4f6851373fabc2fcf7917e670f9d25f8de14c6eea3d1692fd59e7cde96ad",
+      "tools/repository-verification-lab/PlanTrial.cs": "df66ab11c63763229424a03a3b9dc2ac1d409cec842d3ecfabbbadae2991186b",
+      "tools/repository-verification-lab/RECONSTRUCTION.md": "483f0552e1fe3f02fe45e63c6d003fc68d21e2355adee04109df5ed60187b4b8"
+    },
+    "issues": [
+      148,
+      146,
+      13
+    ],
+    "mode": "net10.0 Release JIT on Linux x64, local HTTP/1.1 TCP, ordinal A, Fixed24",
+    "process": {
+      "rssKiB": 93112.0,
+      "sys": 0.94913,
+      "user": 3.649005,
+      "wall": 10.274432
+    },
+    "reason": "Unhandled exception. System.IO.InvalidDataException: Unresolved manifest key or length.",
+    "run": "REPO-REMOTE-004/RUN-20270101-002-03c6281-linux-x64",
+    "runtime": ".NET 10.0.16 X64",
+    "sdk": "11.0.101",
+    "source": "03c6281706f446f7ec57503dd84e5646b1538a57",
+    "startUTC": "2027-01-01T19:53:48Z",
+    "verdict": "rejected"
+  },
+  {
+    "binaries": {
+      "ChunkShift.Repository.VerificationLab.dll": "f943a0cbe790c3938e185e9a750c312cf16569e1b6aeec0e70f9ada2a9b8234b",
+      "ChunkShift.Repository.dll": "09b7d79430569be7dfd834f2dcd8658d86023a9fee2e7f0c377d50a3dcd58804",
+      "ChunkShift.dll": "6b44457295e22ed7d5d87d6519401d2b1b5d82df48989f50662bf690173fd70e",
+      "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+    },
+    "command": "dotnet ChunkShift.Repository.VerificationLab.dll plan",
+    "committed": true,
+    "compressedSha256": "05b3115f5a87e99f702e4137f0b599bb0f9b876b6743bb01c430cfce77a1eabc",
+    "controls": {
+      "DOTNET_GCHeapHardLimit": "20000000",
+      "DOTNET_PROCESSOR_COUNT": "2",
+      "cpuAffinity": "0-3",
+      "cpuSeconds": 90,
+      "wallSeconds": 180
+    },
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "endUTC": "2027-01-01T19:56:44Z",
+    "exit": 0,
+    "experiment": "REPO-REMOTE-004",
+    "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "inputs": {
+      "src/ChunkShift.Repository/Verification/CatalogRangeReader.cs": "d98de85a9f0478ecdad250cab98123ef92a09f5a71b60605942623330e553f5c",
+      "src/ChunkShift.Repository/Verification/HttpRangeBatches.cs": "8c0ab91a2af48fbf6a1086082953ae817b0a7e59c672aa5d59a785b556b500cb",
+      "src/ChunkShift.Repository/Verification/HttpRangeSource.cs": "a983e30b5610db8ed9e3d7af7c453176855f897e4ef881234a89bce5d843160d",
+      "src/ChunkShift.Repository/Verification/ManifestRestore.cs": "fdeb4eb6a54ac47aaded94a9111486b5c440712fa3fedcb6914d0068dda6ed86",
+      "src/ChunkShift.Repository/Verification/MultipartRanges.cs": "10cb7b5c4c1a74441aec2d9f0223670ac49b4fe6fb97a2f96ce733770af1a34d",
+      "src/ChunkShift.Repository/Verification/PackFetchPlan.cs": "7e764cb5282f31994792f2ea895bc4be677f5735b42433d3211bb2aecbe2f9e8",
+      "src/ChunkShift.Repository/Verification/RestoreInputs.cs": "3895f046e7be35716e22d4aba1416c3bf64c67ed00c3131c6ead3e7f4c4eece1",
+      "src/ChunkShift.Repository/Verification/VerifiedRangeReader.cs": "3d0f4f6851373fabc2fcf7917e670f9d25f8de14c6eea3d1692fd59e7cde96ad",
+      "tools/repository-verification-lab/PlanTrial.cs": "8317cf7c5d8a8d70324bc8e6f47958927fdc8b44fd67b972a7d794dc23561d30",
+      "tools/repository-verification-lab/RECONSTRUCTION.md": "7fc2d7c3798dc2a93b82d34ef3b9aa7bcde4416e9343fbe346b721987cac82da"
+    },
+    "issues": [
+      148,
+      146,
+      13
+    ],
+    "lookupRows": 16,
+    "mode": "net10.0 Release JIT on Linux x64, local HTTP/1.1 TCP, ordinal A, Fixed24",
+    "process": {
+      "rssKiB": 170556.0,
+      "sys": 3.481495,
+      "user": 11.446629,
+      "wall": 11.894573
+    },
+    "result": "raw.tsv.gz",
+    "rows": 44,
+    "run": "REPO-REMOTE-004/RUN-20270101-003-9687019-linux-x64",
+    "runtime": ".NET 10.0.16 X64",
+    "sdk": "11.0.101",
+    "sha256": "dd48c2a36f1cbb41c4f5235afe94edbe538f4c22d3fb80a5396968d56ddfc2a2",
+    "source": "968701936d93fa320af2b93544697afd207e20da",
+    "startUTC": "2027-01-01T19:56:32Z",
+    "verdict": "passed"
+  }
+]

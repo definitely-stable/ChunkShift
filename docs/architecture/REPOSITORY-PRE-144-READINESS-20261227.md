@@ -6,6 +6,10 @@ Refs: `#10`, `#133`, `#138`, `#144`, `#146`, `#151`, RFC-0001 §12, [REPOSITORY-
 
 This document records the completed pre-`#144` engineering, hardening, and research prerequisites in branch `research/pre-144-pack-readiness`, alongside the exact boundary separating completed prep work from `#144` Pack v1 freeze itself.
 
+For subsequent Fixed24 implementation, independent replay and open
+qualification work, see the [2027-01-01 review](REPOSITORY-PACK-QUALIFICATION-10.md).
+This historical checklist predates that candidate.
+
 ## 1. Completed Pre-#144 Prerequisites (This Track)
 
 | Area | Status | Evidence / Artifact |
