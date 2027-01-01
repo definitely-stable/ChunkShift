@@ -175,12 +175,8 @@ def check(repo: Path, output: Path, checkout: str, run_id: str) -> dict:
         obs = json.loads(raw)
         pid = obs.get("consumerPid")
         sha = build.get("sourceSha256")
-        if (build.get("schema") != "chunkshift.core011.g1j1-build.v1" or
-            build.get("variant") != variant or
-            build.get("checkoutSha") != checkout or
-            build.get("originalReaderSha256") != j1.SOURCE_SHA or
-            build.get("sourceScope") != "uncommitted temporary detached Git worktree" or
-            type(sha) is not str or len(sha) != 64 or sha in sources or
+        if (not j1.matches_build(build, variant, checkout) or
+            sha in sources or
             obs.get("schema") != j2.SAMPLE_SCHEMA or
             obs.get("experimentId") != "CORE011-CSM-001" or
             obs.get("runId") != run_id or
@@ -209,6 +205,7 @@ def check(repo: Path, output: Path, checkout: str, run_id: str) -> dict:
         raise ValueError("incomplete five-variant binary suite")
     reuse=expected["reusedChunks"]; missing=expected["missingChunks"]
     return {
+        "sourceControlSha256": j1.g1i.CONTROL_SHA,
         "schema": SCHEMA, "runId": run_id, "checkoutSha": checkout,
         "builderPid": builder, "consumerResults": results,
         "corpus": {"baseSourceCommit": BASE, "targetSourceCommit": TARGET,

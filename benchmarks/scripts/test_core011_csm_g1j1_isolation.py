@@ -51,6 +51,7 @@ def make(root):
         (location / "build.json").write_text(json.dumps({
             "schema": "chunkshift.core011.g1j1-build.v1",
             "variant": variant, "checkoutSha": CHECKOUT,
+            "sourceControlSha256": m.g1i.CONTROL_SHA,
             "originalReaderSha256": m.SOURCE_SHA,
             "sourceSha256": m.sha(m.candidate_source(source, variant).encode()),
             "sourceScope": "uncommitted temporary detached Git worktree",
@@ -80,6 +81,39 @@ class J1Tests(unittest.TestCase):
         self.assertEqual(m.candidate_source(src, "eager"), src)
         with self.assertRaisesRegex(ValueError, "reader SHA drift"):
             m.candidate_source("drift", "hybrid2")
+
+    def test_only_the_three_getters_differ_from_historical_variants(self):
+        addition = """    internal HashSuiteId HashSuite => _hashSuite;
+
+    internal ChunkingProfileId ProfileId => _profileId;
+
+    internal ProfileFingerprint ProfileFingerprint => _profileFingerprint;
+
+"""
+        pins = m.g1i.SOURCES
+        self.assertIs(pins["decisionRunsAllowed"], False)
+        self.assertEqual(pins["historicalSha256"]["eager"], m.j.BASELINE_SOURCE_SHA)
+        self.assertEqual(Path(pins["path"]), m.READER)
+        for variant in m.VARIANTS:
+            with self.subTest(variant=variant):
+                current = m.candidate_source(m.READER.read_text(encoding="utf-8"), variant)
+                self.assertEqual(current.count(addition), 1)
+                historical = current.replace(addition, "", 1)
+                self.assertEqual(m.sha(historical.encode()), pins["historicalSha256"][variant])
+                with self.assertRaisesRegex(ValueError, "reader SHA drift"):
+                    m.candidate_source(historical, variant)
+                with self.assertRaisesRegex(ValueError, "derived reader source"):
+                    m.g1i.checked_variant(current + " ", variant)
+
+    def test_mutated_temporary_reader_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / m.READER.name
+            raw = m.READER.read_text(encoding="utf-8")
+            copy.write_text(raw, encoding="utf-8", newline="\r\n")
+            self.assertEqual(m.candidate_source(copy.read_text(encoding="utf-8"), "eager"), raw)
+            copy.write_text(raw.replace("=> _profileId;", "=> default;", 1), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reader SHA drift"):
+                m.candidate_source(copy.read_text(encoding="utf-8"), "lazy")
 
     def test_synthetic_complete_isolation_matrix(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -115,6 +149,10 @@ class J1Tests(unittest.TestCase):
         self.mutate("hybrid4/build.json",
                     lambda d: d.update(originalReaderSha256="0"*64),
                     "source build")
+
+    def test_new_unregistered_variant_and_missing_pin_rejected(self):
+        self.mutate("lazy/build.json", lambda d: d.update(sourceSha256="a"*64), "source build")
+        self.mutate("lazy/build.json", lambda d: d.pop("sourceControlSha256"), "source build")
 
     def test_incomplete_round_rejected(self):
         self.mutate("lazy/isolated.json",

@@ -1,0 +1,24 @@
+{
+  "schema": "chunkshift.core011.g1-reader-sources.v2",
+  "experimentId": "CORE011-CSM-001",
+  "decisionRunsAllowed": false,
+  "path": "src/ChunkShift/Manifest/CsmReader.cs",
+  "encoding": "utf-8-lf",
+  "historicalCheckout": "20db892228e6f4332a7af550d01b74e43716c8df",
+  "historicalSha256": {
+    "eager": "a62772638c715005cb8a1a6ca58222349755a7e21a341ff80655a825910cebf2",
+    "lazy": "5538adbcf8d14b489f4a1f99cccdac030d8517346ba1987088527294a00d4ce9",
+    "hybrid1": "b4789acbffa268b6ceafc154a16c252f4b6cadfbc1d4c9a6bcc8732fb9609657",
+    "hybrid2": "07c51d88dd0fce4ea383df4efebce6d652ffbab1fe6ff524435688191a60a9fa",
+    "hybrid4": "2f1184a98aa23f47aa0ffa6b55b81b68b811790e2a48c56faffdbc1b2cb09990"
+  },
+  "readerChange": "614efa0fd3c281f9ec91457e7b1341a1d6aaf3e2",
+  "referenceCheckout": "4a7ffea36137d0c04a7ebb6372f7ecfded7e7b8c",
+  "sha256": {
+    "eager": "e712fc52078fa39cc28f01f1b8818c890d9a64ae9a06f85597a166bcc731965b",
+    "lazy": "b9ba3af1196dfc436ef1f41744b82e7c9bad98b5d6b2853e155f1bc68f8e44e1",
+    "hybrid1": "217905fc4481811698e8b1d4a23284d47f0a679fb3f037918c9d74f4d025fd9f",
+    "hybrid2": "52db9a33b817a22283629fe188c1769396632310e14dfab7f9efdd2e160466f0",
+    "hybrid4": "690d8e2daa597f56b9aea023540ce3aa27beaf28961dacaffeb40d173aa3c5f4"
+  }
+}
