@@ -64,7 +64,7 @@ jobs:
           python -B -c 'import json,sys; rows=[json.loads(x) for x in open(sys.argv[1],encoding="utf-8")]; assert len(rows)==4 and {(x["suite"],x["phase"]) for x in rows}=={(s,p) for s in ("sha256","blake3") for p in ("write","flush")} and all(x["native_errno"]==28 and x["outcome"]==x["fresh"]=="pass" for x in rows)' "$RUNNER_TEMP/repository-native-enospc/evidence/cases.jsonl"
       - name: Preserve native error and original byte evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-native-enospc-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-native-enospc/evidence/
