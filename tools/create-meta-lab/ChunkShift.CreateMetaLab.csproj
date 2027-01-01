@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks Condition="'$(TargetFramework)' == 'net10.0'">true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ChunkShift\ChunkShift.csproj" />
+    <ProjectReference Include="..\..\src\ChunkShift.Patching\ChunkShift.Patching.csproj" />
+    <PackageReference Include="Blake3" />
+    <PackageReference Include="ZstdSharp.Port" Condition="'$(TargetFramework)' == 'net10.0'" />
+  </ItemGroup>
+
+</Project>

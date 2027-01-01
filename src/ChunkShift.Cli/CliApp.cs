@@ -828,7 +828,7 @@ internal static class CliApp
                 if (baseManifestPath is not null && basePath is not null)
                 {
                     await using FileStream baseManifest = OpenRead(UserPath(baseManifestPath));
-                    await using FileStream baseContent = OpenRead(UserPath(basePath));
+                    await using FileStream baseContent = OpenReadRandomAccess(UserPath(basePath));
 
                     info = await ChunkPatch.CreateAsync(
                         baseManifest,
@@ -975,7 +975,7 @@ internal static class CliApp
 
                 // Keep the existing base read/delete-share policy. The base
                 // stream is disposed before the final CLI publication.
-                await using FileStream baseContent = OpenReadShared(UserPath(basePath));
+                await using FileStream baseContent = OpenReadSharedRandomAccess(UserPath(basePath));
 
                 result = await ChunkPatch.ApplyAsync(
                     patch,
@@ -1199,7 +1199,21 @@ internal static class CliApp
                 BufferSize = IoBufferSize,
             });
 
-    private static FileStream OpenReadShared(string path) =>
+    private static FileStream OpenReadRandomAccess(string path) =>
+        new(
+            path,
+            new FileStreamOptions
+            {
+                Access = FileAccess.Read,
+                Mode = FileMode.Open,
+                Share = FileShare.Read,
+                Options =
+                    FileOptions.Asynchronous
+                    | FileOptions.RandomAccess,
+                BufferSize = IoBufferSize,
+            });
+
+    private static FileStream OpenReadSharedRandomAccess(string path) =>
         new(
             path,
             new FileStreamOptions
@@ -1209,7 +1223,7 @@ internal static class CliApp
                 Share = FileShare.Read | FileShare.Delete,
                 Options =
                     FileOptions.Asynchronous
-                    | FileOptions.SequentialScan,
+                    | FileOptions.RandomAccess,
                 BufferSize = IoBufferSize,
             });
 
