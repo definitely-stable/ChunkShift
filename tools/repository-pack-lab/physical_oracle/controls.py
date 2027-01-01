@@ -227,7 +227,7 @@ def run(report, fixture):
                      Next="done", Generations=[h.generation.hex() for h in heads],
                      Packs=[sha256((repo / (key.hex() + ".pack")).read_bytes()).hexdigest()
                             for key, *_ in SMALL.shapes()], Digest=data["sha256"], Projection=data["projection"])
-        terminal = dict(data, stage="queries", next="done", prepared=SMALL.count,
+        terminal = dict(data, stage="queries", next="done", prepared=SMALL.count, crcBackend="portable",
                         phases=[dict(phase="resume"), data["phases"][-1]])
 
         def write_checkpoint():
@@ -237,6 +237,16 @@ def run(report, fixture):
 
         write_checkpoint()
         require(verify(report, repo)["history"] == verified["history"], "Invalid synthetic receipt")
+        terminal["crcBackend"] = "sse42-x64"
+        write_checkpoint()
+        reject("accelerated report with portable receipt", "CRC choice")
+        state["Accelerated"] = True
+        terminal["crcBackend"] = "unknown"
+        write_checkpoint()
+        reject("unknown split backend", "CRC choice")
+        terminal["crcBackend"] = "portable"
+        write_checkpoint()
+        require(verify(report, repo)["history"] == verified["history"], "Rejected portable fallback")
         receipt.write_bytes(receipt.read_bytes() + b" ")
         reject("expired split checkpoint", "Report mismatch: checkpoint")
         state["Generations"][1] = "0" * 64

@@ -72,6 +72,8 @@ isolation or detect coordinated rollback of all locally held evidence.
 6. Match phase pins, catalog counts, logical digest, aggregate query counts
    and reported projection. In split mode authenticate the terminal
    receipt, directory, five generation pins and ordered pack digests.
+   Require a reported CRC backend compatible with the receipt. The
+   accelerated option allows portable fallback on unsupported hardware.
    Earlier split process exits and superseded checkpoint files are outside
    this replay. The orchestrator must retain those responses and check
    the stage sequence. Aggregate query counts alone cannot prove which
