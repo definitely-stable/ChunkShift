@@ -15,9 +15,13 @@ CSM and the [generation format](REPOSITORY-GENERATIONS-CANDIDATE.md) are unchang
   It can deliberately retain alternate PackIds. Ordinary ingest leaves
   these in place. A storage policy must request any collapse explicitly.
 
+[Managed ingest](REPOSITORY-MANAGED-INGEST-133.md) offers the first intent
+through a producer callback that also records positively installed packs.
+Choose it before staging if offline orphan reconciliation is required.
+
 The caller controls a stable private directory. In a managed repository,
-hold `BeginWriter(name)` from before staging through publication. The
-publication transaction also holds its own retention pin. The operation
+when supplying an already completed batch hold `BeginWriter(name)` from
+before staging through publication. The publication transaction also holds its own retention pin. The operation
 uses the original expected descriptors from the completed finite batch.
 Caller-reported paths, locations and counters confer no authority. The
 returned source locations describe the original packs. Use the resulting

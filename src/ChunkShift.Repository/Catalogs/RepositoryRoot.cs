@@ -17,6 +17,8 @@ internal sealed record RepositoryLimits
     internal int MaxManifests { get; init; } = 65_536;
     internal long MaxManifestBytes { get; init; } = 1L << 30;
     internal long MaxTotalManifestBytes { get; init; } = 256L << 30;
+    // Lifetime charge of one opt-in writer, including superseded attempts.
+    internal long MaxManagedIngestBytes { get; init; } = 32L << 30;
     internal int MaxHistory { get; init; } = 4096;
 
     internal void Validate()
@@ -24,7 +26,7 @@ internal sealed record RepositoryLimits
         ArgumentNullException.ThrowIfNull(Index);
         Index.Validate();
         if (MaxRootBytes < Header + Footer || MaxRootBytes > Array.MaxLength || MaxAdmissionMapBytes < 0 || MaxManifests < 0 ||
-            MaxManifestBytes < 0 || MaxTotalManifestBytes < 0 || MaxHistory < 1)
+            MaxManifestBytes < 0 || MaxTotalManifestBytes < 0 || MaxManagedIngestBytes < 0 || MaxHistory < 1)
             throw new ArgumentException("Invalid repository resource limits.");
     }
 
