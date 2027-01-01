@@ -311,4 +311,67 @@ public sealed class CatalogPackSessionTests : IDisposable
         Assert.True(session.IsClosed);
         Assert.Equal(0, session.Count);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MixedRestoreBatchesPinnedLocationsWithoutSharingCallerOrDecoderState(bool blake)
+    {
+        var suite = blake ? HashSuiteIds.Blake3256V1 : Sha;
+        var random = new Random(139);
+        byte[][] data = [new byte[16_384], new byte[16_384], new byte[65_537], new byte[40_003], [], new byte[1]];
+        random.NextBytes(data[0]);
+        random.NextBytes(data[3]);
+        var keys = data.Select(bytes => Key(bytes, suite)).ToArray();
+        using var ingest = new PackIngest(_directory, new() { CompressionLevel = 3 });
+        for (int i = 0; i < data.Length; ++i) await ingest.AppendAsync(data[i], keys[i]);
+        var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
+        var store = new RepositoryStore(_directory);
+        var root = await store.PublishAsync("main", null, [pack]);
+        var view = store.Open(root.Head);
+        var frames = keys.Select(k => Assert.Single(view.Locate(k)).Frame).ToArray();
+        Assert.Equal(PackEncoding.Raw, frames[0].Encoding);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, frames[1].Encoding);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, frames[2].Encoding);
+        int[] order = [0, 1, 2, 3, 4, 5, 1, 2, 0];
+        var requests = order.Select(i => new RestoreRequest(keys[i], data[i].Length)).ToArray();
+        var expected = order.SelectMany(i => data[i]).ToArray();
+        var output = new byte[expected.Length];
+        var activity = new PackCodecActivity();
+        using var reader = await OpenAsync(pack,
+            new() { Index = new() { Pack = new() { Activity = activity } } });
+        var opened = activity.DecoderCalls;
+        await reader.RestoreWindowAsync(requests, output);
+        Assert.Equal(expected, output);
+        Assert.Equal(3, reader.Hits);
+        Assert.Equal(3, reader.Count);
+        Assert.Equal(3, reader.ReadOperations);
+        Assert.Equal(opened + 2, activity.DecoderCalls);
+        Assert.Equal(frames[1].StoredLength + frames[2].StoredLength, reader.StoredHashedBytes);
+        Array.Fill(output, (byte)0xab);
+        await reader.RestoreWindowAsync(requests, output);
+        Assert.Equal(expected, output);
+        Assert.Equal(opened + 2, activity.DecoderCalls);
+        Assert.Equal(9, reader.Hits);
+        Assert.Equal(2L * expected.Length, reader.VerifiedBytes + reader.AvoidedBytes);
+        await reader.ScrubAsync();
+        Assert.Equal(opened + 4, activity.DecoderCalls);
+    }
+
+    [Fact]
+    public async Task RestoreRequiresEveryRequestedKeyInThisPack()
+    {
+        var first = await WriteAsync(Data, Sha);
+        byte[] other = [3, 4, 5];
+        var second = await WriteAsync(other, Sha);
+        await new RepositoryStore(_directory).PublishAsync("main", null, [first, second]);
+        using var reader = await OpenAsync(first, new());
+        await reader.ReadAsync(Key(Data, Sha), Data.Length);
+        var requests = new RestoreRequest[] { new(Key(Data, Sha), Data.Length), new(Key(other, Sha), other.Length) };
+        var output = new byte[Data.Length + other.Length];
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => reader.RestoreWindowAsync(requests, output).AsTask());
+        Assert.True(reader.IsClosed);
+        Assert.Equal(0, reader.Count);
+        Assert.All(output, value => Assert.Equal(0, value));
+    }
 }

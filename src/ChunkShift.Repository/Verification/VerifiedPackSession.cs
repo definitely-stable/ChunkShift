@@ -30,24 +30,38 @@ internal sealed partial class VerifiedPackSession : IDisposable
         internal long Charge => Stored.LongLength + (Decoded?.LongLength ?? 0);
     }
 
+    private interface IFrameDecoder : IDisposable
+    {
+        void Verify(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded);
+    }
+
     private sealed class Lease(FileStream file, Func<ChunkObjectKey, CancellationToken, Frame> locate,
         Func<CancellationToken, Task> scrub, VerificationBudget budget, bool acceleratedCrc,
-        Func<Frame, byte[], byte[]>? decodeAndVerify = null, Action? beforeAdmission = null)
+        IFrameDecoder? decoder = null, Action? beforeAdmission = null,
+        Func<RestoreRequest[], CancellationToken, Frame[]>? locateBatch = null) : IDisposable
     {
         internal readonly FileStream File = file;
         internal readonly Func<ChunkObjectKey, CancellationToken, Frame> Locate = locate;
         internal readonly Func<CancellationToken, Task> Scrub = scrub;
-        internal readonly Func<Frame, byte[], byte[]>? DecodeAndVerify = decodeAndVerify;
+        internal readonly Func<RestoreRequest[], CancellationToken, Frame[]>? LocateBatch = locateBatch;
+        internal readonly bool CanAdmit = budget.MaxEntries > 0 && budget.MaxBytes > 0;
         internal readonly Action? BeforeAdmission = beforeAdmission;
         internal readonly bool AcceleratedCrc = acceleratedCrc;
         internal readonly Dictionary<int, Entry> Entries = [];
         private readonly Queue<int> _order = [];
         internal long RetainedBytes { get; private set; }
 
-        internal void Remember(Frame frame, byte[] stored, byte[] raw)
+        internal void Decode(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
         {
-            long charge = stored.LongLength + (frame.Encoding == 0 ? 0 : raw.LongLength);
-            if (budget.MaxEntries == 0 || budget.MaxBytes == 0 || charge > budget.MaxBytes) return;
+            if (decoder == null) throw new InvalidDataException("Unsupported frame encoding.");
+            decoder.Verify(frame, stored, decoded);
+        }
+
+        internal long Remember(Frame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
+            byte[]? ownedEncoded = null)
+        {
+            long charge = (long)stored.Length + (frame.Encoding == 0 ? 0 : raw.Length);
+            if (!CanAdmit || charge > budget.MaxBytes) return 0;
             byte[]? witness = null;
             while (Entries.Count >= budget.MaxEntries || charge > budget.MaxBytes - RetainedBytes)
             {
@@ -60,20 +74,29 @@ internal sealed partial class VerifiedPackSession : IDisposable
             }
 
             // Overwrite the complete array before assigning a new identity. The
-            // caller owns raw. A compressed stored array can be transferred as-is.
-            witness ??= new byte[raw.Length];
-            raw.AsSpan().CopyTo(witness);
+            // raw buffer may be handed to the caller or reused as scratch. Only a
+            // detached private compressed array may be transferred as-is.
+            witness ??= GC.AllocateUninitializedArray<byte>(raw.Length);
+            raw.CopyTo(witness);
             var proof = frame.Encoding == 0
                 ? new Entry(frame, witness, null)
-                : new Entry(frame, stored, witness);
+                : new Entry(frame, ownedEncoded ?? stored.ToArray(), witness);
             Entries.Add(frame.Ordinal, proof);
             _order.Enqueue(frame.Ordinal);
             RetainedBytes += charge;
+            return charge;
+        }
+
+        public void Dispose()
+        {
+            try { decoder?.Dispose(); }
+            finally { File.Dispose(); }
         }
     }
 
     private Lease? _lease;
-    private int _busy;
+    private const int Idle = 0, Busy = 1, Closed = 2;
+    private int _state;
     internal Hash256 Generation { get; }
     internal Hash256 PackId { get; }
     internal Hash256 PackDigest { get; }
@@ -82,9 +105,12 @@ internal sealed partial class VerifiedPackSession : IDisposable
     internal long Hits { get; private set; }
     internal long VerifiedBytes { get; private set; }
     internal long AvoidedBytes { get; private set; }
+    internal long AdmittedBytes { get; private set; }
+    internal long StoredHashedBytes { get; private set; }
+    internal long ReadOperations { get; private set; }
     internal int Count => _lease?.Entries.Count ?? 0;
     internal long RetainedBytes => _lease?.RetainedBytes ?? 0;
-    internal bool IsClosed => Volatile.Read(ref _lease) == null;
+    internal bool IsClosed => Volatile.Read(ref _state) == Closed;
 
     private VerifiedPackSession(Lease lease, Hash256 generation, Hash256 packId, Hash256 digest,
         long physicalBytes, RemoteObjectVersion? remote = null) =>
@@ -156,10 +182,77 @@ internal sealed partial class VerifiedPackSession : IDisposable
 
     private Lease Enter()
     {
-        var lease = Volatile.Read(ref _lease) ?? throw new ObjectDisposedException(nameof(VerifiedPackSession));
-        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
-            throw new InvalidOperationException("Use separate pack sessions for concurrent readers.");
-        return lease;
+        int state = Interlocked.CompareExchange(ref _state, Busy, Idle);
+        ObjectDisposedException.ThrowIf(state == Closed, this);
+        if (state != Idle) throw new InvalidOperationException("Use separate pack sessions for concurrent readers.");
+        return _lease!;
+    }
+
+    // Dispose can race a user of the reusable decoder. Only the operation that
+    // owns Busy may release that decoder, including on cancellation or failure.
+    private void Exit()
+    {
+        if (Interlocked.CompareExchange(ref _state, Idle, Busy) == Closed) Release();
+    }
+
+    private void Release() => Interlocked.Exchange(ref _lease, null)?.Dispose();
+
+    private async ValueTask ReadStoredAsync(Lease lease, long offset, Memory<byte> bytes, CancellationToken ct)
+    {
+        CheckExtent(lease);
+        while (!bytes.IsEmpty)
+        {
+            CheckCompletion(ct);
+            int read = await RandomAccess.ReadAsync(lease.File.SafeFileHandle, bytes, offset, ct).ConfigureAwait(false);
+            if (read <= 0 || read > bytes.Length) throw new InvalidDataException("Truncated pack.");
+            offset = checked(offset + read);
+            bytes = bytes[read..];
+            ++ReadOperations;
+        }
+        CheckExtent(lease);
+        CheckCompletion(ct);
+    }
+
+    // A hit certifies the current representation only after exact comparison.
+    // On a miss CRC precedes logical verification and, where needed, decode.
+    private Entry? CheckStored(Lease lease, Frame frame, ReadOnlySpan<byte> stored)
+    {
+        if (lease.Entries.TryGetValue(frame.Ordinal, out var proof))
+        {
+            if (proof.Frame != frame || !stored.SequenceEqual(proof.Stored))
+                throw new InvalidDataException($"Changed physical frame {frame.Ordinal} in pack {PackId.ToHexLower()}.");
+            return proof;
+        }
+
+        if (~RawPackCrc32C.Append(uint.MaxValue, stored, lease.AcceleratedCrc) != frame.Crc32C)
+            throw new InvalidDataException($"Frame {frame.Ordinal} failed CRC32C in pack {PackId.ToHexLower()}.");
+        if (frame.Encoding == 0 && (stored.Length != frame.RawLength ||
+            !ChunkDigest.Hash(frame.Key.HashSuite, stored).Value.FixedTimeEquals(frame.Key.ChunkId.Value)))
+            throw new InvalidDataException("Raw frame logical digest mismatch.");
+        return null;
+    }
+
+    private void Complete(Lease lease, Frame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
+        bool hit, bool admit, CancellationToken ct, byte[]? ownedEncoded = null)
+    {
+        if (hit)
+        {
+            CheckCompletion(ct);
+            ++Hits;
+            AvoidedBytes += frame.RawLength;
+            return;
+        }
+
+        lease.BeforeAdmission?.Invoke();
+        CheckCompletion(ct);
+        if (admit && lease.CanAdmit)
+        {
+            long admitted = lease.Remember(frame, stored, raw, ownedEncoded);
+            CheckCompletion(ct);
+            AdmittedBytes += admitted;
+        }
+        if (frame.Encoding != 0) StoredHashedBytes += frame.StoredLength;
+        VerifiedBytes += raw.Length;
     }
 
     internal async ValueTask<byte[]> ReadAsync(ChunkObjectKey key, int expectedLength, CancellationToken ct = default)
@@ -172,42 +265,21 @@ internal sealed partial class VerifiedPackSession : IDisposable
             if (frame.Key != key || frame.RawLength != expectedLength)
                 throw new InvalidDataException("Unexpected logical key or length.");
 
-            CheckExtent(lease);
-            var stored = new byte[frame.StoredLength];
-            await RawPackReader.ReadAtAsync(lease.File, frame.Offset, stored, ct).ConfigureAwait(false);
-            CheckExtent(lease);
-            if (lease.Entries.TryGetValue(frame.Ordinal, out var proof))
+            var stored = GC.AllocateUninitializedArray<byte>(frame.StoredLength);
+            await ReadStoredAsync(lease, frame.Offset, stored, ct).ConfigureAwait(false);
+            var proof = CheckStored(lease, frame, stored);
+            byte[] raw = stored;
+            if (frame.Encoding != 0)
             {
-                if (proof.Frame != frame || !stored.AsSpan().SequenceEqual(proof.Stored))
-                    throw new InvalidDataException($"Changed physical frame {frame.Ordinal} in pack {PackId.ToHexLower()}.");
-                // The exact same representation passed CRC, decode and logical verification.
-                byte[] result = proof.Decoded == null ? stored : (byte[])proof.Decoded.Clone();
-                CheckCompletion(ct);
-                ++Hits;
-                AvoidedBytes += frame.RawLength;
-                return result;
+                if (proof != null) raw = (byte[])proof.Decoded!.Clone();
+                else
+                {
+                    raw = GC.AllocateUninitializedArray<byte>(frame.RawLength);
+                    lease.Decode(frame, stored, raw);
+                }
             }
 
-            if (~RawPackCrc32C.Append(uint.MaxValue, stored, lease.AcceleratedCrc) != frame.Crc32C)
-                throw new InvalidDataException($"Frame {frame.Ordinal} failed CRC32C in pack {PackId.ToHexLower()}.");
-            byte[] raw;
-            if (frame.Encoding == 0)
-            {
-                if (stored.Length != frame.RawLength ||
-                    !ChunkDigest.Hash(key.HashSuite, stored).Value.FixedTimeEquals(key.ChunkId.Value))
-                    throw new InvalidDataException("Raw frame logical digest mismatch.");
-                raw = stored;
-            }
-            else
-            {
-                raw = lease.DecodeAndVerify?.Invoke(frame, stored) ??
-                    throw new InvalidDataException("Unsupported frame encoding.");
-            }
-            lease.BeforeAdmission?.Invoke();
-            CheckCompletion(ct);
-            lease.Remember(frame, stored, raw);
-            CheckCompletion(ct);
-            VerifiedBytes += raw.LongLength;
+            Complete(lease, frame, stored, raw, proof != null, true, ct, stored);
             return raw;
         }
         catch
@@ -215,7 +287,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
             Dispose();
             throw;
         }
-        finally { Volatile.Write(ref _busy, 0); }
+        finally { Exit(); }
     }
 
     private void CheckExtent(Lease lease)
@@ -243,8 +315,11 @@ internal sealed partial class VerifiedPackSession : IDisposable
             Dispose();
             throw;
         }
-        finally { Volatile.Write(ref _busy, 0); }
+        finally { Exit(); }
     }
 
-    public void Dispose() => Interlocked.Exchange(ref _lease, null)?.File.Dispose();
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _state, Closed) == Idle) Release();
+    }
 }

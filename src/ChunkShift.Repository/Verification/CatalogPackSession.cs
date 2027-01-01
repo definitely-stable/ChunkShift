@@ -1,6 +1,7 @@
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Catalogs;
 using ChunkShift.Repository.Packs;
+using ChunkShift.Repository.Indexes;
 
 namespace ChunkShift.Repository;
 
@@ -24,43 +25,63 @@ internal sealed partial class VerifiedPackSession
             Task<PackVerification> Verify(CancellationToken token) =>
                 PackVerification.VerifyAsync(file, policy, pack, false, token, batchReads: true);
             var (index, bindings) = await OpenBoundIndexAsync(file, policy, pack, ct).ConfigureAwait(false);
+            Frame Bind(IndexHit hit)
+            {
+                if (!index.TryLocate(hit.Frame.Key, out var item) || item != hit.Frame)
+                    throw new InvalidDataException("Active location differs from the verified pack.");
+                PackLimits.CheckLength(item.RawLength, policy.MaxMaterializedBytes);
+                return new(item.Key, item.Ordinal, item.Offset, item.RawLength, item.StoredLength, item.Crc32C,
+                    (ushort)item.Encoding);
+            }
+
             Frame Locate(ChunkObjectKey key, CancellationToken token)
             {
-                // Location eligibility is a property of the pinned direct A view.
-                // Never accept a caller-supplied ordinal or an unselected physical copy.
                 foreach (var hit in view.Locate(key, token))
-                {
-                    if (hit.Pack != pack) continue;
-                    if (!index.TryLocate(key, out var item) || item != hit.Frame)
-                        throw new InvalidDataException("Active location differs from the verified pack.");
-                    PackLimits.CheckLength(item.RawLength, policy.MaxMaterializedBytes);
-                    return new(key, item.Ordinal, item.Offset, item.RawLength, item.StoredLength, item.Crc32C,
-                        (ushort)item.Encoding);
-                }
+                    if (hit.Pack == pack) return Bind(hit);
                 throw new KeyNotFoundException("No active copy in this pack.");
             }
 
-            byte[] DecodeAndVerify(Frame frame, byte[] stored)
+            Frame[] LocateBatch(RestoreRequest[] items, CancellationToken token)
             {
-                var location = new PackLocation(frame.Key, frame.Ordinal, frame.Offset, frame.RawLength,
-                    frame.StoredLength, frame.Crc32C, (PackEncoding)frame.Encoding);
-                if (bindings == null || !bindings[frame.Ordinal].FixedTimeEquals(PackVerification.Fingerprint(stored)))
-                    throw new InvalidDataException($"Changed encoded frame {frame.Ordinal} in pack {id.Value.ToHexLower()}.");
-                var decoded = new byte[frame.RawLength];
-                using var decoder = new PackDecoder(policy);
-                decoder.Verify(location, stored, decoded);
-                return decoded;
+                var keys = items.Select(item => item.Key).Distinct().ToArray();
+                Array.Sort(keys, IndexOrder.Compare);
+                var resolved = new Dictionary<ChunkObjectKey, Frame>(keys.Length);
+                view.BatchLocate(keys, (i, hit) =>
+                {
+                    if (hit.Pack != pack) return;
+                    if (keys[i] != hit.Frame.Key || !resolved.TryAdd(keys[i], Bind(hit)))
+                        throw new InvalidDataException("Inconsistent batch location in this pack.");
+                }, token);
+                return Array.ConvertAll(items, item => resolved[item.Key]);
             }
 
             ct.ThrowIfCancellationRequested();
-            return new(new(file, Locate, Verify, budget, policy.AcceleratedCrc, DecodeAndVerify), head.Id.Value,
-                id.Value, pack.PackDigest.Value, pack.PhysicalBytes);
+            var decoder = bindings == null ? null : new BoundDecoder(id, policy, bindings);
+            return new(new(file, Locate, Verify, budget, policy.AcceleratedCrc, decoder, locateBatch: LocateBatch),
+                head.Id.Value, id.Value, pack.PackDigest.Value, pack.PhysicalBytes);
         }
         catch
         {
             file.Dispose();
             throw;
         }
+    }
+
+    private sealed class BoundDecoder(PackId id, PackLimits policy, Hash256[] bindings) : IFrameDecoder
+    {
+        private readonly PackDecoder _decoder = new(policy);
+
+        public void Verify(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
+        {
+            var location = new PackLocation(frame.Key, frame.Ordinal, frame.Offset, frame.RawLength,
+                frame.StoredLength, frame.Crc32C, (PackEncoding)frame.Encoding);
+            if (!bindings[frame.Ordinal].FixedTimeEquals(PackVerification.Fingerprint(stored)))
+                throw new InvalidDataException($"Changed encoded frame {frame.Ordinal} in pack {id.Value.ToHexLower()}.");
+            // PackDecoder resets its per-frame state. A failed operation closes the session.
+            _decoder.Verify(location, stored, decoded);
+        }
+
+        public void Dispose() => _decoder.Dispose();
     }
 
     // Reuse the pack verifier's single-pass CRC, decode, logical and physical checks.

@@ -402,4 +402,85 @@ public sealed class VerifiedPackSessionTests : IDisposable
 
     private static ChunkObjectKey Key(byte[] bytes, HashSuiteId? suite = null) =>
         new(suite ?? HashSuiteIds.Sha256V1, ChunkDigest.Hash(suite ?? HashSuiteIds.Sha256V1, bytes));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestoreReadsEveryOccurrenceAndAdmitsOnlyRepeats(bool caching)
+    {
+        using var session = await OpenAsync(await WriteAsync(), caching ? new(2, 1024) : default(VerificationBudget));
+        RestoreRequest[] requests = [new(Key(Frame), Frame.Length), new(Key(Small), Small.Length),
+            new(Key(Other), Other.Length), new(Key([]), 0), new(Key(Small), Small.Length)];
+        byte[] expected = [.. Frame, .. Small, .. Other, .. Small];
+        byte[] output = new byte[expected.Length];
+        await session.RestoreWindowAsync(requests, output);
+        Assert.Equal(expected, output);
+        Assert.Equal(2, session.ReadOperations);
+        Assert.Equal(caching ? 1 : 0, session.Count);
+        Assert.Equal(caching ? 1 : 0, session.Hits);
+        Assert.Equal(caching ? Small.Length : 0, session.AdmittedBytes);
+        Assert.Equal(expected.Length, session.VerifiedBytes + session.AvoidedBytes);
+        output[^1] ^= 1;
+        Assert.Equal(Small, await session.ReadAsync(Key(Small), Small.Length));
+        await session.ScrubAsync();
+    }
+
+    [Fact]
+    public async Task PlannedReadChecksWarmBytesAndLeavesRejectedOutputUntouched()
+    {
+        using var session = await OpenAsync(await WriteAsync());
+        await session.ReadAsync(Key(Frame), Frame.Length);
+        RestoreRequest[] requests = [new(Key(Frame), Frame.Length)];
+        byte[] output = Enumerable.Repeat((byte)77, Frame.Length).ToArray();
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsAny<IOException>(() => File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+            return;
+        }
+        using var writer = File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        RandomAccess.Write(writer, Changed, RawPackLayout.HeaderBytes);
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.RestoreWindowAsync(requests, output).AsTask());
+        Assert.All(output, value => Assert.Equal(77, value));
+        AssertInvalidated(session);
+    }
+
+    [Fact]
+    public async Task RestoreValidatesAllBoundsBeforeOutputAndRevokesOnCancellation()
+    {
+        var pack = await WriteAsync();
+        byte[] output = new byte[Frame.Length * 2];
+        RestoreRequest request = new(Key(Frame), Frame.Length);
+        using var wrong = await OpenAsync(pack);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            wrong.RestoreWindowAsync(new[] { request, request with { RawLength = -1 } }, output).AsTask());
+        Assert.Equal(0, wrong.ReadOperations);
+        AssertInvalidated(wrong);
+
+        using var tooMany = await OpenAsync(pack);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => tooMany.RestoreWindowAsync(
+            new RestoreRequest[VerifiedPackSession.WindowRequests + 1], output).AsTask());
+        AssertInvalidated(tooMany);
+
+        using var canceled = new CancellationTokenSource();
+        using var reader = await OpenAsync(pack, beforeAdmission: canceled.Cancel);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            reader.RestoreWindowAsync(new[] { request, request }, output, canceled.Token).AsTask());
+        AssertInvalidated(reader);
+        Assert.All(output, value => Assert.Equal(0, value));
+    }
+
+    [Fact]
+    public async Task WindowPinsRequestsAndDoesNotRecycleCallerStorage()
+    {
+        RestoreRequest[] items = [new(Key(Small), Small.Length), new(Key(Other), Other.Length), new(Key(Small), Small.Length)];
+        using var reader = await OpenAsync(await WriteAsync(), beforeAdmission: () => Array.Clear(items));
+        byte[] output = new byte[Small.Length * 2 + Other.Length];
+        await reader.RestoreWindowAsync(items, output);
+        Assert.Equal((byte[])[.. Small, .. Other, .. Small], output);
+        Assert.Equal(1, reader.Hits);
+        Assert.Equal(Small.Length, reader.RetainedBytes);
+        Array.Fill(output, (byte)0xff);
+        Assert.Equal(Small, await reader.ReadAsync(Key(Small), Small.Length));
+        await reader.RestoreWindowAsync(ReadOnlyMemory<RestoreRequest>.Empty, Memory<byte>.Empty);
+    }
 }
