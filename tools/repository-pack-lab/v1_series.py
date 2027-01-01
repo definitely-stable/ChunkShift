@@ -1,4 +1,4 @@
-"""REPO-PUBLISH-002. Verify pinned append sequences, footprint and final compaction."""
+"""REPO-PUBLISH-002/003. Verify pinned append sequences, footprint and final compaction."""
 
 import argparse
 from datetime import datetime, timezone
@@ -23,6 +23,9 @@ from v1_vectors import encode
 
 EXPERIMENT = "REPO-PUBLISH-002"
 CONTROL = "86cdfc55cab22543765cf443119fd3c9970c0f9a"
+SORT_EXPERIMENT = "REPO-PUBLISH-003"
+FOLD = "6a6ea356372e6040d97d5a88d81aaf4f0aa6af1b"
+SMALL = ("spread", "local")
 LANES = ("control", "candidate")
 # Hard pins also fix the order-independent physical pack set and every retained GIX.
 PINS = {
@@ -39,9 +42,10 @@ PHASES = ("packsMs", "stageMs", "rootMs", "genMs", "refMs", "reopenMs", "indexMs
 DETAILS = ("openMs", "readMs", "hashMs", "structureMs")
 
 
-def files():
-    return previous_files() + ["V1Series.cs", "V1-SERIES.md", "V1RepositoryCommands.cs",
-                               "v1_series.py", "v1_series_oracle.py"]
+def files(sized=False):
+    controls = ["V1-SORT.md"] if sized else []
+    return controls + previous_files() + [
+        "V1Series.cs", "V1-SERIES.md", "V1RepositoryCommands.cs", "v1_series.py", "v1_series_oracle.py"]
 
 
 @cache
@@ -62,7 +66,14 @@ def additions(profile, count):
     return result
 
 
-def plan():
+def plan(sized=False):
+    if sized:
+        lanes = ("control", "fold", "candidate")
+        for profile in SMALL:
+            for i in range(len(lanes)):
+                for lane in lanes[i:] + lanes[:i]:
+                    yield profile, i, lane, 16
+        return
     for profile in PROFILES:
         for pair in range(2):
             for lane in LANES[::-1] if pair else LANES:
@@ -95,6 +106,30 @@ def decision(runs):
     return dict(peakBytes=peak, screen="ADOPT" if adopt else "DEFER")
 
 
+def snapshot(root):
+    # Outside the timers. Include immutable objects, intermediates, final head and lock.
+    payload = {p.relative_to(root).as_posix(): fingerprint(p) for p in root.rglob("*") if p.is_file()}
+    return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def sort_decision(runs):
+    peak = max(summary(r)["peak"] for r in runs)
+    adopt = peak <= 1 << 30
+    by = {(r["profile"], r["pair"], r["lane"]): r for r in runs}
+    for profile in SMALL:
+        new_times, prior_times = [], []
+        for i in range(3):
+            old, new = (by[profile, i, lane] for lane in ("fold", "candidate"))
+            require(is_hash(new["snapshot"]) and old["snapshot"] == new["snapshot"], "Changed persisted bytes")
+            pairs = zip(old["samples"], new["samples"], strict=True)
+            saved = sum(a["allocated"] - b["allocated"] for a, b in pairs)
+            adopt &= saved >= len(new["samples"]) * (5 << 20)
+            new_times.append(summary(new)["drained"])
+            prior_times.append(summary(old)["drained"])
+        adopt &= sum(new_times) <= 1.15 * sum(prior_times)
+    return dict(peakBytes=peak, screen="ADOPT" if adopt else "DEFER")
+
+
 def check_sample(s, seq, locations):
     cost(s)
     require(s["sequence"] == seq and s["locations"] == locations and
@@ -112,29 +147,36 @@ def check_sample(s, seq, locations):
 def audit(data, verify_source=False):
     started = datetime.fromisoformat(data["startedUtc"])
     seq, commit = data["sequence"], data["commit"]
-    require(data["experiment"] == EXPERIMENT and data["issues"] == [11, 139, 145] and data["dirty"] is False
+    experiment = data["experiment"]
+    sized = experiment == SORT_EXPERIMENT
+    require(experiment in (EXPERIMENT, SORT_EXPERIMENT) and data["issues"] == [11, 139, 145] and data["dirty"] is False
             and len(seq) == 3 and seq.isascii() and seq.isdigit() and data["cpuId"] >= 0
             and len(commit) == 40 and bytes.fromhex(commit).hex() == commit and data["control"] == CONTROL
-            and data["runId"] == f"{EXPERIMENT}/RUN-{started:%Y%m%d}-{seq}-{commit[:7]}-linux-x64"
+            and data["runId"] == f"{experiment}/RUN-{started:%Y%m%d}-{seq}-{commit[:7]}-linux-x64"
             and datetime.fromisoformat(data["finishedUtc"]) > started, "Run identity")
     hashes = data["sourceSha256"]
-    require(set(hashes) == set(files()) and all(is_hash(h) for h in hashes.values()) and
+    require(set(hashes) == set(files(sized)) and all(is_hash(h) for h in hashes.values()) and
             sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() == data["definitionSha256"]
             and all(is_hash(data["binariesSha256"][name]) for name in (ASSEMBLY, DLL.name))
             and is_hash(data["controlSha256"]) and data["controlSha256"] != data["binariesSha256"][ASSEMBLY],
             "Source or binary fingerprints")
+    if sized:
+        require(data["fold"] == FOLD and is_hash(data["foldSha256"]) and
+                data["foldSha256"] not in (data["controlSha256"], data["binariesSha256"][ASSEMBLY]), "Fold control")
     if verify_source:
-        for name in files():
+        for name in files(sized):
             path = (LAB / name).resolve().relative_to(REPO)
             body = subprocess.check_output(["git", "show", f"{commit}:{path.as_posix()}"], cwd=REPO)
             require(sha256(body).hexdigest() == hashes[name], f"Source mismatch {name}")
-    for profile, expected in PINS.items():
-        check_seed(data["seeds"][profile], expected)
-    for profile, (_, count) in PROFILES.items():
+    require(set(data["seeds"]) == ({"mixed"} if sized else set(PINS)), "Unexpected seed set")
+    for kind, seed in data["seeds"].items():
+        check_seed(seed, PINS[kind])
+    for profile in SMALL if sized else PROFILES:
+        _, count = PROFILES[profile]
         require(data["added"][profile] == [p["sha256OfSuppliedImage"] for p in additions(profile, count)],
                 "Wrong additions")
-    roots, observations = {}, {}
-    for trial, run in zip(plan(), data["runs"], strict=True):
+    roots, observations, snapshots = {}, {}, {}
+    for trial, run in zip(plan(sized), data["runs"], strict=True):
         profile, pair, lane, mib = trial
         kind, count = PROFILES[profile]
         seed = data["seeds"][kind]
@@ -143,14 +185,14 @@ def audit(data, verify_source=False):
         for seq, sample in zip(range(2, 2 + count), run["samples"], strict=True):
             check_sample(sample, seq, seed["locations"] + 2 * (seq - 1))
             require(roots.setdefault((profile, seq), sample["root"]) == sample["root"], "Divergent membership")
-            # Before the first rotation, both lanes have identical generations. Later compare within a lane.
-            key = profile, seq, lane if seq > 9 else "both"
+            # Only the original control diverges, starting with the ninth append.
+            key = profile, seq, lane == "control" and seq > 9
             pins = tuple(sample[k] for k in ("catalog", "generation", "l0", "stable", "activeGixBytes",
                                              "addedGixBytes", "stableBytesChanged"))
             require(observations.setdefault(key, pins) == pins, "Non-reproducible catalog")
             reused = sample["inheritedLocations"] != 0
             require((seq != 2 or not reused) and (seq == 2 or sample["stableBytesChanged"] > 0 or reused)
-                    and (sample["parsedBytes"] < sample["imageBytes"]) == (lane == "candidate" and reused),
+                    and (sample["parsedBytes"] < sample["imageBytes"]) == (lane != "control" and reused),
                     "Unexpected structural reuse")
         require(("flush" in run) == (kind == "mixed"), "Expected a final explicit compaction for series only")
         if kind == "mixed":
@@ -158,7 +200,12 @@ def audit(data, verify_source=False):
             require(flush["root"] == sample["root"] and flush["sequence"] == count + 2 and
                     flush["locations"] == sample["locations"] and isfinite(flush["ms"]) and
                     min(flush["ms"], flush["rchar"], flush["wchar"]) > 0, "Final compaction")
-    require(decision(data["runs"]) == data["decision"], "Incorrect screen")
+        if sized:
+            key = profile, lane == "control"
+            require(is_hash(run["snapshot"]) and snapshots.setdefault(key, run["snapshot"]) == run["snapshot"],
+                    "Non-reproducible final directory")
+    decide = sort_decision if sized else decision
+    require(decide(data["runs"]) == data["decision"], "Incorrect screen")
     return data["decision"]
 
 
@@ -177,7 +224,8 @@ def run(root, args):
     require(not root.is_relative_to(REPO) and not root.is_relative_to(control), "Use an isolated output directory")
     os.sched_setaffinity(0, {args.cpu})
     root.mkdir(parents=True)
-    data = metadata(EXPERIMENT, args.sequence, [11, 139, 145], files())
+    sized = args.fold_control is not None
+    data = metadata(SORT_EXPERIMENT if sized else EXPERIMENT, args.sequence, [11, 139, 145], files(sized))
     require(not data["dirty"], "Use a clean revision")
     old = control / "src/ChunkShift.Repository/bin/Release/net10.0" / ASSEMBLY
     for binary, rev in ((DLL, data["commit"]), (BIN / ASSEMBLY, data["commit"]), (old, CONTROL)):
@@ -189,23 +237,35 @@ def run(root, args):
             "Different driver or control")
     data.update(sequence=args.sequence, cpuId=args.cpu, control=CONTROL, controlSha256=fingerprint(old),
                 seeds={}, added={}, runs=[])
-    for kind, pins in PINS.items():
+    workers = {"candidate": DLL, "control": other / DLL.name}
+    if sized:
+        fold = args.fold_control.resolve()
+        require(("+" + FOLD).encode() in fold.read_bytes(), "Rebuild the fold control")
+        shutil.copytree(BIN, root / "fold")
+        shutil.copyfile(fold, root / "fold" / ASSEMBLY)
+        workers["fold"] = root / "fold" / DLL.name
+        data.update(fold=FOLD, foldSha256=fingerprint(fold))
+        require(fingerprint(workers["fold"]) == fingerprint(DLL) and
+                fingerprint(root / "fold" / ASSEMBLY) == data["foldSha256"], "Incorrect fold worker")
+    for kind in ("mixed",) if sized else PINS:
+        pins = PINS[kind]
         seed = json.loads((seeds / f"seed-{kind}.json").read_bytes())
         check_seed(seed, pins)
         verify_series(seeds / f"basis-{kind}", seed, [], [])
         data["seeds"][kind] = seed
-    for profile, (_, count) in PROFILES.items():
+    for profile in SMALL if sized else PROFILES:
+        _, count = PROFILES[profile]
         add = root / (profile + "-add")
         add.mkdir()
         packs = additions(profile, count)
         data["added"][profile] = [p["sha256OfSuppliedImage"] for p in packs]
         for i, pack in enumerate(packs):
             (add / f"{i}.pack").write_bytes(_pack_bytes(pack))
-    for profile, pair, lane, mib in plan():
+    for profile, pair, lane, mib in plan(sized):
         kind, count = PROFILES[profile]
         target = root / f"{profile}-{pair}-{lane}-{mib}"
         shutil.copytree(seeds / f"basis-{kind}", target, copy_function=clone_file)
-        dll = DLL if lane == "candidate" else other / DLL.name
+        dll = workers[lane]
         params = (kind, root / (profile + "-add"), target, str(count), str(mib))
         result = worker(dll, "repo-series", "run", *params)
         trial = dict(profile=profile, pair=pair, lane=lane, mib=mib, **result)
@@ -217,9 +277,12 @@ def run(root, args):
             sample.update(counters)
         if kind == "mixed":
             trial["flush"] = worker(dll, "repo-series", "flush", *params)
+        if sized:
+            trial["snapshot"] = snapshot(target)
         trial["verified"] = True
         print(target.name, json.dumps(summary(trial)), flush=True)
-    data.update(finishedUtc=datetime.now(timezone.utc).isoformat(), decision=decision(data["runs"]))
+    decide = sort_decision if sized else decision
+    data.update(finishedUtc=datetime.now(timezone.utc).isoformat(), decision=decide(data["runs"]))
     (root / "results.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
     return data
 
@@ -231,6 +294,7 @@ if __name__ == "__main__":
     parser.add_argument("--verify-source", action="store_true")
     parser.add_argument("--seeds", type=Path)
     parser.add_argument("--control", type=Path)
+    parser.add_argument("--fold-control", type=Path, help="Repository DLL at 6a6ea35 to run REPO-PUBLISH-003")
     parser.add_argument("--cpu", type=int)
     parser.add_argument("--sequence", default="001")
     options = parser.parse_args()
