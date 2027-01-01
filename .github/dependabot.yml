@@ -26,10 +26,22 @@ updates:
       time: "06:30"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    # Keep coupled workflow steps together without batching unrelated
+    # runners or security checks into the same update. Other actions,
+    # including dependency-review-action, get individual pull requests.
     groups:
-      actions:
+      setup:
         patterns:
-          - "*"
+          - "actions/setup-dotnet"
+          - "actions/setup-python"
+      artifacts:
+        patterns:
+          - "actions/upload-artifact"
+          - "actions/download-artifact"
+      codeql:
+        patterns:
+          - "github/codeql-action"
+          - "github/codeql-action/*"
 
   # The Python tools use only the standard library, so pip has nothing to
   # track; the Rust probe pins fastcdc-rs through Cargo.lock.

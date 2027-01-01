@@ -148,10 +148,7 @@ internal static class PackReader
     {
         byte[] tailBytes = new byte[104];
         var tail = await ReadTailAsync(source, limits, tailBytes, ct).ConfigureAwait(false);
-        if (prepareCopy && 168 + (long)tail.FrameCount * 96 > limits.MaxMetadataBytes)
-        {
-            throw new PackLimitException("Copy bindings exceed metadata budget.");
-        }
+        if (prepareCopy) limits.CheckCopyBindings(tail.FrameCount);
         byte[] header = new byte[64];
         await PackIO.ReadAsync(source, 0, header, ct).ConfigureAwait(false);
         var (id, suite) = ParseHeader(header);

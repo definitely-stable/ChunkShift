@@ -253,6 +253,13 @@ internal static class ReaderTrial
     private static async Task Main(string[] args)
     {
         Console.Error.WriteLine($"{RuntimeInformation.FrameworkDescription} {RuntimeInformation.ProcessArchitecture}");
+#if HAS_RECONSTRUCTION
+        if (args is ["plan"])
+        {
+            await PlanTrial.RunAsync();
+            return;
+        }
+#endif
 #if HAS_CATALOG
         if (args is ["ranges"])
         {

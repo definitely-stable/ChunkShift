@@ -58,6 +58,19 @@ public sealed class ApplyRepeatedChunkTests : IDisposable
         Assert.False(result.IsApplied);
         Assert.Equal(PatchApplyFailure.PayloadChunk, result.Failures);
         Assert.Empty(Directory.GetFileSystemEntries(_directory));
+
+        PatchApplyResult forwardResult = await CspApplier.ApplyAsync(
+            new ForwardOnlyReadStream(patch),
+            baseManifest: null,
+            baseContent: null,
+            destination,
+            CspFormat.DefaultMaximumPayloadEntries,
+            Enum.Parse<ChunkingCheck>(checkName),
+            CancellationToken.None);
+
+        Assert.False(forwardResult.IsApplied);
+        Assert.Equal(PatchApplyFailure.PayloadChunk, forwardResult.Failures);
+        Assert.Empty(Directory.GetFileSystemEntries(_directory));
     }
 
     [Fact]
@@ -88,6 +101,19 @@ public sealed class ApplyRepeatedChunkTests : IDisposable
 
         Assert.True(result.IsApplied, result.Failures.ToString());
         Assert.Equal([.. a, .. b, .. a, .. b], File.ReadAllBytes(destination));
+
+        string forwardDestination = Path.Combine(_directory, "repeat-forward.bin");
+        PatchApplyResult forwardResult = await CspApplier.ApplyAsync(
+            new ForwardOnlyReadStream(patch),
+            baseManifest: null,
+            baseContent: null,
+            forwardDestination,
+            CspFormat.DefaultMaximumPayloadEntries,
+            CspApplier.DefaultChunkingCheck,
+            CancellationToken.None);
+
+        Assert.True(forwardResult.IsApplied, forwardResult.Failures.ToString());
+        Assert.Equal([.. a, .. b, .. a, .. b], File.ReadAllBytes(forwardDestination));
     }
 
     private static async Task<byte[]> WritePatchAsync(

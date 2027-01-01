@@ -41,6 +41,7 @@ internal sealed record IndexLimits
     internal long MaxLocations { get; init; } = 1_500_000_000;
     internal long MaxPhysicalBytes { get; init; } = 128L << 40;
     internal long MaxDecodedBytes { get; init; } = 128L << 40;
+    internal string? SortDirectory { get; init; }
     internal int SortRows { get; init; } = 65_536;
     internal int MergeFanIn { get; init; } = 16;
     internal int MaxRuns { get; init; } = 65_536;

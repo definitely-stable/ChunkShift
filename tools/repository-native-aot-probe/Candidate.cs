@@ -148,7 +148,7 @@ internal static partial class Program
         string csm = Path.Combine(parent, "input.csm");
         using (var output = File.Create(csm))
         using (var content = new MemoryStream(second))
-            await ChunkManifest.CreateAsync(content, output, new() { HashSuite = suite });
+            await ChunkManifest.CreateAsync(content, output, new() { HashSuite = suite, IncludeBlockIndex = accelerated });
         var accepted = await repository.PublishAsync("main", null, [expected], [csm]);
         var old = repository.Open("main");
         var appended = await repository.PublishAsync("main", accepted.Head, [fresh]);
@@ -156,6 +156,21 @@ internal static partial class Program
         var recovered = await repository.RebuildAsync("main", compacted.Head);
         var active = repository.Open("main");
         await active.VerifyAsync();
+        using (var windows = await ManifestWindows.OpenAsync(old, 0))
+        {
+            int callsToSink = 0;
+            await windows.ReadAsync(1, 1, (window, _) =>
+            {
+                Require(window.Head == accepted.Head && window.FirstChunkIndex == 0 &&
+                    window.OutputOffset == 0 && window.Slices.Length == 1 &&
+                    window.Slices.Span[0] == new ChunkSlice(b, 3, 1, 1, 0),
+                    "Pinned logical CSM window differs.");
+                callsToSink++;
+                return ValueTask.CompletedTask;
+            });
+            Require(callsToSink == 1 && windows.Manifest.HasBlockIndex == accelerated,
+                "Unexpected manifest range path.");
+        }
         var originalBytes = await old.ReadAsync(a, first.Length);
         Require(originalBytes.AsSpan().SequenceEqual(first) && old.Locate(a).Length == 1 &&
             active.Locate(a).Length == 2 && active.Root.Manifests.Count == 1 &&

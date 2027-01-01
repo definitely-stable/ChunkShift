@@ -39,10 +39,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test ledger syscall and geometry oracles
@@ -57,7 +57,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p/"manifest.json").read_text()); rows=[json.loads(s) for s in (p/"cases.jsonl").read_text().splitlines()]; assert m["commit"]==sys.argv[2] and len(rows)==2 and [r["mode"] for r in rows]==["control","fault"] and all(r["cleanup"]=="confirmed" and r["outcome"]=="pass" and r["physical"]["exact"] and not r["cache"]["target_resident"] and r["restored_table"]==r["linear"] for r in rows); a,b=rows; assert a["syscalls"]["readback_errno"]==0 and b["syscalls"]["readback_errno"]==5 and b["worker"]["hresult"]==5 and b["worker"]["state"]=="ReconciliationRequired"' "$RUNNER_TEMP/repository-ledger-readback-eio-evidence" "$(git rev-parse HEAD)"
       - name: Preserve exact-head evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-ledger-readback-eio-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-ledger-readback-eio-evidence/

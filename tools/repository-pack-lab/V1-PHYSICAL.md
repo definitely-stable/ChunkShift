@@ -35,7 +35,9 @@ The Python replay is specific to this one-million-key case. Its aggregate
 limits cover exactly 22 packs, 1,000,001 locations, 64,003,760 physical
 bytes, 60,000,060 index bytes and 4,000,004 decoded bytes. Per-pack and
 per-segment rules are those of the existing independent decoders. This
-replay holds the full Python frame set. Run it separately from the .NET
+replay holds the full Python frame set. Use the independent
+[bounded replay](physical_oracle/README.md) to verify all five
+generations and physical addresses one segment at a time. Run it separately from the .NET
 process. On Linux the example gives Python 1 GiB of virtual address space.
 
 The first argument `plan` computes bounds without creating packs. The
@@ -92,6 +94,31 @@ Count repeated descriptors in every segment. The plan reserves room for
 three complete images with full PackTables, packs, and a 64 MiB allowance
 for small additions and metadata. This is an estimate of logical file
 sizes. Reserve filesystem overhead and free-space margin separately.
+
+Use the larger of the dense rebuild segment count bound and the initial
+segment count plus two when sizing each image. The latter covers the
+two append deltas and compaction around untouched stable ranges. Each
+delta affects at most one contiguous window. Both deltas together have
+at most 2,049 locations and there is at most one early cut for a duplicate.
+The minimum segment capacity is 4,096. Thus each window needs at most one
+extra segment. A dense-only bound undercounted a valid G4 by 68 bytes at
+5,461 distinct keys with capacity 1,024. Earlier recorded budgets refer
+to their original worker. Recompute the plan with the current worker.
+
+At 50,000 frames per pack the corrected logical allowances are
+
+| Distinct keys | G1 slots | G3/G4 slots at most | G5 slots at most | Largest GIX set bound | Repository allowance | Scratch ceiling |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000,000 | 20 | 22 | 21 | 620,339,918 | 2,568,162,618 | 920,000,092 |
+| 100,000,000 | 200 | 202 | 201 | 6,230,754,158 | 25,159,707,738 | 9,200,000,092 |
+
+The last three columns are bytes. These projections preserve the
+[start floors](../../docs/research/results/data/REPO-PUBLISH-006-20270101-001/PLAN-10M-100M.md).
+They do not supply physical measurements at these scales.
+
+Run `python3.14 -B tools/repository-pack-lab/physical_smoke.py "$dll"`
+from the repository root for two small G1–G5 fixtures, independent byte
+and plan checks and the 10M and 100M capacity calculations only.
 
 Each sort run and each segment hold at most `clamp(N / 4, 4096, 500000)`
 locations. At most 201 runs are required by the supported sizes, within
@@ -210,3 +237,7 @@ query results with a fresh uninterrupted run. Both fixtures are retained.
 ```sh
 taskset -c 3 python3.14 -B "$data/stage_smoke.py" "$dll" "$out/control"
 ```
+
+The [10M preparation ledger](../../docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-003.md)
+checks the 202 staged packs and preserves two rejected attempts. Its
+terminal receipt precedes publication of G1.

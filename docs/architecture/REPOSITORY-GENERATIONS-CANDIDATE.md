@@ -25,8 +25,10 @@ ref-main.head
 
 The root defines the complete retained set for this append-only candidate.
 It can contain extra packs unrelated to a given manifest. All their frames
-are active. A command receives exact additions from `PackIngestResult.Packs`
-and explicit CSM paths. Directory enumeration, temporary files, loose packs,
+are active. Explicit placement takes exact pack additions and CSM paths.
+[Ordinary ingest](REPOSITORY-INGEST-CONVERGENCE-133.md) selects missing
+logical objects from the completed batch on each basis before staging the
+same generation update. Directory enumeration, temporary files, loose packs,
 a database and the standalone lab's `index.head` have no authority here.
 Identical pack descriptors can be reused. Reusing an active PackId with
 different metadata fails. The owner must reserve pack identities across

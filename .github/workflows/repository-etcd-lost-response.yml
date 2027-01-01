@@ -31,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test strict TCP gate and real mTLS transport control
@@ -59,7 +59,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); s=json.loads((p/"summary.json").read_text()); rows=[json.loads(l) for l in (p/"cases.jsonl").read_text().splitlines()]; assert s["commit"]==sys.argv[2] and s["qualification"]=="ETCD_REAL_LOST_RESPONSE_ONLY" and len(rows)==len({r["case"] for r in rows})==6; assert (s["voters"],s["before_revision"],s["final_revision"],s["genesis_success"],s["pre_fault_cas"],s["lost_responses"],s["observer_committed"],s["observer_reads"],s["unknown_client_cas"],s["stale_fork_refusals"],s["gateway_events"],s["range_success"])==(3,19,25,12,6,6,6,12,6,6,138,108); assert s["lost_reply_tested"] is True and s["authority"]=="NONE" and s["ack_status"]=="UNKNOWN" and s["tls_fault_profile"]=="TLSv1.2"; assert all(r["authority"]=="NONE" and r["ack_status"]==r["client_verdict"]=="UNKNOWN" and set(r["observer_nodes"])=={0,1,2}-{s["leader"]} and all(r[k] is True for k in ("observer_committed","stale_fork_denied","cached_pair_denied","stale_witness_denied","same_host_denied")) and not any(r[k] for k in ("proposal_issued","production_admitted")) for r in rows); assert not any(s[k] for k in ("proposal_issued","independent_domain","qualified_backend","physical_durability","production_admitted","quorum_loss_tested","rejoin_tested"))' "$RUNNER_TEMP/etcd-lost-response" "$(git rev-parse HEAD)"
       - name: Preserve exact-head protocol evidence (no private keys)
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-etcd-lost-response-${{ matrix.os }}
           path: ${{ runner.temp }}/etcd-lost-response/

@@ -14,14 +14,22 @@ public sealed class ApplyInPlaceTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    [Fact]
-    public async Task InPlaceUpdate_WithDeleteSharing_ReplacesTheOpenBaseFile()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InPlaceUpdate_WithDeleteSharing_ReplacesTheOpenBaseFile(bool seekablePatch)
     {
         (PatchScenario scenario, byte[] baseManifest, byte[] patch) =
             await CreatePatchAsync();
         string path = Path.Combine(_directory, "in-place.bin");
         File.WriteAllBytes(path, scenario.BaseContent);
 
+        using (Stream patchStream = seekablePatch
+            ? new MemoryStream(patch, writable: false)
+            : new ForwardOnlyReadStream(patch))
+        using (Stream manifestStream = seekablePatch
+            ? new MemoryStream(baseManifest, writable: false)
+            : new ForwardOnlyReadStream(baseManifest))
         using (var baseContent = new FileStream(
             path,
             FileMode.Open,
@@ -29,8 +37,8 @@ public sealed class ApplyInPlaceTests : IDisposable
             FileShare.Read | FileShare.Delete))
         {
             PatchApplyResult result = await ChunkPatch.ApplyAsync(
-                new MemoryStream(patch, writable: false),
-                new MemoryStream(baseManifest, writable: false),
+                patchStream,
+                manifestStream,
                 baseContent,
                 path);
 

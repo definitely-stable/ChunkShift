@@ -109,6 +109,17 @@
       "note": "REJECT as always-on ChunkScanner.ScanAsync(Stream) default (regresses saturated 8x32 MiB file BLAKE3 to 0.79x-0.95x paired at 2x-4x rented pool and ~2.2-2.5 MiB allocs; nonseek-mem 8x32 SHA256 flat 0.93x-1.01x). DEFER as future explicit opt-in for single large non-seekable streams (double-buffered Pipe-768K-W1/W2/1792K-W4 reaches 1.22x-1.64x BLAKE3 / 1.49x-2.25x SHA256 with exact power-of-2 2-4 MiB pool, 1.45x-2.08x CsmEncoderSession on nonseek-64k, zero speculative cutting). Zero src/ changes."
     },
     {
+      "id": "CSM-RANGE-001",
+      "issues": [
+        134
+      ],
+      "area": "csm",
+      "status": "EVIDENCE_READY",
+      "question": "Logical range cost for complete forward validation and repeated verified BIDX reads",
+      "protocol": "docs/benchmarks/CSM-RANGE-001-PROTOCOL.md",
+      "evidence": "docs/research/results/CSM-RANGE-001-EVIDENCE-20270101-001.md"
+    },
+    {
       "id": "CORE011-CSM-001",
       "issues": [
         154
@@ -151,7 +162,10 @@
       "status": "DEFER",
       "question": "CSM LOH/pooling trade-off",
       "evidence": "docs/research/results/CORE011-CSM-001-CLOSEOUT-20261013-001.md",
-      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED."
+      "closeoutRationale": "Administrative release-scope defer; reader pooling feasibility under CSM-001 only, writer/encoder and product budget NOT QUALIFIED.",
+      "writerEvidence": "docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-550.md",
+      "writerProtocol": "docs/benchmarks/CORE012-WRITER-PACKAGES.md",
+      "writerHostedEvidence": "docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-812.md"
     },
     {
       "id": "CORE011-CSM-005",
@@ -523,6 +537,16 @@
       "question": "similarity-aware bounded dictionary/group selection"
     },
     {
+      "id": "REPO-COMP-004",
+      "issues": [138, 10, 144],
+      "area": "repository-compression",
+      "status": "DEFER",
+      "question": "What do opt-in L1/L3, fallback, transfer and restore cost on Fixed24 after deduplication?",
+      "protocol": "tools/repository-codec-screen/PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-001.md",
+      "decision": "DEFER a default change. Verify Raw fallback and byte accounting on the actual writer independently of timing and A2.4d."
+    },
+    {
       "id": "REPO-INDEX-005",
       "issues": [
         145,
@@ -629,6 +653,35 @@
       "decision": "ADOPT the bounded recovery check. Larger unique payload sets remain unmeasured."
     },
     {
+      "id": "REPO-PUBLISH-005",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can one million distinct physical keys survive competing appends, compaction and loss of the complete derived index?",
+      "protocol": "tools/repository-pack-lab/V1-PHYSICAL.md",
+      "priorEvidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-002.md",
+      "decision": "ADOPT the bounded correctness probe. Defer performance and larger physical scale claims."
+    },
+    {
+      "id": "REPO-PUBLISH-006",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "DEFER",
+      "question": "Can bounded 12-bit partitioning reduce fully verified build and rebuild CPU for direct A without compromising extreme input shapes?",
+      "evidence": "docs/research/results/REPO-PUBLISH-006-EVIDENCE-20270101-001.md",
+      "decision": "DEFER prefix partitioning and the full-span sort. Keep the existing comparator and Array.Sort."
+    },
+    {
+      "id": "REPO-PUBLISH-007",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Which physical ordinals require a sorter and when does the 16 MiB admission map spill?",
+      "evidence": "docs/research/results/REPO-PUBLISH-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the boundary and spill controls. Keep the current coverage policy and investigate right-sizing the fallback buffer."
+    },
+    {
       "id": "REPO-VERIFY-001",
       "issues": [
         11,
@@ -691,6 +744,16 @@
       "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
       "evidence": "docs/research/results/REPO-GC-002-EVIDENCE-20270101-001.md",
       "decision": "Adopt a bounded traversal frontier and root-sized sort scratch for the private prototype."
+    },
+    {
+      "id": "REPO-GC-003",
+      "issues": [12, 147],
+      "area": "repository-gc",
+      "status": "EVIDENCE_READY",
+      "question": "Can the exact physical join account for all copies and estimated retirement through 100M metadata rows?",
+      "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
+      "evidence": "docs/research/results/REPO-GC-003-EVIDENCE-20270101-001.md",
+      "decision": "Adopt exact plan accounting in the managed prototype. Defer production sizing and latency claims."
     },
     {
       "id": "REPO-LOC-002",
@@ -814,8 +877,11 @@
         148
       ],
       "area": "repository-execution",
-      "status": "PLANNED",
-      "question": "vectored RandomAccess"
+      "status": "DEFER",
+      "question": "Does scatter/gather improve verified local execution at equivalent physical coverage?",
+      "protocol": "tools/repository-local-ranges/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-001-EVIDENCE-20270101-001.md",
+      "decision": "DEFER production selection. Retain the Linux syscall and verification controls."
     },
     {
       "id": "REPO-REMOTE-002",
@@ -837,8 +903,21 @@
         148
       ],
       "area": "repository-reconstruction",
-      "status": "PLANNED",
-      "question": "reflink/sparse local reconstruction"
+      "status": "DEFER",
+      "question": "Can verified private reflink or sparse reconstruction preserve publication and reduce writes?",
+      "protocol": "tools/repository-sparse-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-003-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic selection. This filesystem required the dense fallback for every clone."
+    },
+    {
+      "id": "REPO-REMOTE-004",
+      "issues": [148, 146, 13],
+      "area": "repository-reconstruction",
+      "status": "EVIDENCE_READY",
+      "question": "Can grouping, selective overfetch and verified local reuse reduce real GETs or remote bytes for the same repeated range?",
+      "protocol": "tools/repository-verification-lab/RECONSTRUCTION.md",
+      "evidence": "docs/research/results/REPO-REMOTE-004-EVIDENCE-20270101-001.md",
+      "decision": "Adopt shared plans and opt-in compatible multipart. Defer automatic selection or cloud throughput claims."
     },
     {
       "id": "TRUST-SIG-001",
@@ -1040,6 +1119,36 @@
       "protocol": "docs/architecture/REPOSITORY-R1B4E-HOLDOUT-PREFLIGHT-20261126.md",
       "evidence": "docs/research/results/REPO-INGEST-003-EVIDENCE-20261126-001.md",
       "decision": "PERFORMANCE_ELIGIBLE; production default DEFER"
+    },
+    {
+      "id": "REPO-INGEST-004",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "Do independently sealed overlapping writers converge after CAS and rebuild?",
+      "protocol": "tools/repository-pack-lab/V1-INGEST.md",
+      "evidence": "docs/research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md",
+      "decision": "Adopt verified convergence for ordinary local ingest in the private prototype. Defer performance claims."
+    },
+    {
+      "id": "REPO-INGEST-005",
+      "issues": [133, 10],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "How much CPU and private space do sealed raw packs use under repetition?",
+      "protocol": "tools/repository-pack-lab/ingest-meter/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-005-EVIDENCE-20270101-001.md",
+      "decision": "Adopt accounting for the raw pack fixture. Defer performance generalization."
+    },
+    {
+      "id": "REPO-INGEST-006",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "Can managed writers converge across stale CAS, interrupted recovery and rebuild on a live generation?",
+      "protocol": "tools/repository-overlap-lab/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-006-EVIDENCE-20270101-001.md",
+      "decision": "Adopt verified convergence and recovery for the local prototype. Defer performance limits, metadata reclamation and freeze."
     },
     {
       "id": "REPO-CRASH-001",

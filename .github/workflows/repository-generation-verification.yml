@@ -8,6 +8,9 @@ on:
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
       - 'tools/repository-pack-lab/**'
+      - 'tools/repository-overlap-lab/**'
+      - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
+      - 'docs/research/results/data/REPO-PUBLISH-005-20270101-003/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -28,11 +31,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
           dotnet-version: 10.0.x
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.14'
       - name: Test both runtimes with the accepted generation layer
@@ -51,3 +54,48 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
           exit $LASTEXITCODE
+      - name: Replay small physical generations with the independent oracle
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tools/repository-pack-lab -p test_oracle.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-pack-lab/physical_smoke.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
+          exit $LASTEXITCODE
+      - name: Check managed ingest ownership and restart after interrupted installation
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tools/repository-pack-lab -p test_v1_ingest_recovery_process.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-pack-lab/v1_ingest_recovery_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
+          exit $LASTEXITCODE
+      - name: Replay the retained ingest accounting and overlap controls
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build tools/repository-overlap-lab -c Release
+          data=docs/research/results/data
+          meter=tools/repository-pack-lab/ingest-meter
+          python -B "$meter/check.py" "$data/REPO-INGEST-005-20270101-001/results.json"
+          python -B -m unittest discover -s "$meter"
+          python -B tools/repository-overlap-lab/check.py matrix "$data/REPO-INGEST-006-20270101-001"
+
+      - name: Check the recorded physical preparation ledger without publishing G1
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        working-directory: docs/research/results/data/REPO-PUBLISH-005-20270101-003
+        run: |
+          set -euo pipefail
+          ulimit -v 131072 -t 45
+          timeout 55s python -I -S -B replay.py > "$RUNNER_TEMP/actual.json"
+          python -I -S -B - "$RUNNER_TEMP/actual.json" <<'PYTHON'
+          import hashlib, json, pathlib, sys
+          expected = json.loads(pathlib.Path("aggregate.json").read_bytes())
+          for path, key in [("replay.py", "sourceSha256"), ("cohorts.json.gz", "archiveSha256")]:
+              if hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest() != expected[key]:
+                  raise SystemExit("Different input " + path)
+          # Only the original on-disk pass read the physical pack stream.
+          expected["summary"].pop("packStreamSha256")
+          if expected["summary"] != json.loads(pathlib.Path(sys.argv[1]).read_bytes()):
+              raise SystemExit("Different preparation ledger")
+          PYTHON

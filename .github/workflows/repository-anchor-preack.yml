@@ -39,10 +39,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Test anchor pre-ACK oracle
@@ -56,7 +56,7 @@ jobs:
           python -B -c 'import json,pathlib,sys; p=pathlib.Path(sys.argv[1]); marks=[json.loads((p/(m+"-marker.json")).read_text()) for m in ("bootstrap-before-ack","advance-before-ack")]; assert all(m["stage"]=="RETURN_ACK" and m["completed"][-4:]==["FLUSH_PARENT","VERIFY_CURRENT","VERIFY_LEDGER","CLOSE_PARENT"] and "RETURN_ACK" not in m["completed"] and m["operation_parent_closed"] is True and m["target_model_ack"] is False and m["acknowledged"] is False for m in marks); assert [m["prior_history_count"] for m in marks]==[0,1]' "$RUNNER_TEMP/repository-anchor-preack-evidence"
       - name: Preserve exact-head evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-anchor-preack-${{ matrix.os }}
           path: ${{ runner.temp }}/repository-anchor-preack-evidence/
