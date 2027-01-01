@@ -17,7 +17,8 @@ NAME = "REPO-GC-003"
 FILES = [LAB / "V1JoinScale.cs", LAB / "V1SegmentScale.cs", Path(__file__).resolve(),
          ROOT / "src/ChunkShift.Repository/Collection/PackLiveness.cs",
          ROOT / "src/ChunkShift.Repository/Collection/LiveKeySet.cs",
-         ROOT / "src/ChunkShift.Repository/Indexes/GlobalIndex.cs"]
+         ROOT / "src/ChunkShift.Repository/Indexes/GlobalIndex.cs",
+         ROOT / "src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs"]
 CASES = {1: (1, 45, 80), 10: (2, 90, 180), 100: (3, 300, 540)}
 
 

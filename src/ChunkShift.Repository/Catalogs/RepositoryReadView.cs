@@ -15,9 +15,20 @@ internal sealed class RepositoryReadView : IDisposable
     internal void VisitAll(Action<IndexHit> emit, CancellationToken ct)
     {
         CheckOpen();
+        // One immutable root for the whole traversal. Keep only the last
+        // two admitted descriptors so interleaved primary and alternate
+        // frames can share a membership lookup. A matching ID alone is
+        // insufficient, even when crossing a verified segment boundary.
+        PackDescriptor? recent = null, previous = null;
         _index.VisitAll(hit =>
         {
-            CheckPack(hit.Pack);
+            var pack = hit.Pack;
+            if (recent != pack && previous != pack)
+            {
+                CheckPack(pack);
+                previous = recent;
+                recent = pack;
+            }
             emit(hit);
         }, ct);
     }
@@ -259,11 +270,7 @@ internal sealed class RepositoryReadView : IDisposable
         long peak;
         using (var sort = new LocationSort(_store.Limits, ct, IndexStore.PhysicalOrder, Root.Locations))
         {
-            _index.VisitAll(hit =>
-            {
-                CheckPack(hit.Pack);
-                sort.Add(new(hit.Pack.PackId, hit.Frame));
-            }, ct);
+            VisitAll(hit => sort.Add(new(hit.Pack.PackId, hit.Frame)), ct);
             sort.Finish(row => Append(actual, row));
             peak = sort.PeakBytes;
         }
