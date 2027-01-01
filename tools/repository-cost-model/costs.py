@@ -4,14 +4,13 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
-import sys
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "docs/research/results/data"
-sys.path.insert(0, str(ROOT / "tools/repository-remote-lab"))
-sys.path.insert(0, str(ROOT / "tools/repository-verification-lab"))
-from audit import decision
-from audit_plan import audit
+# Both labs have an audit.py. Always load by source path.
+decision = run_path(str(ROOT / "tools/repository-remote-lab/audit.py"))["decision"]
+audit = run_path(str(ROOT / "tools/repository-verification-lab/audit_plan.py"))["audit"]
 
 INPUTS = {
     "REPO-REMOTE-004-20270101-001/raw-004.tsv.gz":
