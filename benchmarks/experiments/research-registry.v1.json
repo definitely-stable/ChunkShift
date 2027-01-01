@@ -650,8 +650,11 @@
         147
       ],
       "area": "repository-correctness",
-      "status": "PLANNED",
-      "question": "bounded concurrent publication/retention model checking"
+      "status": "DEFER",
+      "question": "bounded concurrent publication/retention model checking",
+      "protocol": "tools/repository-retention-model/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-003.md",
+      "decision": "DEFER pending hosted replay of v3. Three local snapshots replay offline. V3 covered 5,809 states, 22,148 baseline edges, 210,115 postcondition probes and 64/64 named faults. The GC model assumes stable staging and atomic moves. No backend or durability promotion."
     },
     {
       "id": "REPO-VERIFY-002",

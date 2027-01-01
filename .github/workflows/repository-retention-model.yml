@@ -1,0 +1,60 @@
+name: Repository retention model
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/repository-retention-model.yml'
+      - 'tools/repository-retention-model/**'
+      - 'docs/research/results/REPO-VERIFY-001-*.md'
+      - 'docs/research/results/data/REPO-VERIFY-001-*/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-retention-model-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Replay the three immutable model revisions and check a fresh run
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 48
+          lab=tools/repository-retention-model
+          root="$RUNNER_TEMP/model"
+          mkdir "$root"
+          new="$root/retention.json"
+          # The short sequence is scoped to the date and source revision.
+          # Include the full run and attempt in the artifact as well.
+          id=$((100 + (GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT) % 900))
+          printf '%s %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$root/host.txt"
+          {
+            git rev-parse HEAD
+            python3 --version
+            timeout 60s bash "$lab/replay.sh"
+            PYTHONHASHSEED=0 timeout 60s python3 -B "$lab/run.py" capture "$id" "$new"
+            timeout 60s python3 -B "$lab/run.py" verify "$new"
+          } 2>&1 | tee "$root/retention.log"
+          cp -r --parents "$lab" docs/research/results/data/REPO-VERIFY-001-*/results.json \
+            docs/research/results/REPO-VERIFY-001-*.md "$root"
+      - name: Retain the checked model, inputs and fresh report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retention-model-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/model/
+          if-no-files-found: error
+          retention-days: 14
