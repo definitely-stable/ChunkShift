@@ -94,10 +94,11 @@ generation separately. No proof can be exported to open another session.
   and runtime overhead are separate. A non-indexed stream exceeding the cap
   retains its existing forward semantics.
 - Queries take logarithmic index search and one decode per intersecting
-  block, each containing at most 4,096 entries. Reads use a reusable 16 KiB
-  scratch buffer and a private record buffer of at most 147,500 bytes.
-  Neither array is sized from an unverified length. The ordinary forward
-  reader does not collect block hashes.
+  block, each containing at most 4,096 entries. Reads use a reusable
+  scratch buffer and a private record buffer. Each holds either 4,096 or
+  147,500 bytes and grows at most once. A source may deliver a full record
+  in one read. Neither array is sized from an unverified length. The ordinary
+  forward reader does not collect block hashes.
 - Callers stage output until successful completion. A failed operation
   may have delivered earlier, independently verified blocks. Cancellation
   and callback exceptions release the single-reader guard.

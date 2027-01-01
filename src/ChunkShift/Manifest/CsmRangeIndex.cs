@@ -10,6 +10,9 @@ namespace ChunkShift.Manifest;
 /// </summary>
 internal sealed class CsmRangeIndex
 {
+    private const int MaximumRecordSize = CsmFormat.SectionHeaderSize + CsmFormat.CblkPrefixSize +
+        (int)CsmFormat.MaximumChunksPerBlock * (CsmFormat.HashSize + sizeof(uint)) + sizeof(uint);
+
     private readonly RangeSource _source;
     private readonly long _origin;
     private readonly IReadOnlyList<CsmStreamReaderCore.BlockIndexEntry> _entries;
@@ -126,10 +129,9 @@ internal sealed class CsmRangeIndex
         ulong offset = _entries[index].CblkSectionFileOffset;
         ulong end = index + 1 < _entries.Count ? _entries[index + 1].CblkSectionFileOffset : _cend;
         int size = checked((int)(end - offset));
-        const int maximum = CsmFormat.SectionHeaderSize + CsmFormat.CblkPrefixSize +
-            (int)CsmFormat.MaximumChunksPerBlock * (CsmFormat.HashSize + sizeof(uint)) + sizeof(uint);
-        if (size > maximum) throw new InvalidDataException("Oversized CBLK.");
-        if (_block.Length == 0) _block = new byte[maximum];
+        if (size > MaximumRecordSize) throw new InvalidDataException("Oversized CBLK.");
+        if (_block.Length < size)
+            _block = new byte[size <= CsmInput.ReadAheadSize ? CsmInput.ReadAheadSize : MaximumRecordSize];
 
         _source.Position = checked(_origin + (long)offset);
         int filled = 0;
@@ -181,7 +183,7 @@ internal sealed class CsmRangeIndex
     // reader owns the caller's stream.
     private sealed class RangeSource(Stream source) : Stream
     {
-        private readonly byte[] _scratch = new byte[16 * 1024];
+        private byte[] _scratch = new byte[CsmInput.ReadAheadSize];
 
         public override bool CanRead => source.CanRead;
         public override bool CanSeek => source.CanSeek;
@@ -197,6 +199,10 @@ internal sealed class CsmRangeIndex
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer,
             CancellationToken cancellationToken = default)
         {
+            // One full-size block can be one request. Keep small manifests
+            // below the LOH threshold and grow the scratch area at most once.
+            if (buffer.Length > _scratch.Length && _scratch.Length < MaximumRecordSize)
+                _scratch = new byte[MaximumRecordSize];
             int request = Math.Min(buffer.Length, _scratch.Length);
             int count = await source.ReadAsync(_scratch.AsMemory(0, request), cancellationToken)
                 .ConfigureAwait(false);

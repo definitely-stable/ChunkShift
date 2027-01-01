@@ -249,13 +249,28 @@ public sealed class CsmRangeIndexTests
         await Assert.ThrowsAsync<InvalidDataException>(() => IndexedAsync(index, 0, 1));
     }
 
+    [Fact]
+    public async Task SeekableFullReadsUseOneRequestPerSelectedBlock()
+    {
+        byte[] bytes = await CsmBytes.CreateSyntheticAsync(4097, true);
+        using var source = new RetainingStream(bytes);
+        var (_, index) = await CsmRangeIndex.PrepareAsync(source);
+        Assert.NotNull(index);
+        int before = source.Calls;
+        var (_, blocks) = await IndexedAsync(index, 0, index.Manifest.ContentLength);
+        Assert.Equal(2, blocks);
+        Assert.Equal(blocks, source.Calls - before);
+    }
+
     private sealed class RetainingStream(byte[] data) : MemoryStream(data)
     {
         internal Memory<byte> LastDestination { get; private set; }
         internal int? ReturnCount { get; set; }
+        internal int Calls { get; private set; }
         public override ValueTask<int> ReadAsync(Memory<byte> buffer,
             CancellationToken cancellationToken = default)
         {
+            Calls++;
             LastDestination = buffer;
             return ReturnCount is int count ? ValueTask.FromResult(count)
                 : base.ReadAsync(buffer, cancellationToken);
