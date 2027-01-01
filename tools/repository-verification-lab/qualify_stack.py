@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import tarfile
@@ -24,6 +25,17 @@ def extract(revision, paths, destination):
             source.extractall(destination, filter="data")
 
 
+def fingerprint(root):
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root)
+        if {"obj", "bin", "results"}.intersection(relative.parts) or not path.is_file():
+            continue
+        if relative.as_posix() != "qualification.json":
+            digest.update(relative.as_posix().encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def qualify(out):
     if out.is_relative_to(ROOT):
         raise ValueError("Use a new directory outside the checkout")
@@ -43,8 +55,8 @@ def qualify(out):
         # Same central package version and dependency as #645, isolated copy only.
         text = text.replace("</Project>", '  <ItemGroup><PackageReference Include="ZstdSharp.Port" /></ItemGroup>\n</Project>')
         project.write_text(text)
-    for path in sorted((out / REPO).rglob("*.cs")):
-        print(hashlib.sha256(path.read_bytes()).hexdigest(), path.relative_to(out))
+    counts = {}
+    sources = fingerprint(out)
     for tfm in ("net10.0", "net11.0"):
         subprocess.run(["dotnet", "test", TESTS, "-f", tfm, "-c", "Release",
                         "--filter", "FullyQualifiedName~CatalogPackSessionTests",
@@ -54,6 +66,11 @@ def qualify(out):
         tests = results.findall(".//{*}UnitTestResult")
         if not tests or not all(t.get("outcome") == "Passed" for t in tests):
             raise RuntimeError(f"Missing or incomplete integration checks for {tfm}")
+        counts[tfm] = len(tests)
+    if sources != fingerprint(out):
+        raise RuntimeError("Integration sources changed during qualification")
+    record = dict(revision=revision, stack=STACK, sources=sources, passed=counts)
+    (out / "qualification.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
 if __name__ == "__main__":

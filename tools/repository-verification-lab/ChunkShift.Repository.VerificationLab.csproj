@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DefineConstants Condition="Exists('../../src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs')">$(DefineConstants);HAS_CATALOG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ChunkShift.Repository/ChunkShift.Repository.csproj" />
+  </ItemGroup>
+</Project>
