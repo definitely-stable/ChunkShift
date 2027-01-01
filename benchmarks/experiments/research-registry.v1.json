@@ -915,6 +915,16 @@
       "decision": "ADOPT the controlled sensitivity analysis. Defer provider rates, WAN costs and storage policy."
     },
     {
+      "id": "REPO-REMOTE-009",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a static server or caching proxy serve exact cold and warm multipart restores?",
+      "protocol": "tools/repository-static-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-009-EVIDENCE-20270101-001.md",
+      "decision": "Adopt the local interoperability test. Reject assuming multipart support on a cold proxy and defer default policy."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
