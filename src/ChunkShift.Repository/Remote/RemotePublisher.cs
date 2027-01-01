@@ -101,8 +101,8 @@ internal sealed class RemotePublisher : IDisposable
                 if (!already)
                 {
                     using var file = PublicationFiles.Read(Path.Combine(files.DirectoryPath, image.Key));
-                    if (file.Length != image.Bytes) throw new InvalidDataException("Unstable local object.");
-                    if (await _transport.PutAsync(image.Key, file, null, null, ct).ConfigureAwait(false)) ++created;
+                    if (await _transport.PutAsync(image.Key, file, null, null, (image.Bytes, image.Digest), ct)
+                        .ConfigureAwait(false)) ++created;
                 }
                 // Validate full object bytes even after 412. A pre-existing
                 // object can be a winning installation or a name collision.
@@ -130,7 +130,7 @@ internal sealed class RemotePublisher : IDisposable
             if (!already)
             {
                 using var body = new MemoryStream(CatalogGeneration.EncodeRef(name, candidate), writable: false);
-                accepted = await _transport.PutAsync(key, body, current?.Tag, () => sending = true, ct)
+                accepted = await _transport.PutAsync(key, body, current?.Tag, () => sending = true, null, ct)
                     .ConfigureAwait(false);
                 if (!accepted) sending = false;
             }
