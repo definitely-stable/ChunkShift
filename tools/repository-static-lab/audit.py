@@ -16,7 +16,7 @@ def require(ok, message):
 
 def cells():
     return [("origin", mode) for mode in ("singles", "join", "multipart")] + [
-        ("limited", "multipart"), ("edge", "multipart")]
+        ("limited", "multipart"), ("edge", "multipart"), ("edge", "join")]
 
 
 def logical():
@@ -44,9 +44,9 @@ def metadata(rows):
     require(Counter(types) == Counter([".head"] * 4 + [".gen", ".root", ".gic", ".gix", ".csm"]),
             "metadata inventory")
     require(types[0] == ".head" and types[-3:] == [".head"] * 3, "ref admissions")
-    require(all(r["code"] == 200 and r["ranges"] == "-" and r["size"] > 0 for r in meta),
+    require(all(r["code"] == 200 and r["ranges"] in ("-", "") and r["size"] > 0 for r in meta),
             "metadata GET")
-    require(all(r["size"] == 128 and r["cache"] == "-" for r in meta if r["key"].endswith(".head")),
+    require(all(r["size"] == 128 and r["cache"] in ("-", "") for r in meta if r["key"].endswith(".head")),
             "mutable ref may not be cached")
     return sum(r["size"] for r in meta[:-2])
 
@@ -70,56 +70,86 @@ def audit(data):
     fixture = data["fixture"]
     frames = shape(fixture)
     digest = sha256(logical()).hexdigest()
-    whole = [(frames[0][0], frames[-1][1])]
     for item in jobs:
-        service, mode, reader = item["service"], item["mode"], item["client"]
-        require(reader["mode"] == mode and len(reader["reads"]) == 2 and
-                1 <= reader["PeakConcurrency"] <= 2 and item["elapsedNs"] > 0, "client envelope")
-        calls = item["direct"]
-        require(all(r["method"] == "GET" for r in calls), "unexpected client method")
-        cold = metadata(calls)
-        target = whole if mode == "join" else frames
-        size = sum(b - a + 1 for a, b in target)
-        rows = [r for r in calls if r["key"].endswith(".pack")]
-        multi = mode == "multipart" and service != "limited"
-        for index, read in enumerate(reader["reads"]):
-            batch, rows = rows[:read["requests"]], rows[read["requests"]:]
-            require(read["digest"] == digest and read["OutputBytes"] == fixture["bytes"] and
-                    read["Fetched"] == size and read["Occurrences"] == len(frames) and
-                    read["Ranges"] == len(target), "logical restore")
-            require((read["CacheHits"], read["ImmutableDownloads"], read["MetadataBytesDownloaded"])
-                    == ((0, 5, cold) if not index else (5, 0, 256)), "pin accounting")
-            require(read["MultipartAvailable"] is (multi if mode == "multipart" else None), "capability")
-            ok = [r for r in batch if r["code"] == 206]
+        verify_case(item, fixture, frames, digest)
+
+
+def verify_case(item, fixture, frames, digest):
+    service, mode, reader = item["service"], item["mode"], item["client"]
+    require(item["elapsedNs"] > 0, "client duration")
+    calls = item["direct"]
+    edge = service == "edge"
+    count = 9 + sum(r["requests"] for r in reader["reads"])
+    first, rest = calls[:count], calls[count:]
+    client(service, mode, fixture, frames, digest, reader, first, False)
+    if edge:
+        client(service, "multipart", fixture, frames, digest, item["restart"], rest, True)
+        back = item["origin"]
+        require(all(r["method"] == "GET" and r["ranges"] in ("", "-") and r["code"] == 200
+                    for r in back) and all(r["key"].endswith(".head") and r["size"] == 128
+                                           for r in back[-4:]) and
+                metadata(back[:-4]) == metadata(first), "edge origin traffic")
+        packs = [r["size"] for r in back if r["key"].endswith(".pack")]
+        require(packs == [fixture["physical"]], "expected one full immutable fill")
+    else:
+        require(not rest and "restart" not in item and "origin" not in item, "unexpected requests")
+
+
+def client(service, mode, fixture, frames, digest, reader, calls, warm):
+    require(reader["mode"] == mode and len(reader["reads"]) == 2 and
+            1 <= reader["PeakConcurrency"] <= 2, "client envelope")
+    cold_edge = service == "edge" and mode == "multipart" and not warm
+    whole = [(frames[0][0], frames[-1][1])]
+    require(all(r["method"] == "GET" for r in calls), "unexpected client method")
+    cold = metadata(calls)
+    target = whole if mode == "join" else frames
+    size = sum(b - a + 1 for a, b in target)
+    rows = [r for r in calls if r["key"].endswith(".pack")]
+    multi = mode == "multipart" and service != "limited" and not cold_edge
+    for index, read in enumerate(reader["reads"]):
+        batch, rows = rows[:read["requests"]], rows[read["requests"]:]
+        require(read["digest"] == digest and read["OutputBytes"] == fixture["bytes"] and
+                read["Fetched"] == size and read["Occurrences"] == len(frames) and
+                read["Ranges"] == len(target), "logical restore")
+        require((read["CacheHits"], read["ImmutableDownloads"], read["MetadataBytesDownloaded"])
+                == ((0, 5, cold) if not index else (5, 0, 256)), "pin accounting")
+        require(read["MultipartAvailable"] is (multi if mode == "multipart" else None), "capability")
+        ok = [r for r in batch if r["code"] == 206]
+        if not (cold_edge and index == 0):
             require(len(ok) == ((len(frames) + 7) // 8 if multi else len(target)), "request shape")
-            failures = [r for r in batch if r["code"] != 206]
-            if service == "limited" and index == 0:
-                require(1 <= len(failures) <= 2, "expected bounded initial fallback")
-                for r in failures:
-                    require(r["code"] == 200 and 0 <= r["size"] <= fixture["physical"]
-                            and len(intervals(r)) > 1, "unexpected capability reply")
+        else:
+            require(all(len(intervals(r)) == 1 or r["cache"] == "HIT" for r in ok),
+                    "only overlapping successful cache hits can finish multipart")
+        failures = [r for r in batch if r["code"] != 206]
+        if service == "limited" and index == 0:
+            require(1 <= len(failures) <= 2, "expected bounded initial fallback")
+            for r in failures:
+                require(r["code"] == 200 and 0 <= r["size"] <= fixture["physical"]
+                        and len(intervals(r)) > 1, "unexpected capability reply")
+        elif cold_edge and index == 0:
+            require(len(failures) == 1 and failures[0]["cache"] == "MISS" and failures[0]["code"] == 200
+                    and 0 <= failures[0]["size"] <= fixture["physical"]
+                    and intervals(failures[0]) in [frames[k:k+8] for k in (0, 8)],
+                    "cold proxy does not match the recorded counterexample")
+        else:
+            require(not failures, "unexpected fallback")
+        require(sorted(pair for r in ok for pair in intervals(r)) == target, "missing or extra range")
+        for r in ok:
+            parts = intervals(r)
+            raw = sum(b - a + 1 for a, b in parts)
+            if len(parts) == 1:
+                require(r["content"] == "application/octet-stream" and raw == r["size"], "single response")
             else:
-                require(not failures, "unexpected fallback")
-            require(sorted(pair for r in ok for pair in intervals(r)) == target, "missing or extra range")
-            for r in ok:
-                parts = intervals(r)
-                raw = sum(b - a + 1 for a, b in parts)
-                if len(parts) == 1:
-                    require(r["content"] == "application/octet-stream" and raw == r["size"], "single response")
-                else:
-                    require(multi and r["content"] == "multipart/byteranges" and
-                            raw < r["size"] <= raw + 2124 * len(parts) + 78, "multipart response")
-            require(sum(r["size"] for r in ok) == read["received"], "client byte ledger")
-            if service == "edge":
-                require(sum(r["cache"] == "MISS" for r in ok) == (0 if index else 1)
-                        and all(r["cache"] in ("MISS", "HIT") for r in ok), "edge reuse")
-        require(not rows, "unreported requests")
+                require((multi or cold_edge and not index) and r["content"] == "multipart/byteranges" and
+                        raw < r["size"] <= raw + 2124 * len(parts) + 78, "multipart response")
+        require(sum(r["size"] for r in ok) == read["received"], "client byte ledger")
         if service == "edge":
-            back = item["origin"]
-            require(all(r["method"] == "GET" and r["ranges"] == "-" and r["code"] == 200 for r in back)
-                    and metadata(back) == cold, "edge origin traffic")
-            packs = [r["size"] for r in back if r["key"].endswith(".pack")]
-            require(packs == [fixture["physical"]], "expected one full immutable fill")
+            require(sum(r["cache"] == "MISS" for r in batch) == (0 if warm or index else 1)
+                    and all(r["cache"] in ("MISS", "HIT") for r in batch), "edge reuse")
+            if warm:
+                require(all(r["cache"] == "HIT" for r in calls if not r["key"].endswith(".head")),
+                        "fresh reader bypassed cached immutable data")
+    require(not rows, "unreported requests")
 
 
 def replay(path):

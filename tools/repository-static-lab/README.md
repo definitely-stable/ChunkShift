@@ -62,3 +62,35 @@ dotnet build "$lab" -c Release
 python3.14 -B "$lab/run.py" /absolute/path/to/nginx /private/output.json 1
 python3.14 -B "$lab/audit.py" /private/output.json
 ```
+
+## Follow-up after the initial gate rejected run 001
+
+Run 001 used nginx 1.26.3. The audit expected a missing log variable
+to render as a hyphen. JSON log escaping emits an empty string. Correct
+this representation. Replaying the original four direct controls is
+separate from the decision on the fifth cell. The cold proxy returned
+200 on the initial multi-range cache miss. The client discarded that
+response and remembered the capability mismatch. This fails the
+original no-fallback requirement for the cold proxy. Preserve that
+negative result, including simultaneous in-flight successful parts.
+
+For the next run retain the original four direct controls and their
+gates. Capture the proxy behavior as a separate cold compatibility test
+with a counterexample expected on the first multipart attempt. Require
+exactly one full upstream fill, a single 200 MISS to the client, only
+exact 206s for data taken, exact interval coverage, no further 200s
+for packs, and exclusively single intervals on repeat. Report the cost
+of all discarded replies. This case cannot qualify cold multipart.
+
+Use a separate, initially empty edge cache to try the one contiguous
+joined request instead. Require a single 206 on both passes. After each
+proxy test, keep the same nginx worker running but start a new client
+with fresh local metadata, process and connections. Try multipart twice
+on the primed cache. Require only exact multipart responses and no
+additional immutable fills. Even this warm case must contact the
+origin for every mutable ref read. The new trial distinguishes the
+response on fill, connection/session state and edge storage.
+
+The protocol does not measure TCP or HTTP header bytes. The per-response
+nginx counter for an interrupted 200 can be smaller than the full object.
+Account for this separately and also record the whole-object upper bound.

@@ -73,6 +73,11 @@ def capture(nginx, dest, serial):
                     row["elapsedNs"] = time.monotonic_ns() - start_ns
                     for i in range(2):
                         require((client / f"result-{i}").read_bytes() == payload, "wrong file")
+                    if service == "edge":
+                        restarted = cell / "new-reader"
+                        row["restart"] = worker(restarted, "multipart", str(ports[service]), fixture["head"])
+                        for i in range(2):
+                            require((restarted / f"result-{i}").read_bytes() == payload, "wrong hot file")
                 row["direct"] = records(cell, service)
                 if service == "edge":
                     row["origin"] = records(cell, "origin")
