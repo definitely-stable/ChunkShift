@@ -95,6 +95,20 @@ three complete images with full PackTables, packs, and a 64 MiB allowance
 for small additions and metadata. This is an estimate of logical file
 sizes. Reserve filesystem overhead and free-space margin separately.
 
+Use the larger of the dense rebuild segment count bound and the initial
+segment count plus two when sizing each image. The latter covers the
+two append deltas and compaction around untouched stable ranges. Each
+delta affects at most one contiguous window. Both deltas together have
+at most 2,049 locations and there is at most one early cut for a duplicate.
+The minimum segment capacity is 4,096. Thus each window needs at most one
+extra segment. A dense-only bound undercounted a valid G4 by 68 bytes at
+5,461 distinct keys with capacity 1,024. Earlier recorded budgets refer
+to their original worker. Recompute the plan with the current worker.
+
+Run `python3.14 -B tools/repository-pack-lab/physical_smoke.py "$dll"`
+from the repository root for two small G1–G5 fixtures, independent byte
+and plan checks and the 10M and 100M capacity calculations only.
+
 Each sort run and each segment hold at most `clamp(N / 4, 4096, 500000)`
 locations. At most 201 runs are required by the supported sizes, within
 one 256-way merge. The scratch ceiling is 92 × (N+1) bytes. At every

@@ -51,6 +51,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
           exit $LASTEXITCODE
+      - name: Replay small physical generations with the independent oracle
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tools/repository-pack-lab -p test_oracle.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-pack-lab/physical_smoke.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
+          exit $LASTEXITCODE
       - name: Check managed ingest ownership and restart after interrupted installation
         shell: pwsh
         run: |
