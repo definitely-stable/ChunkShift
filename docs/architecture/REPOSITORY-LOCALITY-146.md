@@ -7,7 +7,7 @@ Automatic duplication and automatic retirement stay off.
 
 ## Evaluate a proposed copy
 
-[Locality.Compare](../../src/ChunkShift.Repository/Indexes/Locality.cs) takes one
+[Locality.Compare](../../src/ChunkShift.Repository/Placement/Locality.cs) takes one
 pinned read view, one observed restore window and one staged pack already
 verified against its descriptor. Every proposed frame must cover a live key
 in this window with the same logical length. An existing PackId cannot be
@@ -51,7 +51,7 @@ access observations are disposable.
 
 ## Test a retirement set
 
-[Locality.VerifySurvivorsAsync](../../src/ChunkShift.Repository/Indexes/Locality.cs)
+[Locality.VerifySurvivorsAsync](../../src/ChunkShift.Repository/Placement/Locality.cs)
 consumes a sorted, distinct stream of reachable keys and expected lengths
 from an external mark phase. The caller must supply complete marks and
 keep the retirement set constant. For every window of at most 256 keys,
@@ -68,6 +68,6 @@ retained roots, separately publish a durable replacement generation and
 protect concurrent writers and pinned readers through the grace period
 under [RFC-0001 §12](RFC-0001-target-architecture-2026.md).
 
-[Tests](../../tests/ChunkShift.Repository.Tests/Indexes/LocalityTests.cs)
+[Tests](../../tests/ChunkShift.Repository.Tests/Placement/LocalityTests.cs)
 compare the forecast to actual range reads before and after append,
 compaction and rebuild, and exercise missing and corrupt survivors.

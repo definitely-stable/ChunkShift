@@ -1,7 +1,8 @@
 using ChunkShift.Repository.Catalogs;
+using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
 
-namespace ChunkShift.Repository.Indexes;
+namespace ChunkShift.Repository.Placement;
 
 // The caller accounts for the repository's already committed and reserved
 // duplication. All zeroes means strict physical deduplication.

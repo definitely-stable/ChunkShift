@@ -1,9 +1,10 @@
 using ChunkShift.Repository.Catalogs;
 using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
+using ChunkShift.Repository.Placement;
 using static ChunkShift.Repository.Tests.Packs.PackFixtures;
 
-namespace ChunkShift.Repository.Tests.Indexes;
+namespace ChunkShift.Repository.Tests.Placement;
 
 public sealed class LocalityTests : IDisposable
 {
