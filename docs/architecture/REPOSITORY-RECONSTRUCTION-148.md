@@ -113,14 +113,31 @@ the retry. This requires at most one extra key and PackId per candidate
 in this comparison mode. The normal greedy algorithm favors useful key
 count, then bytes plus the configured per-request penalty, then PackId.
 An optional local-first policy ranks local packs ahead of remote packs
-before applying the same greedy criteria. Merge a positive gap only when
-it fits the configured penalty and reduces the number of transfers after
-splitting at the lower of the policy and endpoint caps. Count requests
-using ceiling division, before any optional multipart grouping. Adjacent
-and overlapping intervals always share their union. Greedy selection
-may make more requests or
-exceed a window that a different plan could fit. These are bounded
-heuristics. They do not prove global optimality.
+before applying the same greedy criteria.
+
+Reserve complete stored frames and any proof coverage for **all** selected
+packs before spending transfer capacity on optional gaps. First take
+the union of touching and overlapping intervals. A positive gap between
+these runs must fit the per-request byte price (`GapBytes`) and save a
+transfer after splitting at the smaller of the policy and endpoint caps.
+Compute this with ceiling division before any multipart grouping. Cost
+estimation can consider the current spare capacity. Once mandatory coverage
+is fixed, spend the actual remainder in selected pack order and then
+ascending offset. An independent `ExtraBytes` ceiling limits those
+additional bytes over the entire window per pass. The 16 MiB transfer
+ceiling still covers both required and extra bytes. Proof alignment is
+required coverage. No extra reads may be charged against decode or
+reorder capacity. Replanning after rejection starts a new bounded pass.
+
+In an ordinary bulk restore use BatchLocate and this plan for the
+whole logical window. Zero price keeps exact runs and can still require
+one GET per disjoint frame. Select a positive price for a measured
+endpoint where latency or request charges justify extra bytes, or use
+a supported disjoint transport. For example, with 960 KiB gaps and
+a 2 MiB overfetch allowance at most two such gaps can be bridged even
+when many more merges would save calls. No price or reduction in GETs
+is guaranteed on an arbitrary fragmented layout. Greedy choice of
+replicas can still miss a globally feasible cover.
 
 A RangeEndpoint can implement an exact batch read. Group consecutive
 intervals of one pack, up to eight and at most the configured request
