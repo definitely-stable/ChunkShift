@@ -112,11 +112,31 @@ internal sealed class IndexSegment
             return image.Find(id, ref next, ref extra, consecutive);
         }
 
-        internal void Load(Stream source, SegmentDescriptor expected, IndexLimits limits, CancellationToken ct)
+        internal void VisitBefore(ChunkObjectKey? stop, ref int next, ref int extra,
+            Action<IndexHit> emit, CancellationToken ct)
+        {
+            var image = Current;
+            var d = image.Descriptor;
+            if ((uint)next > d.Keys || (uint)extra > d.Extras) throw new InvalidDataException("Invalid merge cursor.");
+            while (next < d.Keys && (!stop.HasValue || IndexOrder.Compare(image.Key(next), stop.Value) < 0))
+            {
+                ct.ThrowIfCancellationRequested();
+                int key = next++;
+                emit(Hit(key));
+                while (extra < d.Extras && image.Parent(extra) == key)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    emit(Hit(d.Keys + extra++));
+                }
+            }
+        }
+
+        internal void Load(Stream source, SegmentDescriptor expected, IndexLimits limits, CancellationToken ct,
+            GlobalIndex.VerifiedSuffix prior = default, int fromEnd = 0)
         {
             var buffer = _current?._image.Length >= expected.Bytes ? _current._image : null;
             _current = null;
-            _current = ReadPinned(source, expected, limits, buffer, order, ct);
+            _current = ReadPinned(source, expected, limits, buffer, order, ct, prior.At(fromEnd, limits));
         }
     }
 
@@ -124,11 +144,11 @@ internal sealed class IndexSegment
         CancellationToken ct) => ReadPinned(source, expected, limits, null, null, ct);
 
     private static IndexSegment ReadPinned(Stream source, SegmentDescriptor expected, IndexLimits limits,
-        byte[]? buffer, OrderScratch? order, CancellationToken ct)
+        byte[]? buffer, OrderScratch? order, CancellationToken ct, SegmentDescriptor? previouslyValidated = null)
     {
         if (source.Length != expected.Bytes)
             throw new InvalidDataException("Segment length disagrees with catalog.");
-        var segment = Read(source, expected.Id, expected, limits, buffer, order, ct);
+        var segment = Read(source, expected.Id, expected, limits, buffer, order, ct, previouslyValidated);
         if (segment.Descriptor != expected)
             throw new InvalidDataException("Segment disagrees with catalog bounds or dimensions.");
         return segment;
@@ -138,7 +158,8 @@ internal sealed class IndexSegment
         CancellationToken ct = default) => Read(source, expected, null, limits, null, null, ct);
 
     private static IndexSegment Read(Stream source, SegmentId expected, SegmentDescriptor? slot,
-        IndexLimits limits, byte[]? buffer, OrderScratch? order, CancellationToken ct)
+        IndexLimits limits, byte[]? buffer, OrderScratch? order, CancellationToken ct,
+        SegmentDescriptor? previouslyValidated = null)
     {
         var metrics = limits.ReadMetrics;
         long start = metrics == null ? 0 : Stopwatch.GetTimestamp();
@@ -164,6 +185,10 @@ internal sealed class IndexSegment
             start = now;
         }
         var segment = new IndexSegment(image, suite, n, c, p, length);
+        // The entire new private image, including its footer, has already
+        // matched the pinned digest. Never reuse a result for a different
+        // descriptor, even if the caller supplied matching dimensions.
+        if (previouslyValidated == segment.Descriptor) return segment;
         segment.Validate(limits, order, ct);
         if (metrics != null)
         {

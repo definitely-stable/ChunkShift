@@ -16,6 +16,10 @@ public sealed partial class PublicationTests
     [InlineData("RootInstalled")]
     [InlineData("GenerationInstalled")]
     [InlineData("RefStaged")]
+    [InlineData("IndexReady")]
+    [InlineData("CandidateOpened")]
+    [InlineData("IndexAdmitted")]
+    [InlineData("DependenciesChecked")]
     public async Task BeforeReplacementAnyFailureKeepsTheWholePreviousView(string boundary)
     {
         var cut = Enum.Parse<PublicationPoint>(boundary);

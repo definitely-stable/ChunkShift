@@ -194,11 +194,13 @@ public sealed partial class PublicationTests
         var a = await PackAsync(Sha, samples[0], samples[^1]);
         var head = (await store.PublishAsync(Main, null, [a])).Head;
         var parent = store.Open(head);
+        var files = new PublicationFiles(_dir, Policy, null);
+        var index = files.Index(parent.Generation.IndexSpace);
+        var prior = index.OpenCatalog(parent.Generation.Catalog);
+        var receipt = RepositoryStore.AdmittedParent.Bind(store, parent.Generation, parent.Root, prior);
+        Assert.NotNull(receipt);
         var b = await PackAsync(Sha, samples[1], [1, 2]);
         var current = store.Open((await store.PublishAsync(Main, head, [b])).Head);
-        var files = new PublicationFiles(_dir, Policy, null);
-        var index = files.Index(current.Generation.IndexSpace);
-        var prior = index.OpenCatalog(parent.Generation.Catalog);
         var first = Assert.Single(current.Locate(Key(samples[1]))).Frame;
         var last = Assert.Single(current.Locate(Key([1, 2]))).Frame;
         var forged = IndexSegment.Create([new(b.PackId, first), new(b.PackId, last with { Key = Key(samples[^1]) })],
@@ -208,7 +210,7 @@ public sealed partial class PublicationTests
         index.Put(catalog);
         var candidate = new RepositoryReadView(files, current.Generation with { Catalog = catalog.Id }, default);
         Assert.Throws<InvalidDataException>(() =>
-            candidate.ValidateIndex(default, new(parent.Root, prior, 2)));
+            candidate.ValidateIndex(default, receipt));
         Assert.Throws<InvalidDataException>(() => candidate.ValidateIndex(default));
     }
 }

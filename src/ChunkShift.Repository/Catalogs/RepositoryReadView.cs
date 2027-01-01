@@ -68,14 +68,48 @@ internal sealed class RepositoryReadView
         return RepositoryPackReader.OpenAsync(_files, Generation.Head, pack, ct);
     }
 
-    // Supplied only by a writer that admitted this exact parent under the
-    // same limits. The parent images live for one staging attempt.
-    internal sealed record AdmittedParent(RepositoryRoot Root, IndexCatalog Catalog, long DecodedBytes);
+    // A pack may be split across L0 and L1. Compare complete physical
+    // rows, including CRC and encoding, without assuming pack completeness
+    // within either L0 set. Both sides are opened again after ref staging.
+    internal sealed record DeltaFold(IndexCatalog Before, IndexCatalog After)
+    {
+        internal void Verify(IndexStore store, IndexCatalog candidate, CancellationToken ct)
+        {
+            var old = Before.Entries;
+            var folded = After.Entries;
+            int removed = old.Length - folded.Length + 1;
+            if (removed < 2 || removed > old.Length || After.Parent != Before.Id ||
+                candidate.Parent != After.Id || candidate.Entries.Length <= folded.Length ||
+                !candidate.Entries[^folded.Length..].SequenceEqual(folded) || folded[0].Level != 0 ||
+                !old[removed..].SequenceEqual(folded[1..]) || old[removed - 1].Level != 0 ||
+                folded.Length > 1 && folded[1].Level == 0 || Before.Locations != After.Locations)
+                throw new InvalidDataException("Incorrect folded catalog.");
+            var d = folded[0].Segment;
+            int count = d.Keys + d.Extras;
+            if (count > IndexRebuilder.SmallAppendRows) throw new InvalidDataException("Oversized L0 fold.");
+            var rows = new HashSet<IndexHit>(count);
+            foreach (var slot in old[..removed])
+            {
+                var image = store.OpenSegment(slot.Segment, ct);
+                for (int i = 0; i < slot.Segment.Keys + slot.Segment.Extras; ++i)
+                    if (!rows.Add(new(image.PackForRow(i), image.Frame(i))))
+                        throw new InvalidDataException("Duplicate L0 location.");
+            }
+            var output = store.OpenSegment(d, ct);
+            for (int i = 0; i < count; ++i)
+                if (!rows.Remove(new(output.PackForRow(i), output.Frame(i))))
+                    throw new InvalidDataException("L0 fold changed a location.");
+            if (rows.Count != 0) throw new InvalidDataException("Incomplete L0 fold.");
+        }
+    }
 
-    internal (long Decoded, long Inherited) ValidateIndex(CancellationToken ct, AdmittedParent? parent = null)
+    internal (long Decoded, long Inherited) ValidateIndex(CancellationToken ct,
+        RepositoryStore.AdmittedParent? parent = null, DeltaFold? fold = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (parent != null && TryValidateAppend(parent, ct) is { } decoded)
+        fold?.Verify(_store, _index.Catalog, ct);
+        if (parent != null && (fold == null || fold.Before.Id == parent.Catalog.Id) &&
+            TryValidateAppend(parent, fold?.After ?? parent.Catalog, ct) is { } decoded)
             return (decoded, parent.Root.Locations);
         var coverage = _store.Validate(_index.Catalog, CheckPack, ct, _files.Limits.MaxAdmissionMapBytes);
         if (coverage.Packs != Root.Packs.Count || coverage.Locations != Root.Locations)
@@ -83,16 +117,18 @@ internal sealed class RepositoryReadView
         return (coverage.DecodedBytes, 0);
     }
 
-    // Inherit only cross-segment coverage of a proven suffix. The fresh
-    // view still reads, hashes and structurally validates every GIX.
-    private long? TryValidateAppend(AdmittedParent parent, CancellationToken ct)
+    // Every old byte is authenticated again. Only the deterministic
+    // interpretation under the exact same policy can be inherited.
+    private long? TryValidateAppend(RepositoryStore.AdmittedParent parent, IndexCatalog prior, CancellationToken ct)
     {
-        const int maxDelta = 4096;
+        if (!ReferenceEquals(parent.Limits, _files.Limits) || Generation.IndexSpace != parent.Generation.IndexSpace ||
+            Generation != parent.Generation && Generation.Parent != parent.Generation.Head.Id)
+            return null;
         var entries = _index.Catalog.Entries;
-        int prefix = entries.Length - parent.Catalog.Entries.Length;
+        int prefix = entries.Length - prior.Entries.Length;
         long added = Root.Locations - parent.Root.Locations;
-        if (parent.Root.Locations == 0 || added is < 0 or > maxDelta || entries.Length > 65_536 ||
-            prefix < 0 || !entries[prefix..].SequenceEqual(parent.Catalog.Entries) || _index.SegmentsOpened != 0)
+        if (parent.Root.Locations == 0 || added is < 0 or > IndexRebuilder.SmallAppendRows || entries.Length > 65_536 ||
+            prefix < 0 || !entries[prefix..].SequenceEqual(prior.Entries) || _index.SegmentsOpened != 0)
             return null;
         foreach (var slot in entries[..prefix])
             if (slot.Level != 0) return null;
@@ -139,6 +175,9 @@ internal sealed class RepositoryReadView
         for (int i = 0; i < count; ++i)
             if (distinct == 0 || keys[i] != keys[distinct - 1]) keys[distinct++] = keys[i];
         int answered = 0;
+        // After an L0 fold only the untouched stable suffix has the
+        // parent's structural proof. Parse the replacement like any new slot.
+        _index.RecheckSuffix(parent, prior.Entries.Length - (prior.Id == parent.Catalog.Id ? 0 : 1));
         _index.BatchLocate(keys.AsSpan(0, distinct), (query, hit) =>
         {
             if (query > answered || query < answered - 1 || hit.Frame.Key != keys[query])

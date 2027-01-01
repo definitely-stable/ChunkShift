@@ -88,6 +88,36 @@ internal sealed class GlobalIndex
         }
     }
 
+    // Only the writer can supply a bound receipt. A bare descriptor or a
+    // freshly parsed catalog cannot authorize skipping structural checks.
+    internal readonly struct VerifiedSuffix
+    {
+        private readonly IndexCatalog? _admitted;
+        private readonly IndexLimits? _policy;
+        private readonly int _count;
+
+        internal VerifiedSuffix(Catalogs.RepositoryStore.AdmittedParent parent, IndexCatalog target, int count)
+        {
+            _admitted = parent.Catalog;
+            _policy = parent.Limits.Index;
+            _count = count;
+            if (count < 0 || count > target.Entries.Length || count > _admitted.Entries.Length ||
+                !target.Entries[^count..].SequenceEqual(_admitted.Entries[^count..]))
+                throw new InvalidDataException("Unproven index suffix.");
+        }
+
+        internal SegmentDescriptor? At(int fromEnd, IndexLimits limits) =>
+            _admitted != null && ReferenceEquals(limits, _policy) && fromEnd > 0 && fromEnd <= _count
+                ? _admitted.Entries[^fromEnd].Segment : null;
+    }
+
+    internal void RecheckSuffix(Catalogs.RepositoryStore.AdmittedParent parent, int count)
+    {
+        if (SegmentsOpened != 0) throw new InvalidOperationException("Admission requires a fresh view.");
+        var proof = new VerifiedSuffix(parent, Catalog, count);
+        foreach (var layer in _layers) layer.Prior = proof;
+    }
+
     internal IndexHit[] Locate(ChunkObjectKey key, CancellationToken ct = default)
     {
         var result = new List<IndexHit>();
@@ -146,14 +176,28 @@ internal sealed class GlobalIndex
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
-                ChunkObjectKey? key = null;
+                Layer? owner = null;
+                ChunkObjectKey key = default;
+                ChunkObjectKey? second = null;
                 foreach (var layer in _layers)
                 {
-                    if (layer.TryFront(out var first, ct) && (!key.HasValue || IndexOrder.Compare(first, key.Value) < 0))
+                    if (!layer.TryFront(out var first, ct)) continue;
+                    if (owner == null || IndexOrder.Compare(first, key) < 0)
+                    {
+                        if (owner != null) second = key;
                         key = first;
+                        owner = layer;
+                    }
+                    else if (!second.HasValue || IndexOrder.Compare(first, second.Value) < 0)
+                        second = first;
                 }
-                if (!key.HasValue) break;
-                Resolve(key.Value, -1, accept, default, ct);
+                if (owner == null) break;
+                // A strictly smaller front has no copies in other layers
+                // until the next front. Equal keys still need the full merge.
+                if (second.HasValue && key == second.Value)
+                    Resolve(key, -1, accept, default, ct);
+                else
+                    owner.EmitBefore(second, emit, ct);
             }
         }
         finally
@@ -280,6 +324,8 @@ internal sealed class GlobalIndex
         internal long Opens { get; private set; }
         internal long Bytes { get; private set; }
 
+        internal VerifiedSuffix Prior { private get; set; }
+
         internal void Reset() => Move(start);
 
         private void Move(int slot)
@@ -307,7 +353,7 @@ internal sealed class GlobalIndex
                 using (var file = openImage(_slot))
                 {
                     if (metrics != null) metrics.OpenTicks += Stopwatch.GetTimestamp() - start;
-                    reusable.Load(file, expected, limits, ct);
+                    reusable.Load(file, expected, limits, ct, Prior, catalog.Entries.Length - _slot);
                 }
                 _segment = reusable;
                 ++Opens;
@@ -331,6 +377,14 @@ internal sealed class GlobalIndex
             }
             key = default;
             return false;
+        }
+
+        internal void EmitBefore(ChunkObjectKey? stop, Action<IndexHit> emit, CancellationToken ct)
+        {
+            // TryFront has loaded this slot. Stop at the slot boundary so
+            // that a new range is always considered against every layer.
+            _segment!.VisitBefore(stop, ref _next, ref _extra, emit, ct);
+            _consecutive = true;
         }
 
         // With one layer a complete range can be consumed without the

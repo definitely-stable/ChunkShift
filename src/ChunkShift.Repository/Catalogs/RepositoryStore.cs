@@ -23,8 +23,28 @@ internal sealed class RepositoryStore
     private enum Change { Append, Compact, Rebuild }
     // A single, policy-local receipt. Racing stores can cause a cache miss,
     // never a hit on a different immutable head. No reader populates this.
-    private sealed record Admission(RepositoryHead Head, long DecodedBytes, long InheritedLocations);
+    private sealed record Admission(CatalogGeneration Generation, long DecodedBytes, long InheritedLocations);
     private Admission? _accepted;
+
+    // Only the writer's acknowledged receipt can vouch for a reopened root
+    // and catalog. Hold the images for this attempt, never in the receipt.
+    internal sealed class AdmittedParent
+    {
+        internal RepositoryRoot Root { get; }
+        internal IndexCatalog Catalog { get; }
+        internal long DecodedBytes { get; }
+        internal RepositoryLimits Limits { get; }
+        internal CatalogGeneration Generation { get; }
+
+        private AdmittedParent(RepositoryRoot root, IndexCatalog catalog, RepositoryLimits limits, Admission receipt) =>
+            (Root, Catalog, Limits, Generation, DecodedBytes) = (root, catalog, limits, receipt.Generation, receipt.DecodedBytes);
+
+        internal static AdmittedParent? Bind(RepositoryStore owner, CatalogGeneration generation,
+            RepositoryRoot root, IndexCatalog catalog) =>
+            Volatile.Read(ref owner._accepted) is { } receipt && receipt.Generation == generation &&
+            generation.Root == root.Id && generation.Catalog == catalog.Id
+                ? new(root, catalog, owner.Limits, receipt) : null;
+    }
 
     internal RepositoryStore(string directory, RepositoryLimits? limits = null,
         Action<PublicationPoint>? checkpoint = null) =>
@@ -111,7 +131,8 @@ internal sealed class RepositoryStore
         internal readonly SortedSet<ManifestDescriptor> Manifests = new(ManifestOrder);
         internal PackDescriptor[] Built = [];
         internal IndexCatalog? Delta;
-        internal RepositoryReadView.AdmittedParent? Parent;
+        internal AdmittedParent? Parent;
+        internal RepositoryReadView.DeltaFold? Fold;
         internal Hash256 Space;
     }
 
@@ -257,8 +278,8 @@ internal sealed class RepositoryStore
         // Re-select on every rebase, including a winner that already added
         // everything. Never infer admission from the reusable delta.
         var current = basis == null ? null : store.OpenCatalog(basis.Catalog, ct);
-        plan.Parent = basis != null && Volatile.Read(ref _accepted) is { } receipt && receipt.Head == basis.Head
-            ? new(root!, current!, receipt.DecodedBytes) : null;
+        plan.Fold = null;
+        plan.Parent = basis == null ? null : AdmittedParent.Bind(this, basis, root!, current!);
         if (added.Count == 0 && current != null)
         {
             plan.Delta = null;
@@ -275,11 +296,11 @@ internal sealed class RepositoryStore
             plan.Built = added.ToArray();
             plan.Space = space;
         }
-        return current == null ? plan.Delta : AppendSegments(store, current, plan.Delta, ct);
+        return current == null ? plan.Delta : AppendSegments(store, current, plan.Delta, plan, ct);
     }
 
     private static IndexCatalog AppendSegments(IndexStore store, IndexCatalog basis, IndexCatalog delta,
-        CancellationToken ct)
+        AppendPlan plan, CancellationToken ct)
     {
         var limits = store.Limits;
         var pending = delta.Entries;
@@ -290,9 +311,18 @@ internal sealed class RepositoryStore
             while (active < basis.Entries.Length && basis.Entries[active].Level == 0) ++active;
             long free = limits.MaxViewBytes - new GlobalIndex(store, basis).MaximumResidentBytes;
             int capacity = Math.Min(limits.MaxDeltas - active, limits.MaxSegments - basis.Entries.Length);
+            long available = free;
             int count = 0;
             while (count < capacity && count < pending.Length && pending[count].Segment.Bytes <= free)
                 free -= pending[count++].Segment.Bytes;
+            if (count < pending.Length && pending.Length == delta.Entries.Length &&
+                IndexRebuilder.TryFold(store, basis, active, delta, available, ct) is { } folded)
+            {
+                plan.Fold = new(basis, folded);
+                var result = IndexRebuilder.Overlay(folded, delta, limits, ct);
+                store.Put(result, ct);
+                return result;
+            }
             if (count == 0)
             {
                 if (active == 0) throw new IndexLimitException("No room to admit an L0 segment.");
@@ -346,7 +376,7 @@ internal sealed class RepositoryStore
     {
         var view = Open(candidate.Head, ct);
         _files.Signal(PublicationPoint.CandidateOpened);
-        var (decoded, inherited) = view.ValidateIndex(ct, plan?.Parent);
+        var (decoded, inherited) = view.ValidateIndex(ct, plan?.Parent, plan?.Fold);
         _files.Signal(PublicationPoint.IndexAdmitted);
         // A new manifest may rely entirely on accepted older packs. Include
         // those exact dependencies in the final physical check as well.
@@ -374,6 +404,6 @@ internal sealed class RepositoryStore
             }
         }
         _files.Signal(PublicationPoint.DependenciesChecked);
-        return new(candidate.Head, decoded, inherited);
+        return new(candidate, decoded, inherited);
     }
 }

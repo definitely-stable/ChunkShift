@@ -155,6 +155,85 @@ internal static class IndexRebuilder
         }
     }
 
+    // If tiny overlapping deltas fill L0, first try a single replacement
+    // slot. All incoming slots must fit at once. Explicit compaction always
+    // follows the usual L0 + L1 policy.
+    internal const int SmallAppendRows = 4096;
+
+    internal static IndexCatalog? TryFold(IndexStore store, IndexCatalog basis, int active,
+        IndexCatalog incoming, long free, CancellationToken ct)
+    {
+        var limits = store.Limits;
+        var entries = basis.Entries;
+        var added = incoming.Entries;
+        if (active < 2 || active == entries.Length || entries[active].Level != 1 ||
+            incoming.Locations > SmallAppendRows || added.Length >= limits.MaxDeltas ||
+            added.Length >= limits.MaxSegments - (entries.Length - active))
+            return null;
+
+        var suite = entries[0].Segment.Suite;
+        int count = 0;
+        bool overlap = false;
+        foreach (var slot in entries[..active])
+        {
+            var d = slot.Segment;
+            if (d.Suite != suite || d.Keys + d.Extras > SmallAppendRows - count) return null;
+            count += d.Keys + d.Extras;
+            free += d.Bytes;
+            if (!overlap) overlap = IntersectsStable(entries[active..], d);
+        }
+        if (!overlap || count > limits.MaxSegmentLocations) return null;
+        foreach (var slot in added)
+        {
+            if (slot.Segment.Bytes > free) return null;
+            free -= slot.Segment.Bytes;
+        }
+
+        var rows = new RebuiltLocation[count];
+        var packs = new Dictionary<PackId, PackDescriptor>();
+        int next = 0;
+        foreach (var slot in entries[..active])
+        {
+            var image = store.OpenSegment(slot.Segment, ct);
+            for (int i = 0; i < slot.Segment.Keys + slot.Segment.Extras; ++i)
+            {
+                var pack = image.PackForRow(i);
+                if (!packs.TryAdd(pack.PackId, pack) && packs[pack.PackId] != pack)
+                    throw new InvalidDataException("Conflicting pack in L0.");
+                rows[next++] = new(pack.PackId, image.Frame(i));
+            }
+        }
+        if (packs.Count > limits.MaxSegmentPacks) return null;
+        Array.Sort(rows, IndexOrder.Compare);
+        int keys = 1;
+        for (int i = 1; i < rows.Length; ++i)
+            if (rows[i].Frame.Key != rows[i - 1].Frame.Key) ++keys;
+        if (IndexWire.SegmentBytes(keys, count - keys, packs.Count) > Math.Min(free, limits.MaxSegmentBytes))
+            return null;
+        var folded = IndexSegment.Create(rows, packs, limits, ct);
+        var nextCatalog = IndexCatalog.Create([new(0, folded.Descriptor), .. entries[active..]], basis.Id, limits);
+        store.Put(folded, ct);
+        store.Put(nextCatalog, ct);
+        return nextCatalog;
+    }
+
+    private static bool IntersectsStable(ReadOnlySpan<SegmentSlot> stable, SegmentDescriptor delta)
+    {
+        // Stable slots are ordered by suite and disjoint within L1.
+        int lo = 0, hi = stable.Length;
+        var first = new ChunkObjectKey(delta.Suite, new(delta.First));
+        while (lo < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            var slot = stable[mid];
+            if (slot.Level == 1 && IndexOrder.Compare(new(slot.Segment.Suite, new(slot.Segment.Last)), first) < 0)
+                lo = mid + 1;
+            else hi = mid;
+        }
+        return lo < stable.Length && stable[lo].Level == 1 && stable[lo].Segment.Suite == delta.Suite &&
+            IndexOrder.Compare(stable[lo].Segment.First, delta.Last) <= 0;
+    }
+
     // Merge the deltas and only the L1 ranges that intersect them. Unrelated
     // stable segments and every sealed payload pack retain their identity.
     internal static IndexCompaction Compact(IndexStore store, CatalogId parent, CancellationToken ct = default)
