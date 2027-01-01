@@ -185,6 +185,105 @@ public sealed partial class RemoteMetadataTests
     }
 
     [Fact]
+    public async Task ReapplyLogicalInputOnTheTrustedWinnerAfterALostRemoteRace()
+    {
+        var (basis, _) = await PublishAsync([1]);
+        await using var target = new CommitOrigin();
+        using var remote = new RemotePublisher(target.Origin, Qualified);
+        await remote.PublishAsync(_origin, "main", basis, null);
+
+        // Independent local publishers start with the same trusted genesis.
+        string fork = Directory.CreateDirectory(Path.Combine(_origin, "fork")).FullName;
+        foreach (var path in Directory.EnumerateFiles(_origin))
+            File.Copy(path, Path.Combine(fork, Path.GetFileName(path)));
+        foreach (var space in Directory.EnumerateDirectories(_origin, "idx-*"))
+        {
+            string root = Directory.CreateDirectory(Path.Combine(fork, Path.GetFileName(space))).FullName;
+            foreach (var path in Directory.EnumerateFiles(space))
+                File.Copy(path, Path.Combine(root, Path.GetFileName(path)));
+        }
+        var left = new RepositoryStore(_origin);
+        var right = new RepositoryStore(fork);
+        var first = await StageAsync(_origin, "left", [2], false);
+        var other = await StageAsync(fork, "right", [3], true);
+        var winner = (await left.PublishIngestAsync("main", basis, first.Batch, [first.Manifest])).Head;
+        var stale = (await right.PublishIngestAsync("main", basis, other.Batch, [other.Manifest])).Head;
+        Assert.NotEqual(winner, stale);
+        RemotePublication? committed = null;
+        async ValueTask<Uri> AllowAfterWinner(string key, string? condition, CancellationToken token)
+        {
+            if (key == RefKey && condition != null)
+                committed = await remote.PublishAsync(_origin, "main", winner, basis, token);
+            return new Uri(target.Origin, key);
+        }
+        using var loser = new RemotePublisher(target.Origin, Qualified, AllowAfterWinner);
+        await Assert.ThrowsAsync<RemotePublicationConflictException>(() =>
+            loser.PublishAsync(fork, "main", stale, basis));
+        Assert.Equal(winner, committed?.Head);
+
+        // The trusted winner and its local files come from the peer, never
+        // from an unverified response supplied by the losing request.
+        using var cache = new RemoteMetadataCache(_cache, target.Origin);
+        using var pinned = await cache.PinAsync("main", winner, committed!.Value.StrongETag);
+        Assert.Equal(2, pinned.Manifests.Count);
+        var retry = await StageAsync(_origin, "reapplied", [3], true);
+        var combined = (await left.PublishIngestAsync("main", winner, retry.Batch, [retry.Manifest])).Head;
+        var result = await remote.PublishAsync(_origin, "main", combined, winner);
+        Assert.False(result.AlreadyCurrent);
+        Assert.Equal(committed.Value.StrongETag,
+            target.Calls.Last(c => c.Key == RefKey && c.Verb == "PUT").Match);
+        using var final = await cache.PinAsync("main", combined, result.StrongETag);
+        Assert.Equal(3, final.Manifests.Count);
+        foreach (var snapshot in new[] { final, pinned })
+        {
+            var values = new List<byte>();
+            for (int i = 0; i < snapshot.Manifests.Count; ++i)
+            {
+                using var output = new MemoryStream();
+                await snapshot.ToStreamAsync(i, 0, 1, output, pack => new(pack, (offset, total, buffer, _) =>
+                {
+                    var bytes = target.Files[pack.Id.ToHexLower() + ".pack"];
+                    Assert.Equal(total, bytes.Length);
+                    bytes.AsMemory((int)offset, buffer.Length).CopyTo(buffer);
+                    return ValueTask.CompletedTask;
+                }));
+                values.Add(Assert.Single(output.ToArray()));
+            }
+            Assert.Equal(Enumerable.Range(1, snapshot.Manifests.Count).Select(i => (byte)i), values.Order());
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AChangedRefCannotReuseTheParentValidator(bool competingWriter)
+    {
+        var (head, _) = await PublishAsync([9]);
+        await using var target = new CommitOrigin();
+        using var remote = new RemotePublisher(target.Origin, Qualified);
+        var parent = await remote.PublishAsync(_origin, "main", head, null);
+        var next = (await new RepositoryStore(_origin).RebuildAsync("main", head)).Head;
+        target.Before = call =>
+        {
+            if (competingWriter && call is { Key: RefKey, Verb: "PUT" })
+                target.Files[RefKey] = call.Body;
+            return null;
+        };
+        target.After = (call, reply) => call is { Key: RefKey, Verb: "GET" }
+            ? reply with { Tag = parent.StrongETag } : reply;
+        var pending = remote.PublishAsync(_origin, "main", next, head);
+        if (competingWriter)
+            await Assert.ThrowsAsync<InvalidDataException>(() => pending);
+        else
+        {
+            var uncertain = await Assert.ThrowsAsync<RemoteOutcomeUnknownException>(() => pending);
+            Assert.Equal(next, uncertain.Candidate);
+            Assert.IsType<InvalidDataException>(uncertain.InnerException);
+        }
+        Assert.Equal(CatalogGeneration.EncodeRef("main", next), target.Files[RefKey]);
+    }
+
+    [Fact]
     public async Task AStaleWriterCannotOverwriteAConcurrentWinner()
     {
         var (head, _) = await PublishAsync([5]);
@@ -278,6 +377,32 @@ public sealed partial class RemoteMetadataTests
             remote.PublishAsync(_origin, "main", head, null));
         Assert.DoesNotContain(target.Calls, call => call.Key.EndsWith(".root", StringComparison.Ordinal));
         Assert.False(target.Files.ContainsKey(RefKey));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationDuringAuthorizationPreservesTheCallerToken(bool duringUpload)
+    {
+        var (head, _) = await PublishAsync([7]);
+        await using var target = new CommitOrigin();
+        using var cancel = new CancellationTokenSource();
+        ValueTask<Uri> Stop(string key, string? condition, CancellationToken token)
+        {
+            if ((condition != null) == duringUpload)
+            {
+                cancel.Cancel();
+                token.ThrowIfCancellationRequested();
+            }
+            return ValueTask.FromResult(new Uri(target.Origin, key));
+        }
+        using var remote = new RemotePublisher(target.Origin, Qualified, Stop);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            remote.PublishAsync(_origin, "main", head, null, cancel.Token));
+        Assert.Equal(cancel.Token, error.CancellationToken);
+        Assert.IsNotType<RemotePublicationCancelledException>(error);
+        Assert.Empty(target.Files);
+        Assert.DoesNotContain(target.Calls, c => c.Verb == "PUT");
     }
 
     [Fact]

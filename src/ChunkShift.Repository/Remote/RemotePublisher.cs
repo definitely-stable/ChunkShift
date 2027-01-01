@@ -137,6 +137,11 @@ internal sealed class RemotePublisher : IDisposable
                 if (!accepted) sending = false;
             }
             var selected = await ObserveAsync(name, key, ct).ConfigureAwait(false);
+            // Observing different bodies under one strong validator disproves
+            // the origin's conditional replacement contract, even on a 412.
+            if (current != null && selected != null && current.Head != selected.Head &&
+                current.Tag.Tag == selected.Tag.Tag)
+                throw new InvalidDataException("A changed remote ref reused its validator.");
             if (selected == null || selected.Head != candidate)
                 throw new RemotePublicationConflictException();
             return (selected, !accepted);

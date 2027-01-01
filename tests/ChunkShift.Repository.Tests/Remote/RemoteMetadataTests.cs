@@ -62,22 +62,29 @@ public sealed partial class RemoteMetadataTests : IDisposable
     private async Task<(RepositoryHead Head, PackDescriptor Pack)> PublishAsync(byte[] data,
         bool indexed = true, string name = "main")
     {
+        var (batch, manifest) = await StageAsync(_origin, name, data, indexed);
+        var pack = Assert.Single(batch.Packs);
+        var published = await new RepositoryStore(_origin).PublishAsync(name, null, [pack], [manifest]);
+        return (published.Head, pack);
+    }
+
+    private static async Task<(PackIngestResult Batch, string Manifest)> StageAsync(
+        string root, string inputName, byte[] data, bool indexed)
+    {
         var suite = indexed ? HashSuiteIds.Blake3256V1 : HashSuiteIds.Sha256V1;
-        string manifest = Path.Combine(_origin, name + ".input");
+        string manifest = Path.Combine(root, inputName + ".input");
         using var source = new MemoryStream(data);
         using (var output = File.Create(manifest))
             await ChunkManifest.CreateAsync(source, output, new() { HashSuite = suite, IncludeBlockIndex = indexed });
         source.Position = 0;
-        using var ingest = new PackIngest(_origin, new());
+        using var ingest = new PackIngest(root, new());
         var seen = new HashSet<ChunkObjectKey>();
         await ChunkScanner.ScanAsync(source, (chunk, bytes, ct) =>
         {
             var key = new ChunkObjectKey(suite, chunk.Id);
             return seen.Add(key) ? ingest.AppendAsync(bytes, key, ct) : ValueTask.CompletedTask;
         }, new ChunkScanOptions { HashSuite = suite });
-        var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
-        var published = await new RepositoryStore(_origin).PublishAsync(name, null, [pack], [manifest]);
-        return (published.Head, pack);
+        return (await ingest.CompleteAsync(), manifest);
     }
 
     [Theory]

@@ -62,6 +62,24 @@ read pack bodies or establish a whole-pack digest from a range. A stream
 can expose an already verified prefix. Full-file installation uses
 `ManifestRestore.ToNewFileAsync` including strict profile verification.
 
+### Bootstrapping pack requests
+
+For ordinary immutable pack keys, create one `HttpRangeSource.ForRepository`
+for the approved origin. Pass `pack => source.BindRepositoryPack(pack)`
+to the pinned restore. The same optional read grant can sign each actual
+request. Only the query of the exact key may change. The first useful
+206 must include a strong ETag. Concurrent first responses must agree and
+later requests within this binding carry `If-Match`. No HEAD, probe GET,
+publisher-side table or per-key credentials are needed in advance.
+
+The binding lasts for one PackId in one restore window. A later window
+can receive a new transport validator for the same immutable bytes. The
+catalog descriptor and per-frame length, CRC, decode and full logical
+identity checks are mandatory in every window. A changing validator within
+a binding is an error. For a validator known up front, use the existing
+explicitly pinned endpoint. The [cold-read controls](../../tests/ChunkShift.Repository.Tests/Remote/ColdRangeTests.cs)
+cover concurrent first requests and the boundary between two windows.
+
 ## Resource limits and ownership
 
 One cache uses one private, initially empty local directory, or one it has
