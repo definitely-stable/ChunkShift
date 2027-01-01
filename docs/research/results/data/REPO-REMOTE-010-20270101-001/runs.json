@@ -1,0 +1,90 @@
+[
+  {
+    "experiment": "REPO-REMOTE-010",
+    "run": "REPO-REMOTE-010/RUN-20270101-001-ffabd9a-linux-x64",
+    "issues": [
+      13
+    ],
+    "revision": "ffabd9a44be36e1e5aed1d182449b83d2093a6b7",
+    "dirty": false,
+    "protocol": "e38bc9c7bac55eee41cc13c97f59bebf9a9cca8a",
+    "implementation": "cf52ee5397237f62e993236b0bf004494bd56c7f",
+    "source": "git archive of exact lab, dependencies and oracle",
+    "backend": "Linux x64 Release JIT, Core 0.1.1 SHA-256 FastCDC, direct A, Fixed24 raw, loopback HTTP/1.1",
+    "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "AMD EPYC 9V74",
+    "runtime": "10.0.16",
+    "sdk": "11.0.101",
+    "python": "3.12.14",
+    "controls": {
+      "DOTNET_PROCESSOR_COUNT": "1",
+      "affinity": "3",
+      "timeoutSeconds": 90,
+      "sharedHost": true,
+      "cgroupBytes": 34359738368,
+      "parallelism": 1,
+      "attempts": 1,
+      "maximumRequestBytes": 4194304
+    },
+    "command": "timeout 90s dotnet tools/repository-pin-screen/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+    "sample": "One generation, three slices, both admission modes cold then warm, additional controls",
+    "inputs": {
+      "tools/repository-pin-screen/README.md": "6b0973630ddddb7b48cf18afc5aef0771c9445a774ad9340a110e7825ecc5619",
+      "tools/repository-pin-screen/PinScreen.csproj": "71aaa4bba4272bff312f7e72400e59434c0cc98bc96d4168520cfec90450d0bd",
+      "tools/repository-pin-screen/Program.cs": "29ef81c3fd7177c3b833e89bff3e896976a2e43cd0088eb9f1d7dc80d3988b23",
+      "tools/repository-pin-screen/audit.py": "81a1c8ec095c690e877623673272459c8d9fd68848a1adbab99213a7f2256806",
+      "tests/ChunkShift.Repository.Tests/Remote/CommitOrigin.cs": "3e6ed2000687c23b561adcdd7270fcec1260c35628c54b5d4cad962209b94a3e",
+      "tests/ChunkShift.Repository.Tests/Verification/RangeLoopback.cs": "8e4df293d7a0fa86386627affe77a4bf117bfa5fb550a9261a0b26124d90256a",
+      "tools/reference/fastcdc_reference.py": "7471cc96338ef39d5cb8cdc7b317ca7aad3e56906c68dff19e520d8b28a33c94",
+      "tools/csm-fixtures/decode.py": "2ab64951d1c59977c8b93957d125b2f36c912515a50c4a97b5d76796727e8f4f",
+      "tools/csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+      "docs/architecture/FASTCDC-GEAR-V1.txt": "35d1ed546221895903ee612934c19247c33fa51993d06c7617b8853843a0c671"
+    },
+    "binaries": {
+      "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+      "ChunkShift.Repository.VerificationLab.dll": "d65327a289e76749091b5380a1b9e823f66596778a456e0eb0cab8d808b66256",
+      "ChunkShift.Repository.dll": "eb9e3d119f4c87f9f7c473e37402537c343622accaf08299a15523e24cbddebc",
+      "ChunkShift.dll": "72086b88378fd3a893fc057c20f1dfa22adb2ac07cbde9bf8c786dcb0e2a3f6f",
+      "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+    },
+    "corpus": {
+      "indexedSHA256": "fb6a68f5210c1ba600e4fed589409660de3c72f4b06353eea2b121198a113dc5",
+      "forwardSHA256": "9260d12d2704b87da6ecdea8097fd5cac0c8ff181f15a38467215b6291d69f1b"
+    },
+    "startUTC": "2027-01-01T22:37:23Z",
+    "endUTC": "2027-01-01T22:37:28Z",
+    "exitCodes": {
+      "build": 0,
+      "worker": 0,
+      "audit": 0
+    },
+    "processIncludingFixture": {
+      "elapsed": 5.397,
+      "user": 3.576,
+      "system": 1.432,
+      "maxrss_kib": 247128.0
+    },
+    "trace": {
+      "file": "trace-001.jsonl",
+      "bytes": 66949,
+      "sha256": "deda1544d257b9c9723ad8e805caefd53d4a16cce739af9317981a1d4dfeee3c"
+    },
+    "stderrBytes": 0,
+    "audit": {
+      "file": "audit-001.txt",
+      "bytes": 1656,
+      "sha256": "d71bc21e0247137316de3f16995776f51c871c2a16c8609e5bff6e3daf187949"
+    },
+    "coverage": {
+      "packs": 2,
+      "manifests": 2,
+      "frames": 103,
+      "segments": 52,
+      "restores": 14,
+      "expectedRejections": 11,
+      "rejectedTraceMutations": 15
+    },
+    "outcome": "PASS. Independent SHA-256, scalar FastCDC, CSM, direct-A geometry and HTTP range audit. No omitted attempts or failed runs. Functional only.",
+    "decision": "DEFER automatic selection and hosted qualification"
+  }
+]
