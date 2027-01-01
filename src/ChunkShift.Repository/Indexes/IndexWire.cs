@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Packs;
@@ -96,7 +97,7 @@ internal static class IndexWire
     // Only after checking all dimensions against the physical length and
     // policy. Keep private bytes rather than exposing a mutable backing file.
     internal static byte[] ReadBody(Stream source, ReadOnlySpan<byte> header, long bytes, Hash256 expected,
-        byte[]? buffer, CancellationToken ct)
+        byte[]? buffer, CancellationToken ct, IndexReadMetrics? metrics = null)
     {
         if (source.Length != bytes || source.Position != Header)
             throw new InvalidDataException("Index object length mismatch.");
@@ -108,7 +109,13 @@ internal static class IndexWire
         header.CopyTo(image);
         ReadExactly(source, image[Header..], ct);
         if (source.Length != bytes || source.Position != bytes) throw new InvalidDataException("Unstable index object.");
+        long start = metrics == null ? 0 : Stopwatch.GetTimestamp();
         CheckDigest(image, expected);
+        if (metrics != null)
+        {
+            metrics.HashTicks += Stopwatch.GetTimestamp() - start;
+            metrics.ImageBytes += length;
+        }
         ct.ThrowIfCancellationRequested();
         return storage;
     }

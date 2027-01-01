@@ -12,7 +12,7 @@ namespace ChunkShift.Repository.Indexes;
 internal sealed class LocationSort(IndexLimits limits, CancellationToken ct,
     IComparer<RebuiltLocation>? comparer = null) : IDisposable
 {
-    private const int Stride = 92;
+    internal const int Stride = 92;
     private const int Block = 512 * Stride;
     private readonly IComparer<RebuiltLocation> _order = comparer ?? Comparer<RebuiltLocation>.Create(IndexOrder.Compare);
     private sealed record Run(string Path, long Count, Hash256 Digest);
@@ -187,7 +187,7 @@ internal sealed class LocationSort(IndexLimits limits, CancellationToken ct,
         }
     }
 
-    private static void Encode(RebuiltLocation row, Span<byte> data)
+    internal static void Encode(RebuiltLocation row, Span<byte> data)
     {
         var f = row.Frame;
         WriteUInt16LittleEndian(data, PackLayout.SuiteCode(f.Key.HashSuite));

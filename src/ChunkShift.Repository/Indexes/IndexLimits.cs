@@ -16,9 +16,17 @@ internal readonly record struct SegmentSlot(int Level, SegmentDescriptor Segment
 internal readonly record struct IndexSource(string Path, PackDescriptor? Expected = null);
 internal sealed class IndexLimitException(string message) : InvalidOperationException(message);
 
+// Optional, single-writer diagnostics. Nothing in admission depends on these counters.
+internal sealed class IndexReadMetrics
+{
+    internal long OpenTicks, ReadTicks, HashTicks, StructureTicks;
+    internal long ImageBytes, ParsedBytes;
+}
+
 /// <summary>Local policy. None of these ceilings is a format constant.</summary>
 internal sealed record IndexLimits
 {
+    internal IndexReadMetrics? ReadMetrics { get; init; }
     // Optional writer goal for stable ranges. Never an admission limit.
     internal int? StableTargetBytes { get; init; }
     internal int MaxSegmentBytes { get; init; } = 64 << 20;
