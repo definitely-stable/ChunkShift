@@ -4,7 +4,8 @@
 Question: is ZstdSharp.Port a faithful and fast enough zstd for CSP encoding 1
 (one zstd frame per chunk, optionally against a raw-content dictionary of base
 chunks)? The reference is libzstd itself, through Python 3.14's standard
-`compression.zstd` module. Both sides report zstd 1.5.7.
+`compression.zstd` module. Record each backend's version independently.
+Different encoders may produce different bytes for the same valid frame.
 
 Samples are the payload entries a patch would carry: every distinct target
 chunk of a changed file that the base does not contain. The dictionary of a
@@ -17,8 +18,8 @@ For levels 3, 9 and 19, with and without the dictionary, the probe records:
 
   identical   frames byte-identical between ZstdSharp and libzstd
   cross       each implementation decodes the other's frames to the exact chunk
-  header      every frame declares Frame_Content_Size = chunk length and no
-              dictionary ID, and is exactly one frame
+  header      exactly one frame with Frame_Content_Size = chunk length,
+              dictionary ID zero or absent and a window at most 1 MiB
   sizes       total frame bytes
   speed       compress and decode time (median of repeats), dictionary loading
               included, one context reused per configuration
@@ -132,30 +133,32 @@ def write_frames(path: Path, frames: list[bytes]) -> None:
 def read_frames(path: Path) -> list[bytes]:
     data, frames, position = path.read_bytes(), [], 0
     while position < len(data):
+        if len(data) - position < 4:
+            raise ValueError(f"{path}: truncated frame length at offset {position}")
         (length,) = struct.unpack_from("<I", data, position)
-        frames.append(data[position + 4:position + 4 + length])
-        position += 4 + length
+        position += 4
+        if length > len(data) - position:
+            raise ValueError(f"{path}: truncated frame at offset {position}")
+        frames.append(data[position:position + length])
+        position += length
     return frames
 
 
-def frame_header(frame: bytes) -> dict:
-    """RFC 8878 section 3.1.1 frame header fields this probe checks."""
-    if frame[:4] != b"\x28\xb5\x2f\xfd":
-        return {"magic": False}
-    descriptor = frame[4]
-    single_segment = bool(descriptor & 0x20)
-    fcs_flag = descriptor >> 6
-    dict_flag = descriptor & 0x03
-    position = 5 + (0 if single_segment else 1)
-    dict_size = (0, 1, 2, 4)[dict_flag]
-    dict_id = int.from_bytes(frame[position:position + dict_size], "little")
-    position += dict_size
-    fcs_size = (1 if single_segment else 0, 2, 4, 8)[fcs_flag]
-    fcs = int.from_bytes(frame[position:position + fcs_size], "little") if fcs_size else None
-    if fcs_size == 2:
-        fcs += 256
-    return {"magic": True, "single_segment": single_segment, "checksum": bool(descriptor & 0x04),
-            "dict_id": dict_id, "content_size": fcs}
+def check_header(frame: bytes, length: int) -> bool:
+    """CSP v1 section 5.2 adds size, dictionary and window limits to RFC 8878."""
+    if len(frame) < 6 or frame[:4] != b"\x28\xb5\x2f\xfd" or frame[4] & 0x08:
+        return False
+    try:
+        header = zstd.get_frame_info(frame)
+    except zstd.ZstdError:
+        return False
+    if header.dictionary_id != 0 or header.decompressed_size != length:
+        return False
+    if frame[4] & 0x20:  # Single segment, so the content size is the window.
+        return length <= 1 << 20
+    # Window_Descriptor increases monotonically. Exponent 10 and mantissa
+    # zero encode 2^(10 + 10) bytes (RFC 8878 section 3.1.1.1.2).
+    return frame[5] <= (10 << 3)
 
 
 def decode_one_frame(frame: bytes, dictionary: bytes | None) -> tuple[bytes, bool]:
@@ -169,11 +172,6 @@ def decode_one_frame(frame: bytes, dictionary: bytes | None) -> tuple[bytes, boo
                                          if dictionary else None)
     decoded = decompressor.decompress(frame)
     return decoded, decompressor.eof and decompressor.unused_data == b""
-
-
-def check_header(frame: bytes, length: int) -> bool:
-    header = frame_header(frame)
-    return header["magic"] and header["dict_id"] == 0 and header["content_size"] == length
 
 
 def libzstd_side(samples, blobs, work: Path) -> list[dict]:
@@ -211,13 +209,17 @@ def compare(samples, blobs, work: Path, label: str) -> list[dict]:
         for variant in VARIANTS:
             ours = read_frames(work / f"frames-{label}-{variant}-L{level}.bin")
             reference = read_frames(work / f"frames-libzstd-{variant}-L{level}.bin")
+            if len(ours) != len(samples) or len(reference) != len(samples):
+                raise ValueError(f"{label} L{level} {variant}: unexpected frame count")
             identical = sum(a == b for a, b in zip(ours, reference))
             headers_ok = cross_ok = 0
             for frame, s in zip(ours, samples):
+                if not check_header(frame, s[2]):
+                    continue
                 dictionary = blobs[s[3]][s[4]:s[4] + s[5]] if variant == "k2" and s[5] else None
                 decoded, single = decode_one_frame(frame, dictionary)
-                headers_ok += check_header(frame, s[2]) and single
-                cross_ok += decoded == blobs[s[0]][s[1]:s[1] + s[2]]
+                headers_ok += single
+                cross_ok += single and decoded == blobs[s[0]][s[1]:s[1] + s[2]]
             rows.append({"level": level, "variant": variant, "samples": len(samples),
                          "identical_frames": identical, "headers_ok": headers_ok,
                          "libzstd_decodes_ours": cross_ok,
@@ -241,11 +243,15 @@ def main() -> int:
     parser.add_argument("--probe-exe", action="append", default=[])
     parser.add_argument("--probe-label", action="append", default=[])
     args = parser.parse_args()
+    if len(args.probe_exe) != len(args.probe_label):
+        parser.error("supply one --probe-label per --probe-exe")
 
     args.work.mkdir(parents=True, exist_ok=True)
     pairs = collect_pairs(args.pair)
     keys = dump_chunks(pairs, args.work)
     samples = build_samples(pairs, keys)
+    if not samples:
+        parser.error("no changed chunks to compare")
     samples_path = args.work / "samples.tsv"
     samples_path.write_text("".join("\t".join(map(str, s)) + "\n" for s in samples))
     blobs = {path: Path(path).read_bytes() for s in samples for path in (s[0], s[3])}
@@ -282,9 +288,16 @@ def main() -> int:
         lines.append(f"| libzstd {result['libzstd']} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
                      f"| - | - | - | {mb / row['compress_seconds'][0]:.1f} "
                      f"| {mb / statistics.median(row['decode_seconds']):.0f} |")
+    passed = True
     for label, side in sides.items():
-        for row, cmp in zip(side["results"], comparisons[label]):
-            lines.append(f"| {label} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
+        backend = f"{label} {side.get('zstdsharp_version', '')}".strip()
+        for row, cmp in zip(side["results"], comparisons[label], strict=True):
+            if ((row["level"], row["variant"]) != (cmp["level"], cmp["variant"])
+                    or row["samples"] != len(samples) or cmp["headers_ok"] != len(samples)
+                    or cmp["libzstd_decodes_ours"] != len(samples)
+                    or row["cross_decoded_libzstd_frames"] != len(samples)):
+                passed = False
+            lines.append(f"| {backend} | {row['level']} | {row['variant']} | {row['frame_bytes']} "
                          f"| {cmp['identical_frames']}/{cmp['samples']} | {cmp['headers_ok']}/{cmp['samples']} "
                          f"| {cmp['libzstd_decodes_ours']}+{row['cross_decoded_libzstd_frames']}"
                          f"/{2 * cmp['samples']} | {mb / statistics.median(row['compress_seconds']):.1f} "
@@ -294,7 +307,7 @@ def main() -> int:
         args.markdown.write_text(table)
     print(f"samples={len(samples)} ({mb:.1f} MB), input_sha256={result['input_sha256']}")
     print(table)
-    return 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

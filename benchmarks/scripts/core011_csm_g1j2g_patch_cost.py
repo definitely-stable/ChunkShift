@@ -106,8 +106,9 @@ def timed_cli(repo, private, name, *arguments):
     require(meter.is_file(), "GitHub-hosted GNU /usr/bin/time missing")
     time_file = private / (name + ".time")
     require(not time_file.exists(), "duplicate CLI observation")
+    # J2G, J2H1, J2I and J2J measure the original .NET 10 codec.
     cmd = [str(meter), "-f", "%U\t%S\t%M", "-o", str(time_file),
-           "dotnet", "run", "--no-build", "-c", "Release",
+           "dotnet", "run", "--no-build", "-c", "Release", "-f", "net10.0",
            "--project", "src/ChunkShift.Cli/ChunkShift.Cli.csproj",
            "--", *map(str, arguments)]
     start = time.perf_counter_ns()

@@ -111,12 +111,12 @@ Persisted-format or identity changes remain subject to the relevant RFC compatib
 
 Each package tracks its public surface with the PublicAPI analyzer:
 
-- `PublicAPI.Shipped.txt` holds the symbols of the last published version. For `ChunkShift` it is the surface of the published `0.1.0` package.
+- `PublicAPI.Shipped.txt` holds the symbols of the last published version. For `ChunkShift` and `ChunkShift.Patching` it is the surface of the published `0.1.1` packages.
 - `PublicAPI.Unshipped.txt` holds public symbols added since then that have not yet been in a published version. They may change freely through reviewed PRs until they ship.
 - Entries move from Unshipped to Shipped only in the publication repository's release PR for the version that ships them, and are mirrored here right after that version is published, never in ordinary feature PRs, so `Shipped.txt` always describes something consumers could install.
 - Removing or changing a Shipped entry is a breaking change under this section: it needs `!`/`BREAKING CHANGE:`, a migration note and a changelog entry.
 
-`dotnet pack` also checks binary compatibility against the published `ChunkShift` `0.1.0` package (`PackageValidationBaselineVersion`), so packing restores that version from NuGet.org.
+`dotnet pack` also checks binary compatibility against the published `ChunkShift` and `ChunkShift.Patching` `0.1.1` packages (`PackageValidationBaselineVersion`), so packing restores those versions from NuGet.org.
 
 ## 9. Decision to release 1.0.0
 

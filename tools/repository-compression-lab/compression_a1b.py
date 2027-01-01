@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from compression_a0 import LAB, ROOT, INGEST, PROJECT, DLL, prepare, digest, require
+from compression_a0 import LAB, ROOT, INGEST, DLL, build_lab, prepare, digest, require
 from audit_a1b import audit_real, parse_image
 
 LANES = ("C0", "C1", "C2", "C3")
@@ -115,12 +115,12 @@ def main():
     fingerprints = [p for p in LAB.iterdir() if p.is_file()] + [lock_path, INGEST / "prepare_holdout.py",
                     ROOT / "Directory.Packages.props", ROOT / "docs/benchmarks/REPO-COMP-001-A1B-PROTOCOL.md",
                     ROOT / ".github/workflows/repository-compression-a1b.yml"]
+    codec = build_lab()
     manifest = dict(experiment="REPO-COMP-001", phase="A1B_PHYSICAL_LOOKUP_ONLY", head=head, run_id=run_id,
                     lane=lane, host=platform.platform(), arch=machine, started_utc=now.isoformat(),
-                    runtime=subprocess.check_output(["dotnet", "--info"], text=True), codec="ZstdSharp.Port 0.8.8",
+                    runtime=subprocess.check_output(["dotnet", "--info"], text=True), codec=codec,
                     fingerprints={p.relative_to(ROOT).as_posix(): digest(p) for p in fingerprints})
     (evidence / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    subprocess.run(["dotnet", "build", str(PROJECT), "-c", "Release"], cwd=ROOT, check=True)
     subprocess.run(["dotnet", str(DLL), "--compression-a1b-selftest", str(evidence)], cwd=ROOT, check=True)
     negatives = strict_json((evidence / "indexed-negative.json").read_text(encoding="utf-8"))
     require(len(negatives) == 36 and set(negatives) == {s + ":" + n for s in ("sha256", "blake3") for n in NEGATIVE},

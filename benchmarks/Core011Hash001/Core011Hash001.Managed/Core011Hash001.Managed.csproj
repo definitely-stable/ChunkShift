@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <DefineConstants>$(DefineConstants);BACKEND_MANAGED;HAS_BLAKE3_MANAGED</DefineConstants>
+    <RootNamespace>Core011Hash001</RootNamespace>
+    <AssemblyName>Core011Hash001.Managed</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Blake3" Version="3.1.0" />
+    <PackageReference Include="Blake3.Managed" Version="1.13.0" />
+    <Compile Include="../../../src/ChunkShift/**/*.cs"
+             Exclude="../../../src/ChunkShift/obj/**;../../../src/ChunkShift/bin/**"
+             Link="CoreSrc/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

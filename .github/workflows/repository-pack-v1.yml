@@ -1,0 +1,104 @@
+name: Repository Pack v1 long validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      first_serial:
+        description: First of six unused consecutive REPO-PACK-001 serials (1 to 994)
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  differential:
+    name: Python and .NET differential campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14'
+      - name: Run seeded cases against the repository reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          lab=tools/repository-pack-lab
+          dll="$lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll"
+          directory="$RUNNER_TEMP/pack-differential"
+          mkdir "$directory"
+          git rev-parse HEAD > "$directory/head.txt"
+          git status --porcelain > "$directory/status.txt"
+          dotnet --info > "$directory/dotnet.txt"
+          dotnet build "$lab/ChunkShift.Repository.PackLab.csproj" -c Release
+          python -B "$lab/v1_vectors.py" --verify
+          python -B "$lab/v1_windows.py" "$dll" | tee "$directory/windows.json"
+          python -B "$lab/v1_differential.py" --seed 144 --cases 65536 --verifier dotnet "$dll" v1-verify-lines 2>&1 | tee "$directory/run.log"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: pack-v1-differential
+          path: ${{ runner.temp }}/pack-differential/
+          if-no-files-found: error
+          retention-days: 90
+
+  measure:
+    name: REPO-PACK-001 (${{ matrix.os }}, ${{ matrix.engine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, engine: jit, lane: 0 }
+          - { os: ubuntu-24.04, engine: aot, lane: 1 }
+          - { os: ubuntu-24.04-arm, engine: jit, lane: 2 }
+          - { os: ubuntu-24.04-arm, engine: aot, lane: 3 }
+          - { os: windows-2025, engine: jit, lane: 4 }
+          - { os: windows-2025, engine: aot, lane: 5 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14'
+      - name: Collect full isolated measurements and validate matrix coverage
+        shell: pwsh
+        env:
+          FIRST_SERIAL: ${{ inputs.first_serial }}
+          LANE: ${{ matrix.lane }}
+          ENGINE: ${{ matrix.engine }}
+          IMAGE: ${{ matrix.os }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:FIRST_SERIAL -notmatch '^[1-9][0-9]{0,2}$' -or [int]$env:FIRST_SERIAL -gt 994) {
+            throw 'Select six unused consecutive serials between 1 and 999.'
+          }
+          $serial = [int]$env:FIRST_SERIAL + [int]$env:LANE
+          $out = Join-Path $env:RUNNER_TEMP 'pack-results'
+          python -B tools/repository-pack-v1-bench/run.py --mode full --engine $env:ENGINE --sections micro,matrix,stress,replay --serial $serial --out $out --storage "GitHub hosted $env:IMAGE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: pack-v1-${{ matrix.os }}-${{ matrix.engine }}
+          path: ${{ runner.temp }}/pack-results/
+          if-no-files-found: error
+          retention-days: 90

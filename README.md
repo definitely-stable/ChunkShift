@@ -83,6 +83,28 @@ await using (FileStream manifest = File.OpenRead("build.csm"))
 
 Both paths read the source forward-only with bounded memory, so a network or request `Stream` works as well as a file. A failed `CreateAsync` leaves an incomplete manifest in its destination, which is why the snippet writes to a temporary file first. Complete console and ASP.NET Core request-streaming examples, including reserving the target name up front, are in [`samples/`](samples/README.md).
 
+### Choosing a verification method
+
+| Method | What a successful result establishes |
+| --- | --- |
+| `VerifyManifestAsync(manifest)` | The manifest passes its own integrity checks. No content is read. |
+| `VerifyContentIntegrityAsync(content, manifest)` | The bytes match the recorded chunk lengths and IDs, with no trailing data. Use this to check an installed file against a trusted manifest. |
+| `VerifyAsync(content, manifest)` | Repeating the declared chunking profile on the content reproduces the manifest identity. Use this when the boundaries matter. |
+
+A file can match the IDs in a manifest whose boundaries differ from those
+produced by the declared profile. Check `IsValid` for success.
+`ContentBoundariesVerified` tells you whether chunking ran, even if the
+result was a mismatch. A damaged manifest can trigger a second pass in
+`VerifyContentIntegrityAsync` when the profile is usable and the content
+can be read from its starting position again. None of these methods
+authenticates the manifest or its source.
+
+Keep both input streams stable until the call completes. The caller owns
+them. After a failure do not rely on the current positions. For read-only
+files the integrity check can request up to four 4 MiB working buffers per
+call, in addition to metadata. Bound concurrent checks to fit your memory
+budget.
+
 ## Architecture
 
 The current architecture sources of truth are:
@@ -130,7 +152,7 @@ Not product pillars:
 
 ## Building from source
 
-Prerequisites: a .NET 10 SDK at feature band `10.0.2xx` or later (`global.json` pins `10.0.204` with `rollForward: latestFeature`, so any newer .NET 10 SDK is accepted) plus the .NET 8 runtime to run the `net8.0` test target.
+Prerequisites: a .NET 11 SDK at feature band `11.0.1xx` or later (`global.json` pins `11.0.101` with `rollForward: latestFeature`, so any newer .NET 11 SDK is accepted) plus the .NET 8 and .NET 10 runtimes to run the `net8.0` and `net10.0` multi-TFM test targets.
 
 ```text
 dotnet restore ChunkShift.slnx

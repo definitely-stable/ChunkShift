@@ -1,0 +1,86 @@
+{
+  "experiment": "REPO-GC-001",
+  "issues": [
+    147,
+    12
+  ],
+  "runtime": "10.0.16 Release JIT",
+  "sdk": "11.0.101",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74",
+  "state": "local changes captured by the listed subsequent commits, no production claim",
+  "runs": [
+    {
+      "runId": "REPO-GC-001/RUN-20270101-004-b6991a7-linux-x64",
+      "revision": "b6991a76308aef833ccc64de6752f9a8452bfed7",
+      "command": "gc-cost",
+      "started": "2027-01-01 16:22:14.967245705 +0000",
+      "raw": "cost.json",
+      "sha256": "2ec727a39247052d9f72966932b8481a5e62fd23ed0dc36cf07cdc52d07e3bf5",
+      "worker": {
+        "tools/repository-pack-lab/V1GarbageMark.cs": "baf53de5fdfe2acda4f83b3576b944b069c31e6cc5e5d75a4979809c4cfb43da",
+        "tools/repository-pack-lab/V1RepackCost.cs": "ea57f72011efb7548ada080b4ee7ff1a8f0ed70eea5098d411b809c7717476b9",
+        "tools/repository-pack-lab/V1CollectionProbe.cs": "57b5a4d26a535fff6fe810f37f126ea30412987484e2116e6bfb4ce272eaffb1",
+        "tools/repository-pack-lab/v1_collection_process.py": "cc7525d37e5d9b10b4130e0551c8cf60f2a0d016338bca95553297cfbe24f347"
+      },
+      "assembly": {
+        "ChunkShift.Repository": "053c1d6d3aa32e79a51e6fa467a4d2e9663a62f7fb244a027b6c7713d0956a50",
+        "ChunkShift.Repository.PackLab": "88d6fd1ad12cc3e72b68395ac75e0604aab94754fd29f950c019b0a652584606"
+      }
+    },
+    {
+      "runId": "REPO-GC-001/RUN-20270101-005-b6991a7-linux-x64",
+      "revision": "b6991a76308aef833ccc64de6752f9a8452bfed7",
+      "command": "v1_collection_process.py",
+      "started": "2027-01-01 16:22:19.111337137 +0000",
+      "raw": "cuts.txt",
+      "sha256": "ad6f006912a77a6257e9a6c39c0f37990c087aba29724e9f9414fcd9f5248255",
+      "worker": {
+        "tools/repository-pack-lab/V1GarbageMark.cs": "baf53de5fdfe2acda4f83b3576b944b069c31e6cc5e5d75a4979809c4cfb43da",
+        "tools/repository-pack-lab/V1RepackCost.cs": "ea57f72011efb7548ada080b4ee7ff1a8f0ed70eea5098d411b809c7717476b9",
+        "tools/repository-pack-lab/V1CollectionProbe.cs": "57b5a4d26a535fff6fe810f37f126ea30412987484e2116e6bfb4ce272eaffb1",
+        "tools/repository-pack-lab/v1_collection_process.py": "cc7525d37e5d9b10b4130e0551c8cf60f2a0d016338bca95553297cfbe24f347"
+      },
+      "assembly": {
+        "ChunkShift.Repository": "053c1d6d3aa32e79a51e6fa467a4d2e9663a62f7fb244a027b6c7713d0956a50",
+        "ChunkShift.Repository.PackLab": "88d6fd1ad12cc3e72b68395ac75e0604aab94754fd29f950c019b0a652584606"
+      }
+    },
+    {
+      "runId": "REPO-GC-001/RUN-20270101-006-863d0f6-linux-x64",
+      "revision": "863d0f6d8be6d41d503edda767a86cfe729e5844",
+      "command": "v1_collection_process.py",
+      "started": "2027-01-01 16:26:51.460312132 +0000",
+      "raw": "cuts.txt",
+      "sha256": "ad6f006912a77a6257e9a6c39c0f37990c087aba29724e9f9414fcd9f5248255",
+      "worker": {
+        "tools/repository-pack-lab/V1GarbageMark.cs": "baf53de5fdfe2acda4f83b3576b944b069c31e6cc5e5d75a4979809c4cfb43da",
+        "tools/repository-pack-lab/V1RepackCost.cs": "ea57f72011efb7548ada080b4ee7ff1a8f0ed70eea5098d411b809c7717476b9",
+        "tools/repository-pack-lab/V1CollectionProbe.cs": "57b5a4d26a535fff6fe810f37f126ea30412987484e2116e6bfb4ce272eaffb1",
+        "tools/repository-pack-lab/v1_collection_process.py": "cc7525d37e5d9b10b4130e0551c8cf60f2a0d016338bca95553297cfbe24f347"
+      },
+      "assembly": {
+        "ChunkShift.Repository": "de8b3520fa6dbad9647813b08e56e55ade0868cea3a04de27ed9eea862469316",
+        "ChunkShift.Repository.PackLab": "88d6fd1ad12cc3e72b68395ac75e0604aab94754fd29f950c019b0a652584606"
+      }
+    },
+    {
+      "runId": "REPO-GC-001/RUN-20270101-007-863d0f6-linux-x64",
+      "revision": "863d0f6d8be6d41d503edda767a86cfe729e5844",
+      "command": "gc-mark 1",
+      "started": "2027-01-01 16:27:10.833704135 +0000",
+      "raw": "smoke.json",
+      "sha256": "7acc6f8c15df46fdb3ec5e4d5cee67893a3c787efe9fcc11f55e72b0dd8ace21",
+      "worker": {
+        "tools/repository-pack-lab/V1GarbageMark.cs": "baf53de5fdfe2acda4f83b3576b944b069c31e6cc5e5d75a4979809c4cfb43da",
+        "tools/repository-pack-lab/V1RepackCost.cs": "ea57f72011efb7548ada080b4ee7ff1a8f0ed70eea5098d411b809c7717476b9",
+        "tools/repository-pack-lab/V1CollectionProbe.cs": "57b5a4d26a535fff6fe810f37f126ea30412987484e2116e6bfb4ce272eaffb1",
+        "tools/repository-pack-lab/v1_collection_process.py": "cc7525d37e5d9b10b4130e0551c8cf60f2a0d016338bca95553297cfbe24f347"
+      },
+      "assembly": {
+        "ChunkShift.Repository": "de8b3520fa6dbad9647813b08e56e55ade0868cea3a04de27ed9eea862469316",
+        "ChunkShift.Repository.PackLab": "88d6fd1ad12cc3e72b68395ac75e0604aab94754fd29f950c019b0a652584606"
+      }
+    }
+  ]
+}

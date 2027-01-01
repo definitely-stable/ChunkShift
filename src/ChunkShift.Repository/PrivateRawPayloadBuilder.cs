@@ -18,6 +18,7 @@ internal sealed class PrivateRawPayloadBuilder : IDisposable
     private readonly int _maximumFrames;
     private readonly List<RawPayloadFrame> _frames = new();
     private readonly HashSet<ChunkId> _seen = new();
+    private ChunkDigest? _digest;
     private long _length;
     private State _state;
     private bool _deleted;
@@ -98,7 +99,7 @@ internal sealed class PrivateRawPayloadBuilder : IDisposable
         byte[]? buffer = null;
         try
         {
-            using var digest = new ChunkDigest(_suite);
+            ChunkDigest digest = _digest ??= new ChunkDigest(_suite);
             buffer = ArrayPool<byte>.Shared.Rent(VerifiedChunkStager.BufferBytes);
             long remaining = length;
             while (remaining != 0)
@@ -132,7 +133,7 @@ internal sealed class PrivateRawPayloadBuilder : IDisposable
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (trailing != 0 || !key.ChunkId.Value.FixedTimeEquals(digest.Finish().Value))
+            if (trailing != 0 || !key.ChunkId.Value.FixedTimeEquals(digest.FinishAndReset().Value))
             {
                 throw new InvalidDataException("Raw payload length or digest mismatch.");
             }
@@ -233,6 +234,7 @@ internal sealed class PrivateRawPayloadBuilder : IDisposable
             }
 
             // Retryable if close/delete throws. The builder still owns its path.
+            _digest?.Dispose();
             _output.Dispose();
             File.Delete(_path);
             _deleted = true;

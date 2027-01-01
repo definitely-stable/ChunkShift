@@ -1,0 +1,93 @@
+{
+  "code-text-cal": {
+    "blake3": "12c874c050ddf56e15eefd39c05bc386f2371836f2a57875c4cdc88ea62d1310",
+    "chunks": 126,
+    "length": 9936364,
+    "payload_sha256": "41f349f93280a3672dec8cce28e41bfbf1301b7876d6f905f2c37c8d54846778",
+    "sha256": "87a909a95adbbb0b8078fa99701b3783803952a2be9fbbb4b7f2c0a38f42ba6c"
+  },
+  "code-text-holdout": {
+    "blake3": "3d3e83b9713adfd93b3d210785453766ddf6859fe20c394d0737da425feeadbb",
+    "chunks": 156,
+    "length": 12582912,
+    "payload_sha256": "8a24fbbfc7e3a4f0fd6e0c115751b016ed42870abc8125ba19b4eff38e6dd631",
+    "sha256": "42af47eeeee913076a61ac218a08bda00ef41348b0f7d5e0129bd5be8f7ccb8b"
+  },
+  "dense": {
+    "blake3": "4d0ab28358a6025b73a2027348a943335c98f47b5b2d6779a3d1ec29c95dd3ca",
+    "chunks": 65537,
+    "length": 524296,
+    "payload_sha256": "57fd373ee44015819d58dd1d659cb640d01bd2086259263db74f0339f0e9bfc6",
+    "sha256": "b2d497f963baa51819b0041856d045790e9344f26673fbb2fa24f4a0132d81eb"
+  },
+  "game-asset-mixed-cal": {
+    "blake3": "1669b856246df0e8dc1ea94d3fae3c517c801f3630bd7ac58b5f418455037687",
+    "chunks": 82,
+    "length": 7622174,
+    "payload_sha256": "e1afdb90ad58bdf0119d9836da89517a735a9b8a43d45b190870cd6734be07cc",
+    "sha256": "249cb8f5d071705159ffcc53037fdd60f5f9d233b05d9b8e210febdba82b95a4"
+  },
+  "game-asset-mixed-holdout": {
+    "blake3": "dfca15538297657e696e9387cbca2c17c6f6ec3e9eae8494eaa270963fbfb2d4",
+    "chunks": 71,
+    "length": 6892642,
+    "payload_sha256": "3f8ca7f9e4e371b068ff229571d7a55746d44e0f4e4419c96411ae13c57d7ea4",
+    "sha256": "3646ca0a8594533834acf5aae1afa4888025b3d1f871d8c6b3e4760b654edc84"
+  },
+  "incompressible": {
+    "blake3": "f93fef92c3e9ee474a64d45866ab8692a4453fa1d94d205442b2b949834a855d",
+    "chunks": 218,
+    "length": 16777216,
+    "payload_sha256": "44414c2afb780899b9a2e5687ed7a907cb62ca6906f22facf489cd48dc3de028",
+    "sha256": "ca44339d43424f527e7e983dcb02a474b6319645452123b57f61159ff792a425"
+  },
+  "incompressible-ctrl-cal": {
+    "blake3": "0ff9f00508e0b83324c1f20ceaf1191b170f6f117c5788f1539eca152e11c990",
+    "chunks": 99,
+    "length": 8298844,
+    "payload_sha256": "8e077d1810644c6d15f8bb26e4e7e05ffb443d442f7089c4cb21895bc35b5864",
+    "sha256": "8740df791d0adae8c0749dcacfb8d632a446f15ecb1048a8dd5b78589730648f"
+  },
+  "incompressible-ctrl-holdout": {
+    "blake3": "d2872c8d8435a73a988028fb1838bb050e14e83ca39466263f4237127ba10daf",
+    "chunks": 66,
+    "length": 5418892,
+    "payload_sha256": "52f2046702007998d4dfe52e8683f89f9bbcb054468da8d89d9ed8e621f0bd08",
+    "sha256": "ac38120a7d7125bf68a20289189defd9399ff77ffb450e93d1df152f7edf3e73"
+  },
+  "low-entropy": {
+    "blake3": "812c55a6bd1f9dab4d8d2bd1c109ea87c33517ea26870db825dad4c77b08f28b",
+    "chunks": 66,
+    "length": 16777216,
+    "payload_sha256": "4feebaf6922f241ed5ed5a01f7f16eeefb503c384bda6ac7f78dc7109b963c6a",
+    "sha256": "a27992c771a1ecedb033b960330d58a72a1c47fa181679b9001b1a744a9c37c9"
+  },
+  "managed-binary-cal": {
+    "blake3": "dbc39363cd805a33ed7712b9d19f7dd46594049b11d21c37620de4e548d0edd2",
+    "chunks": 124,
+    "length": 8614868,
+    "payload_sha256": "18f2eef65dc2b185cc54fa2746965cc6a42bb153edcfda491c92e9552438ba5c",
+    "sha256": "cacbf2a4cd16218fb83244e690931f46bb29ea996af3bfa0f9375c6675985bec"
+  },
+  "managed-binary-holdout": {
+    "blake3": "8ac82eabe6f73471c6258173d975a19e406d0de7bde5d7eb842895cfd9121458",
+    "chunks": 177,
+    "length": 12582912,
+    "payload_sha256": "6d3ae3ffb1d486d8a1fc6846a1163fb422643319a5e267f5df341aded86a4ff3",
+    "sha256": "208f5722c98a293eafd08e1efc4461ccb82ffa31647e59f0e82229371bd27042"
+  },
+  "mixed": {
+    "blake3": "32ad1ef0bbafa6bd31aa7e4d3c6b25249a47c9b5371fd8450bb5c782b3fe427e",
+    "chunks": 2409,
+    "length": 268435456,
+    "payload_sha256": "4a9a99ef6c07e8a25dd0cc92ecfdd6bd27b9e6355bffeaed257a2152b9abf770",
+    "sha256": "585a134dc009863cf5f7e5620fd573dd40b1f5da41fd2e444d3b1d1d0b2ea980"
+  },
+  "tiny-final": {
+    "blake3": "864b165216b30c4f1b9ea1e5a87f6b692a1b74e0da8b89b1362424e0cadb2272",
+    "chunks": 17,
+    "length": 3960846,
+    "payload_sha256": "f93910983c135d30262f49299ac1fad17db45eb2828c0b91178464be29fdd24c",
+    "sha256": "3b8a8b9bad8198523c3e8ce632585b032851d829cba2d952b1346ef2d5877160"
+  }
+}

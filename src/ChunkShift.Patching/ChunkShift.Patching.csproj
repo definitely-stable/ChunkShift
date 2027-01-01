@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- D8: the default encoder hands dictionaries to zstd as a raw prefix (PATCH-ENC-003), which needs the low-level zstd API. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- D8: on net10.0, ZstdSharp borrows exact raw dictionary spans for one call; net11.0 uses safe inbox System.IO.Compression Zstandard. -->
+    <AllowUnsafeBlocks Condition="'$(TargetFramework)' == 'net10.0'">true</AllowUnsafeBlocks>
     <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.1.1</PackageValidationBaselineVersion>
     <PackageId>ChunkShift.Patching</PackageId>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.1.1</VersionPrefix>
     <Description>Declarative CSP patches over ChunkShift manifests: reuse planning, patch creation and verified reconstruction.</Description>
     <Authors>ChunkShift contributors</Authors>
     <PackageProjectUrl>https://github.com/MrFr3di/ChunkShift</PackageProjectUrl>
@@ -23,7 +24,7 @@
     <InternalsVisibleTo Include="ChunkShift.Benchmarks" />
     <ProjectReference Include="..\ChunkShift\ChunkShift.csproj" />
     <PackageReference Include="Blake3" />
-    <PackageReference Include="ZstdSharp.Port" />
+    <PackageReference Include="ZstdSharp.Port" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers"
                       PrivateAssets="all"
                       IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />

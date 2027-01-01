@@ -455,6 +455,18 @@ public sealed class CsmMalformedInputTests
                 "test field"));
     }
 
+    [Fact]
+    public void PublicLengths_CheckNarrowingSeparatelyFromUnsignedFormatOverflow()
+    {
+        Assert.Equal(int.MaxValue, CsmParserMath.ToPublicInt32(int.MaxValue, "Length"));
+        Assert.Equal(long.MaxValue, CsmParserMath.ToPublicInt64(long.MaxValue, "ContentLength"));
+        Assert.Throws<NotSupportedException>(() =>
+            CsmParserMath.ToPublicInt32((uint)int.MaxValue + 1, "Length"));
+        Assert.Throws<NotSupportedException>(() =>
+            CsmParserMath.ToPublicInt64((ulong)long.MaxValue + 1, "ContentLength"));
+        Assert.Equal(ulong.MaxValue, CsmParserMath.Add(ulong.MaxValue - 1, 1, "offset"));
+    }
+
     private static async Task<byte[]> CreateManifestAsync(
         int sourceLength,
         bool includeBlockIndex = false)
