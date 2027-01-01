@@ -27,6 +27,7 @@ internal static class Program
                 "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
                 "  gc-history <dir> <seed|measure>\n" +
                 "  gc-cost <freshDir>\n" +
+                "  gc-join <freshDir> <1|10|100>\n" +
                 "  gc-mark <freshDir> <1|10|100>\n" +
                 "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
@@ -83,6 +84,9 @@ internal static class Program
                 return 0;
             case "gc-cost" when args.Length == 2:
                 Console.WriteLine(JsonSerializer.Serialize(await V1RepackCost.RunAsync(args[1]).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "gc-join" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.JoinScale(args), JsonOptions));
                 return 0;
             case "gc-mark" when args.Length == 3:
                 Console.WriteLine(JsonSerializer.Serialize(V1GarbageMark.Measure(args), JsonOptions));
