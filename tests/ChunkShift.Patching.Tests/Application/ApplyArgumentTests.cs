@@ -18,7 +18,7 @@ public sealed class ApplyArgumentTests : IDisposable
     private string Destination => Path.Combine(_directory, "argument.bin");
 
     [Fact]
-    public void Patch_IsRequiredAndMustBeReadableAndSeekable()
+    public void Patch_IsRequiredAndMustBeReadable()
     {
         Assert.Throws<ArgumentNullException>(() =>
         {
@@ -31,11 +31,53 @@ public sealed class ApplyArgumentTests : IDisposable
             _ = ChunkPatch.ApplyAsync(writableOnly, Destination);
         });
 
-        using var forwardOnly = new ForwardOnlyReadStream([]);
+        using var manifest = new MemoryStream([], writable: false);
+        using var content = new MemoryStream([], writable: false);
+        Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = ChunkPatch.ApplyAsync(null!, manifest, content, Destination);
+        });
         Assert.Throws<ArgumentException>(() =>
         {
-            _ = ChunkPatch.ApplyAsync(forwardOnly, Destination);
+            _ = ChunkPatch.ApplyAsync(writableOnly, manifest, content, Destination);
         });
+    }
+
+    [Fact]
+    public async Task NonSeekablePatch_IsAcceptedByBothOverloadsAndNeverDisposed()
+    {
+        (PatchScenario scenario, byte[] baseManifest, _, byte[] patch) =
+            await CreatePatchAsync();
+
+        using var patchInner = new ForwardOnlyReadStream(patch);
+        using var manifestInner = new ForwardOnlyReadStream(baseManifest);
+        using var contentInner = new MemoryStream(scenario.BaseContent, writable: false);
+        using var patchStream = new DisposeTrackingStream(patchInner);
+        using var manifestStream = new DisposeTrackingStream(manifestInner);
+        using var contentStream = new DisposeTrackingStream(contentInner);
+
+        Assert.False(patchStream.CanSeek);
+        Assert.False(manifestStream.CanSeek);
+
+        string destination = Path.Combine(_directory, "forward-applied.bin");
+        PatchApplyResult applied = await ChunkPatch.ApplyAsync(
+            patchStream,
+            manifestStream,
+            contentStream,
+            destination);
+
+        Assert.True(applied.IsApplied, applied.Failures.ToString());
+        Assert.Equal(scenario.TargetContent, File.ReadAllBytes(destination));
+        AssertStreamsAlive(patchStream, manifestStream, contentStream);
+
+        // Self-contained overload also accepts a non-seekable patch synchronously
+        // and classifies truncated bytes asynchronously as malformed input.
+        using var emptyForward = new DisposeTrackingStream(new ForwardOnlyReadStream([]));
+        Task<PatchApplyResult> task = ChunkPatch.ApplyAsync(
+            emptyForward,
+            Path.Combine(_directory, "empty-forward.bin"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => task);
+        AssertStreamsAlive(emptyForward);
     }
 
     [Fact]
