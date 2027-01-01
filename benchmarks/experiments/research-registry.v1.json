@@ -561,6 +561,19 @@
       "decision": "DEFER production selection. Keep the private direct A baseline and opt-in image reuse for bounded repeated windows. The 100M test is physical. 1B space is projected and depends on pack-table locality."
     },
     {
+      "id": "REPO-INDEX-007",
+      "issues": [
+        145,
+        146
+      ],
+      "area": "repository-index",
+      "status": "EVIDENCE_READY",
+      "question": "Can one direct catalog address a billion distinct synthetic keys with bounded live images?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-INDEX-007-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT bounded-disk metadata validation. DEFER production capacity and latency conclusions."
+    },
+    {
       "id": "REPO-PUBLISH-001",
       "issues": [
         11,
@@ -600,6 +613,20 @@
       "protocol": "tools/repository-pack-lab/V1-SORT.md",
       "evidence": "docs/research/results/REPO-PUBLISH-003-EVIDENCE-20270101-001.md",
       "decision": "DEFER smaller sort allocations because the time gates failed."
+    },
+    {
+      "id": "REPO-PUBLISH-004",
+      "issues": [
+        11,
+        145,
+        146
+      ],
+      "area": "repository-publication",
+      "status": "EVIDENCE_READY",
+      "question": "Can four catalog generations preserve the physical map and repeated output through index loss?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-004-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the bounded recovery check. Larger unique payload sets remain unmeasured."
     },
     {
       "id": "REPO-VERIFY-001",
@@ -644,6 +671,19 @@
       "protocol": "docs/benchmarks/REPO-LOC-001-PROTOCOL.md",
       "evidence": "docs/research/results/REPO-LOC-001-EVIDENCE-20261227-001.md",
       "decision": "Pack v1/GlobalIndex v1 physical multi-location capability ADOPT (placement policy OFF by default, StrictDedupA hot ingest); online ingest duplication DEFER; maintenance repack Policy C DEFER to #147/#148; eager duplication REJECT; Pack v1 #144 NOT frozen."
+    },
+    {
+      "id": "REPO-LOC-002",
+      "issues": [
+        146,
+        145
+      ],
+      "area": "repository-locality",
+      "status": "EVIDENCE_READY",
+      "question": "Can direct batches skip sparse layer gaps and preserve every eligible alternate?",
+      "protocol": "tools/repository-pack-lab/V1-QUALIFICATION.md",
+      "evidence": "docs/research/results/REPO-LOC-002-EVIDENCE-20270101-001.md",
+      "decision": "Retain exact copy validation and default-off alternate placement. No universal speed claim."
     },
     {
       "id": "REPO-INDEX-001",
