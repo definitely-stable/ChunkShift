@@ -649,7 +649,8 @@
       "status": "EVIDENCE_READY",
       "question": "Can one million distinct physical keys survive competing appends, compaction and loss of the complete derived index?",
       "protocol": "tools/repository-pack-lab/V1-PHYSICAL.md",
-      "evidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md",
+      "priorEvidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-PUBLISH-005-EVIDENCE-20270101-002.md",
       "decision": "ADOPT the bounded correctness probe. Defer performance and larger physical scale claims."
     },
     {

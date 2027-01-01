@@ -35,7 +35,9 @@ The Python replay is specific to this one-million-key case. Its aggregate
 limits cover exactly 22 packs, 1,000,001 locations, 64,003,760 physical
 bytes, 60,000,060 index bytes and 4,000,004 decoded bytes. Per-pack and
 per-segment rules are those of the existing independent decoders. This
-replay holds the full Python frame set. Run it separately from the .NET
+replay holds the full Python frame set. Use the independent
+[bounded replay](physical_oracle/README.md) to verify all five
+generations and physical addresses one segment at a time. Run it separately from the .NET
 process. On Linux the example gives Python 1 GiB of virtual address space.
 
 The first argument `plan` computes bounds without creating packs. The
