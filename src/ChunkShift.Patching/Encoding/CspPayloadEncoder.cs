@@ -134,7 +134,7 @@ internal sealed class CspPayloadEncoder : IDisposable
             byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
             if (_prefixBuffer.Length != 0)
             {
-                ArrayPool<byte>.Shared.Return(_prefixBuffer);
+                ArrayPool<byte>.Shared.Return(_prefixBuffer, clearArray: true);
             }
 
             _prefixBuffer = next;
@@ -168,7 +168,7 @@ internal sealed class CspPayloadEncoder : IDisposable
             byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
             if (_frameBuffer.Length != 0)
             {
-                ArrayPool<byte>.Shared.Return(_frameBuffer);
+                ArrayPool<byte>.Shared.Return(_frameBuffer, clearArray: true);
             }
 
             _frameBuffer = next;
@@ -243,13 +243,13 @@ internal sealed class CspPayloadEncoder : IDisposable
         _disposed = true;
         if (_frameBuffer.Length != 0)
         {
-            ArrayPool<byte>.Shared.Return(_frameBuffer);
+            ArrayPool<byte>.Shared.Return(_frameBuffer, clearArray: true);
             _frameBuffer = [];
         }
 
         if (_prefixBuffer.Length != 0)
         {
-            ArrayPool<byte>.Shared.Return(_prefixBuffer);
+            ArrayPool<byte>.Shared.Return(_prefixBuffer, clearArray: true);
             _prefixBuffer = [];
         }
 
@@ -408,7 +408,7 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
             byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
             if (_frameBuffer.Length != 0)
             {
-                ArrayPool<byte>.Shared.Return(_frameBuffer);
+                ArrayPool<byte>.Shared.Return(_frameBuffer, clearArray: true);
             }
 
             _frameBuffer = next;
@@ -445,7 +445,7 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
         _disposed = true;
         if (_frameBuffer.Length != 0)
         {
-            ArrayPool<byte>.Shared.Return(_frameBuffer);
+            ArrayPool<byte>.Shared.Return(_frameBuffer, clearArray: true);
             _frameBuffer = [];
         }
 
