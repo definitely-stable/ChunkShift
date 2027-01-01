@@ -36,7 +36,7 @@ public sealed class AdmissionMapTests : IDisposable
         var members = new HashSet<PackId>();
         var hits = new List<IndexHit>();
         var mapped = store.Validate(build.Catalog, p => Assert.True(members.Add(p.PackId)), default,
-            checked(16 * (int)build.Catalog.Locations), hits.Add);
+            checked(8 * (int)build.Catalog.Locations), hits.Add);
         Assert.Equal(baseline with { Runs = 0, SpillBytesWritten = 0, PeakTemporaryBytes = 0 }, mapped);
         Assert.Equal(build.DecodedBytes, mapped.DecodedBytes);
         Assert.Equal(build.Packs, members.Count);
@@ -73,12 +73,64 @@ public sealed class AdmissionMapTests : IDisposable
         var catalog = Split(store, [3, 2, 1, 0]);
         var baseline = store.Validate(catalog);
         Assert.True(baseline.Runs > 0);
-        Assert.Equal(baseline, store.Validate(catalog, null, default, 63));
+        Assert.Equal(baseline, store.Validate(catalog, null, default, 31));
         var noSpill = new IndexStore(_root, Policy with { MaxTemporaryBytes = 0 });
-        Assert.Throws<IndexLimitException>(() => noSpill.Validate(catalog, null, default, 63));
-        var mapped = noSpill.Validate(catalog, null, default, 64);
+        Assert.Throws<IndexLimitException>(() => noSpill.Validate(catalog, null, default, 31));
+        var mapped = noSpill.Validate(catalog, null, default, 32);
         Assert.Equal(0, mapped.Runs);
         Assert.Equal(6, mapped.DecodedBytes);
+    }
+
+    [Theory]
+    [InlineData((long)uint.MaxValue)]
+    [InlineData(1L << 32)]
+    [InlineData((1L << 32) + PackLayout.FixedBytes + 5 * PackLayout.IndexStride)]
+    public void FullPackWidthSelectsTheMapBeforeAnyOffsetIsNarrowed(long physical)
+    {
+        const int block = 1 << 30;
+        var limits = Policy with
+        {
+            Pack = Limits with
+            {
+                MaxPhysicalBytes = 1L << 33, MaxDecodedBytes = 1L << 33,
+                MaxRawBytes = block, MaxStoredBytes = block
+            }
+        };
+        var store = new IndexStore(_root, limits);
+        // Index-only fixture. Four large raw frames followed by an empty one.
+        // Visit the last offset first, including one case above UInt32.MaxValue.
+        long payload = physical - PackLayout.FixedBytes - 5 * PackLayout.IndexStride;
+        var id = new PackId(Key([11]).ChunkId.Value);
+        var pack = new PackDescriptor(id, default, Blake, physical, 5);
+        var keys = Enumerable.Range(0, 5).Select(i => Key([(byte)i], Blake)).ToArray();
+        Array.Sort(keys, IndexOrder.Compare);
+        var rows = new RebuiltLocation[5];
+        for (int i = 0; i < rows.Length; ++i)
+        {
+            int ordinal = 4 - i;
+            long start = Math.Min((long)ordinal * block, payload);
+            int length = (int)Math.Min(payload - start, block);
+            rows[i] = new(id, new(keys[i], ordinal, PackLayout.HeaderBytes + start, length, length, 0, PackEncoding.Raw));
+        }
+        var segment = IndexSegment.Create(rows, new Dictionary<PackId, PackDescriptor> { [id] = pack }, limits);
+        store.Put(segment);
+        var catalog = IndexCatalog.Create([new(1, segment.Descriptor)], null, limits);
+        var result = store.Validate(catalog, null, default, 40);
+        Assert.Equal(payload, result.DecodedBytes);
+        if (physical <= uint.MaxValue)
+        {
+            Assert.Equal(0, result.Runs);
+            return;
+        }
+
+        Assert.True(result.Runs > 0);
+        Assert.Equal(store.Validate(catalog), result);
+        // The large pack sorts at full width, leaving space for the smaller SHA pack.
+        var small = Split(store, [3, 2, 1, 0]);
+        var mixed = IndexCatalog.Create([.. catalog.Entries, .. small.Entries], null, limits);
+        var combined = store.Validate(mixed, null, default, 40);
+        Assert.Equal(result.SpillBytesWritten, combined.SpillBytesWritten);
+        Assert.Equal(payload + 6, combined.DecodedBytes);
     }
 
     [Fact]
@@ -99,10 +151,10 @@ public sealed class AdmissionMapTests : IDisposable
             right.Add(new(2, copy.Descriptor));
         }
         var both = IndexCatalog.Create([.. left.Entries, .. right], null, Policy);
-        var partial = store.Validate(both, null, default, 64);
+        var partial = store.Validate(both, null, default, 32);
         var external = store.Validate(both);
         Assert.True(partial.Runs > 0 && partial.Runs < external.Runs);
-        Assert.Equal(0, store.Validate(both, null, default, 128).Runs);
+        Assert.Equal(0, store.Validate(both, null, default, 64).Runs);
         Assert.Equal(12, partial.DecodedBytes);
         Assert.Equal(8, partial.Locations);
 
@@ -112,7 +164,7 @@ public sealed class AdmissionMapTests : IDisposable
         store.Put(broken);
         right[1] = new(2, broken.Descriptor);
         var invalid = IndexCatalog.Create([.. left.Entries, .. right], null, Policy);
-        Assert.Throws<InvalidDataException>(() => store.Validate(invalid, null, default, 64));
+        Assert.Throws<InvalidDataException>(() => store.Validate(invalid, null, default, 32));
     }
 
     [Fact]
@@ -122,21 +174,24 @@ public sealed class AdmissionMapTests : IDisposable
         IndexCatalog[] bad =
         [
             Split(store, [3, 2, 1, 0], 64), Split(store, [3, 2, 1, 0], 66),
-            Split(store, [3, 2, 2, 0]), Split(store, [1, 0, 1, 3]), Split(store, [3, 1, 0])
+            Split(store, [3, 2, 2, 0]), Split(store, [1, 0, 1, 3]),
+            Split(store, [0, 3, 2, 0]), Split(store, [3, 1, 0])
         ];
         foreach (var catalog in bad)
         {
             Assert.Throws<InvalidDataException>(() => store.Validate(catalog));
-            Assert.Throws<InvalidDataException>(() => store.Validate(catalog, null, default, 64));
+            Assert.Throws<InvalidDataException>(() => store.Validate(catalog, null, default, 32));
         }
     }
 
     [Fact]
     public void DeferredFramesCountAgainstBothDecodedBudgets()
     {
-        var catalog = Split(new IndexStore(_root, Policy), [3, 0, 2, 1]);
+        var catalog = Split(new IndexStore(_root, Policy), [0, 3, 2, 1]);
         var exact = Policy with { MaxDecodedBytes = 6, Pack = Limits with { MaxDecodedBytes = 6 } };
-        Assert.Equal(6, new IndexStore(_root, exact).Validate(catalog, null, default, 64).DecodedBytes);
+        var bounded = new IndexStore(_root, exact);
+        Assert.Equal(6, bounded.Validate(catalog).DecodedBytes);
+        Assert.Equal(6, bounded.Validate(catalog, null, default, 32).DecodedBytes);
         IndexLimits[] below =
         [
             exact with { MaxDecodedBytes = 5 }, exact with { Pack = Limits with { MaxDecodedBytes = 5 } }
@@ -145,7 +200,7 @@ public sealed class AdmissionMapTests : IDisposable
         {
             var store = new IndexStore(_root, limit);
             Assert.Throws<IndexLimitException>(() => store.Validate(catalog));
-            Assert.Throws<IndexLimitException>(() => store.Validate(catalog, null, default, 64));
+            Assert.Throws<IndexLimitException>(() => store.Validate(catalog, null, default, 32));
         }
     }
 
@@ -157,7 +212,7 @@ public sealed class AdmissionMapTests : IDisposable
         var catalog = IndexCatalog.Create([new(1, slot)], null, Policy);
         File.WriteAllBytes(store.PathOf(slot.Id), []);
         long start = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Throws<InvalidDataException>(() => store.Validate(catalog, null, default, 16_000_000));
+        Assert.Throws<InvalidDataException>(() => store.Validate(catalog, null, default, 8_000_000));
         Assert.True(GC.GetAllocatedBytesForCurrentThread() - start < 1 << 20);
     }
 

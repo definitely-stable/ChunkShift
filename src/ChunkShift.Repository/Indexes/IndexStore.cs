@@ -225,9 +225,12 @@ internal sealed class IndexStore
                     throw new InvalidDataException("Conflicting pack identity across ranges.");
                 if (item.Frame.RawLength > Limits.MaxDecodedBytes - decoded)
                     throw new IndexLimitException("Decoded length budget exceeded.");
+                seen.ChargeDecoded(item.Frame.RawLength, Limits.Pack.MaxDecodedBytes);
                 // Reserve once at a pack's first inversion. Space only
-                // decreases, so a pack sent to the sorter cannot switch later.
-                if (seen.MapStart < 0 && item.Frame.Ordinal > seen.Next && pack.FrameCount <= capacity - reserved)
+                // decreases and the descriptor cannot change, so a pack
+                // using the full-width sorter cannot switch later.
+                if (seen.MapStart < 0 && item.Frame.Ordinal > seen.Next &&
+                    pack.PhysicalBytes <= uint.MaxValue && pack.FrameCount <= capacity - reserved)
                 {
                     map ??= new Extent[capacity];
                     seen.MapStart = reserved;
@@ -239,17 +242,17 @@ internal sealed class IndexStore
                     pending ??= new LocationSort(Limits, ct, PhysicalOrder);
                     pending.Add(new(pack.PackId, item.Frame));
                 }
-                else seen.Accept(item.Frame, Limits.Pack.MaxDecodedBytes);
+                else seen.Accept(item.Frame);
                 ++actual;
                 decoded += item.Frame.RawLength;
                 collect?.Invoke(item);
             }, ct);
             if (actual != frames) throw new InvalidDataException("Catalog omits or repeats pack frames.");
-            pending?.Finish(row => coverage[row.PackId].Accept(row.Frame, Limits.Pack.MaxDecodedBytes));
+            pending?.Finish(row => coverage[row.PackId].Accept(row.Frame));
             foreach (var seen in coverage.Values)
             {
                 ct.ThrowIfCancellationRequested();
-                if (seen.MapStart >= 0) seen.Drain(map!, Limits.Pack.MaxDecodedBytes, ct);
+                if (seen.MapStart >= 0) seen.Drain(map!, ct);
                 seen.CheckComplete();
             }
             return new(coverage.Count, actual, view.SegmentsOpened, view.BytesOpened, pending?.RunsWritten ?? 0,
@@ -261,10 +264,7 @@ internal sealed class IndexStore
         }
     }
 
-    private readonly record struct Extent(long Offset, int Stored, int Raw)
-    {
-        internal Extent(PackLocation frame) : this(frame.Offset, frame.StoredLength, frame.RawLength) { }
-    }
+    private readonly record struct Extent(uint Offset, uint Stored);
 
     private sealed class Coverage(PackDescriptor pack)
     {
@@ -274,6 +274,15 @@ internal sealed class IndexStore
         private long _position = PackLayout.HeaderBytes;
         private long _decoded;
 
+        // Raw lengths are nonnegative and independent of physical order.
+        // Charge once on input, including rows deferred to either path.
+        internal void ChargeDecoded(int raw, long limit)
+        {
+            if (raw > limit - _decoded)
+                throw new IndexLimitException("Decoded pack length exceeds the limit.");
+            _decoded += raw;
+        }
+
         internal void Defer(PackLocation frame, Extent[] map)
         {
             ref var slot = ref map[MapStart + frame.Ordinal];
@@ -281,29 +290,27 @@ internal sealed class IndexStore
             // for a zero-byte frame. Zero therefore means no frame.
             if (frame.Ordinal < Next || slot.Offset != 0)
                 throw new InvalidDataException("Repeated deferred frame across ranges.");
-            slot = new(frame);
+            slot = new(checked((uint)frame.Offset), checked((uint)frame.StoredLength));
         }
 
-        internal void Drain(Extent[] map, long limit, CancellationToken ct)
+        internal void Drain(Extent[] map, CancellationToken ct)
         {
             while (Next < pack.FrameCount)
             {
                 if ((Next & 4095) == 0) ct.ThrowIfCancellationRequested();
-                Accept(Next, map[MapStart + Next], limit);
+                var frame = map[MapStart + Next];
+                Accept(Next, frame.Offset, frame.Stored);
             }
         }
 
-        internal void Accept(PackLocation frame, long limit) => Accept(frame.Ordinal, new(frame), limit);
+        internal void Accept(PackLocation frame) => Accept(frame.Ordinal, frame.Offset, frame.StoredLength);
 
-        private void Accept(int ordinal, Extent frame, long limit)
+        private void Accept(int ordinal, long offset, long stored)
         {
-            if (ordinal != Next || frame.Offset != _position)
+            if (ordinal != Next || offset != _position)
                 throw new InvalidDataException("Missing, repeated or non-contiguous frame across ranges.");
-            if (frame.Raw > limit - _decoded)
-                throw new IndexLimitException("Decoded pack length exceeds the limit.");
             ++Next;
-            _position = checked(_position + frame.Stored);
-            _decoded += frame.Raw;
+            _position = checked(_position + stored);
         }
 
         internal void CheckComplete()
