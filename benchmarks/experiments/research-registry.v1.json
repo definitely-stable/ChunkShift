@@ -875,6 +875,26 @@
       "decision": "Adopt shared plans and opt-in compatible multipart. Defer automatic selection or cloud throughput claims."
     },
     {
+      "id": "REPO-REMOTE-005",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Do the two local S3 endpoints honor range validators and competing conditional writes?",
+      "protocol": "tools/repository-remote-lab/providers/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-005-EVIDENCE-20270101-001.md",
+      "decision": "Adopt the disposable local provider controls only. No hosted account, durability or latency qualification."
+    },
+    {
+      "id": "REPO-REMOTE-006",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can conditional publication and pinned reconstruction preserve both generations under contention?",
+      "protocol": "tools/repository-remote-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-006-EVIDENCE-20270101-001.md",
+      "decision": "Adopt both local integration fixtures for this verified publication and restore profile. Hosted providers and throughput claims remain open."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
