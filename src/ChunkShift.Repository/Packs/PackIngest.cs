@@ -39,6 +39,7 @@ internal sealed class PackIngest : IDisposable
     private long _logical, _uniqueRaw, _stored, _physical;
     private int _state;
     private const int Idle = 0, Busy = 1, Terminal = 2;
+    internal bool IsTerminal => Volatile.Read(ref _state) == Terminal;
 
     internal PackIngest(string directory, PackIngestOptions options, Action<PackBoundary, string>? checkpoint = null)
     {
