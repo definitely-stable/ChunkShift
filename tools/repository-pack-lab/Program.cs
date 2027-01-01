@@ -23,6 +23,7 @@ internal static class Program
                 "  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\n" +
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
+                "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
                 "  index-first <privateDir> <catalog> <queryFile>\n" +
                 "  index-lifecycle <direct|e2> <mixed|blake> <packDir> <copyDir> <freshDir>\n" +
@@ -63,6 +64,9 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-append-trial" when args.Length == 5:
+                Console.WriteLine(JsonSerializer.Serialize(await V1Publication.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
             case "repo-publish" or "repo-compact" or "repo-rebuild" or "repo-check" or "repo-reconcile":
                 return await V1RepositoryCommands.ExecuteAsync(args, JsonOptions).ConfigureAwait(false);
             case "index-partition" when args.Length == 4:
