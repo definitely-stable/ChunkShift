@@ -6,7 +6,8 @@ the issue checklists. **Covered** means implementation and tests or
 the stated prior experiment address the criterion within their stated
 limits. **Partial** identifies the missing step. A test path describes
 what to review. Only the checks under [replay](#independent-replay)
-were run for this review.
+were run for that review. The [#133 follow-up](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md)
+records the separate implementation revision and contention screen.
 
 [PLAN §13](../../PLAN.md#13-later-tracks), the
 [Repository roadmap](../../ROADMAP.md) and
@@ -22,40 +23,40 @@ Fixed24, strict deduplication and the current defaults stay in place.
 [Stage ownership](REPOSITORY-R1B1-STAGE-RECONCILIATION-20261124.md) ·
 [Finite sessions](REPOSITORY-R1B2B-INGEST-SESSION-20261125.md) ·
 [Pack implementation](PACK-V1-CANDIDATE.md#7-implementation-profile-informative) ·
-[Generations](REPOSITORY-GENERATIONS-CANDIDATE.md)
+[Generations](REPOSITORY-GENERATIONS-CANDIDATE.md) ·
+[Ordinary ingest](REPOSITORY-INGEST-CONVERGENCE-133.md)
 
 | Criterion | Status | Evidence and remaining boundary |
 |---|---|---|
 | 1. Suite and digest | Covered | [ChunkObjectKey](../../src/ChunkShift.Repository/ChunkObjectKey.cs), [stage separation](../../tests/ChunkShift.Repository.Tests/VerifiedStageSetTests.cs). Equal digest bytes in two suites have independent ownership. |
 | 2. State and visibility | Covered | [PackIngest](../../src/ChunkShift.Repository/Packs/PackIngest.cs) seals, flushes, closes and verifies before no-replace installation. [RepositoryStore](../../src/ChunkShift.Repository/Catalogs/RepositoryStore.cs) publishes the generation at the named ref comparison and replacement. Installed orphans have no membership. |
 | 3. Bounded prevalidation | Covered | [Stager](../../src/ChunkShift.Repository/VerifiedChunkStager.cs), [session](../../src/ChunkShift.Repository/IngestSession.cs), [budget tests](../../tests/ChunkShift.Repository.Tests/Packs/PackBudgetTests.cs). Check expected lengths, exact input, hash and independent count and byte limits before success. |
-| 4. Concurrent duplicates | Partial | [Eight producers](../../tests/ChunkShift.Repository.Tests/Packs/PackIngestTests.cs#L148) feed **one** session. The [ref race](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationFailureTests.cs#L144) shares a **PackId**. Neither proves convergence of independently packed equal keys under different IDs. |
+| 4. Concurrent duplicates | Covered for the prototype | [Independent writer tests](../../tests/ChunkShift.Repository.Tests/Catalogs/IngestPublicationTests.cs) stage distinct PackIds on one basis. Duplicate producers converge after CAS and mixed inputs retain every missing frame and CSM. |
 | 5. Conflicts and immutable winners | Covered | [Staged corruption](../../tests/ChunkShift.Repository.Tests/VerifiedStageSetTests.cs#L72), [same-ID install race](../../tests/ChunkShift.Repository.Tests/Packs/PackInstallTests.cs#L53), [physical dependencies](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationTests.cs#L191). No overwrite or reuse by filename alone. |
-| 6. Failure and recovery | Partial | [Stream faults and cancellation](../../tests/ChunkShift.Repository.Tests/VerifiedChunkStagerTests.cs), [failed ownership](../../tests/ChunkShift.Repository.Tests/StagingFailureOwnershipTests.cs), [waves and dirty directories](../../tests/ChunkShift.Repository.Tests/IngestSessionTests.cs), [install cuts](../../tests/ChunkShift.Repository.Tests/Packs/PackInstallTests.cs), [ref and lost-response tests](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationFailureTests.cs). Recheck cancellation and restart with the independent-writer path from row 4. Preserve unknown files. |
+| 6. Failure and recovery | Covered for injected failures | [Stream faults and cancellation](../../tests/ChunkShift.Repository.Tests/VerifiedChunkStagerTests.cs), [failed ownership](../../tests/ChunkShift.Repository.Tests/StagingFailureOwnershipTests.cs), [waves and dirty directories](../../tests/ChunkShift.Repository.Tests/IngestSessionTests.cs), [install cuts](../../tests/ChunkShift.Repository.Tests/Packs/PackInstallTests.cs), [ref and lost-response tests](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationFailureTests.cs). Row 4 adds filtered-copy cancellation, lost acknowledgements and recovery. No simulated failure establishes device durability. |
 | 7. Durability scope | Covered | [Local install](../../src/ChunkShift.Repository/Packs/PackFile.cs), [R1-C disposition](REPOSITORY-R1C-CLOSEOUT-SYNTHESIS-20261227.md). Windows and Linux require a stable owned namespace and supported same-filesystem primitives. Distinguish process visibility, OS flush and power-loss survival. No device-persistence authority. |
 | 8. API boundary | Covered | [Repository project](../../src/ChunkShift.Repository/ChunkShift.Repository.csproj) is non-packable. No public storage-provider family. |
-| 9. Throughput, amplification and contention | Partial | [Staging vs direct](../research/results/REPO-INGEST-001-EVIDENCE-20261126-001.md), [range staging](../research/results/REPO-INGEST-002-EVIDENCE-20261126-001.md) and [hosted holdout](../research/results/REPO-INGEST-003-EVIDENCE-20261126-001.md) measure earlier paths. The holdout used serial JIT ingest. The Pack v1 file matrix times a writer. None measures independent duplicate producers through named-ref commit. |
-| 10. Integration into #10 | Partial | [CDC through generation](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationTests.cs#L42) binds the identities. Resolve rows 4, 6 and 9 before claiming normal concurrent admission. |
+| 9. Throughput, amplification and contention | Partial | [Staging vs direct](../research/results/REPO-INGEST-001-EVIDENCE-20261126-001.md), [range staging](../research/results/REPO-INGEST-002-EVIDENCE-20261126-001.md) and [hosted holdout](../research/results/REPO-INGEST-003-EVIDENCE-20261126-001.md) measure earlier paths. [Concurrent screen](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md) measures independent named-ref writers, replay and pack amplification. Hash CPU attribution, true temporary-space peak and representative rates remain open. |
+| 10. Integration into #10 | Covered for the prototype | [CDC through generation](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationTests.cs#L42) binds the identities. The [planner](../../src/ChunkShift.Repository/Catalogs/IngestPublication.cs) selects logical additions on each basis. Row 9 limits the performance claim. |
 
-### Why the race matters
+### Ordinary ingest and explicit placement
 
-At this revision, `AppendIndexAsync` matches existing descriptors by
-PackId. Explicit publication must preserve requested alternative locations.
-A lost compare-and-swap followed by replay of a different PackId can
-therefore retain two representations of one logical key. RFC-0001 §12.7
-permits temporary duplication. Normal ingestion needs a demonstrated
-convergence rule separate from deliberate placement.
+The earlier [producer test](../../tests/ChunkShift.Repository.Tests/Packs/PackIngestTests.cs#L148)
+feeds one session. The [ref race](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationFailureTests.cs#L144)
+shares a PackId. The new tests race independently installed packs.
 
-A small discriminator uses one pinned base, one common new key and
-different new keys in the two competing packs. Require all manifests and
-new keys to survive, one ordinary common location, preservation of earlier
-authorized alternates, exact verified bytes and no authority from an
-index hit alone. Repeat with a corrupt winner, cancelled writer and a
-stale head. For contention, record one, two and N writers with equal
-input, disjoint input and partial overlap. Count logical and newly stored
-bytes, stage and orphan bytes, physical copies, hash CPU, duplicate cost,
-retry count, throughput, allocations, process peak and temporary-space peak.
-Report pre-existing data and rejected work separately.
+`PublishAsync` matches physical descriptors by PackId and preserves
+requested alternatives. `PublishIngestAsync` rechecks the full projection
+and exact bytes against a pinned basis. A rebase can remove a common
+key from a partial copy or reinstate a previously reused key after
+manifest-only collection. RFC-0001 §12.7 permits temporary physical
+duplication. The named ref determines what readers see.
+
+The [contention protocol](../../tools/repository-pack-lab/V1-INGEST.md)
+checks 1, 2 and 4 writers with disjoint, partially shared and identical inputs.
+Each case reopens in a fresh process and checks the identities independently
+before and after rebuilding the index. This small screen intentionally
+leaves full-snapshot verification cost and orphan storage visible.
 
 ## #138 · Post-deduplication encoding
 
@@ -125,7 +126,7 @@ requires its own bounded-access, corruption and platform evidence.
 
 | Criterion | Status | Evidence and remaining boundary |
 |---|---|---|
-| 1. #133 in pack ingest | Partial | Single-session identity and staging are exercised. Finish the independent-writer and measurement work in [#133](#133--logical-ingest). |
+| 1. #133 in pack ingest | Covered for the prototype | [#133](#133--logical-ingest) includes independent writers, mixed overlap and recovery. Performance remains subject to #133 row 9. |
 | 2. Implemented, independently decoded and fuzzed candidate | Covered for candidate | [Decoder and replay commands](../../tools/repository-pack-lab/PACK-V1.md), [retained campaign](../research/results/data/REPO-PACK-001-20261230-002/verification.json). Fresh platform qualification is separate. |
 | 3. PackId / PackDigest | Covered | #144 row 1 and [descriptor checks](../../tests/ChunkShift.Repository.Tests/Packs/PackVectorTests.cs). |
 | 4. Self-indexed pack truth | Covered | [PackRebuilder](../../src/ChunkShift.Repository/Packs/PackRebuilder.cs) accepts an explicit set of pack paths. Root, manifest and ref membership cannot be inferred by listing files. |
@@ -202,8 +203,8 @@ PY
 
 ## Remaining decisions
 
-- **Short checks.** Exercise the independent-writer discriminator and
-  collect bounded contention and space counters.
+- **Ingest qualification.** Measure attributed hash CPU, temporary-space
+  high-water marks and repeated contention on representative active roots.
 - **Hosted checks.** Run the existing
   [JIT/NativeAOT probe and differential smoke](../../.github/workflows/repository-native-aot.yml),
   solution CI, heavy validation and CodeQL against the reviewed revision.
