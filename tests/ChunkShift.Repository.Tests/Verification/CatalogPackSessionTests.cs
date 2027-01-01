@@ -157,6 +157,36 @@ public sealed class CatalogPackSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task InternallyValidReplacementUnderTheSamePackIdCannotOpen()
+    {
+        var pinned = await WriteAsync([1, 2, 3], Sha);
+        var replacement = await WriteAsync([4, 5, 6], Sha);
+        Assert.Equal(pinned.PhysicalBytes, replacement.PhysicalBytes);
+        var store = new RepositoryStore(_directory);
+        await store.PublishAsync("main", null, [pinned]);
+        string path = Path.Combine(_directory, pinned.PackId.Value.ToHexLower() + ".pack");
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(_directory,
+            replacement.PackId.Value.ToHexLower() + ".pack"));
+        pinned.PackId.Value.CopyTo(bytes.AsSpan(16, 32));
+        ResealSingleFrameMetadata(bytes, 64 + 3);
+        using var source = new MemoryStream(bytes, writable: false);
+        var observed = (await PackReader.VerifyAsync(source, new())).Descriptor;
+        Assert.NotEqual(pinned.PackDigest, observed.PackDigest);
+        Assert.Equal(pinned, observed with { PackDigest = pinned.PackDigest });
+        await File.WriteAllBytesAsync(path, bytes);
+        await Assert.ThrowsAsync<PackDescriptorMismatchException>(() => OpenAsync(pinned, new()));
+    }
+
+    private static void ResealSingleFrameMetadata(byte[] bytes, int directory)
+    {
+        uint crc = RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(0, 64), true);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^92),
+            ~RawPackCrc32C.Append(crc, bytes.AsSpan(directory, 60), true));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^8),
+            ~RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(^104..^8), true));
+    }
+
+    [Fact]
     public async Task DecodedDigestIsRequiredEvenWithValidFrameAndMetadataChecksums()
     {
         var pack = await WriteAsync(Data, Sha);
@@ -170,11 +200,7 @@ public sealed class CatalogPackSessionTests : IDisposable
         // in the single-row hash index and reseal both non-cryptographic checksums.
         int directory = checked((int)frame.Offset + frame.StoredLength);
         bytes[directory + 24] ^= 1;
-        uint crc = RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(0, 64), true);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^92),
-            ~RawPackCrc32C.Append(crc, bytes.AsSpan(directory, 60), true));
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^8),
-            ~RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(^104..^8), true));
+        ResealSingleFrameMetadata(bytes, directory);
         await File.WriteAllBytesAsync(path, bytes);
         var activity = new PackCodecActivity();
         var error = await Assert.ThrowsAsync<InvalidDataException>(() =>

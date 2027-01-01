@@ -1,0 +1,157 @@
+# Reader-scoped physical verification
+
+Internal prototype for [#139](https://github.com/definitely-stable/ChunkShift/issues/139),
+2027-01-01. Implements the verification boundaries of
+[RFC-0001](RFC-0001-target-architecture-2026.md) §§12–14. No persisted
+field, public API, trust root or default restore behavior changes.
+
+## Contract
+
+Every successful read returns caller-owned bytes whose exact length and
+HashSuite digest match the requested `ChunkObjectKey`. The three decisions
+below have different evidence and lifetimes.
+
+1. **Eligibility** belongs to the accepted snapshot. On P0 the caller supplies
+   a trusted generation identity and expected descriptor for one pack.
+   This is a prerequisite, never a generation admission algorithm. On the
+   [#645 generation stack](https://github.com/definitely-stable/ChunkShift/pull/645)
+   resolve the accepted `RepositoryHead` once for the operation. Open every
+   pack with that head. Validate the generation id and sequence, immutable
+   root and catalog, then resolve the key through direct A on **every**
+   request. Require the exact retained descriptor and compare its full
+   location with the verified physical index. A pack that is still present
+   on disk can be ineligible. A hit grants no authority to publish, retain,
+   repair, delete or select another copy.
+2. **Physical verification** covers the complete opened object. Apply the
+   existing parser's size, extent, table, ordering, feature and checksum
+   checks. Verify all frame CRCs, decoded lengths and logical digests while
+   computing SHA-256 over the actual physical bytes. Require all expected
+   descriptor fields including `PackId` and `PackDigest`. The former names
+   a location, the latter binds the bytes. A new handle always starts with
+   no cached frames even after this scan.
+3. **Frame verification** applies to the actual bytes about to be returned.
+   On a miss, the reader takes a fresh private copy, checks the checksum
+   and verifies the logical key. Raw storage is the logical representation.
+   For Zstd the reader first checks the SHA-256 of the stored bytes against
+   the binding made during the successful physical scan. The existing
+   restricted decoder verifies the exact decoded bytes against the logical
+   key. This also applies after eviction. Fixed24 accepts raw and single
+   chunk Zstd without an external dictionary. Unsupported flags, encodings
+   and dictionaries cannot be admitted. A future dictionary-bearing format
+   would require a pinned strong dictionary identity and new qualification.
+
+The effective proof key comprises the owning reader, accepted generation,
+optional scoped provider version, PackId, PackDigest, frame ordinal, offset,
+stored length, stored CRC32C, encoding, suite-qualified ChunkId and raw
+length. Invariant fields live on the session or in its immutable descriptor.
+An ordinal locates a candidate in a private dictionary. The frame metadata
+and **all freshly read stored bytes** must also match. Neither membership
+nor a fast checksum can authorize reuse.
+
+## Hit and ownership proof
+
+An admitted raw entry owns a private clone. Each hit returns the newly read
+array after exact equality. An admitted compressed entry owns the stored
+array and a private copy of the validated decoded output. Each hit returns
+another copy of that output after exact stored equality. No callback,
+caller, shared array pool, separate reader or later generation can modify
+the witnesses. Equality plus the original logical verification establishes
+the invariant without another application-level digest or decode. This
+saves computation, never the frame read. It assumes process and memory
+integrity, trusted expected identities and the hash suites' usual guarantees.
+
+## Storage policy
+
+| Source | Admission and lifetime |
+| --- | --- |
+| Repository-owned immutable local pack | Exclusive directory control, stable file and one owned read-only handle. Open unbuffered at the managed stream layer. A successful read or scrub concerns that handle, even after path replacement. A fresh open checks the replacement from scratch. |
+| Mutable external path | Use `ReadExternalAsync`. Reopen, verify the entire expected object, reverify the selected frame, dispose, retain nothing. Require a stable snapshot during the operation for a coherent whole-object claim. |
+| Complete staged remote download | `OpenDownloadedAsync` requires exact equality of requested and returned provider namespace/object name and immutable version, plus the trusted physical descriptor and full local verification. Reject missing versions and the S3 null version. The provider adapter must establish version semantics and private staging before admission. |
+| Mutable URL or ref | Resolve a trusted immutable identity first. A path, timestamp, size, ETag or matching response length cannot establish it. Do not construct a version from a validator. |
+| Partial or resumed download | Require the provider to pin each request and validate status, extent and returned version. Reassemble and verify the whole expected pack before opening. Neither a valid frame nor a successful range checksum promotes the pack. Authenticated independent ranges remain REPO-REMOTE-002 / #148. |
+
+The remote seam accepts a fully staged **P0** object. It implements neither
+provider transport nor an object-version oracle. Version mismatch denies
+admission even with identical content. The strong digest remains mandatory
+even with a matching version. See [HTTP preconditions](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1),
+[partial responses](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7.3),
+[message and representation digests](https://www.rfc-editor.org/rfc/rfc9530.html#appendix-B.3),
+[S3 ETag semantics](https://docs.aws.amazon.com/AmazonS3/latest/API/API_Object.html#AmazonS3-Type-Object-ETag)
+and [GCS generations](https://docs.cloud.google.com/storage/docs/metadata#generation-number).
+
+## Failure, concurrency and recovery
+
+* `FileShare.Read` is a sharing request, never cryptographic evidence. A
+  same-length change to the requested warm frame, even preserving CRC32C,
+  fails before return. The unsupported case of an external writer racing
+  a controlled handle can change unrelated bytes or the underlying path.
+  An individual read makes no freshness claim about other frames or newly
+  named objects. `ScrubAsync` always reopens the verification path over
+  the **same handle**, ignores the cache and validates the whole pack.
+  A fresh path check requires reopening. Repository-wide index and catalog
+  verification remain separate and unchanged.
+* One operation at a time per handle. A competing operation fails without
+  invalidating the active one. Different readers can verify the same frame
+  concurrently. No shared lock, upgrade or cross-reader success exists.
+  The final cancellation and disposal check is the completion point.
+  Cancellation observed during admission drops the entire lease. As with
+  other async reads, cancellation after completion does not undo a result.
+* Any failed operation after entry, including lookup, limits, short reads,
+  checksum, decode, logical mismatch, cancellation or failed full scrub,
+  detaches the entire lease and closes the file. No future reads through
+  it are possible. Counters describe completed work only. The caller has
+  the generation, pack id and digest for diagnostics. A retry or alternate
+  copy must independently resolve and verify through a fresh handle.
+  Failure in a staged copy confers no authority to quarantine its origin.
+  Rebuild, repair and catalog publication cannot trust these entries.
+* A previously opened generation continues to serve its pinned snapshot.
+  Reopen after append, compaction, retirement, rebuild or a version change
+  for a different snapshot. No proof transfers, including on identical
+  ChunkIds or when a PackId is accidentally reused.
+
+## Resource envelope
+
+`VerificationBudget` caps entry count and retained array payload bytes
+independently. Either zero disables admission. FIFO evicts before adding.
+An oversize frame bypasses admission without displacing smaller entries.
+Empty frames still cost an entry. Long arithmetic checks remaining space
+before adding stored and decoded lengths. At most one entry per physical
+ordinal lives in the dictionary and the FIFO. Their capacity and object
+headers scale with peak admitted count. No array is sized from the
+requested entry capacity on open.
+
+For one **raw** hit, charge one stored witness plus one temporary result
+of raw size. A compressed entry charges stored plus decoded bytes and
+needs one fresh stored buffer and one result on a hit. Misses additionally
+need bounded decoder workspace and may copy the output. The caller owns
+returned arrays and controls their subsequent lifetime. Reader metadata,
+GC overhead, filesystem buffers and caller results are outside the payload
+counter. Existing limits apply independently to physical size, frames,
+index, decode work, materialization and window size.
+
+P0 keeps its existing bounded location and sorted arrays. The #645 adapter
+retains a single-consumer direct A view per reader, including the root,
+catalog and bounded index windows. Configure those limits for the total
+number of concurrent readers. Fixed24 metadata costs `168 + 64*N` bytes
+of arrays and fixed wire regions. If any frame is compressed, add `32*N`
+bytes of stored bindings under `MaxMetadataBytes`. The full verification
+scratch is temporary. Its stored buffer is bounded by the greater of the
+largest stored frame and the batch (at most 64 KiB, payload and stored
+limit). Scrub performs an independent verification while the pinned index
+is still live. The total space for N readers scales with N, even when
+their keys and packs are identical.
+
+## Scope of qualification
+
+The [reader lab](../../tools/repository-verification-lab/README.md)
+tests the main P0 implementation and a separately assembled, pinned
+[Fixed24 and direct A dependency](https://github.com/definitely-stable/ChunkShift/commit/b86e4db1c94929af7c6c977b1b57a65621d11623).
+The latter is absent from the main base. Its adapter and additional
+tests compile when those catalog types are present. No stack history
+or fixed format implementation is imported into this change.
+
+Reject persistent or process-global verification authority for this
+prototype. A bitmap or set alone loses the byte witness. A future
+resident-page or authenticated-range design must prove input immutability,
+eviction, version changes, invalidation and recovery before changing this
+rule. No signature, anti-rollback, remote provider or default cache claim.
