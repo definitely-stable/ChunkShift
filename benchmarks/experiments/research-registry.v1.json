@@ -865,6 +865,16 @@
       "question": "reflink/sparse local reconstruction"
     },
     {
+      "id": "REPO-REMOTE-004",
+      "issues": [148, 146, 13],
+      "area": "repository-reconstruction",
+      "status": "EVIDENCE_READY",
+      "question": "Can grouping, selective overfetch and verified local reuse reduce real GETs or remote bytes for the same repeated range?",
+      "protocol": "tools/repository-verification-lab/RECONSTRUCTION.md",
+      "evidence": "docs/research/results/REPO-REMOTE-004-EVIDENCE-20270101-001.md",
+      "decision": "Adopt shared plans and opt-in compatible multipart. Defer automatic selection or cloud throughput claims."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
