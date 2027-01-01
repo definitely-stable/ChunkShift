@@ -79,7 +79,7 @@ internal static class DeltaA0OracleRunner
                 deltaMetadataBytesPerFrame = DeltaMetadataBytes,
                 maxCandidateBaseWindow = MaxCandidateBaseWindow,
             },
-            codec = "ZstdSharp.Port 0.9.1 raw-content dictionary (independently decodable 1-hop base)",
+            codec = $"ZstdSharp.Port {typeof(Compressor).Assembly.GetName().Version!.ToString(3)} raw-content dictionary (independently decodable 1-hop base)",
             aggregateRealFamilies = new
             {
                 bestNonDeltaBytes = sumNonDelta,

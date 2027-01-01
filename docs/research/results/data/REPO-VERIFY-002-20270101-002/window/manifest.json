@@ -1,0 +1,403 @@
+{
+  "revision": "57c5dba9b0bdd83a0b77fd2df49e4dda381d7e4f",
+  "dirty": false,
+  "integration": {
+    "revision": "57c5dba9b0bdd83a0b77fd2df49e4dda381d7e4f",
+    "stack": "b86e4db1c94929af7c6c977b1b57a65621d11623",
+    "fifo": "868dd108d8694c3646c4b7da20fcde4bc72fbbcf",
+    "sources": "46d6acf843b707e17922a17a47ed09a4f30ffefef6fb203e15e0a5727a01cca2",
+    "passed": {
+      "net10.0": 124,
+      "net11.0": 124
+    }
+  },
+  "sdk": "11.0.101",
+  "hardware": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu_max": "400000 100000",
+    "memory_max": "34359738368"
+  },
+  "python": "3.14.10",
+  "environment": {
+    "DOTNET_TieredCompilation": "0",
+    "DOTNET_PROCESSOR_COUNT": "4"
+  },
+  "mode": "Release JIT",
+  "definition_git_tree": "c598951a291476b5383297e4f4ece720519a3e7f",
+  "protocol": "tools/repository-verification-lab/RESTORE.md",
+  "protocol_sha256": "bc143022a9ce1fae2242e3cddd60743d33c185349aac0a667d1dd548e64ab64b",
+  "packages_props_sha256": "62e16b030bcda62da301b824f72816493ec7499d891c0a8dae846bb005f38fb4",
+  "experiment": "REPO-VERIFY-002",
+  "issues": [
+    139,
+    11,
+    13,
+    144,
+    145,
+    148
+  ],
+  "runs": [
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-013-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "raw",
+      "start": "2027-01-01T13:03:20.793104+00:00",
+      "finish": "2027-01-01T13:03:46.334238+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "raw",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "f1c3c9dbace9de18b3ed8bce268ae2c29c4f40638df4a6d139ffa3c725ac15a2",
+      "details": [
+        "raw sha256 unique=64 min=65536 max=65536 zstd=0",
+        "raw blake3 unique=64 min=65536 max=65536 zstd=0"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "raw.tsv.gz",
+        "sha256": "ef12a526de270864a80866163e43f8ecb21060e1a675ecd982b491757e338318",
+        "tsv_sha256": "9bdc34b9a8c9480c40e25e691a6798ef88d597444074b6b5db61011a164c6ae7"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "raw.trace.tsv.gz",
+        "sha256": "e8f5f9f03c687552e47868369ee4bd8ad11543408d21abce3715c4219a8206d8",
+        "tsv_sha256": "a4aebe0f16dfd0edb9cfe8caab16aba1dacfc06fa0f88d643d73e8d77ff73d66"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-014-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "raw",
+      "start": "2027-01-01T13:03:46.379950+00:00",
+      "finish": "2027-01-01T13:04:13.998807+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "raw",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "f1c3c9dbace9de18b3ed8bce268ae2c29c4f40638df4a6d139ffa3c725ac15a2",
+      "details": [
+        "raw sha256 unique=64 min=65536 max=65536 zstd=0",
+        "raw blake3 unique=64 min=65536 max=65536 zstd=0"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "raw.tsv.gz",
+        "sha256": "bf0947c35255e3e53c8ce07c4d4694f5847db7ce79a3eb44f6e89f0143974faa",
+        "tsv_sha256": "65da4eabf786ed2285e428ac2c12928dbf198540219710d6cbbcd2912c8b1d9f"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "raw.trace.tsv.gz",
+        "sha256": "e8f5f9f03c687552e47868369ee4bd8ad11543408d21abce3715c4219a8206d8",
+        "tsv_sha256": "a4aebe0f16dfd0edb9cfe8caab16aba1dacfc06fa0f88d643d73e8d77ff73d66"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-015-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "zstd",
+      "start": "2027-01-01T13:04:14.049799+00:00",
+      "finish": "2027-01-01T13:04:43.768717+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "zstd",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "6a49e6c3371190d4c455b1dba23f8d2288fbcd4c801f87062bd2de46aaa2bd49",
+      "details": [
+        "zstd sha256 unique=64 min=65536 max=65536 zstd=64",
+        "zstd blake3 unique=64 min=65536 max=65536 zstd=64"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "zstd.tsv.gz",
+        "sha256": "b59edcdafbf3dc44f5a0b3970bfc55850bc4672d0a8f30412447e8f755b2fc35",
+        "tsv_sha256": "99dd16be61f230875127ef7bb1eb28e4c50181e7fde0a002d705d9370465b000"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "zstd.trace.tsv.gz",
+        "sha256": "8be5383ef9c93134538c0021cd14bdc42ac64bc8711afcf75c11496a70f3cb6c",
+        "tsv_sha256": "94d7e28c97f57e60d8c65da4d56481649946bfab1160c53b6ecbcb540db00a82"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-016-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "zstd",
+      "start": "2027-01-01T13:04:43.795676+00:00",
+      "finish": "2027-01-01T13:05:06.579499+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "zstd",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "6a49e6c3371190d4c455b1dba23f8d2288fbcd4c801f87062bd2de46aaa2bd49",
+      "details": [
+        "zstd sha256 unique=64 min=65536 max=65536 zstd=64",
+        "zstd blake3 unique=64 min=65536 max=65536 zstd=64"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "zstd.tsv.gz",
+        "sha256": "aeb3f4b04acad48054a9a0d9ea5627910fc8cd1033c50914b84a8d4034dfe7b6",
+        "tsv_sha256": "a1af64dc893b1221e1e4d5e4ac55adfd7fabe3d57d8cc5940a529b9c244df3fe"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "zstd.trace.tsv.gz",
+        "sha256": "8be5383ef9c93134538c0021cd14bdc42ac64bc8711afcf75c11496a70f3cb6c",
+        "tsv_sha256": "94d7e28c97f57e60d8c65da4d56481649946bfab1160c53b6ecbcb540db00a82"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-017-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "managed-p0",
+      "start": "2027-01-01T13:05:06.602259+00:00",
+      "finish": "2027-01-01T13:05:16.813768+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "managed-p0",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "f58f88f18d32d6d608ef69831a882d4bb5cbe54432449d7763391dcca327c8f2",
+      "details": [
+        "managed-p0 sha256 unique=65 min=367 max=163781 zstd=0",
+        "managed-p0 blake3 unique=65 min=367 max=163781 zstd=0"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "managed-p0.tsv.gz",
+        "sha256": "9eeb8adf2220cf3348e8e35515178eaa1063f6516bbd94ef5df42ff83c468c2e",
+        "tsv_sha256": "870349a27faeeff71580b7473742eac9d8774d1f2e467b8333474264f282d865"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "managed-p0.trace.tsv.gz",
+        "sha256": "19c1ab05c60070ea9e62fb4d2db448e3d0a4904825d9b62f9207c8e610ebff34",
+        "tsv_sha256": "244a70c9e727ac624e459ce623c3cd0e76cbaa9a1aa2c43997115dbb5da6f2dd"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-018-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "managed-p0",
+      "start": "2027-01-01T13:05:16.829674+00:00",
+      "finish": "2027-01-01T13:05:24.467927+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "managed-p0",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "f58f88f18d32d6d608ef69831a882d4bb5cbe54432449d7763391dcca327c8f2",
+      "details": [
+        "managed-p0 sha256 unique=65 min=367 max=163781 zstd=0",
+        "managed-p0 blake3 unique=65 min=367 max=163781 zstd=0"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "managed-p0.tsv.gz",
+        "sha256": "5eccc34334ffc814c04e8967ed9bc2a540c69b381c3d36c88c77c21351faf3bf",
+        "tsv_sha256": "ef9d7ca4f978d2649ff7c64159ac83321529a393c2ab10af6281664fa6f48272"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "managed-p0.trace.tsv.gz",
+        "sha256": "19c1ab05c60070ea9e62fb4d2db448e3d0a4904825d9b62f9207c8e610ebff34",
+        "tsv_sha256": "244a70c9e727ac624e459ce623c3cd0e76cbaa9a1aa2c43997115dbb5da6f2dd"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-019-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "managed",
+      "start": "2027-01-01T13:05:24.472582+00:00",
+      "finish": "2027-01-01T13:05:40.825314+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "managed",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "f58f88f18d32d6d608ef69831a882d4bb5cbe54432449d7763391dcca327c8f2",
+      "details": [
+        "managed sha256 unique=65 min=367 max=163781 zstd=62",
+        "managed blake3 unique=65 min=367 max=163781 zstd=62"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "managed.tsv.gz",
+        "sha256": "47de4d226fb706d957ff97ffb2906de5f3c38292599a22bb8faf99a7a5b8947e",
+        "tsv_sha256": "a315a5e71f9542f84b849151bd333fc0ca63b36211c98dc6fe18fa3b2d54f1b9"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "managed.trace.tsv.gz",
+        "sha256": "152941b32100378fd1975d2a34fd5730830d957b7ba97309e5658957a3733b8a",
+        "tsv_sha256": "4badfbba00583933c33f650f9f902c16ee1c02eb62c1cb95aaa0632ca00a7364"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-020-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "managed",
+      "start": "2027-01-01T13:05:40.828848+00:00",
+      "finish": "2027-01-01T13:05:55.334532+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "managed",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "f58f88f18d32d6d608ef69831a882d4bb5cbe54432449d7763391dcca327c8f2",
+      "details": [
+        "managed sha256 unique=65 min=367 max=163781 zstd=62",
+        "managed blake3 unique=65 min=367 max=163781 zstd=62"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "managed.tsv.gz",
+        "sha256": "43da988c14e3ddda6f6a94caca350f8ca287c1f4c0d52913737a7132614af8f0",
+        "tsv_sha256": "c8afae8d008e15e915dcca24340aa262e658fecda3e22e8a10f015b38026af7d"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "managed.trace.tsv.gz",
+        "sha256": "152941b32100378fd1975d2a34fd5730830d957b7ba97309e5658957a3733b8a",
+        "tsv_sha256": "4badfbba00583933c33f650f9f902c16ee1c02eb62c1cb95aaa0632ca00a7364"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-021-57c5dba-linux-x64",
+      "tfm": "net10.0",
+      "runtime": ".NET 10.0.16 X64",
+      "dataset": "source",
+      "start": "2027-01-01T13:05:55.342255+00:00",
+      "finish": "2027-01-01T13:06:16.336167+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "source",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "a409f4212f42b9ee8e8e355737d6178b7e377a8025aba4b2c4a956969148f26e",
+      "corpus": "5fdc5a67e2a0e88fee6773f8aaa4557f353ad21ebba776e52b49a48c54cf4ba0",
+      "details": [
+        "source sha256 unique=79 min=6128 max=98314 zstd=79",
+        "source blake3 unique=79 min=6128 max=98314 zstd=79"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "source.tsv.gz",
+        "sha256": "629122ff716822b319e0d8dd37c2bc022f4aaa51efaac5c8cfb742cf6b81923c",
+        "tsv_sha256": "a1615be754f79e1048a36b2132c4f988aee9e7bca8d11c808f69ead9fd78cfe2"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "source.trace.tsv.gz",
+        "sha256": "c60d25d169cf728d40f61c7a7a6b380a8fa7c3d94ad79e29c3ae008f73a3a3ac",
+        "tsv_sha256": "8a12d1ea5afa5e81f0638853959336bc74503f859b5e63ad5ae6223c43f0c1e8"
+      }
+    },
+    {
+      "id": "REPO-VERIFY-002/RUN-20270101-022-57c5dba-linux-x64",
+      "tfm": "net11.0",
+      "runtime": ".NET 11.0.1 X64",
+      "dataset": "source",
+      "start": "2027-01-01T13:06:16.343037+00:00",
+      "finish": "2027-01-01T13:06:31.940092+00:00",
+      "command": [
+        "dotnet",
+        "tools/repository-verification-lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll",
+        "restore",
+        "source",
+        "$corpus",
+        "$trace"
+      ],
+      "dll_sha256": "864169d1f1fb1f4b4ec84ad79e653f41e738611cba188b944706c99b22832bd3",
+      "corpus": "5fdc5a67e2a0e88fee6773f8aaa4557f353ad21ebba776e52b49a48c54cf4ba0",
+      "details": [
+        "source sha256 unique=79 min=6128 max=98314 zstd=79",
+        "source blake3 unique=79 min=6128 max=98314 zstd=79"
+      ],
+      "warmups": 1,
+      "samples": 6,
+      "raw": {
+        "file": "source.tsv.gz",
+        "sha256": "4f193bfa3f5a3be7fb1ef0fafabe6c45162631bc6039a37bc1b27af6375002c7",
+        "tsv_sha256": "e80505e3309d21167be10010b9d4960a06af439e6fc3fe857836426e3f2481a3"
+      },
+      "output_equivalence": "pass",
+      "trace": {
+        "file": "source.trace.tsv.gz",
+        "sha256": "c60d25d169cf728d40f61c7a7a6b380a8fa7c3d94ad79e29c3ae008f73a3a3ac",
+        "tsv_sha256": "8a12d1ea5afa5e81f0638853959336bc74503f859b5e63ad5ae6223c43f0c1e8"
+      }
+    }
+  ],
+  "histories": {
+    "source": {
+      "files_sha256": "5fdc5a67e2a0e88fee6773f8aaa4557f353ad21ebba776e52b49a48c54cf4ba0",
+      "provenance_sha256": "c9a376b3ff770d90fb55eed8f202420f2763c11dd43511baf4db898124c8ce4d"
+    },
+    "managed": {
+      "files_sha256": "f58f88f18d32d6d608ef69831a882d4bb5cbe54432449d7763391dcca327c8f2",
+      "provenance_sha256": "c7d31162d0195b55a87c3e50df5d7f67653692f6fce6c831039a72aedc0474aa"
+    }
+  }
+}

@@ -19,7 +19,7 @@ Read the RFC/spec for the subsystem you change before editing it.
 - This repository is the engineering upstream: RFCs, the benchmark lab, evidence records, Core evolution and the next stages (Patching, Repository).
 - The publication repository, [MrFr3di/ChunkShift](https://github.com/MrFr3di/ChunkShift), owns the `ChunkShift` NuGet package, versions, tags, GitHub Releases, the changelog and user-facing documentation. ChunkShift `0.1.0` was published from there.
 - Do not publish packages, create release tags or cut releases from this repository. Local `dotnet pack`, package-consumer and NativeAOT runs are engineering validation only.
-- `src/ChunkShift/PublicAPI.Shipped.txt` and `PackageValidationBaselineVersion` track the published `0.1.0` surface. Changing a shipped symbol is a breaking change under `docs/RELEASES.md` §8, even though nothing is released from here.
+- `src/ChunkShift/PublicAPI.Shipped.txt`, `src/ChunkShift.Patching/PublicAPI.Shipped.txt` and `PackageValidationBaselineVersion` track the published `0.1.1` surface. Changing a shipped symbol is a breaking change under `docs/RELEASES.md` §8, even though nothing is released from here.
 - Code flows one way: engineering → publication. Port a change by re-applying it in a separate PR opened inside the publication repository, written in that repository's own voice.
 - Never open a pull request from this repository (or a fork/branch of it) into the publication repository, and never push this repository's branches or history there.
 - Publication-repository content (files, commit messages, trailers, PR bodies, issues) must not reference this repository, its issues/PRs, its benchmark/validation records or its URL.
@@ -62,7 +62,7 @@ dotnet pack src/ChunkShift/ChunkShift.csproj -c Release -o artifacts/packages -p
 dotnet run --project tests/ChunkShift.PackageSmoke -c Release -p:ChunkShiftPackageVersion=0.0.0-local.1 -p:RestoreAdditionalProjectSources=<repo>/artifacts/packages
 ```
 
-For `ChunkShift.Patching`, pack it with the same version and run its consumer (`tests/ChunkShift.Patching.PackageSmoke`); CI runs it a second time with `-p:ChunkShiftCoreVersion=0.1.0` to use the published Core:
+For `ChunkShift.Patching`, pack it with the same version and run its consumer (`tests/ChunkShift.Patching.PackageSmoke`); CI runs it a second time with `-p:ChunkShiftCoreVersion=0.1.1` to use the published Core:
 
 ```text
 dotnet pack src/ChunkShift.Patching/ChunkShift.Patching.csproj -c Release -o artifacts/packages -p:PackageVersion=0.0.0-local.1

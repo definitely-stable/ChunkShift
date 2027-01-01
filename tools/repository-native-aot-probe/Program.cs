@@ -77,6 +77,17 @@ internal static partial class Program
         byte[] restoredSecond = ReadFrame(observed, locations[1]);
         Require(restoredFirst.AsSpan().SequenceEqual(first) && restoredSecond.AsSpan().SequenceEqual(second),
             "Restored frame differs.");
+        // Exercise the same physical proof and caller isolation under the JIT and NativeAOT.
+        using var session = await VerifiedPackSession.OpenLocalAsync(Path.Combine(parent, Name),
+            Digest("probe-generation"u8), descriptor, Limits, new(1, first.Length));
+        var original = await session.ReadAsync(locations[0].Key, first.Length);
+        Require(original.AsSpan().SequenceEqual(first), "Cache miss changed the payload.");
+        original[0] ^= 1;
+        var repeated = await session.ReadAsync(locations[0].Key, first.Length);
+        Require(repeated.AsSpan().SequenceEqual(first) && session.Hits == 1 &&
+            session.VerifiedBytes == first.Length && session.AvoidedBytes == first.Length,
+            "Repeated read lost isolation or repeated logical verification.");
+        await session.ScrubAsync();
         string suite = blake ? "blake3" : "sha256";
         // Opaque PackId is intentionally random. Physical digest is verified
         // above and recorded separately, not used for cross-process equality.

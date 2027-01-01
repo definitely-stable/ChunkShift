@@ -12,14 +12,34 @@
   ],
   "experiments": [
     {
+      "id": "SDK012-ALLOC-002",
+      "issues": [186, 127],
+      "area": "sdk-0.1.2",
+      "status": "ADOPT",
+      "question": "Can integrity verification reuse range storage while keeping buffer ownership correct on failed reads?",
+      "protocol": "docs/benchmarks/SDK012-ALLOC-002-PROTOCOL.md",
+      "evidence": "docs/research/results/SDK012-ALLOC-002-EVIDENCE-20261230-001.md"
+    },
+    {
+      "id": "SDK012-ALLOC-001",
+      "issues": [7, 127, 144],
+      "area": "sdk-0.1.2",
+      "status": "ADOPT",
+      "question": "Bounded CSP payload and raw-pack hashing allocations with Blake3 3.1.0 and ZstdSharp.Port 0.9.1",
+      "protocol": "docs/benchmarks/SDK012-ALLOC-001-PROTOCOL.md",
+      "evidence": "docs/research/results/SDK012-ALLOC-001-EVIDENCE-20261230-001.md"
+    },
+    {
       "id": "CORE011-HASH-001",
       "issues": [
         127,
         152
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "BLAKE3 backend matrix and package/runtime cost"
+      "status": "REJECT",
+      "question": "BLAKE3 backend matrix and package/runtime cost",
+      "evidence": "docs/research/results/CORE011-HASH-001-EVIDENCE-20261230-001.md",
+      "decision": "REJECT replacing managed Blake3 3.1.0 with Blake3.Native 3.1.0 (fails >=25% E2E gate on AVX2: +12.6% Amdahl, +3.8%-+9.3% min floor, +3.6%-+14.6% CPU; cdylib sidecar fails NativeAOT static linking; 16.0x .nupkg; narrower RID matrix; source-breaking struct Hasher). REJECT Blake3.Managed 1.13.0 and Soenneker.Hashing.Blake3 as Core dependencies. Retain managed Blake3 3.1.0."
     },
     {
       "id": "CORE011-SCAN-001",
@@ -81,8 +101,12 @@
         127
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "bounded cross-chunk hash parallelism"
+      "status": "DEFER",
+      "question": "bounded cross-chunk hash parallelism",
+      "evidence": "docs/research/results/CORE011-SCAN-006-EVIDENCE-20261230-001.md",
+      "defaultScanAsyncDisposition": "REJECT",
+      "optInNonSeekableApiDisposition": "DEFER",
+      "note": "REJECT as always-on ChunkScanner.ScanAsync(Stream) default (regresses saturated 8x32 MiB file BLAKE3 to 0.79x-0.95x paired at 2x-4x rented pool and ~2.2-2.5 MiB allocs; nonseek-mem 8x32 SHA256 flat 0.93x-1.01x). DEFER as future explicit opt-in for single large non-seekable streams (double-buffered Pipe-768K-W1/W2/1792K-W4 reaches 1.22x-1.64x BLAKE3 / 1.49x-2.25x SHA256 with exact power-of-2 2-4 MiB pool, 1.45x-2.08x CsmEncoderSession on nonseek-64k, zero speculative cutting). Zero src/ changes."
     },
     {
       "id": "CORE011-CSM-001",
@@ -180,10 +204,13 @@
         137
       ],
       "area": "core-0.1.1",
-      "status": "EVIDENCE_READY",
+      "status": "DEFER",
       "question": "exact speculative parallel cutting of a seekable source",
       "evidence": "docs/research/results/CORE011-SCAN-007-PARALLEL-EVIDENCE-20261227-001.md",
-      "note": "REJECT/DEFER as always-on default inside ChunkScanner.ScanAsync(Stream) (regresses saturated 8x32 MiB multi-file concurrency by -3% to -21% and inflates pooled memory 3x-16.5x). EVIDENCE_READY/DEFER for future explicit Class A single-large-file API (2.4x-4.9x speedup, <2.7% speculative waste, #137 oracle exact). Zero src/ changes."
+      "decision": "docs/research/results/CORE011-SCAN-007-DECISION-20261230-001.md",
+      "defaultScanAsyncDisposition": "REJECT",
+      "optInSeekableApiDisposition": "DEFER",
+      "note": "REJECT as always-on default inside ChunkScanner.ScanAsync(Stream) (regresses saturated 8x32 MiB multi-file concurrency by -3% to -21%, inflates pooled memory 3x-16.5x, violates host-policy boundary). DEFER as explicit opt-in Class A seekable file-handle API (#186 CORE-SOURCE-001(b)) pending named consumer plus cold-cache 1-100 GiB and 16-64 core Linux confirmation (2.4x-4.9x warm single-file speedup, <2.7% speculative waste, #137 oracle exact). Zero src/ changes."
     },
     {
       "id": "CORE011-JIT-001",
@@ -192,8 +219,10 @@
         152
       ],
       "area": "core-0.1.1",
-      "status": "PLANNED",
-      "question": "tiers, PGO and NativeAOT for short-lived processes"
+      "status": "EVIDENCE_READY",
+      "question": "tiers, PGO and NativeAOT for short-lived processes",
+      "evidence": "docs/research/results/CORE011-JIT-001-EVIDENCE-20261230-001.md",
+      "decision": "Zero src/ changes; keep Core IL-only + IsAotCompatible=true. REJECT DOTNET_TieredCompilation=0, DOTNET_TieredPGO=0, and ReadyToRun for CLI cold-start (r2r-fd saves ~7 ms, r2r-sc is 77.5 MiB). Baseline PublishAot=true (2.01 MiB, 1.5 ms m2f, 9.6 MiB WS) loses 2x steady-state BLAKE3 (crossover ~200-350 MiB) because IlcInstructionSet defaults to non-AVX2; DEFER for large-file CLI. ADOPT PublishAot=true + IlcInstructionSet=x86-64-v3 as recommended modern-x64 CLI (#69) packaging option (1,817 MiB/s BLAKE3 mem, 1,413 MiB/s file, +2 KiB exe, no crossover)."
     },
     {
       "id": "CORE-VERIFY-001",
@@ -242,8 +271,9 @@
         150
       ],
       "area": "core-api",
-      "status": "PLANNED",
-      "question": "hash-free boundary scanning"
+      "status": "DEFER",
+      "question": "hash-free boundary scanning",
+      "evidence": "docs/research/results/CORE-BOUNDARY-SOURCE-EVAL-20261230-001.md"
     },
     {
       "id": "CORE-SOURCE-001",
@@ -252,8 +282,9 @@
         153
       ],
       "area": "core-api",
-      "status": "PLANNED",
-      "question": "ReadOnlyMemory and file-handle scan sources"
+      "status": "DEFER",
+      "question": "ReadOnlyMemory and file-handle scan sources",
+      "evidence": "docs/research/results/CORE-BOUNDARY-SOURCE-EVAL-20261230-001.md"
     },
     {
       "id": "CDC-FUTURE-001",
@@ -582,6 +613,23 @@
       "question": "bounded concurrent publication/retention model checking"
     },
     {
+      "id": "REPO-VERIFY-002",
+      "issues": [
+        139,
+        11,
+        13,
+        144,
+        145,
+        148
+      ],
+      "area": "repository-verification",
+      "status": "ADOPT",
+      "question": "exact physical verification reuse within one open reader",
+      "protocol": "tools/repository-verification-lab/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-002-EVIDENCE-20270101-002.md",
+      "decision": "ADOPT opt-in exact witnesses for repeated SHA-256 and Zstd reads, bounded mixed windows and detached-array reuse. DEFER automatic point protection and one-pass defaults. REJECT ordinal-only trust."
+    },
+    {
       "id": "REPO-LOC-001",
       "issues": [
         146,
@@ -713,11 +761,15 @@
       "id": "REPO-REMOTE-002",
       "issues": [
         148,
-        139
+        139,
+        13
       ],
       "area": "repository-verification",
-      "status": "PLANNED",
-      "question": "Bao/BLAKE3 authenticated partial ranges"
+      "status": "DEFER",
+      "question": "Bao/BLAKE3 authenticated partial ranges",
+      "protocol": "tools/repository-verification-lab/RESTORE.md",
+      "evidence": "docs/research/results/REPO-REMOTE-002-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic outboard caching. Keep explicit verified ranges and optional physical block coverage. REJECT partial promotion to whole-pack trust."
     },
     {
       "id": "REPO-REMOTE-003",
@@ -872,6 +924,20 @@
       "firstReleaseEvidence": "docs/research/results/PATCH-EXEC-001-FIRST-RELEASE-DEFER-20261117-001.md",
       "firstReleaseLedger": "benchmarks/experiments/patch-exec-001-first-release-defer-20261117.json",
       "firstReleaseSourceEvidence": "docs/research/results/PATCH-EXEC-001-G2A-EVIDENCE-20261015-001.md"
+    },
+    {
+      "id": "PATCH-CORPUS-001",
+      "issues": [
+        7
+      ],
+      "area": "patching-applied",
+      "status": "EVIDENCE_READY",
+      "question": "Applied CSP v1 vertical corpus: game containers, >2 GiB files, AI/SQLite artifacts, and desktop directory control",
+      "evidence": "docs/benchmarks/PATCH-CORPUS-001-VERTICALS-2027-01.md",
+      "guide": "docs/benchmarks/GAME-ASSET-PACKAGING-GUIDE.md",
+      "machineLedger": "benchmarks/experiments/patch-corpus-001-verticals-20270101.json",
+      "runId": "PATCH-CORPUS-001/RUN-20270101-001-4896021-linux-x64",
+      "note": "Zero src/ changes; 23/23 scenarios SHA-256 verified and 14/14 independent decode.py checks passed across Godot PCK v2, UnityFS v7 (Uncompressed/LZ4-shifted/LZ4-aligned/LZMA-solid), Unreal PAK v8, 3.0 GiB >int.MaxValue isolated net10.0/net11.0 runs (+51.2-52.9 MiB Apply RSS over idle), SQLite+FTS5 (1%/10%/VACUUM), GGUF v3, ONNX, and Desktop App Folder control."
     },
     {
       "id": "REPO-INGEST-001",

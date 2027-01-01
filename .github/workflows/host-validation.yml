@@ -31,7 +31,11 @@ env:
 
 jobs:
   host-fast:
-    name: real-kestrel-functional-and-adapter-evidence
+    name: real-kestrel-functional-and-adapter-evidence (${{ matrix.tfm }})
+    strategy:
+      fail-fast: false
+      matrix:
+        tfm: [net10.0, net11.0]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -45,6 +49,7 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
 
       - name: Build local Core package
         shell: bash
@@ -61,6 +66,7 @@ jobs:
           set -euo pipefail
           dotnet build tests/ChunkShift.AspNetCoreHostValidation/ChunkShift.AspNetCoreHostValidation.csproj \
             -c Release \
+            -p:ChunkShiftTargetFramework="${{ matrix.tfm }}" \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages"
 
@@ -91,7 +97,7 @@ jobs:
           PY
           )"
           base="http://127.0.0.1:${port}/"
-          dll="tests/ChunkShift.AspNetCoreHostValidation/bin/Release/net10.0/ChunkShift.AspNetCoreHostValidation.dll"
+          dll="tests/ChunkShift.AspNetCoreHostValidation/bin/Release/${{ matrix.tfm }}/ChunkShift.AspNetCoreHostValidation.dll"
 
           dotnet "$dll" serve \
             --url "http://127.0.0.1:${port}" \
@@ -126,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: aspnet-host-fast
+          name: aspnet-host-fast-${{ matrix.tfm }}
           path: artifacts/host-validation/
           if-no-files-found: error
           retention-days: 30
@@ -147,6 +153,7 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+          dotnet-version: 10.0.x
 
       - name: Build local Core package and validator
         shell: bash

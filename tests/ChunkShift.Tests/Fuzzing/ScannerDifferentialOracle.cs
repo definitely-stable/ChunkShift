@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
 using ChunkShift.Chunking;
@@ -106,6 +107,21 @@ internal sealed record ScanFailureReport(
         if (Seed.HasValue)
         {
             sb.AppendLine(CultureInfo.InvariantCulture, $"  seed={Seed.Value}");
+            sb.Append(CultureInfo.InvariantCulture, $"  replay: CHUNKSHIFT_FUZZ_SEEDS={Seed.Value} ");
+            if (int.TryParse(Environment.GetEnvironmentVariable("CHUNKSHIFT_SCANNER_FUZZ_ITERATIONS"),
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out int iterations))
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"CHUNKSHIFT_SCANNER_FUZZ_ITERATIONS={iterations} ");
+            }
+            if (ScannerDifferentialFuzzTests.IsHeavyTierEnabled())
+            {
+                sb.Append("CHUNKSHIFT_FUZZ_HEAVY=1 ");
+            }
+            if (RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64 && !Avx2.IsSupported)
+            {
+                sb.Append("DOTNET_EnableAVX2=0 ");
+            }
+            sb.AppendLine(CultureInfo.InvariantCulture, $"dotnet test tests/ChunkShift.Tests -c Release -f net{Environment.Version.Major}.0 --filter FullyQualifiedName~ScannerDifferentialFuzzTests");
         }
 
         if (LanesK.HasValue || BlockSizeB.HasValue || SegmentCountK.HasValue)
@@ -808,7 +824,7 @@ internal static class ScannerDifferentialOracle
     /// (MemoryStream, alternating tiny/large non-seekable, seeded random short reads, optional 1-byte
     /// reads, and non-zero initial stream position).
     /// </summary>
-    internal static async Task VerifyStreamPropertiesP1ToP6Async(
+    internal static async Task<ChunkKernelChunk[]> VerifyStreamPropertiesP1ToP6Async(
         StreamScannerAsync scanner,
         string backendName,
         byte[] input,
@@ -834,7 +850,7 @@ internal static class ScannerDifferentialOracle
             await ScanStreamAndAssertAsync(scanner, backendName, input, profile, suite, reference, alt, seed, $"{caseDescription}/alt", altSchedule);
         }
 
-        using (var rand = new OracleScheduledStream(input, randomSchedule, seekable: false))
+        using (var rand = new OracleScheduledStream(input, randomSchedule, seekable: false, delayReads: true))
         {
             await ScanStreamAndAssertAsync(scanner, backendName, input, profile, suite, reference, rand, seed, $"{caseDescription}/rand", randomSchedule);
         }
@@ -848,13 +864,15 @@ internal static class ScannerDifferentialOracle
 
         if (includeNonZeroPosition)
         {
-            int prefixLen = 1 + (Math.Abs(seed) % 256);
+            int prefixLen = 1 + (int)(Math.Abs((long)seed) % 256);
             byte[] prefixed = new byte[prefixLen + input.Length];
             prefixed.AsSpan(0, prefixLen).Fill(0xC7);
             input.CopyTo(prefixed, prefixLen);
             using var ms = new MemoryStream(prefixed, writable: false) { Position = prefixLen };
             await ScanStreamAndAssertAsync(scanner, backendName, input, profile, suite, reference, ms, seed, $"{caseDescription}/offset{prefixLen}", schedule: null);
         }
+
+        return reference;
     }
 
     /// <summary>
@@ -880,7 +898,9 @@ internal static class ScannerDifferentialOracle
         bool previousCompleted = true;
         using var rebuilt = new MemoryStream(input.Length);
 
-        await scanner(
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task scan = scanner(
             stream,
             async (chunk, content, _) =>
             {
@@ -920,7 +940,11 @@ internal static class ScannerDifferentialOracle
                 byte[] snapshot = content.ToArray();
                 try
                 {
-                    await Task.Yield();
+                    if (chunk.Index == 0)
+                    {
+                        entered.SetResult();
+                        await release.Task;
+                    }
                     await Task.Yield();
 
                     if (!content.Span.SequenceEqual(snapshot))
@@ -939,7 +963,8 @@ internal static class ScannerDifferentialOracle
                             $"sha256={ComputeSha256Hex(content.Span)}");
                     }
 
-                    if (chunk.Index != nextIndex ||
+                    if (nextIndex >= reference.Length ||
+                        chunk.Index != nextIndex ||
                         chunk.Offset != nextOffset ||
                         chunk.Length != reference[nextIndex].Length ||
                         chunk.Id != reference[nextIndex].Id)
@@ -954,7 +979,7 @@ internal static class ScannerDifferentialOracle
                             profile,
                             suite,
                             $"Chunk mismatch at index {nextIndex}.",
-                            FormatChunk(reference[nextIndex], (int)nextIndex),
+                            FormatPreview(reference, (int)nextIndex),
                             $"#{chunk.Index} @{chunk.Offset}+{chunk.Length} {chunk.Id}");
                     }
 
@@ -971,7 +996,26 @@ internal static class ScannerDifferentialOracle
             new ChunkScanOptions { HashSuite = suite },
             CancellationToken.None);
 
-        if (nextIndex != reference.Length || nextOffset != input.LongLength || !input.AsSpan().SequenceEqual(rebuilt.GetBuffer().AsSpan(0, (int)rebuilt.Length)))
+        TimeSpan timeout = TimeSpan.FromSeconds(30);
+        try
+        {
+            if (reference.Length > 0)
+            {
+                await Task.WhenAny(scan, entered.Task).WaitAsync(timeout);
+                if (scan.IsCompletedSuccessfully || Volatile.Read(ref activeCallbacks) > 1)
+                {
+                    throw CreateFailure(new ScanCandidateContext(backendName), "p7-gated", seed, schedule, "chunk=0",
+                        input, profile, suite, "Scan advanced while first handler was blocked.", "pending scan", "completed or concurrent");
+                }
+            }
+        }
+        finally
+        {
+            release.SetResult();
+        }
+        await scan.WaitAsync(timeout);
+
+        if (stream.Disposed || nextIndex != reference.Length || nextOffset != input.LongLength || !input.AsSpan().SequenceEqual(rebuilt.GetBuffer().AsSpan(0, (int)rebuilt.Length)))
         {
             throw CreateFailure(
                 new ScanCandidateContext(backendName),
@@ -1035,21 +1079,15 @@ internal static class ScannerDifferentialOracle
             using var cts = new CancellationTokenSource();
             int[] schedule = [32 * 1024];
             using var stream = new OracleScheduledStream(input, schedule, seekable: false, cancelOnRead: cancelAfterRead, cts: cts);
-            bool cancelledObservedInHandler = false;
             try
             {
                 await scanner(
                     stream,
                     (_, _, ct) =>
                     {
-                        if (cancelledObservedInHandler)
+                        if (cts.IsCancellationRequested || ct.IsCancellationRequested)
                         {
                             throw CreateFailure(new ScanCandidateContext(backendName), "p9-cancel-after-read", seed, schedule, $"read={cancelAfterRead}", input, profile, suite, "New callback started after cancellation was observed.", "no callback", "callback started");
-                        }
-
-                        if (ct.IsCancellationRequested)
-                        {
-                            cancelledObservedInHandler = true;
                         }
 
                         return ValueTask.CompletedTask;
@@ -1062,9 +1100,9 @@ internal static class ScannerDifferentialOracle
             {
             }
 
-            if (stream.Disposed)
+            if (stream.Disposed || stream.ReadCalls != cancelAfterRead)
             {
-                throw CreateFailure(new ScanCandidateContext(backendName), "p9-cancel-after-read", seed, schedule, $"read={cancelAfterRead}", input, profile, suite, "Scanner disposed caller-owned stream.", "disposed=false", "disposed=true");
+                throw CreateFailure(new ScanCandidateContext(backendName), "p9-cancel-after-read", seed, schedule, $"read={cancelAfterRead}", input, profile, suite, "Cancellation violated terminal or ownership contract.", $"reads={cancelAfterRead} disposed=false", $"reads={stream.ReadCalls} disposed={stream.Disposed}");
             }
         }
 
@@ -1139,11 +1177,12 @@ internal static class ScannerDifferentialOracle
             }
         }
 
-        // 5. Source read exception propagates without disposing source.
+        // 5. Synchronous and delayed source exceptions leave the stream caller-owned.
+        foreach (bool delayed in new[] { false, true })
         {
             var expected = new IOException("injected read failure");
             int[] schedule = [32 * 1024];
-            using var stream = new OracleScheduledStream(input, schedule, seekable: false, failOnRead: 2, readException: expected);
+            using var stream = new OracleScheduledStream(input, schedule, seekable: false, failOnRead: 2, readException: expected, delayReads: delayed);
             try
             {
                 await scanner(stream, (_, _, _) => ValueTask.CompletedTask, new ChunkScanOptions { HashSuite = suite }, CancellationToken.None);
@@ -1153,13 +1192,14 @@ internal static class ScannerDifferentialOracle
             {
             }
 
-            if (stream.Disposed)
+            if (stream.Disposed || stream.ReadCalls != 2)
             {
-                throw CreateFailure(new ScanCandidateContext(backendName), "p9-source-read-exception", seed, schedule, "read=2", input, profile, suite, "Scanner disposed caller-owned stream after read exception.", "disposed=false", "disposed=true");
+                throw CreateFailure(new ScanCandidateContext(backendName), "p9-source-read-exception", seed, schedule, "read=2", input, profile, suite, "Read exception violated terminal or ownership contract.", "reads=2 disposed=false", $"reads={stream.ReadCalls} disposed={stream.Disposed}");
             }
         }
 
-        // 6. Handler exception propagates without starting further callbacks or disposing source.
+        // 6. A synchronous throw or faulted ValueTask terminates delivery.
+        foreach (bool delayed in new[] { false, true })
         {
             var expected = new InvalidOperationException("injected handler failure");
             int[] schedule = [64 * 1024];
@@ -1174,7 +1214,7 @@ internal static class ScannerDifferentialOracle
                         calls++;
                         if (chunk.Index == 1)
                         {
-                            throw expected;
+                            return delayed ? FailAfterYieldAsync(expected) : throw expected;
                         }
 
                         return ValueTask.CompletedTask;
@@ -1191,6 +1231,12 @@ internal static class ScannerDifferentialOracle
             {
                 throw CreateFailure(new ScanCandidateContext(backendName), "p9-handler-exception", seed, schedule, "chunk=1", input, profile, suite, "Handler exception violated terminal or ownership contract.", "calls=2 disposed=false", $"calls={calls} disposed={stream.Disposed}");
             }
+        }
+
+        static async ValueTask FailAfterYieldAsync(InvalidOperationException failure)
+        {
+            await Task.Yield();
+            throw failure;
         }
     }
 
@@ -1528,8 +1574,8 @@ internal static class ScannerDifferentialOracle
             new ChunkScanOptions { HashSuite = suite },
             CancellationToken.None);
 
-        if (index != reference.Length ||
-            nextOffset != input.LongLength ||
+        if (!stream.CanRead || stream is OracleScheduledStream { Disposed: true } ||
+            index != reference.Length || nextOffset != input.LongLength ||
             !input.AsSpan().SequenceEqual(rebuilt.GetBuffer().AsSpan(0, (int)rebuilt.Length)))
         {
             throw CreateFailure(
@@ -1622,7 +1668,9 @@ internal static class ScannerDifferentialOracle
             InjectionPoint: injectionPoint,
             SourceLength: data.Length,
             SourceSha256: ComputeSha256Hex(data),
-            ProfileId: profile.CandidateProfileId.Value,
+            ProfileId: profile.Equals(FastCdcProfile.CreateStable64K())
+                ? FastCdcProfile.Stable64KProfileId.Value
+                : profile.CandidateProfileId.Value,
             ProfileFingerprint: profile.ComputeFingerprint().ToString(),
             HashSuiteId: suite.Value,
             Architecture: RuntimeInformation.ProcessArchitecture.ToString(),
@@ -1664,7 +1712,8 @@ internal static class ScannerDifferentialOracle
         int cancelOnRead = -1,
         CancellationTokenSource? cts = null,
         int failOnRead = -1,
-        Exception? readException = null) : Stream
+        Exception? readException = null,
+        bool delayReads = false) : Stream
     {
         private int _position;
         public int ReadCalls { get; private set; }
@@ -1685,15 +1734,21 @@ internal static class ScannerDifferentialOracle
 
         public override ValueTask<int> ReadAsync(
             Memory<byte> buffer,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default) =>
+            delayReads && ReadCalls < 2
+                ? ReadAfterYieldAsync(buffer, cancellationToken)
+                : ValueTask.FromResult(ReadCore(buffer.Span, cancellationToken));
+
+        private async ValueTask<int> ReadAfterYieldAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ReadCore(buffer.Span));
+            await Task.Yield();
+            return ReadCore(buffer.Span, cancellationToken);
         }
 
-        private int ReadCore(Span<byte> destination)
+        private int ReadCore(Span<byte> destination, CancellationToken cancellationToken = default)
         {
             ReadCalls++;
+            cancellationToken.ThrowIfCancellationRequested();
             if (failOnRead > 0 && ReadCalls == failOnRead)
             {
                 throw readException!;

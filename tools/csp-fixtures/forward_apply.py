@@ -430,6 +430,9 @@ class Pass:
             try:
                 replay = self.resolved.get(chunk_id)
                 if replay is not None:
+                    if replay[1] != length:
+                        failure = "PayloadChunk" if chunk_id in self.payload_ids else "BaseChunk"
+                        raise Verification({failure}, "replay length differs from this target occurrence")
                     data = bytes(self.output[replay[0]:replay[0] + replay[1]])
                 elif self.base_locator:
                     if chunk_id not in self.base_locator:

@@ -642,11 +642,22 @@ internal static class ScenarioRunner
             16 * 1024 * 1024,
             cancellationToken).ConfigureAwait(false);
 
-        byte[] prefix = PatternData.Create(8 * 1024, 0xA11CE002u);
-        await stream.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-        tcp.Dispose();
-        stream.Dispose();
+        using (tcp)
+        await using (stream)
+        {
+            byte[] prefix = PatternData.Create(8 * 1024, 0xA11CE002u);
+            await stream.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+            // A successful client write can precede Kestrel dispatch. Keep
+            // the partial body open until the server has registered the scan.
+            _ = await WaitForStateAsync(
+                client,
+                baseUri,
+                id,
+                static value => !value.Completed,
+                cancellationToken).ConfigureAwait(false);
+        }
 
         StateSnapshot state = await WaitForStateAsync(
             client,

@@ -27,7 +27,7 @@ internal sealed class PendingFile : IAsyncDisposable
     private bool _flushedToDisk;
     private bool _committed;
 
-    private PendingFile(string destinationPath, string temporaryPath, FileStream stream)
+    internal PendingFile(string destinationPath, string temporaryPath, FileStream stream)
     {
         _destinationPath = destinationPath;
         TemporaryPath = temporaryPath;
@@ -111,8 +111,10 @@ internal sealed class PendingFile : IAsyncDisposable
             await FlushToDiskAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await stream.DisposeAsync().ConfigureAwait(false);
+        // A failed close still consumes this stream. The outer await using
+        // must only delete the pending path, never retry and mask that error.
         _stream = null;
+        await stream.DisposeAsync().ConfigureAwait(false);
 
         // The last point where the caller can still stop publication.
         cancellationToken.ThrowIfCancellationRequested();
@@ -143,26 +145,38 @@ internal sealed class PendingFile : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (_stream is not null)
+        try
         {
-            await _stream.DisposeAsync().ConfigureAwait(false);
-            _stream = null;
+            if (_stream is not null)
+            {
+                await _stream.DisposeAsync().ConfigureAwait(false);
+            }
         }
-
-        if (!_committed)
+        finally
         {
-            try
+            // Closing a buffered stream can surface a delayed write error.
+            // Still attempt cleanup and preserve the original exception.
+            _stream = null;
+            if (!_committed)
             {
-                File.Delete(TemporaryPath);
+                TryDeleteTemporaryFile();
             }
-            catch (IOException)
-            {
-                // Best effort: a leftover temporary file never replaces the destination.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Same as above.
-            }
+        }
+    }
+
+    private void TryDeleteTemporaryFile()
+    {
+        try
+        {
+            File.Delete(TemporaryPath);
+        }
+        catch (IOException)
+        {
+            // Best effort: a leftover temporary file never replaces the destination.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same as above.
         }
     }
 }
