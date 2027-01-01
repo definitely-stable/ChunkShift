@@ -120,9 +120,12 @@ def verify(report_path: Path, directory: Path, report_sha256=None):
         _receipt(directory, report, plan, states, blocks)
     require(main_ref(directory) == heads[-1].generation, "Head changed during replay")
     selected = [s for group in catalogs[2:] for s in group]
+    read_bytes = sum(s.size for s in selected)
+    bounds = plan.bounds()
+    require(read_bytes <= bounds["segmentReadUpperBytes"], "Exceeded planned GIX reads")
     return dict(validation="physical-oracle-v1", sourceReportSha256=digest, checkpoint=report.get("checkpoint"),
                 sha256=logical, projection=witness, generation=states[-1]["generation"], root=states[-1]["root"],
                 catalogSha256=states[-1]["catalog"], rows=plan.distinct + 1, locations=plan.distinct + 1,
-                segments=len(catalogs[-1]), segmentsDecoded=len(selected), segmentBytesRead=sum(s.size for s in selected),
-                maxSegmentBytesRead=max(s.size for s in selected), history=states, bounds=plan.bounds(),
+                segments=len(catalogs[-1]), segmentsDecoded=len(selected), segmentBytesRead=read_bytes,
+                maxSegmentBytesRead=max(s.size for s in selected), history=states, bounds=bounds,
                 packCpuSeconds=pack_cpu, cpuSeconds=process_time() - cpu, elapsedSeconds=perf_counter() - start)

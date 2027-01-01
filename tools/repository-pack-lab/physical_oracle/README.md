@@ -96,6 +96,16 @@ the worker JSON. Report and split-receipt inputs each have a 512 KiB
 limit. Budget the Python runtime, JSON decoding, allocator and metadata
 separately from these array bounds.
 
+The slot ceiling depends on the generation. G1 has `ceil(base / rows)`
+slots. Each append contributes one delta. G4 retains unaffected stable
+ranges, so the dense rebuild ceiling is insufficient for compaction.
+The two deltas touch at most two merge windows. In each window the
+added rows (at most 2,049 in total) and a possible one-row early cut
+before the pair of zero locations fit in one additional slot of at least
+4,096 rows. G4 is therefore bounded by G1 plus two slots. G5 uses
+`ceil((N+1) / (rows−1))`. The read allowance charges the G3, G4 and G5
+ceilings independently, including each repeated PackTable.
+
 For capacity 50,000, the following are analytical bounds in bytes.
 `plan` only evaluates the formulas. It does not show that either large
 repository has been built or verified.
@@ -135,3 +145,9 @@ receipt pins. Several cases recompute CRCs or propagate changed SHA-256
 pins through the segment, catalog, generation, ref and worker report.
 Each case must fail for the specified reason. The controls verify the
 original chain again after restoring the selected head.
+
+For the retained-tail regression, generate a fresh uninterrupted
+`repo-physical` fixture with 5,461 keys and capacity 1,024. The last of
+4,097 base keys is above both delta ranges. G4 must reuse its single-key
+segment. Run `physical_oracle verify` and expect slot counts of 2, 3, 4,
+3 and 2 across G1 through G5.
