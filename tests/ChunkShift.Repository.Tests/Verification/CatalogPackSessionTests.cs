@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Catalogs;
 using ChunkShift.Repository.Packs;
@@ -24,7 +25,8 @@ public sealed class CatalogPackSessionTests : IDisposable
 
     private Task<VerifiedPackSession> OpenAsync(PackDescriptor pack, RepositoryLimits policy,
         VerificationBudget? budget = null) =>
-        VerifiedPackSession.OpenCatalogAsync(_directory, "main", pack.PackId, policy, budget ?? Budget);
+        VerifiedPackSession.OpenCatalogAsync(_directory, new RepositoryStore(_directory).Head("main")!.Value,
+            pack.PackId, policy, budget ?? Budget);
 
     [Theory]
     [InlineData(true)]
@@ -81,6 +83,16 @@ public sealed class CatalogPackSessionTests : IDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => OpenAsync(second, new()));
         var appended = await store.PublishAsync("main", initial.Head, [second]);
         Assert.Equal(2, store.Open("main").Locate(key).Length);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            VerifiedPackSession.OpenCatalogAsync(_directory, initial.Head, second.PackId, new(), Budget));
+        using var pinned = await VerifiedPackSession.OpenCatalogAsync(_directory, initial.Head,
+            first.PackId, new(), Budget);
+        Assert.Equal(old.Generation, pinned.Generation);
+        Assert.Equal(Data, await pinned.ReadAsync(key, Data.Length));
+        Assert.Equal(0, pinned.Hits);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            VerifiedPackSession.OpenCatalogAsync(_directory, initial.Head with { Sequence = appended.Head.Sequence },
+                first.PackId, new(), Budget));
         using var next = await OpenAsync(first, new());
         using var other = await OpenAsync(second, new());
         Assert.Equal(appended.Head.Id.Value, next.Generation);
@@ -118,6 +130,53 @@ public sealed class CatalogPackSessionTests : IDisposable
         using var capped = await OpenAsync(second, new() { Index = new() { Pack = new() { MaxMaterializedBytes = 2 } } });
         await Assert.ThrowsAsync<PackLimitException>(() => capped.ReadAsync(Key(Data, Sha), Data.Length).AsTask());
         Assert.Equal(0, capped.Count);
+    }
+
+    [Fact]
+    public async Task CopyBindingBudgetIsEnforcedBeforeDecode()
+    {
+        var pack = await WriteAsync(Data, Sha);
+        var store = new RepositoryStore(_directory);
+        await store.PublishAsync("main", null, [pack]);
+        var activity = new PackCodecActivity();
+        var limits = new RepositoryLimits
+        {
+            Index = new() { Pack = new() { MaxMetadataBytes = 168 + 96 - 1, Activity = activity } }
+        };
+        await Assert.ThrowsAsync<PackLimitException>(() => OpenAsync(pack, limits));
+        Assert.Equal(0, activity.DecoderCalls);
+        using var allowed = await OpenAsync(pack, new()
+        {
+            Index = new() { Pack = new() { MaxMetadataBytes = 168 + 96 } }
+        });
+        Assert.Equal(Data, await allowed.ReadAsync(Key(Data, Sha), Data.Length));
+    }
+
+    [Fact]
+    public async Task DecodedDigestIsRequiredEvenWithValidFrameAndMetadataChecksums()
+    {
+        var pack = await WriteAsync(Data, Sha);
+        var store = new RepositoryStore(_directory);
+        await store.PublishAsync("main", null, [pack]);
+        var frame = Assert.Single(store.Open("main").Locate(Key(Data, Sha))).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, frame.Encoding);
+        string path = Path.Combine(_directory, pack.PackId.Value.ToHexLower() + ".pack");
+        byte[] bytes = await File.ReadAllBytesAsync(path);
+        // Keep the compressed frame unchanged. Change only its logical identity
+        // in the single-row hash index and reseal both non-cryptographic checksums.
+        int directory = checked((int)frame.Offset + frame.StoredLength);
+        bytes[directory + 24] ^= 1;
+        uint crc = RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(0, 64), true);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^92),
+            ~RawPackCrc32C.Append(crc, bytes.AsSpan(directory, 60), true));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^8),
+            ~RawPackCrc32C.Append(uint.MaxValue, bytes.AsSpan(^104..^8), true));
+        await File.WriteAllBytesAsync(path, bytes);
+        var activity = new PackCodecActivity();
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            OpenAsync(pack, new() { Index = new() { Pack = new() { Activity = activity } } }));
+        Assert.Equal(1, activity.DecoderCalls);
+        Assert.Contains("Logical chunk digest", error.Message);
     }
 
     [Fact]

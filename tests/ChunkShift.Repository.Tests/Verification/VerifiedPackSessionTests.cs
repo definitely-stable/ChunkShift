@@ -110,13 +110,17 @@ public sealed class VerifiedPackSessionTests : IDisposable
     [InlineData(true, true)]
     public async Task InPlaceChangeInvalidatesAllEntriesEvenWhenCrcAndLengthMatch(bool warm, bool scrub)
     {
-        if (OperatingSystem.IsWindows()) return; // Windows sharing rules exclude the writer.
         RawPackDescriptor pack = await WriteAsync();
-        using var writer = File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         using var session = await OpenAsync(pack);
         await session.ReadAsync(Key(Small), Small.Length);
         if (warm) await session.ReadAsync(Key(Frame), Frame.Length);
 
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsAny<IOException>(() => File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+            return;
+        }
+        using var writer = File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         Assert.Equal(RawPackCrc32C.Append(uint.MaxValue, Frame), RawPackCrc32C.Append(uint.MaxValue, Changed));
         RandomAccess.Write(writer, Changed, RawPackLayout.HeaderBytes);
         await Assert.ThrowsAsync<InvalidDataException>(() => scrub
@@ -128,11 +132,15 @@ public sealed class VerifiedPackSessionTests : IDisposable
     [Fact]
     public async Task AppendedBytesInvalidateAnUnchangedWarmFrame()
     {
-        if (OperatingSystem.IsWindows()) return;
         RawPackDescriptor pack = await WriteAsync();
-        using var writer = File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         using var session = await OpenAsync(pack);
         await session.ReadAsync(Key(Frame), Frame.Length);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsAny<IOException>(() => File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+            return;
+        }
+        using var writer = File.OpenHandle(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         RandomAccess.Write(writer, [0], pack.PhysicalBytes);
         await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(Key(Frame), Frame.Length).AsTask());
         AssertInvalidated(session);
@@ -300,22 +308,41 @@ public sealed class VerifiedPackSessionTests : IDisposable
         await Assert.ThrowsAsync<InvalidDataException>(Read);
     }
 
-    [Fact]
-    public async Task LateFailureAndCancelledScrubEachRevokeWarmEntries()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelledHitOrScrubRevokesWarmEntries(bool scrub)
     {
-        var pack = await WriteAsync();
-        int calls = 0;
-        using var first = await OpenAsync(pack, beforeAdmission: () =>
+        using var session = await OpenAsync(await WriteAsync());
+        await session.ReadAsync(Key(Frame), Frame.Length);
+        var cancelled = new CancellationToken(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scrub
+            ? session.ScrubAsync(cancelled)
+            : session.ReadAsync(Key(Frame), Frame.Length, cancelled).AsTask());
+        AssertInvalidated(session);
+    }
+
+    [Fact]
+    public async Task ReplacedPathDoesNotReplaceTheOpenHandle()
+    {
+        var original = await WriteAsync();
+        using var session = await OpenAsync(original);
+        await session.ReadAsync(Key(Frame), Frame.Length);
+        if (OperatingSystem.IsWindows())
         {
-            if (++calls == 2) throw new IOException("late failure");
-        });
-        await first.ReadAsync(Key(Small), Small.Length);
-        await Assert.ThrowsAsync<IOException>(() => first.ReadAsync(Key(Frame), Frame.Length).AsTask());
-        AssertInvalidated(first);
-        using var second = await OpenAsync(pack);
-        await second.ReadAsync(Key(Frame), Frame.Length);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second.ScrubAsync(new CancellationToken(true)));
-        AssertInvalidated(second);
+            Assert.ThrowsAny<IOException>(() => File.Delete(_path));
+            return;
+        }
+        File.Delete(_path);
+        var replacement = await WriteAsync();
+        Assert.NotEqual(original.PackId, replacement.PackId);
+        Assert.Equal(Frame, await session.ReadAsync(Key(Frame), Frame.Length));
+        Assert.Equal(1, session.Hits);
+        await session.ScrubAsync();
+        await Assert.ThrowsAsync<InvalidDataException>(() => OpenAsync(original));
+        using var fresh = await OpenAsync(replacement);
+        Assert.Equal(Frame, await fresh.ReadAsync(Key(Frame), Frame.Length));
+        Assert.Equal(0, fresh.Hits);
     }
 
     private static void AssertInvalidated(VerifiedPackSession session)
