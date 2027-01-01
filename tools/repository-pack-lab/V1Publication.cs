@@ -20,7 +20,7 @@ internal static class V1Publication
         if (args[1] == "seed")
         {
             if (Directory.Exists(root)) throw new IOException("Use a fresh seed directory.");
-            var packs = await InstallAsync(V1Scale.Profile(args[2]).Packs, root);
+            var packs = await InstallAsync(source, limits.Index.Pack, V1Scale.Profile(args[2]).Packs, root);
             var store = new RepositoryStore(root, limits);
             var result = await store.PublishAsync("main", null, packs, maxAttempts: 1);
             return new { space = store.Open(result.Head).Generation.IndexSpace.ToHexLower() };
@@ -28,27 +28,27 @@ internal static class V1Publication
 
         string warm = root + "-warm";
         if (!Directory.Exists(root) || Directory.Exists(warm)) throw new IOException("Expected an isolated trial.");
-        await SeriesAsync(warm, limits, await InstallAsync(3, warm), 0);
-        var additions = await InstallAsync(3, root);
+        await SeriesAsync(warm, limits, await InstallAsync(source, limits.Index.Pack, 3, warm), 0);
+        var additions = await InstallAsync(source, limits.Index.Pack, 3, root);
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
         return new { runtime = Environment.Version.ToString(), samples = await SeriesAsync(root, limits, additions, 1) };
+    }
 
-        async Task<PackDescriptor[]> InstallAsync(int count, string directory)
+    internal static async Task<PackDescriptor[]> InstallAsync(string source, PackLimits limits, int count, string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var descriptors = new PackDescriptor[count];
+        for (int i = 0; i < count; ++i)
         {
-            Directory.CreateDirectory(directory);
-            var descriptors = new PackDescriptor[count];
-            for (int i = 0; i < count; ++i)
-            {
-                string path = Path.Combine(source, $"{i}.pack");
-                using var input = File.OpenRead(path);
-                var verified = await PackVerification.VerifyForRebuildAsync(input, limits.Index.Pack, default);
-                descriptors[i] = verified.Descriptor;
-                File.Copy(path, Path.Combine(directory, descriptors[i].PackId.Value.ToHexLower() + ".pack"));
-            }
-            return descriptors;
+            string path = Path.Combine(source, $"{i}.pack");
+            using var input = File.OpenRead(path);
+            var verified = await PackVerification.VerifyForRebuildAsync(input, limits, default);
+            descriptors[i] = verified.Descriptor;
+            File.Copy(path, Path.Combine(directory, descriptors[i].PackId.Value.ToHexLower() + ".pack"));
         }
+        return descriptors;
     }
 
     private static async Task<List<object>> SeriesAsync(string root, RepositoryLimits limits,
@@ -100,7 +100,7 @@ internal static class V1Publication
     private static double Ms(long begin, long end) => Stopwatch.GetElapsedTime(begin, end).TotalMilliseconds;
 
     // Linux per-process logical I/O, including scratch and barriers' bookkeeping.
-    private static (long Read, long Write) Io()
+    internal static (long Read, long Write) Io()
     {
         string[] lines = File.ReadAllLines("/proc/self/io");
         long Field(string name) => long.Parse(lines.Single(s => s.StartsWith(name, StringComparison.Ordinal))
