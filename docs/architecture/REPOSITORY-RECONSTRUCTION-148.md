@@ -145,7 +145,9 @@ without disabling multipart.
 Require the same strong ETag, optional provider version, identity coding
 and exact length checks as for an individual request. This reader accepts
 a strict subset of multipart/byteranges. One ASCII boundary of up to
-70 characters, CRLF framing, one exact Content-Range per part, optional
+70 characters, CRLF framing, at most one optional empty opening line
+([RFC 9110 §14.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-14.6)),
+one exact Content-Range per part, optional
 matching Content-Length and optional application/octet-stream. Headers
 are bounded by 1,024 bytes per line and 2,048 bytes per part. Payload
 lengths come from the original requests. Only complete, disjoint,
@@ -153,8 +155,8 @@ one-to-one responses qualify, in any order. Unexpected preamble, epilogue,
 coding, entity headers, trailers, overlapping or duplicate parts and
 surplus bytes are failures. Failures never prove a capability mismatch.
 Check the entire framing before copying. The private MIME buffer is
-bounded by requested bytes plus 2,124 bytes per part and 77 bytes
-for the closing boundary and overrun check. It is separate from the
+bounded by requested bytes plus 2,124 bytes per part and 79 bytes
+for the opening line, closing boundary and overrun check. It is separate from the
 range destinations, verification snapshot and bounded reorder buffer.
 
 ### Attempts and cancellation

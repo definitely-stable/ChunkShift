@@ -122,11 +122,26 @@ public sealed partial class VerifiedRangeTests
         Assert.All(events.Skip(1), item => Assert.Equal(RangeOutcome.Success, item.Outcome));
     }
 
+    [Fact]
+    public async Task StaticServerMayPrecedeTheFirstBoundaryWithOneEmptyLine()
+    {
+        const string body = "\r\n" + GoodParts;
+        await using var server = new RangeLoopback((_, stream, ct) => SendAsync(stream, Response(body), ct));
+        using var source = new HttpRangeSource(server.Uri, Tag);
+        var output = new byte[5];
+        await GetPairAsync(source, output);
+        Assert.Equal("abfgh"u8.ToArray(), output);
+        Assert.True(source.MultipartAvailable);
+        Assert.Equal(1, source.Requests);
+        Assert.Equal(body.Length, source.ReceivedBytes);
+    }
+
     public static IEnumerable<object[]> RejectedResponses()
     {
         foreach (string value in new[]
         {
             One + One + Tail, One + Tail, Two + One + Two + Tail, One + Two,
+            "\r\n\r\n" + GoodParts, "\n" + GoodParts, " \r\n" + GoodParts,
             GoodParts + "tail", "preamble" + GoodParts, GoodParts + new string('x', 5000),
             GoodParts.Replace("Content-Length: 3", "Content-Length: 3\r\nContent-Length: 3", StringComparison.Ordinal), GoodParts.Replace("5-7/8", "4-6/8", StringComparison.Ordinal),
             GoodParts.Replace("0-1/8", "0-1/9", StringComparison.Ordinal),

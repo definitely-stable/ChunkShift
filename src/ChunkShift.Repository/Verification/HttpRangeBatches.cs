@@ -86,7 +86,7 @@ internal sealed partial class HttpRangeSource
         {
             Uri? uri = await _renew!(pin.Uri, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (uri != null && uri.IsAbsoluteUri && uri.AbsolutePath == pin.Uri.AbsolutePath)
+            if (pin.ETag != null && uri != null && uri.IsAbsoluteUri && uri.AbsolutePath == pin.Uri.AbsolutePath)
                 return Related(uri, pin.ETag.Tag, pin.Version);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
