@@ -1,0 +1,680 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using ChunkShift.Primitives;
+using ChunkShift.Repository.Catalogs;
+using ChunkShift.Repository.Indexes;
+using ChunkShift.Repository.Packs;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+namespace ChunkShift.Repository.PackLab;
+
+// Closed physical fixture. Unique values are UInt32 LE 0..N-1. One extra
+// physical copy of zero is deliberately outside that count. No payload file,
+// index image or expected-key array scales with the whole repository.
+internal sealed class V1PhysicalRepository
+{
+    private static HashSuiteId Suite => HashSuiteIds.Sha256V1;
+    private const int MaxPacks = 4096;
+    private const int Width = 4;
+    private readonly string _root;
+    private readonly int _distinct, _frames, _append, _initial;
+    private readonly RepositoryLimits _limits;
+    private readonly IndexReadMetrics _reads = new();
+    private readonly List<Block> _blocks = [];
+    private readonly Dictionary<PackId, Block> _expected = [];
+    private readonly List<object> _phases = [];
+    private readonly List<object> _queries = [];
+    private readonly List<object> _events = [];
+    private long _priorReadTicks, _priorHashTicks, _priorStructureTicks;
+    private bool _firstStage;
+    private string _scratch = "";
+    private long _priorBytes, _priorParsed, _priorAlloc, _priorTime, _runPeak, _stagePeak, _livePeak;
+    private int _runFiles;
+    private long _stageTotal, _builtImageBytes;
+    private TimeSpan _priorCpu;
+
+    private sealed record Block(PackDescriptor Pack, int Start, int Count)
+    {
+        internal int Value(int ordinal)
+        {
+            Require((uint)ordinal < Pack.FrameCount);
+            return ordinal == Count ? 0 : checked(Start + ordinal);
+        }
+    }
+
+    private V1PhysicalRepository(string root, int distinct, int frames, bool accelerated)
+    {
+        _root = Path.GetFullPath(root);
+        _distinct = distinct;
+        _frames = frames;
+        _append = Math.Min(1024, Math.Min(distinct / 8, frames - 1));
+        _initial = distinct - 2 * _append;
+        if ((_initial + frames - 1) / frames + 2 > MaxPacks)
+            throw new ArgumentException("Choose larger packs. This fixture permits up to 4,096 packs.");
+        int rows = Math.Clamp(distinct / 4, 4096, 500_000);
+        _limits = new RepositoryLimits
+        {
+            Index = new()
+            {
+                Pack = new() { AcceleratedCrc = accelerated },
+                MaxSegmentLocations = rows,
+                MaxViewBytes = 128L << 20,
+                MaxLocations = distinct + 1L,
+                MaxPacks = MaxPacks,
+                SortRows = rows,
+                MergeFanIn = 256,
+                MaxTemporaryBytes = 92L * (distinct + 1),
+                ReadMetrics = _reads
+            }
+        };
+        _limits.Validate();
+    }
+
+    internal static async Task<object> RunAsync(string[] args)
+    {
+        if (!int.TryParse(args[2], out int distinct) || distinct is < 4096 or > 100_000_000 ||
+            !int.TryParse(args[3], out int frames) || frames is < 1024 or > 65_536)
+            throw new ArgumentException("Expected 4,096..100M distinct frames and 1,024..65,536 frames per pack.");
+        if (args.Length == 5 && args[4] is not ("portable" or "accelerated"))
+            throw new ArgumentException("Expected portable or accelerated CRC32C.");
+        var worker = new V1PhysicalRepository(args[1], distinct, frames, args.Length == 5 && args[4] == "accelerated");
+        if (args[1] == "plan") return worker.Budget();
+        if (Directory.Exists(worker._root) || File.Exists(worker._root))
+            throw new IOException("Use a new private fixture directory.");
+
+        // One private, previously empty temporary parent. Scope the process-wide
+        // change to this single worker so only its sort runs are counted.
+        string variable = OperatingSystem.IsWindows() ? "TMP" : "TMPDIR";
+        string? original = Environment.GetEnvironmentVariable(variable);
+        worker._scratch = Directory.CreateTempSubdirectory("physical-sort-").FullName;
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, worker._scratch);
+            Require(Path.TrimEndingDirectorySeparator(Path.GetTempPath()) == worker._scratch);
+            Directory.CreateDirectory(worker._root);
+            return await worker.ExerciseAsync();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, original);
+            if (!Directory.EnumerateFileSystemEntries(worker._scratch).Any()) Directory.Delete(worker._scratch);
+        }
+    }
+
+    private object Budget()
+    {
+        long packs = (_initial + _frames - 1) / _frames + 2;
+        long count = _distinct + 1L;
+        var index = _limits.Index;
+        long segments = 1 + (count - 1) / (index.MaxSegmentLocations - 1);
+        long packBytes = 64 * count + 168 * packs;
+        long image = 62 * count + segments * (96 + 76 * packs);
+        return new
+        {
+            distinct = _distinct, framesPerPack = _frames, packs, locations = count, packBytes,
+            fullImageUpperBytes = image,
+            repositoryAllowanceBytes = packBytes + 3 * image + (64L << 20),
+            index.MaxSegmentLocations, index.MaxViewBytes, index.SortRows, index.MergeFanIn,
+            index.MaxTemporaryBytes, _limits.MaxAdmissionMapBytes,
+            maxQueries = 1_000_000, rssReviewBytes = 1L << 30
+        };
+    }
+
+    private async Task<object> ExerciseAsync()
+    {
+        Require(Crc("123456789"u8) == 0xe3069283);
+        using var process = Process.GetCurrentProcess();
+        _priorCpu = process.TotalProcessorTime;
+        _priorAlloc = GC.GetTotalAllocatedBytes();
+        _priorTime = Stopwatch.GetTimestamp();
+        long start = _priorTime;
+
+        for (int i = 0; i < _initial; i += _frames)
+        {
+            await CreateAsync(i, Math.Min(_frames, _initial - i), false);
+            if (i == 0) Event("firstPack");
+        }
+        await CreateAsync(_initial, _append, false);
+        await CreateAsync(_initial + _append, _append, true);
+        Record("create");
+
+        var writer = new RepositoryStore(_root, _limits, Observe);
+        var first = await writer.PublishAsync("main", null,
+            _blocks.Take(_blocks.Count - 2).Select(b => b.Pack), maxAttempts: 1);
+        using var pinned = writer.Open(first.Head);
+        Require(first.Changed && first.Head.Sequence == 1 && pinned.Root.Locations == _initial);
+        Record("publish", pinned, Describe(pinned));
+
+        // Stage both additions on G1. The nested writer wins after G3's
+        // first candidate is immutable but before its compare-and-swap.
+        PublicationResult? winner = null;
+        void Race(PublicationPoint point)
+        {
+            Observe(point);
+            if (point == PublicationPoint.GenerationInstalled && winner == null)
+                winner = writer.PublishAsync("main", first.Head, [_blocks[^2].Pack], maxAttempts: 1)
+                    .GetAwaiter().GetResult();
+        }
+        var loser = new RepositoryStore(_root, _limits, Race);
+        var result = await loser.PublishAsync("main", first.Head, [_blocks[^1].Pack], maxAttempts: 3);
+        Require(winner is { Changed: true, Head.Sequence: 2 } &&
+            result is { Changed: true, Rebases: 1, Head.Sequence: 3 });
+        using var middle = writer.Open(winner!.Value.Head);
+        using var appended = writer.Open("main");
+        Require(middle.Root.Locations == _initial + _append &&
+            appended.Root.Locations == _distinct + 1L && appended.Generation.Head == result.Head);
+        Record("appendRace", appended, new { result.Rebases, winner.Value.InheritedLocations, index = Describe(appended) });
+        Require(pinned.Locate(Key(_initial)).Length == 0 && middle.Locate(Key(_distinct - 1)).Length == 0);
+        await SampleAsync(pinned, 0, 1);
+        await SampleAsync(middle, _initial, 1);
+        await SampleAsync(appended, 0, 2);
+        Record("priorReaders", pinned);
+
+        long beforeRead = _reads.ImageBytes, beforeStage = _stageTotal;
+        var installed = Directory.GetFiles(Space(appended), "*.gix").ToHashSet(StringComparer.Ordinal);
+        var timestamps = _blocks.Select(b => File.GetLastWriteTimeUtc(PackPath(b.Pack.PackId))).ToArray();
+        var compact = await loser.CompactAsync("main", result.Head, maxAttempts: 1);
+        using var stable = writer.Open("main");
+        Require(compact.Changed && compact.Head.Sequence == 4 && stable.Generation.Head == compact.Head &&
+            stable.Root.Id == appended.Root.Id && stable.Generation.IndexSpace == appended.Generation.IndexSpace);
+        Require(timestamps.SequenceEqual(_blocks.Select(b => File.GetLastWriteTimeUtc(PackPath(b.Pack.PackId)))));
+        long written = Directory.GetFiles(Space(stable), "*.gix").Where(p => !installed.Contains(p))
+            .Sum(p => new FileInfo(p).Length);
+        Record("compact", stable, new
+        {
+            inputImageBytes = _builtImageBytes - beforeRead, stagedImageBytes = _stageTotal - beforeStage,
+            installedImageBytes = written, index = Describe(stable)
+        });
+        string baseline = Projection(stable, compareWire: false);
+        Record("baseline", stable, new { projection = baseline });
+
+        // Simulate loss in this freshly created fixture only. Restore the
+        // quarantined namespace after rebuilding so all five heads can reopen.
+        string prior = Space(stable), offline = Path.Combine(_root, "offline");
+        Directory.Move(prior, offline);
+        RepositoryReadView recovered;
+        try
+        {
+            var fresh = new RepositoryStore(_root, _limits, Observe);
+            try
+            {
+                using var unexpected = fresh.Open("main");
+                throw new InvalidDataException("A fresh open accepted a missing index namespace.");
+            }
+            catch (DirectoryNotFoundException) { }
+            var rebuild = await fresh.RebuildAsync("main", compact.Head, maxAttempts: 1);
+            recovered = new RepositoryStore(_root, _limits).Open("main");
+            Require(rebuild.Changed && rebuild.Head.Sequence == 5 && recovered.Generation.Head == rebuild.Head &&
+                recovered.Generation.IndexSpace != stable.Generation.IndexSpace && recovered.Root.Id == stable.Root.Id);
+        }
+        finally { Directory.Move(offline, prior); }
+
+        using var restored = recovered;
+        Record("recover", restored, Describe(restored));
+        Require(Projection(restored, compareWire: true) == baseline);
+        Record("verifyProjection", restored);
+        string digest = VerifyStream();
+        Record("verifyPacks", restored);
+        foreach (var old in new[] { pinned, middle, appended, stable })
+        {
+            using var historical = writer.Open(old.Generation.Head);
+            Require(historical.Root.Id == old.Root.Id &&
+                writer.Reconcile("main", old.Generation.Head) == PublicationStatus.Historical);
+            await SampleAsync(historical, 0, old.Generation.Head.Sequence < 3 ? 1 : 2);
+        }
+        Record("history", restored);
+        MeasureQueries();
+        Record("queries", restored);
+
+        Require(_runPeak == _limits.Index.MaxTemporaryBytes &&
+            _runFiles == 1 + _distinct / _limits.Index.SortRows);
+        Require(!Directory.EnumerateFileSystemEntries(_scratch).Any() &&
+            !Directory.EnumerateFiles(_root, "*.tmp", SearchOption.AllDirectories).Any());
+        long disk = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Sum(p => new FileInfo(p).Length);
+        process.Refresh();
+        return new
+        {
+            runtime = Environment.Version.ToString(), architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            processors = Environment.ProcessorCount,
+            crcBackend = _limits.Index.Pack.AcceleratedCrc ? RawPackCrc32C.AcceleratedBackend : "portable",
+            budget = Budget(), phases = _phases, events = _events, queries = _queries,
+            peakSortBytes = _runPeak, peakSortFiles = _runFiles, peakStagedIndexBytes = _stagePeak,
+            peakSimultaneousSortAndIndexTempBytes = _livePeak,
+            peakRss = process.PeakWorkingSet64, elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+            retainedFileBytes = disk, restoredBytes = Width * (long)_distinct, sha256 = digest, projection = baseline
+        };
+    }
+
+    private string PackPath(PackId id) => Path.Combine(_root, id.Value.ToHexLower() + ".pack");
+    private string Space(RepositoryReadView view) =>
+        Path.Combine(_root, "idx-" + view.Generation.IndexSpace.ToHexLower());
+
+    private async Task CreateAsync(int first, int count, bool extra)
+    {
+        string profile = FormattableString.Invariant($"physical-{_distinct}-{_frames}");
+        var id = V1Scale.Id(profile, _blocks.Count);
+        using var output = PublicationFiles.Create(PackPath(id));
+        using var writer = PackWriter.ForFixture(output, Suite, _limits.Index.Pack, 8L << 20, id);
+        byte[] raw = new byte[Width];
+        for (int i = 0; i < count + (extra ? 1 : 0); ++i)
+        {
+            int value = i == count ? 0 : first + i;
+            WriteInt32LittleEndian(raw, value);
+            await writer.AppendAsync(PackInput.Raw(raw, Key(value), _limits.Index.Pack));
+        }
+        var pack = await writer.CompleteAsync();
+        Require(pack.FrameCount == count + (extra ? 1 : 0) && pack.PhysicalBytes == 168 + 64L * pack.FrameCount);
+        var block = new Block(pack, first, count);
+        _blocks.Add(block);
+        _expected.Add(pack.PackId, block);
+    }
+
+    private void Observe(PublicationPoint point)
+    {
+        // With all runs fitting one merge fan-in, every live input run exists
+        // when the first GIX is staged and remains until the merge completes.
+        if (point is PublicationPoint.PacksReady or PublicationPoint.IndexReady or
+            PublicationPoint.IndexAdmitted or PublicationPoint.DependenciesChecked ||
+            (point == PublicationPoint.SegmentStaged && !_firstStage))
+            Event(point.ToString());
+        if (point == PublicationPoint.IndexReady)
+        {
+            _builtImageBytes = _reads.ImageBytes;
+            _firstStage = false;
+        }
+        if (point != PublicationPoint.SegmentStaged) return;
+        _firstStage = true;
+        var runs = Directory.GetFiles(_scratch, "*.run", SearchOption.AllDirectories);
+        long bytes = runs.Sum(path => new FileInfo(path).Length);
+        long staged = Directory.EnumerateFiles(_root, "*.tmp", SearchOption.AllDirectories)
+            .Sum(path => new FileInfo(path).Length);
+        Require(staged > 0 && bytes <= _limits.Index.MaxTemporaryBytes && runs.Length <= _limits.Index.MergeFanIn);
+        _stageTotal += staged;
+        _runPeak = Math.Max(_runPeak, bytes);
+        _runFiles = Math.Max(_runFiles, runs.Length);
+        _stagePeak = Math.Max(_stagePeak, staged);
+        _livePeak = Math.Max(_livePeak, bytes + staged);
+    }
+
+    private object Describe(RepositoryReadView view)
+    {
+        var index = new IndexStore(Space(view), _limits.Index);
+        var catalog = index.OpenCatalog(view.Generation.Catalog);
+        var entries = catalog.Entries.ToArray();
+        long bytes = entries.Sum(e => e.Segment.Bytes);
+        long tables = entries.Sum(e => 76L * e.Segment.Packs);
+        long keys = entries.Sum(e => (long)e.Segment.Keys);
+        long extras = entries.Sum(e => (long)e.Segment.Extras);
+        Require(bytes == entries.Length * 96L + tables + 62 * keys + 34 * extras);
+        Require(catalog.Locations == view.Root.Locations && keys + extras == catalog.Locations);
+        return new
+        {
+            catalogBytes = catalog.Bytes, segments = entries.Length,
+            deltas = entries.Count(e => e.Level == 0), keys, extras, indexBytes = bytes,
+            packTableBytes = tables, packTableRows = tables / 76, bytesPerLocation = (double)bytes / catalog.Locations,
+            maxResidentImageBytes = new GlobalIndex(index, catalog).MaximumResidentBytes
+        };
+    }
+
+    private void Event(string name)
+    {
+        using var process = Process.GetCurrentProcess();
+        _events.Add(new
+        {
+            phaseIndex = _phases.Count, name,
+            elapsedMs = Stopwatch.GetElapsedTime(_priorTime).TotalMilliseconds,
+            cpuMs = (process.TotalProcessorTime - _priorCpu).TotalMilliseconds
+        });
+    }
+
+    private void Record(string phase, RepositoryReadView? view = null, object? detail = null)
+    {
+        using var process = Process.GetCurrentProcess();
+        long now = Stopwatch.GetTimestamp(), allocated = GC.GetTotalAllocatedBytes();
+        var cpu = process.TotalProcessorTime;
+        _phases.Add(new
+        {
+            phase, elapsedMs = Stopwatch.GetElapsedTime(_priorTime, now).TotalMilliseconds,
+            cpuMs = (cpu - _priorCpu).TotalMilliseconds, rss = process.WorkingSet64,
+            peak = process.PeakWorkingSet64, allocatedBytes = allocated - _priorAlloc,
+            faults = Faults(), segmentImageBytes = _reads.ImageBytes - _priorBytes,
+            segmentParsedBytes = _reads.ParsedBytes - _priorParsed,
+            imageReadIncludingHashMs = Stopwatch.GetElapsedTime(_priorReadTicks, _reads.ReadTicks).TotalMilliseconds,
+            imageHashMs = Stopwatch.GetElapsedTime(_priorHashTicks, _reads.HashTicks).TotalMilliseconds,
+            imageStructureMs = Stopwatch.GetElapsedTime(_priorStructureTicks, _reads.StructureTicks).TotalMilliseconds,
+            sequence = view?.Generation.Head.Sequence, generation = view?.Generation.Head.Id.Value.ToHexLower(),
+            root = view?.Root.Id.Value.ToHexLower(), catalog = view?.Generation.Catalog.Value.ToHexLower(),
+            locations = view?.Root.Locations, packs = view?.Root.Packs.Count, packBytes = view?.Root.PhysicalBytes,
+            detail
+        });
+        Console.Error.WriteLine(FormattableString.Invariant($"{phase} {Stopwatch.GetElapsedTime(_priorTime, now).TotalSeconds:F2}s"));
+        (_priorTime, _priorCpu, _priorAlloc) = (now, cpu, allocated);
+        (_priorBytes, _priorParsed) = (_reads.ImageBytes, _reads.ParsedBytes);
+        (_priorReadTicks, _priorHashTicks, _priorStructureTicks) =
+            (_reads.ReadTicks, _reads.HashTicks, _reads.StructureTicks);
+    }
+
+    private static object? Faults()
+    {
+        if (!OperatingSystem.IsLinux()) return null;
+        string stat = File.ReadAllText("/proc/self/stat");
+        string[] fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
+        return new
+        {
+            minor = long.Parse(fields[7], CultureInfo.InvariantCulture),
+            major = long.Parse(fields[9], CultureInfo.InvariantCulture)
+        };
+    }
+
+    private async Task SampleAsync(RepositoryReadView view, int value, int expected)
+    {
+        var key = Key(value);
+        var hits = view.Locate(key);
+        Require(hits.Length == expected && hits.Select(h => h.Pack.PackId).Distinct().Count() == expected);
+        int seen = 0;
+        view.BatchLocate([key], (i, hit) => Require(i == 0 && hits[seen++] == hit));
+        Require(seen == expected);
+        foreach (var hit in hits)
+        {
+            Require(CheckLocation(hit) == value);
+            using var reader = await view.OpenPackAsync(hit.Pack.PackId);
+            byte[] data = await reader.ReadAsync(hit, Width);
+            Require(data.Length == Width && ReadInt32LittleEndian(data) == value);
+        }
+    }
+
+    private void MeasureQueries()
+    {
+        long opened = Stopwatch.GetTimestamp();
+        using var view = new RepositoryStore(_root, _limits).Open("main");
+        _queries.Add(new { operation = "open", elapsedMs = Stopwatch.GetElapsedTime(opened).TotalMilliseconds });
+        var store = new IndexStore(Space(view), _limits.Index);
+        var catalog = store.OpenCatalog(view.Generation.Catalog);
+        var point = new GlobalIndex(store, catalog);
+        foreach (int value in new[] { 0, 0, _distinct })
+        {
+            long prior = point.SegmentsOpened, bytes = point.BytesOpened;
+            var key = Key(value);
+            long start = Stopwatch.GetTimestamp();
+            var hits = point.Locate(key);
+            double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Require(hits.Length == (value == 0 ? 2 : 0) && hits.All(h => CheckLocation(h) == value));
+            _queries.Add(new
+            {
+                operation = "point", value, elapsedMs, matches = hits.Length,
+                opens = point.SegmentsOpened - prior, bytes = point.BytesOpened - bytes
+            });
+        }
+
+        ReadOnlySpan<int> sizes = [1000, 10_000, 1_000_000];
+        foreach (int count in sizes)
+        {
+            if (count > _distinct) continue;
+            var queries = new ChunkObjectKey[count];
+            var values = new int[count];
+            for (int i = 0; i < count; ++i)
+            {
+                int value = i > 0 && i % 17 == 0 ? _distinct + i : (int)((long)i * _distinct / count);
+                queries[i] = Key(value);
+                values[i] = value;
+            }
+            Array.Sort(queries, values, Comparer<ChunkObjectKey>.Create(IndexOrder.Compare));
+            var cursor = new GlobalIndex(store, catalog);
+            var seen = new byte[count];
+            int matches = 0;
+            long start = Stopwatch.GetTimestamp();
+            cursor.BatchLocate(queries, (i, hit) =>
+            {
+                Require(hit.Frame.Key == queries[i] && CheckLocation(hit) == values[i]);
+                byte bit = hit.Pack == _blocks[^1].Pack && values[i] == 0 ? (byte)2 : (byte)1;
+                Require((seen[i] & bit) == 0);
+                seen[i] |= bit;
+                ++matches;
+            });
+            double elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            for (int i = 0; i < count; ++i)
+                Require(seen[i] == (values[i] == 0 ? 3 : values[i] >= _distinct ? 0 : 1));
+            _queries.Add(new
+            {
+                operation = "batch", count, matches, elapsedMs, opens = cursor.SegmentsOpened,
+                bytes = cursor.BytesOpened, resident = cursor.ResidentImageBytes
+            });
+        }
+    }
+
+    private int CheckLocation(IndexHit hit)
+    {
+        var block = _expected[hit.Pack.PackId];
+        var frame = hit.Frame;
+        int value = block.Value(frame.Ordinal);
+        Span<byte> data = stackalloc byte[Width];
+        WriteInt32LittleEndian(data, value);
+        Require(block.Pack == hit.Pack && frame.Offset == 64L + Width * frame.Ordinal &&
+            frame.Encoding == PackEncoding.Raw && frame.RawLength == Width && frame.StoredLength == Width &&
+            frame.Crc32C == Crc(data) && frame.Key == Key(value));
+        return value;
+    }
+
+    private string Projection(RepositoryReadView view, bool compareWire)
+    {
+        Require(view.Root.Packs.Count == _expected.Count && view.Root.Locations == _distinct + 1L);
+        foreach (var pack in view.Root.Packs) Require(_expected[pack.PackId].Pack == pack);
+        var store = new IndexStore(Space(view), _limits.Index);
+        var oracle = compareWire ? new SegmentCursor(store, store.OpenCatalog(view.Generation.Catalog), _expected) : null;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] batch = new byte[512 * LocationSort.Stride];
+        int used = 0, count = 0;
+        view.VisitAll(hit =>
+        {
+            if (oracle != null) oracle.Accept(hit, CheckLocation(hit));
+            LocationSort.Encode(new(hit.Pack.PackId, hit.Frame), batch.AsSpan(used, LocationSort.Stride));
+            used += LocationSort.Stride;
+            if (used == batch.Length)
+            {
+                hash.AppendData(batch);
+                used = 0;
+            }
+            ++count;
+        }, CancellationToken.None);
+        Require(count == _distinct + 1);
+        oracle?.Complete(_distinct);
+        hash.AppendData(batch.AsSpan(0, used));
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
+    // Independent decoder for this fixed SHA-256/Raw fixture. It never uses a
+    // production GIX row accessor. Hold one bounded segment beside VisitAll,
+    // advance the sparse extra lane separately and compare every field.
+    private sealed class SegmentCursor(IndexStore store, IndexCatalog catalog, Dictionary<PackId, Block> expected)
+    {
+        private readonly SegmentSlot[] _slots = catalog.Entries.ToArray();
+        private int _slot, _keys, _extras, _locations, _primary, _copy, _distinct, _duplicates;
+        private byte[] _image = [];
+        private Block[] _table = [];
+        private bool[] _used = [];
+        private Hash256 _previous;
+        private int _lastPack;
+
+        internal void Accept(IndexHit hit, int value)
+        {
+            if (_primary + _copy == _locations) Load();
+            ReadOnlySpan<byte> image = _image;
+            int parent = 64 + 32 * _keys;
+            bool extra = _copy < _extras && ReadUInt32LittleEndian(image[(parent + 4 * _copy)..]) == _primary - 1;
+            int row = extra ? _keys + _copy++ : _primary++;
+            Require(_primary <= _keys && _primary > 0);
+            var key = image.Slice(64 + (_primary - 1) * 32, 32);
+            Require(Hash256.FromBytes(key) == hit.Frame.Key.ChunkId.Value);
+
+            var columns = image[(parent + 4 * _extras)..];
+            int pack = checked((int)ReadUInt32LittleEndian(columns[(4 * row)..]));
+            Require((uint)pack < _table.Length && _table[pack].Pack == hit.Pack);
+            _used[pack] = true;
+            if (extra)
+            {
+                Require(value == 0 && pack > _lastPack && _previous == hit.Frame.Key.ChunkId.Value);
+                ++_duplicates;
+            }
+            else
+            {
+                Require(_distinct == 0 || Before(_previous, key));
+                ++_distinct;
+                _previous = hit.Frame.Key.ChunkId.Value;
+            }
+            _lastPack = pack;
+            int n = _locations;
+            var frame = hit.Frame;
+            Require(ReadUInt32LittleEndian(columns[(4 * n + 4 * row)..]) == frame.Ordinal &&
+                ReadUInt64LittleEndian(columns[(8 * n + 8 * row)..]) == (ulong)frame.Offset &&
+                ReadUInt32LittleEndian(columns[(16 * n + 4 * row)..]) == Width &&
+                ReadUInt32LittleEndian(columns[(20 * n + 4 * row)..]) == Width &&
+                ReadUInt32LittleEndian(columns[(24 * n + 4 * row)..]) == frame.Crc32C &&
+                ReadUInt16LittleEndian(columns[(28 * n + 2 * row)..]) == 0);
+        }
+
+        private void Load()
+        {
+            Require(_slot < _slots.Length && _used.All(v => v));
+            var slot = _slots[_slot++];
+            var d = slot.Segment;
+            Require(slot.Level == 1 && d.Suite == Suite && d.Extras <= 1);
+            _keys = d.Keys;
+            _extras = d.Extras;
+            _locations = checked(_keys + _extras);
+            _primary = _copy = 0;
+            int bytes = checked(96 + 62 * _keys + 34 * _extras + 76 * d.Packs);
+            Require(bytes <= store.Limits.MaxSegmentBytes && d.Packs <= expected.Count);
+            if (_image.Length < bytes) _image = new byte[bytes];
+            Span<byte> image = _image.AsSpan(0, bytes);
+            using var file = File.OpenRead(store.PathOf(d.Id));
+            Require(file.Length == bytes);
+            file.ReadExactly(image);
+            Require(image[..8].SequenceEqual("CSGIDX01"u8) &&
+                ReadUInt16LittleEndian(image[8..]) == 1 && ReadUInt16LittleEndian(image[10..]) == 64 &&
+                ReadUInt32LittleEndian(image[12..]) == 2 && ReadUInt32LittleEndian(image[16..]) == _keys &&
+                ReadUInt32LittleEndian(image[20..]) == _extras && ReadUInt32LittleEndian(image[24..]) == d.Packs &&
+                image[28..64].IndexOfAnyExcept((byte)0) < 0 && Hash(image[..^32]) == d.Id.Value &&
+                Hash256.FromBytes(image[^32..]) == d.Id.Value && Hash256.FromBytes(image[64..96]) == d.First &&
+                Hash256.FromBytes(image.Slice(64 + 32 * (_keys - 1), 32)) == d.Last);
+            _table = new Block[d.Packs];
+            _used = new bool[d.Packs];
+            int start = bytes - 32 - 76 * d.Packs;
+            for (int i = 0; i < d.Packs; ++i)
+            {
+                ReadOnlySpan<byte> row = image.Slice(start + 76 * i, 76);
+                var block = expected[new PackId(Hash256.FromBytes(row[..32]))];
+                Require((i == 0 || Before(_table[i - 1].Pack.PackId.Value, row[..32])) &&
+                    Hash256.FromBytes(row[32..64]) == block.Pack.PackDigest.Value &&
+                    ReadUInt64LittleEndian(row[64..]) == (ulong)block.Pack.PhysicalBytes &&
+                    ReadUInt32LittleEndian(row[72..]) == block.Pack.FrameCount);
+                _table[i] = block;
+            }
+        }
+
+        internal void Complete(int distinct) =>
+            Require(_slot == _slots.Length && _used.All(v => v) && _primary == _keys && _copy == _extras &&
+                _distinct == distinct && _duplicates == 1);
+
+        private static bool Before(Hash256 previous, ReadOnlySpan<byte> next)
+        {
+            Span<byte> bytes = stackalloc byte[32];
+            previous.CopyTo(bytes);
+            return bytes.SequenceCompareTo(next) < 0;
+        }
+    }
+
+    // Read each physical image once in ingest order. The expected UInt32
+    // sequence fixes every byte, including the duplicate at the very end.
+    // The logical output digest excludes that second physical copy.
+    private string VerifyStream()
+    {
+        byte[] image = new byte[168 + 64 * _frames];
+        using var output = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        int next = 0;
+        foreach (var block in _blocks)
+        {
+            Require(block.Start == next);
+            int length = checked((int)block.Pack.PhysicalBytes);
+            using var source = File.OpenRead(PackPath(block.Pack.PackId));
+            Require(source.Length == length);
+            source.ReadExactly(image.AsSpan(0, length));
+            VerifyPack(image.AsSpan(0, length), block);
+            output.AppendData(image, 64, block.Count * Width);
+            next += block.Count;
+        }
+        Require(next == _distinct);
+        return Convert.ToHexStringLower(output.GetHashAndReset());
+    }
+
+    private static void VerifyPack(ReadOnlySpan<byte> pack, Block block)
+    {
+        int n = block.Pack.FrameCount;
+        int directory = 64 + Width * n, hashes = directory + 24 * n, footer = hashes + 36 * n;
+        Require(pack.Length == footer + 104 && Hash(pack) == block.Pack.PackDigest.Value &&
+            pack[..8].SequenceEqual("CSHPACK1"u8) && ReadUInt16LittleEndian(pack[8..]) == 1 &&
+            ReadUInt16LittleEndian(pack[10..]) == 64 && ReadUInt32LittleEndian(pack[12..]) == 2 &&
+            Hash256.FromBytes(pack[16..48]) == block.Pack.PackId.Value &&
+            pack[48..64].IndexOfAnyExcept((byte)0) < 0);
+        var foot = pack[footer..];
+        Require(foot[..8].SequenceEqual("CSHPKFT1"u8) && ReadUInt32LittleEndian(foot[8..]) == n &&
+            ReadUInt32LittleEndian(foot[12..]) == Crc(pack[directory..footer], ~Crc(pack[..64])) &&
+            ReadUInt64LittleEndian(foot[16..]) == (ulong)(Width * n) &&
+            ReadUInt64LittleEndian(foot[24..]) == (ulong)directory && ReadUInt64LittleEndian(foot[32..]) == (ulong)(24 * n) &&
+            ReadUInt64LittleEndian(foot[40..]) == (ulong)hashes && ReadUInt64LittleEndian(foot[48..]) == (ulong)(36 * n) &&
+            ReadUInt64LittleEndian(foot[56..]) == 0 && foot[64..72].SequenceEqual("CSHPKTR1"u8) &&
+            ReadUInt64LittleEndian(foot[72..]) == (ulong)footer && ReadUInt32LittleEndian(foot[80..]) == 64 &&
+            ReadUInt32LittleEndian(foot[84..]) == 1 && ReadUInt64LittleEndian(foot[88..]) == (ulong)pack.Length &&
+            ReadUInt32LittleEndian(foot[96..]) == Crc(foot[..96]) && ReadUInt32LittleEndian(foot[100..]) == 0);
+        for (int i = 0; i < n; ++i)
+        {
+            var raw = pack.Slice(64 + Width * i, Width);
+            var row = pack.Slice(directory + 24 * i, 24);
+            Require(ReadUInt32LittleEndian(raw) == block.Value(i) &&
+                ReadUInt64LittleEndian(row) == (ulong)(64 + Width * i) &&
+                ReadUInt32LittleEndian(row[8..]) == Width && ReadUInt32LittleEndian(row[12..]) == Width &&
+                ReadUInt32LittleEndian(row[16..]) == Crc(raw) && ReadUInt32LittleEndian(row[20..]) == 0);
+            int position = hashes + 36 * i;
+            var hash = pack.Slice(position, 32);
+            int ordinal = checked((int)ReadUInt32LittleEndian(pack[(position + 32)..]));
+            // Strict hashes and a valid four-byte preimage for each of the
+            // N ordinals prove a permutation without a second ordinal table.
+            Require(ordinal < n && (i == 0 || pack.Slice(position - 36, 32).SequenceCompareTo(hash) < 0) &&
+                Hash(pack.Slice(64 + Width * ordinal, Width)) == Hash256.FromBytes(hash));
+        }
+    }
+
+    private static ChunkObjectKey Key(int value)
+    {
+        Span<byte> raw = stackalloc byte[Width];
+        WriteInt32LittleEndian(raw, value);
+        return new(Suite, new ChunkId(Hash(raw)));
+    }
+
+    private static Hash256 Hash(ReadOnlySpan<byte> data)
+    {
+        Span<byte> hash = stackalloc byte[32];
+        SHA256.HashData(data, hash);
+        return Hash256.FromBytes(hash);
+    }
+
+    private static readonly uint[] Table = Enumerable.Range(0, 256).Select(i =>
+    {
+        uint value = (uint)i;
+        for (int bit = 0; bit < 8; ++bit) value = value >> 1 ^ ((value & 1) == 0 ? 0u : 0x82f63b78u);
+        return value;
+    }).ToArray();
+
+    private static uint Crc(ReadOnlySpan<byte> data, uint crc = uint.MaxValue)
+    {
+        foreach (byte value in data) crc = Table[(byte)(crc ^ value)] ^ (crc >> 8);
+        return ~crc;
+    }
+
+    private static void Require(bool ok, [CallerArgumentExpression(nameof(ok))] string? detail = null)
+    {
+        if (!ok) throw new InvalidDataException($"Physical repository invariant failed: {detail}");
+    }
+}

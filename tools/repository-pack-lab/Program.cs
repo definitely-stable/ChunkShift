@@ -24,6 +24,7 @@ internal static class Program
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
                 "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
+                "  repo-physical <freshDir|plan> <distinct> <framesPerPack> [portable|accelerated]\n" +
                 "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
                 "  gc-history <dir> <seed|measure>\n" +
                 "  gc-cost <freshDir>\n" +
@@ -72,6 +73,9 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-physical" when args.Length is 4 or 5:
+                Console.WriteLine(JsonSerializer.Serialize(await V1PhysicalRepository.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
             case "repo-lifecycle" when args.Length == 4:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Lifecycle.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
