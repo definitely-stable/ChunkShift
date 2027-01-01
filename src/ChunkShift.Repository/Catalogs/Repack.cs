@@ -91,7 +91,7 @@ internal sealed partial class RepositoryStore
         using var spool = new FileStream(_files.Temp(), FileMode.CreateNew, FileAccess.ReadWrite,
             FileShare.None, 65536, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
         Dictionary<PackId, PackLiveness> stats;
-        using (var order = new LocationSort(Limits.Index, ct, IndexStore.PhysicalOrder))
+        using (var order = new LocationSort(Limits.Index, ct, IndexStore.PhysicalOrder, basis.Root.Locations))
         using (var output = new BinaryWriter(spool, Encoding.UTF8, leaveOpen: true))
         {
             stats = PackLiveness.Join(basis, marks, collapseAlternates, order, ct);

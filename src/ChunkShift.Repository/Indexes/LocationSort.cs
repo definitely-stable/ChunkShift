@@ -10,13 +10,15 @@ namespace ChunkShift.Repository.Indexes;
 /// recovery input. The count and SHA-256 of each closed run stay in memory.
 /// </summary>
 internal sealed class LocationSort(IndexLimits limits, CancellationToken ct,
-    IComparer<RebuiltLocation>? comparer = null) : IDisposable
+    IComparer<RebuiltLocation>? comparer = null, long rowBound = long.MaxValue) : IDisposable
 {
     internal const int Stride = 92;
     private const int Block = 512 * Stride;
     private readonly IComparer<RebuiltLocation> _order = comparer ?? Comparer<RebuiltLocation>.Create(IndexOrder.Compare);
     private sealed record Run(string Path, long Count, Hash256 Digest);
-    private readonly RebuiltLocation[] _buffer = new RebuiltLocation[limits.SortRows];
+    // A verified root bounds small scrubs. Keep at least one slot and the
+    // normal spill path even if a caller underestimates the input.
+    private readonly RebuiltLocation[] _buffer = new RebuiltLocation[(int)Math.Clamp(rowBound, 1, limits.SortRows)];
     private int _count, _live;
     private long _temporary;
     private DirectoryInfo? _scratch;

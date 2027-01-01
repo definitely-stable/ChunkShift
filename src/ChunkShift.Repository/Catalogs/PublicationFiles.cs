@@ -11,7 +11,7 @@ internal enum PublicationPoint
     PacksReady, SegmentStaged, SegmentInstalled, CatalogInstalled, ManifestInstalled, RootInstalled,
     GenerationInstalled, RefStaged, RefSwapped, RefSynced,
     IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked,
-    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled
+    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled, HistoryVerified
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)

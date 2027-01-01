@@ -25,6 +25,7 @@ internal static class Program
                 "  repo-reconcile <dir> <name> <generation>\n" +
                 "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
                 "  gc-probe <fixture> <seed|reader|writer|repack|sweep|migrate|check-copy|check> <cut|none>\n" +
+                "  gc-history <dir> <seed|measure>\n" +
                 "  gc-cost <freshDir>\n" +
                 "  gc-mark <freshDir> <1|10|100>\n" +
                 "  index-billion <freshDir> <segments>\n" +
@@ -76,6 +77,9 @@ internal static class Program
                 return 0;
             case "gc-probe" when args.Length == 4:
                 return await V1CollectionProbe.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+            case "gc-history" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(await V1HistoryCost.RunAsync(args[1], args[2]).ConfigureAwait(false), JsonOptions));
+                return 0;
             case "gc-cost" when args.Length == 2:
                 Console.WriteLine(JsonSerializer.Serialize(await V1RepackCost.RunAsync(args[1]).ConfigureAwait(false), JsonOptions));
                 return 0;

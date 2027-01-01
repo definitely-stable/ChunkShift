@@ -68,24 +68,14 @@ internal sealed partial class RepositoryStore
                 throw new PublicationConflictException("Unproven retirement history.");
             var old = Owner._files.Generation(Old);
             var victims = Owner._files.Root(old.Root, ct).Packs.ToDictionary(p => p.PackId);
-            // Bound memory to the candidate pack inventory plus one retained
-            // view. Shared histories can be scrubbed repeatedly without retaining
-            // a repository-sized set of keys or making refs trust one another.
-            foreach (var head in _heads.Values)
+            await Owner.VisitHistoryAsync(_heads, policy.Keep, async head =>
             {
-                var cursor = head;
-                for (int i = 0; i < policy.Keep; ++i)
-                {
-                    if (i >= Owner.Limits.MaxHistory)
-                        throw new InvalidDataException("Retention exceeds history budget.");
-                    using var generation = Owner.Open(cursor, ct);
-                    await generation.VerifyAsync(ct).ConfigureAwait(false);
-                    foreach (var pack in generation.Root.Packs)
-                        victims.Remove(pack.PackId);
-                    if (generation.Generation.Parent is not { } parent) break;
-                    cursor = new(parent, cursor.Sequence - 1);
-                }
-            }
+                using var generation = Owner.Open(head, ct);
+                await generation.VerifyAsync(ct).ConfigureAwait(false);
+                foreach (var pack in generation.Root.Packs)
+                    victims.Remove(pack.PackId);
+                return generation.Generation.Parent;
+            }, ct).ConfigureAwait(false);
             return victims;
         }
     }

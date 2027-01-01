@@ -1,0 +1,744 @@
+{
+  "experiment": "REPO-GC-002",
+  "evidence": "REPO-GC-002/EVIDENCE-20270101-001",
+  "runs": [
+    {
+      "id": "REPO-GC-002/RUN-20270101-001-60dd872-linux-x64",
+      "variant": "per ref",
+      "commit": "60dd87203e3b6665e7b44ecf40fb2d6737d4cc2b",
+      "repositorySha256": "551a012911a1b3ac5215f193734cfede3be47fffd14cda853012856d2482adfb",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 110.278,
+              "allocated": 20618304
+            },
+            {
+              "ms": 430.9929,
+              "allocated": 20624768
+            },
+            {
+              "ms": 13.8394,
+              "allocated": 20625584
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 59.9326,
+              "allocated": 164931864
+            },
+            {
+              "ms": 36.0705,
+              "allocated": 164930600
+            },
+            {
+              "ms": 48.3281,
+              "allocated": 164945048
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 59.8685,
+              "allocated": 164925280
+            },
+            {
+              "ms": 50.6425,
+              "allocated": 164930576
+            },
+            {
+              "ms": 30.0893,
+              "allocated": 164922848
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 255.6526,
+              "allocated": 659947520
+            },
+            {
+              "ms": 184.8392,
+              "allocated": 659949552
+            },
+            {
+              "ms": 207.7586,
+              "allocated": 659974944
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 1003.4715,
+              "allocated": 1320603040
+            },
+            {
+              "ms": 539.9529,
+              "allocated": 1320560568
+            },
+            {
+              "ms": 482.4553,
+              "allocated": 1320511984
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 1717.2733,
+              "allocated": 5298787552
+            },
+            {
+              "ms": 1758.0376,
+              "allocated": 5298801968
+            },
+            {
+              "ms": 2223.1962,
+              "allocated": 5298702112
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-GC-002/RUN-20270101-002-eb6b442-linux-x64",
+      "variant": "frontier",
+      "commit": "eb6b44229a2aa6996159cb1790caea65e5da1382",
+      "repositorySha256": "0e0221e890fddc2e23a5211c1205083e0cc52c7c7d9da9fb45dbd638785ac8a0",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 4.4921,
+              "allocated": 20619408
+            },
+            {
+              "ms": 6.8704,
+              "allocated": 20625808
+            },
+            {
+              "ms": 9.5245,
+              "allocated": 20621000
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 38.1052,
+              "allocated": 164951440
+            },
+            {
+              "ms": 88.4836,
+              "allocated": 164949360
+            },
+            {
+              "ms": 51.0173,
+              "allocated": 164930632
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 15.6757,
+              "allocated": 68731296
+            },
+            {
+              "ms": 9.155,
+              "allocated": 68731720
+            },
+            {
+              "ms": 12.0852,
+              "allocated": 68729112
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 1.546,
+              "allocated": 27519680
+            },
+            {
+              "ms": 1.6053,
+              "allocated": 27519680
+            },
+            {
+              "ms": 10.0919,
+              "allocated": 27528264
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 3.0396,
+              "allocated": 20673944
+            },
+            {
+              "ms": 4.9321,
+              "allocated": 20673944
+            },
+            {
+              "ms": 10.6604,
+              "allocated": 20673944
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 4.7708,
+              "allocated": 20844520
+            },
+            {
+              "ms": 6.0124,
+              "allocated": 20851120
+            },
+            {
+              "ms": 8.0082,
+              "allocated": 20845592
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-GC-002/RUN-20270101-003-95ff222-linux-x64",
+      "variant": "frontier + size cap",
+      "commit": "95ff222f56d6cd55f2a10d57cc144fe487e849e0",
+      "repositorySha256": "c19c99a949ddf9391674ca65b3805f83dca605f4431458583d3f38896f76cbbb",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 1.6862,
+              "allocated": 174272
+            },
+            {
+              "ms": 1.4162,
+              "allocated": 174272
+            },
+            {
+              "ms": 1.6714,
+              "allocated": 174272
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 9.8125,
+              "allocated": 1354592
+            },
+            {
+              "ms": 11.9656,
+              "allocated": 1354592
+            },
+            {
+              "ms": 10.4735,
+              "allocated": 1354592
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 4.4846,
+              "allocated": 570136
+            },
+            {
+              "ms": 3.649,
+              "allocated": 570136
+            },
+            {
+              "ms": 6.2299,
+              "allocated": 570136
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 1.4976,
+              "allocated": 260032
+            },
+            {
+              "ms": 1.6977,
+              "allocated": 260032
+            },
+            {
+              "ms": 1.6012,
+              "allocated": 260032
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 2.2333,
+              "allocated": 229208
+            },
+            {
+              "ms": 1.442,
+              "allocated": 229208
+            },
+            {
+              "ms": 1.3282,
+              "allocated": 229208
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 3.0487,
+              "allocated": 399608
+            },
+            {
+              "ms": 3.2077,
+              "allocated": 399608
+            },
+            {
+              "ms": 2.8646,
+              "allocated": 399608
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-GC-002/RUN-20270101-004-95ff222-linux-x64",
+      "variant": "frontier + size cap",
+      "commit": "95ff222f56d6cd55f2a10d57cc144fe487e849e0",
+      "repositorySha256": "c19c99a949ddf9391674ca65b3805f83dca605f4431458583d3f38896f76cbbb",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 2.2233,
+              "allocated": 174272
+            },
+            {
+              "ms": 1.4806,
+              "allocated": 174272
+            },
+            {
+              "ms": 2.1657,
+              "allocated": 174272
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 11.1636,
+              "allocated": 1354592
+            },
+            {
+              "ms": 8.5621,
+              "allocated": 1354592
+            },
+            {
+              "ms": 11.965,
+              "allocated": 1354592
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 5.0768,
+              "allocated": 570136
+            },
+            {
+              "ms": 3.2134,
+              "allocated": 570136
+            },
+            {
+              "ms": 3.1786,
+              "allocated": 570136
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 2.0747,
+              "allocated": 260032
+            },
+            {
+              "ms": 3.5642,
+              "allocated": 260032
+            },
+            {
+              "ms": 1.6265,
+              "allocated": 260032
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 1.8844,
+              "allocated": 229208
+            },
+            {
+              "ms": 1.6244,
+              "allocated": 229208
+            },
+            {
+              "ms": 1.4732,
+              "allocated": 229208
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 4.1418,
+              "allocated": 399608
+            },
+            {
+              "ms": 6.0196,
+              "allocated": 399608
+            },
+            {
+              "ms": 3.8628,
+              "allocated": 399608
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-GC-002/RUN-20270101-005-eb6b442-linux-x64",
+      "variant": "frontier",
+      "commit": "eb6b44229a2aa6996159cb1790caea65e5da1382",
+      "repositorySha256": "0e0221e890fddc2e23a5211c1205083e0cc52c7c7d9da9fb45dbd638785ac8a0",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 5.6603,
+              "allocated": 20619408
+            },
+            {
+              "ms": 6.5776,
+              "allocated": 20625840
+            },
+            {
+              "ms": 8.9863,
+              "allocated": 20624552
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 83.7922,
+              "allocated": 164928664
+            },
+            {
+              "ms": 37.8344,
+              "allocated": 164944304
+            },
+            {
+              "ms": 27.9159,
+              "allocated": 164944632
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 16.8232,
+              "allocated": 68726304
+            },
+            {
+              "ms": 6.9517,
+              "allocated": 68725704
+            },
+            {
+              "ms": 17.0797,
+              "allocated": 68734984
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 6.2054,
+              "allocated": 27524416
+            },
+            {
+              "ms": 6.0559,
+              "allocated": 27519680
+            },
+            {
+              "ms": 2.3353,
+              "allocated": 27519680
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 10.0761,
+              "allocated": 20675696
+            },
+            {
+              "ms": 7.4368,
+              "allocated": 20679712
+            },
+            {
+              "ms": 1.8177,
+              "allocated": 20673944
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 15.6249,
+              "allocated": 20844344
+            },
+            {
+              "ms": 16.1947,
+              "allocated": 20844320
+            },
+            {
+              "ms": 24.6491,
+              "allocated": 20846888
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-GC-002/RUN-20270101-006-60dd872-linux-x64",
+      "variant": "per ref",
+      "commit": "60dd87203e3b6665e7b44ecf40fb2d6737d4cc2b",
+      "repositorySha256": "551a012911a1b3ac5215f193734cfede3be47fffd14cda853012856d2482adfb",
+      "labSha256": "424bef4787d92f0ec5d7fd7a0553aea2624aa17cc85155c3f8df684fa32723b4",
+      "results": [
+        {
+          "shape": "single",
+          "count": 1,
+          "victim": "d67202d843712062c1487841ee9f4e6dede80b2d546667a422365c9c5d4c04e3",
+          "samples": [
+            {
+              "ms": 8.0577,
+              "allocated": 20618304
+            },
+            {
+              "ms": 17.6999,
+              "allocated": 20622416
+            },
+            {
+              "ms": 7.3085,
+              "allocated": 20618352
+            }
+          ]
+        },
+        {
+          "shape": "independent",
+          "count": 8,
+          "victim": "e084685596f462d99e8d61bbfb992610db6ee19491bafda7a93eea490cb1f781",
+          "samples": [
+            {
+              "ms": 40.1098,
+              "allocated": 164931680
+            },
+            {
+              "ms": 33.9126,
+              "allocated": 164931216
+            },
+            {
+              "ms": 47.0327,
+              "allocated": 164935720
+            }
+          ]
+        },
+        {
+          "shape": "fork",
+          "count": 8,
+          "victim": "eb033195822ab4a2e51fa1cf3924ef231f9dcbfa7e9621fdaedf424c9e0b7189",
+          "samples": [
+            {
+              "ms": 101.8672,
+              "allocated": 164918992
+            },
+            {
+              "ms": 63.8799,
+              "allocated": 164931432
+            },
+            {
+              "ms": 40.01,
+              "allocated": 164931512
+            }
+          ]
+        },
+        {
+          "shape": "staggered",
+          "count": 32,
+          "victim": "c1404a26ba1a1d426f40498d221bd3473d8d31ace2baff2bdb2005ddc9ab6df0",
+          "samples": [
+            {
+              "ms": 781.5337,
+              "allocated": 659933488
+            },
+            {
+              "ms": 287.4856,
+              "allocated": 659964488
+            },
+            {
+              "ms": 227.7212,
+              "allocated": 659990400
+            }
+          ]
+        },
+        {
+          "shape": "shared",
+          "count": 64,
+          "victim": "8a52d422cd321c7621bc21c1ec733005cfec74ebfba0477c69cb8d3934da1fa1",
+          "samples": [
+            {
+              "ms": 424.9213,
+              "allocated": 1320580664
+            },
+            {
+              "ms": 602.3992,
+              "allocated": 1320520096
+            },
+            {
+              "ms": 405.1825,
+              "allocated": 1320503656
+            }
+          ]
+        },
+        {
+          "shape": "maximum",
+          "count": 256,
+          "victim": "393b304d3416e8e911c3096259cdc34012d922f809880bf04a7344b95d816ebc",
+          "samples": [
+            {
+              "ms": 1780.9197,
+              "allocated": 5298705984
+            },
+            {
+              "ms": 2355.4685,
+              "allocated": 5298737040
+            },
+            {
+              "ms": 1702.5681,
+              "allocated": 5298806112
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
