@@ -544,6 +544,23 @@
       "question": "bounded concurrent publication/retention model checking"
     },
     {
+      "id": "REPO-VERIFY-002",
+      "issues": [
+        139,
+        11,
+        13,
+        144,
+        145,
+        148
+      ],
+      "area": "repository-verification",
+      "status": "ADOPT",
+      "question": "exact physical verification reuse within one open reader",
+      "protocol": "tools/repository-verification-lab/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-002-EVIDENCE-20270101-002.md",
+      "decision": "ADOPT opt-in exact witnesses for repeated SHA-256 and Zstd reads, bounded mixed windows and detached-array reuse. DEFER automatic point protection and one-pass defaults. REJECT ordinal-only trust."
+    },
+    {
       "id": "REPO-LOC-001",
       "issues": [
         146,
@@ -646,11 +663,15 @@
       "id": "REPO-REMOTE-002",
       "issues": [
         148,
-        139
+        139,
+        13
       ],
       "area": "repository-verification",
-      "status": "PLANNED",
-      "question": "Bao/BLAKE3 authenticated partial ranges"
+      "status": "DEFER",
+      "question": "Bao/BLAKE3 authenticated partial ranges",
+      "protocol": "tools/repository-verification-lab/RESTORE.md",
+      "evidence": "docs/research/results/REPO-REMOTE-002-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic outboard caching. Keep explicit verified ranges and optional physical block coverage. REJECT partial promotion to whole-pack trust."
     },
     {
       "id": "REPO-REMOTE-003",
