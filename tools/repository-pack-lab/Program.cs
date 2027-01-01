@@ -23,6 +23,8 @@ internal static class Program
                 "  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\n" +
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
+                "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
+                "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
                 "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
@@ -66,6 +68,12 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-lifecycle" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(await V1Lifecycle.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "index-billion" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Billion(args), JsonOptions));
+                return 0;
             case "repo-series" when args.Length == 7:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
