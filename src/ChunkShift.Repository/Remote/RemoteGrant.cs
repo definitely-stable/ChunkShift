@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using ChunkShift.Primitives;
 
 namespace ChunkShift.Repository.Remote;
 
@@ -48,17 +50,36 @@ internal sealed partial class MetadataHttpSource
     // One bounded transaction lane. A false result is a precondition
     // failure. It never authenticates the existing or overwritten bytes.
     internal async Task<bool> PutAsync(string key, Stream body, EntityTagHeaderValue? expected,
-        Action? sending, CancellationToken ct)
+        Action? sending, (long Length, Hash256 Digest)? image, CancellationToken ct)
     {
+        bool reference = key.StartsWith("ref-", StringComparison.Ordinal) &&
+            key.EndsWith(".head", StringComparison.Ordinal);
+        if (reference != (sending != null) || reference == image.HasValue ||
+            (!reference && expected != null) || expected?.IsWeak == true || body.Position != 0 ||
+            (reference && body.Length != RefBytes))
+            throw new InvalidDataException("Invalid conditional write.");
+        if (expected != null) _ = RefValidator(expected.Tag);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(_timeout);
         var token = timeout.Token;
         try
         {
             var target = await TargetAsync(key, expected?.Tag ?? "*", token).ConfigureAwait(false);
+            if (image is { } sealedBody)
+            {
+                // Check the same open handle after the last callback and
+                // before sending anything. A changed input must not occupy
+                // an immutable name even if the ref stays unchanged.
+                if (body.Length != sealedBody.Length ||
+                    !Hash256.FromBytes(await SHA256.HashDataAsync(body, token).ConfigureAwait(false))
+                        .FixedTimeEquals(sealedBody.Digest) ||
+                    body.Position != sealedBody.Length || body.Length != sealedBody.Length)
+                    throw new InvalidDataException("Unstable local object.");
+                body.Position = 0;
+            }
             using var request = new HttpRequestMessage(HttpMethod.Put, target);
             if (expected == null) request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
-            else request.Headers.IfMatch.Add(RefValidator(expected.Tag)!);
+            else request.Headers.IfMatch.Add(expected);
             request.Content = new StreamContent(body, _buffer.Length);
             request.Content.Headers.ContentLength = body.Length;
             token.ThrowIfCancellationRequested();
