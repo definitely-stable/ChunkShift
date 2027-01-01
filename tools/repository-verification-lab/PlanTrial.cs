@@ -61,13 +61,13 @@ internal static class PlanTrial
         using (var stream = new MemoryStream(source))
             await ChunkScanner.ScanAsync(stream, (chunk, bytes, _) =>
             {
-                if (rows.Count < 64 && chunk.Offset + bytes.Length < source.Length)
+                if (chunk.Index >= 7 && rows.Count < 64 && chunk.Offset + bytes.Length < source.Length)
                     rows.Add(new(new(Suite, chunk.Id), chunk.Offset, bytes.ToArray()));
                 return ValueTask.CompletedTask;
             }, new ChunkScanOptions { HashSuite = Suite });
         if (rows.Select(r => r.Key).Distinct().Count() != 64) throw new InvalidDataException("Corpus geometry.");
 
-        var order = rows.Take(32).Concat(rows.Skip(24).Take(8).Reverse());
+        var order = rows.Take(32).Concat(rows.Skip(13).Take(8));
         var logical = order.SelectMany(r => r.Bytes).ToArray();
         string csm = Path.Combine(directory, "logical.csm");
         using (var output = File.Create(csm))

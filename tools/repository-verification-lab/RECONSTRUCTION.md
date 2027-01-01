@@ -11,9 +11,14 @@ range. No throughput threshold or cloud pricing decision is made here.
 Use the stable 64 KiB FastCDC profile, SHA-256, BIDX, GlobalIndex A and
 Fixed24. Derive a 12 MiB source from the concatenation of SHA-256 over
 little-endian uint32 counters starting at zero. Zero every fourth 4 KiB
-page, beginning with page 3. Use the first 64 complete chunks. Form a
-new file from chunks 0 through 31 and the last eight again in descending
-order. Skip the first 37 and last 73 bytes of that file. Require exactly
+page, beginning with page 3. Take complete chunks 7 through
+70 (zero-based). Number these pieces 0 through 63. Form a new file from
+pieces 0 through 31 and then 13 through 20 again, in order. Pieces 13
+and 32 start with the same byte. This preserves the byte inspected just
+after the last included cut at the join. Verify the resulting 40 cuts
+with the independent scalar implementation. The first proposed sequence
+(reversing the last eight pieces) changes boundaries and must fail
+publication. Skip the first 37 and last 73 bytes of that file. Require exactly
 40 occurrences and 32 keys in one bounded window. Keep compressed frames
 where level 3 saves at least 5%. Two roots use the same manifest.
 
