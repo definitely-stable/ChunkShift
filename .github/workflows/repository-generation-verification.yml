@@ -8,6 +8,8 @@ on:
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
       - 'tools/repository-pack-lab/**'
+      - 'tools/repository-overlap-lab/**'
+      - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -51,3 +53,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
           exit $LASTEXITCODE
+      - name: Check managed ingest ownership and restart after interrupted installation
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tools/repository-pack-lab -p test_v1_ingest_recovery_process.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/repository-pack-lab/v1_ingest_recovery_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
+          exit $LASTEXITCODE
+      - name: Replay the retained ingest accounting and overlap controls
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build tools/repository-overlap-lab -c Release
+          data=docs/research/results/data
+          meter=tools/repository-pack-lab/ingest-meter
+          python -B "$meter/check.py" "$data/REPO-INGEST-005-20270101-001/results.json"
+          python -B -m unittest discover -s "$meter"
+          python -B tools/repository-overlap-lab/check.py matrix "$data/REPO-INGEST-006-20270101-001"

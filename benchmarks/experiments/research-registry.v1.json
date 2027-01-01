@@ -1136,6 +1136,26 @@
       "decision": "Adopt verified convergence for ordinary local ingest in the private prototype. Defer performance claims."
     },
     {
+      "id": "REPO-INGEST-005",
+      "issues": [133, 10],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "How much CPU and private space do sealed raw packs use under repetition?",
+      "protocol": "tools/repository-pack-lab/ingest-meter/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-005-EVIDENCE-20270101-001.md",
+      "decision": "Adopt accounting for the raw pack fixture. Defer performance generalization."
+    },
+    {
+      "id": "REPO-INGEST-006",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "Can managed writers converge across stale CAS, interrupted recovery and rebuild on a live generation?",
+      "protocol": "tools/repository-overlap-lab/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-006-EVIDENCE-20270101-001.md",
+      "decision": "Adopt verified convergence and recovery for the local prototype. Defer performance limits, metadata reclamation and freeze."
+    },
+    {
       "id": "REPO-CRASH-001",
       "issues": [
         133,
