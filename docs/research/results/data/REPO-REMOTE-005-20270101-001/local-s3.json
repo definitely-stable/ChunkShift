@@ -1,0 +1,1059 @@
+{
+  "commit": "4ec663f1356b0881b0afc82278b0a1da3bb6b02a",
+  "definition_sha256": "996e11ea4046b04254a014218fa4eef446fd9f114a94a65b1498bd9953c3fe63",
+  "dirty_tree": false,
+  "environment": {
+    "botocore": "1.45.11",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "distribution": "Debian GNU/Linux 13 (trixie)",
+    "miniflare": "5.20261217.1",
+    "node": "v24.22.3",
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "seaweedfs": "4.60",
+    "weed_sha256": "b4734c8bd2fe437b103e814c6b55110809aab4d3582c6a8fdb8d918777e7c67a",
+    "workerd": "1.20261217.1",
+    "workerd_sha256": "2fd184b4c58d85c1379668be2e3bd8531ef4ea37a455cc1c56e293974618169e"
+  },
+  "experiment_id": "REPO-REMOTE-005",
+  "issues": [
+    13,
+    148
+  ],
+  "lanes": {
+    "miniflare": {
+      "checks": {
+        "aba-control": true,
+        "anonymous-denied": true,
+        "cas-0": true,
+        "cas-0-seed": true,
+        "cas-1": true,
+        "cas-1-seed": true,
+        "cas-2": true,
+        "cas-2-seed": true,
+        "cas-3": true,
+        "cas-3-seed": true,
+        "cas-4": true,
+        "cas-4-seed": true,
+        "cas-5": true,
+        "cas-5-seed": true,
+        "immutable-create-only": true,
+        "missing-still-absent": true,
+        "new-0": true,
+        "new-1": true,
+        "new-2": true,
+        "new-3": true,
+        "new-4": true,
+        "new-5": true,
+        "pack-create": true,
+        "pack-unchanged": true,
+        "presigned-outside": true,
+        "presigned-range": true,
+        "presigned-stale": true,
+        "ref-update": true,
+        "signed-outside": true,
+        "signed-range": true,
+        "signed-stale": true,
+        "stale-ref-read": true,
+        "stale-ref-write": true
+      },
+      "loopback_listeners": 2,
+      "passed": true,
+      "range_headers": {
+        "presigned-range": {
+          "Content-Length": "4097",
+          "Content-Range": "bytes 7-4103/8193",
+          "ETag": "\"2d6bb8b2b64b93577431e947100e8d1b\""
+        },
+        "signed-range": {
+          "Content-Length": "4097",
+          "Content-Range": "bytes 7-4103/8193",
+          "ETag": "\"2d6bb8b2b64b93577431e947100e8d1b\""
+        }
+      },
+      "requests": 86,
+      "same_bytes_reuse_etag": true,
+      "samples": {
+        "anonymous": [
+          400,
+          "InvalidArgument",
+          113
+        ],
+        "cas-0-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-0-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-0-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-0-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-0-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-0-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-1-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-1-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-1-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-1-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-1-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-1-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-2-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-2-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-2-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-2-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-2-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-2-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-3-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-3-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-3-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-3-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-3-writer0": [
+          200,
+          null,
+          0
+        ],
+        "cas-3-writer1": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-4-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-4-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-4-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-4-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-4-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-4-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-5-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-5-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-5-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-5-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-5-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "cas-5-writer1": [
+          200,
+          null,
+          0
+        ],
+        "missing-cas": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "missing-read": [
+          404,
+          "NoSuchKey",
+          127
+        ],
+        "new-0-read": [
+          200,
+          null,
+          14
+        ],
+        "new-0-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-0-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-0-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-0-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-1-read": [
+          200,
+          null,
+          14
+        ],
+        "new-1-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-1-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-1-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-1-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-2-read": [
+          200,
+          null,
+          14
+        ],
+        "new-2-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-2-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-2-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-2-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-3-read": [
+          200,
+          null,
+          14
+        ],
+        "new-3-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-3-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-3-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-3-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-4-read": [
+          200,
+          null,
+          14
+        ],
+        "new-4-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-4-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-4-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-4-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-5-read": [
+          200,
+          null,
+          14
+        ],
+        "new-5-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-5-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-5-writer0": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "new-5-writer1": [
+          200,
+          null,
+          0
+        ],
+        "pack-create": [
+          200,
+          null,
+          0
+        ],
+        "pack-duplicate": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "pack-full": [
+          200,
+          null,
+          8193
+        ],
+        "presigned-outside": [
+          416,
+          "InvalidRange",
+          135
+        ],
+        "presigned-range": [
+          206,
+          null,
+          4097
+        ],
+        "presigned-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "ref-cas": [
+          200,
+          null,
+          0
+        ],
+        "ref-create": [
+          200,
+          null,
+          0
+        ],
+        "ref-fresh": [
+          200,
+          null,
+          6
+        ],
+        "ref-repeat-bytes": [
+          200,
+          null,
+          0
+        ],
+        "ref-repeat-read": [
+          200,
+          null,
+          6
+        ],
+        "ref-reread": [
+          200,
+          null,
+          6
+        ],
+        "ref-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "ref-stale-cas": [
+          412,
+          "PreconditionFailed",
+          165
+        ],
+        "signed-outside": [
+          416,
+          "InvalidRange",
+          135
+        ],
+        "signed-range": [
+          206,
+          null,
+          4097
+        ],
+        "signed-stale": [
+          412,
+          "PreconditionFailed",
+          165
+        ]
+      },
+      "setup_requests": 0,
+      "started_utc": "2027-01-01T20:00:31.422222+00:00",
+      "winners": {
+        "cas": [
+          1,
+          1,
+          1,
+          0,
+          1,
+          1
+        ],
+        "new": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "seaweedfs": {
+      "checks": {
+        "aba-control": true,
+        "anonymous-denied": true,
+        "cas-0": true,
+        "cas-0-seed": true,
+        "cas-1": true,
+        "cas-1-seed": true,
+        "cas-2": true,
+        "cas-2-seed": true,
+        "cas-3": true,
+        "cas-3-seed": true,
+        "cas-4": true,
+        "cas-4-seed": true,
+        "cas-5": true,
+        "cas-5-seed": true,
+        "immutable-create-only": true,
+        "missing-still-absent": true,
+        "new-0": true,
+        "new-1": true,
+        "new-2": true,
+        "new-3": true,
+        "new-4": true,
+        "new-5": true,
+        "pack-create": true,
+        "pack-unchanged": true,
+        "presigned-outside": true,
+        "presigned-range": true,
+        "presigned-stale": true,
+        "ref-update": true,
+        "signed-outside": true,
+        "signed-range": true,
+        "signed-stale": true,
+        "stale-ref-read": true,
+        "stale-ref-write": true
+      },
+      "loopback_listeners": 10,
+      "passed": true,
+      "range_headers": {
+        "presigned-range": {
+          "Content-Length": "4097",
+          "Content-Range": "bytes 7-4103/8193",
+          "ETag": "\"2d6bb8b2b64b93577431e947100e8d1b\""
+        },
+        "signed-range": {
+          "Content-Length": "4097",
+          "Content-Range": "bytes 7-4103/8193",
+          "ETag": "\"2d6bb8b2b64b93577431e947100e8d1b\""
+        }
+      },
+      "requests": 87,
+      "same_bytes_reuse_etag": true,
+      "samples": {
+        "anonymous": [
+          403,
+          "AccessDenied",
+          298
+        ],
+        "cas-0-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-0-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-0-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-0-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-0-writer0": [
+          200,
+          null,
+          0
+        ],
+        "cas-0-writer1": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-1-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-1-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-1-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-1-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-1-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-1-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-2-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-2-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-2-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-2-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-2-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-2-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-3-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-3-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-3-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-3-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-3-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-3-writer1": [
+          200,
+          null,
+          0
+        ],
+        "cas-4-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-4-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-4-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-4-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-4-writer0": [
+          200,
+          null,
+          0
+        ],
+        "cas-4-writer1": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-5-read": [
+          200,
+          null,
+          14
+        ],
+        "cas-5-reread": [
+          200,
+          null,
+          14
+        ],
+        "cas-5-seed": [
+          200,
+          null,
+          0
+        ],
+        "cas-5-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-5-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "cas-5-writer1": [
+          200,
+          null,
+          0
+        ],
+        "missing-cas": [
+          404,
+          "NoSuchKey",
+          310
+        ],
+        "missing-read": [
+          404,
+          "NoSuchKey",
+          310
+        ],
+        "new-0-read": [
+          200,
+          null,
+          14
+        ],
+        "new-0-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-0-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-0-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-0-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-1-read": [
+          200,
+          null,
+          14
+        ],
+        "new-1-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-1-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-1-writer0": [
+          200,
+          null,
+          0
+        ],
+        "new-1-writer1": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-2-read": [
+          200,
+          null,
+          14
+        ],
+        "new-2-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-2-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-2-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-2-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-3-read": [
+          200,
+          null,
+          14
+        ],
+        "new-3-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-3-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-3-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-3-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-4-read": [
+          200,
+          null,
+          14
+        ],
+        "new-4-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-4-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-4-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-4-writer1": [
+          200,
+          null,
+          0
+        ],
+        "new-5-read": [
+          200,
+          null,
+          14
+        ],
+        "new-5-reread": [
+          200,
+          null,
+          14
+        ],
+        "new-5-stale": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-5-writer0": [
+          412,
+          "PreconditionFailed",
+          345
+        ],
+        "new-5-writer1": [
+          200,
+          null,
+          0
+        ],
+        "pack-create": [
+          200,
+          null,
+          0
+        ],
+        "pack-duplicate": [
+          412,
+          "PreconditionFailed",
+          351
+        ],
+        "pack-full": [
+          200,
+          null,
+          8193
+        ],
+        "presigned-outside": [
+          416,
+          "InvalidRange",
+          322
+        ],
+        "presigned-range": [
+          206,
+          null,
+          4097
+        ],
+        "presigned-stale": [
+          412,
+          "PreconditionFailed",
+          351
+        ],
+        "ref-cas": [
+          200,
+          null,
+          0
+        ],
+        "ref-create": [
+          200,
+          null,
+          0
+        ],
+        "ref-fresh": [
+          200,
+          null,
+          6
+        ],
+        "ref-repeat-bytes": [
+          200,
+          null,
+          0
+        ],
+        "ref-repeat-read": [
+          200,
+          null,
+          6
+        ],
+        "ref-reread": [
+          200,
+          null,
+          6
+        ],
+        "ref-stale": [
+          412,
+          "PreconditionFailed",
+          341
+        ],
+        "ref-stale-cas": [
+          412,
+          "PreconditionFailed",
+          341
+        ],
+        "signed-outside": [
+          416,
+          "InvalidRange",
+          322
+        ],
+        "signed-range": [
+          206,
+          null,
+          4097
+        ],
+        "signed-stale": [
+          412,
+          "PreconditionFailed",
+          351
+        ]
+      },
+      "setup_requests": 1,
+      "started_utc": "2027-01-01T20:00:21.256806+00:00",
+      "winners": {
+        "cas": [
+          0,
+          1,
+          1,
+          1,
+          0,
+          1
+        ],
+        "new": [
+          1,
+          0,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "run_id": "REPO-REMOTE-005/RUN-20270101-001-4ec663f-linux-x64",
+  "sample_fields": [
+    "HTTP status",
+    "S3 error or null",
+    "response body bytes"
+  ],
+  "started_utc": "2027-01-01T20:00:21.210052+00:00",
+  "workload": {
+    "connection": "one HTTP/1.1 TCP socket per request",
+    "fixture_bytes": 8193,
+    "fixture_sha256": "9f1cfd6c0d07e209c6a108d2249ea01a7f93629c1f633b68128e1c9431b8db94",
+    "id": "local-s3-v1",
+    "pair_trials_per_condition": 6
+  },
+  "writer_modes": [
+    "SigV4 header",
+    "SigV4 URL"
+  ]
+}
