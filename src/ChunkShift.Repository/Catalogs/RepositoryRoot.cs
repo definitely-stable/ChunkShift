@@ -13,6 +13,7 @@ internal sealed record RepositoryLimits
 {
     internal IndexLimits Index { get; init; } = new();
     internal int MaxRootBytes { get; init; } = 32 << 20;
+    internal int MaxAdmissionMapBytes { get; init; } = 16 << 20;
     internal int MaxManifests { get; init; } = 65_536;
     internal long MaxManifestBytes { get; init; } = 1L << 30;
     internal long MaxTotalManifestBytes { get; init; } = 256L << 30;
@@ -22,7 +23,7 @@ internal sealed record RepositoryLimits
     {
         ArgumentNullException.ThrowIfNull(Index);
         Index.Validate();
-        if (MaxRootBytes < Header + Footer || MaxRootBytes > Array.MaxLength || MaxManifests < 0 ||
+        if (MaxRootBytes < Header + Footer || MaxRootBytes > Array.MaxLength || MaxAdmissionMapBytes < 0 || MaxManifests < 0 ||
             MaxManifestBytes < 0 || MaxTotalManifestBytes < 0 || MaxHistory < 1)
             throw new ArgumentException("Invalid repository resource limits.");
     }
@@ -121,15 +122,28 @@ internal sealed class RepositoryRoot
     }
 
     internal static RepositoryRoot Create(IReadOnlyCollection<PackDescriptor> packs,
-        IReadOnlyCollection<ManifestDescriptor> manifests, RepositoryLimits limits, CancellationToken ct)
+        IReadOnlyCollection<ManifestDescriptor> manifests, RepositoryLimits limits, CancellationToken ct,
+        IReadOnlyList<PackDescriptor>? retained = null)
     {
         ct.ThrowIfCancellationRequested();
-        byte[] image = new byte[limits.Size(packs.Count, manifests.Count)];
+        retained ??= [];
+        int total = checked(retained.Count + packs.Count);
+        byte[] image = new byte[limits.Size(total, manifests.Count)];
         Prefix(image, Magic);
-        WriteInt32LittleEndian(image.AsSpan(16), packs.Count);
+        WriteInt32LittleEndian(image.AsSpan(16), total);
         WriteInt32LittleEndian(image.AsSpan(20), manifests.Count);
-        int next = Header;
+        // Merge already ordered inputs directly into the canonical image.
+        // Construction rechecks the combined strict ordering and budgets.
+        int next = Header, old = 0;
         foreach (var pack in packs)
+        {
+            while (old < retained.Count && IndexOrder.Compare(retained[old].PackId.Value, pack.PackId.Value) < 0)
+                WritePack(retained[old++]);
+            WritePack(pack);
+        }
+        while (old < retained.Count) WritePack(retained[old++]);
+
+        void WritePack(PackDescriptor pack)
         {
             ct.ThrowIfCancellationRequested();
             var row = image.AsSpan(next, 80);

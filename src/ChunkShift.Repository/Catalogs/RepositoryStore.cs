@@ -5,7 +5,10 @@ using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Catalogs;
 
-internal readonly record struct PublicationResult(RepositoryHead Head, bool Changed, int Rebases);
+internal readonly record struct PublicationResult(RepositoryHead Head, bool Changed, int Rebases)
+{
+    internal long InheritedLocations { get; init; }
+}
 internal sealed class PublicationConflictException(string message) : IOException(message);
 internal enum PublicationStatus { Current, Historical, Unknown }
 
@@ -18,6 +21,10 @@ internal sealed class RepositoryStore
     private readonly PublicationFiles _files;
     private RepositoryLimits Limits => _files.Limits;
     private enum Change { Append, Compact, Rebuild }
+    // A single, policy-local receipt. Racing stores can cause a cache miss,
+    // never a hit on a different immutable head. No reader populates this.
+    private sealed record Admission(RepositoryHead Head, long DecodedBytes, long InheritedLocations);
+    private Admission? _accepted;
 
     internal RepositoryStore(string directory, RepositoryLimits? limits = null,
         Action<PublicationPoint>? checkpoint = null) =>
@@ -102,8 +109,9 @@ internal sealed class RepositoryStore
         internal readonly Dictionary<PackId, PackDescriptor> Inputs = [];
         internal readonly List<string> Paths = [];
         internal readonly SortedSet<ManifestDescriptor> Manifests = new(ManifestOrder);
-        internal PackDescriptor[]? Built;
+        internal PackDescriptor[] Built = [];
         internal IndexCatalog? Delta;
+        internal RepositoryReadView.AdmittedParent? Parent;
         internal Hash256 Space;
     }
 
@@ -140,18 +148,32 @@ internal sealed class RepositoryStore
 
             var basis = expected is { } head ? _files.Generation(head) : null;
             staged ??= await StageAsync(basis, change, plan, ct).ConfigureAwait(false);
-            if (staged.Head == expected)
+            bool changed = staged.Head != expected;
+            Admission? admitted = null;
+            if (!changed)
             {
-                await AdmitAsync(staged, change, plan, ct).ConfigureAwait(false);
-                if (Head(name) == expected) return new(staged.Head, false, rebases);
-                staged = null;
-                continue;
+                admitted = await AdmitAsync(staged, change, plan, ct).ConfigureAwait(false);
+                if (Head(name) != expected)
+                {
+                    staged = null;
+                    continue;
+                }
             }
-            var result = await _files.TrySwapAsync(name, expected, staged,
-                token => AdmitAsync(staged, change, plan, token), ct).ConfigureAwait(false);
-            if (result == SwapResult.Published) return new(staged.Head, true, rebases);
-            if (result == SwapResult.Busy && attempt + 1 < maxAttempts)
-                await Task.Delay(1 << Math.Min(attempt, 5), ct).ConfigureAwait(false);
+            else
+            {
+                var result = await _files.TrySwapAsync(name, expected, staged, async token =>
+                {
+                    admitted = await AdmitAsync(staged, change, plan, token).ConfigureAwait(false);
+                }, ct).ConfigureAwait(false);
+                if (result != SwapResult.Published)
+                {
+                    if (result == SwapResult.Busy && attempt + 1 < maxAttempts)
+                        await Task.Delay(1 << Math.Min(attempt, 5), ct).ConfigureAwait(false);
+                    continue;
+                }
+            }
+            Volatile.Write(ref _accepted, admitted);
+            return new(staged.Head, changed, rebases) { InheritedLocations = admitted!.InheritedLocations };
         }
         throw new PublicationConflictException("Ref changed or remained busy. Reload the current generation.");
     }
@@ -231,17 +253,28 @@ internal sealed class RepositoryStore
         }
         _files.Barrier(ct);
         _files.Signal(PublicationPoint.PacksReady);
-        if (added.Count == 0 && basis != null) return store.OpenCatalog(basis.Catalog, ct);
+        // Re-select on every rebase, including a winner that already added
+        // everything. Never infer admission from the reusable delta.
+        var current = basis == null ? null : store.OpenCatalog(basis.Catalog, ct);
+        plan.Parent = basis != null && Volatile.Read(ref _accepted) is { } receipt && receipt.Head == basis.Head
+            ? new(root!, current!, receipt.DecodedBytes) : null;
+        if (added.Count == 0 && current != null)
+        {
+            plan.Delta = null;
+            plan.Built = [];
+            return current;
+        }
 
+        added.Sort(static (a, b) => IndexOrder.Compare(a.PackId.Value, b.PackId.Value));
         // A winning writer may already have published part of our input.
         // Reuse only an exact surviving set in the same index namespace.
-        if (plan.Delta == null || plan.Space != space || !added.SequenceEqual(plan.Built!))
+        if (plan.Delta == null || plan.Space != space || !added.SequenceEqual(plan.Built))
         {
             plan.Delta = (await IndexRebuilder.RebuildAsync(store, Sources(added), ct: ct).ConfigureAwait(false)).Catalog;
             plan.Built = added.ToArray();
             plan.Space = space;
         }
-        return basis == null ? plan.Delta : AppendSegments(store, store.OpenCatalog(basis.Catalog, ct), plan.Delta, ct);
+        return current == null ? plan.Delta : AppendSegments(store, current, plan.Delta, ct);
     }
 
     private static IndexCatalog AppendSegments(IndexStore store, IndexCatalog basis, IndexCatalog delta,
@@ -275,14 +308,8 @@ internal sealed class RepositoryStore
 
     private async Task<RepositoryRoot> AppendRootAsync(RepositoryRoot? basis, AppendPlan plan, CancellationToken ct)
     {
-        var packs = new SortedDictionary<PackId, PackDescriptor>(PackOrder);
-        var manifests = new SortedSet<ManifestDescriptor>(ManifestOrder);
-        if (basis != null)
-        {
-            foreach (var pack in basis.Packs) packs.Add(pack.PackId, pack);
-            manifests.UnionWith(basis.Manifests);
-        }
-        foreach (var pack in plan.Inputs.Values) packs.TryAdd(pack.PackId, pack);
+        if (basis != null && plan.Built.Length == 0 && plan.Paths.Count == 0) return basis;
+        IReadOnlyCollection<ManifestDescriptor> manifests = basis?.Manifests ?? [];
         if (plan.Manifests.Count == 0 && plan.Paths.Count != 0)
         {
             long remaining = Limits.MaxTotalManifestBytes;
@@ -294,25 +321,30 @@ internal sealed class RepositoryStore
             }
             _files.Barrier(ct);
         }
-        foreach (var item in plan.Manifests)
+        if (plan.Manifests.Count != 0)
         {
             // BIDX and physical grouping are outside ManifestId. Preserve the
             // first accepted representation when rebasing equivalent content.
-            manifests.Add(item);
-            Limits.Size(packs.Count, manifests.Count);
+            var combined = new SortedSet<ManifestDescriptor>(manifests, ManifestOrder);
+            // UnionWith can substitute the incoming value on a comparer tie.
+            foreach (var item in plan.Manifests)
+            {
+                ct.ThrowIfCancellationRequested();
+                combined.Add(item);
+                Limits.Size((basis?.Packs.Count ?? 0) + plan.Built.Length, combined.Count);
+            }
+            manifests = combined;
         }
-        return RepositoryRoot.Create(packs.Values, manifests, Limits, ct);
+        return RepositoryRoot.Create(plan.Built, manifests, Limits, ct, basis?.Packs);
     }
 
-    private static readonly IComparer<PackId> PackOrder = Comparer<PackId>.Create(
-        static (x, y) => IndexOrder.Compare(x.Value, y.Value));
     private static readonly IComparer<ManifestDescriptor> ManifestOrder =
         Comparer<ManifestDescriptor>.Create(RepositoryRoot.Compare);
 
-    private async Task AdmitAsync(CatalogGeneration candidate, Change change, AppendPlan? plan, CancellationToken ct)
+    private async Task<Admission> AdmitAsync(CatalogGeneration candidate, Change change, AppendPlan? plan, CancellationToken ct)
     {
         var view = Open(candidate.Head, ct);
-        view.ValidateIndex(ct);
+        var (decoded, inherited) = view.ValidateIndex(ct, plan?.Parent);
         // A new manifest may rely entirely on accepted older packs. Include
         // those exact dependencies in the final physical check as well.
         var dependencies = plan == null ? null : new HashSet<PackId>(plan.Inputs.Keys);
@@ -338,5 +370,6 @@ internal sealed class RepositoryStore
                     throw new PackDescriptorMismatchException();
             }
         }
+        return new(candidate.Head, decoded, inherited);
     }
 }

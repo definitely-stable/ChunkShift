@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Indexes;
@@ -5,7 +6,10 @@ namespace ChunkShift.Repository.Indexes;
 internal enum IndexInstallPoint { Staged, Installed }
 
 internal readonly record struct IndexCoverage(int Packs, long Locations, long SegmentsOpened,
-    long BytesOpened, int Runs, long SpillBytesWritten, long PeakTemporaryBytes);
+    long BytesOpened, int Runs, long SpillBytesWritten, long PeakTemporaryBytes)
+{
+    internal long DecodedBytes { get; init; }
+}
 
 /// <summary>
 /// Private local store for derived artifacts. Paths come only from typed digests.
@@ -172,14 +176,16 @@ internal sealed class IndexStore
 
     // A full pass at admission, never an implicit scan during a point lookup.
     // Key ranges can divide a pack at arbitrary ordinals. Check adjacency
-    // across those ranges too. Defer only out-of-order frames to bounded sort.
+    // across those ranges too. A repository can reserve a small direct map
+    // for deferred extents. Larger sets retain the bounded external sort.
     internal IndexCoverage Validate(IndexCatalog catalog, CancellationToken ct = default) =>
         Validate(catalog, null, ct);
 
-    internal IndexCoverage Validate(IndexCatalog catalog, Action<PackDescriptor>? checkMembership, CancellationToken ct)
+    internal IndexCoverage Validate(IndexCatalog catalog, Action<PackDescriptor>? checkMembership,
+        CancellationToken ct, int mapBytes = 0, Action<IndexHit>? collect = null)
     {
         ct.ThrowIfCancellationRequested();
-        return ValidateView(new GlobalIndex(this, catalog), checkMembership, ct);
+        return ValidateView(new GlobalIndex(this, catalog), checkMembership, ct, mapBytes, collect);
     }
 
     internal IndexCoverage ValidateSections(IndexCatalog catalog, Func<int, Stream> openImage,
@@ -189,12 +195,16 @@ internal sealed class IndexStore
         return ValidateView(new GlobalIndex(Limits, catalog, openImage), null, ct);
     }
 
-    private IndexCoverage ValidateView(GlobalIndex view, Action<PackDescriptor>? checkMembership, CancellationToken ct)
+    private IndexCoverage ValidateView(GlobalIndex view, Action<PackDescriptor>? checkMembership,
+        CancellationToken ct, int mapBytes = 0, Action<IndexHit>? collect = null)
     {
         var catalog = view.Catalog;
         var coverage = new Dictionary<PackId, Coverage>();
         long physical = 0, decoded = 0, frames = 0, actual = 0;
         LocationSort? pending = null;
+        int capacity = (int)Math.Min(catalog.Locations, mapBytes / Unsafe.SizeOf<Extent>());
+        int reserved = 0;
+        Extent[]? map = null;
         try
         {
             view.VisitAll(item =>
@@ -215,7 +225,16 @@ internal sealed class IndexStore
                     throw new InvalidDataException("Conflicting pack identity across ranges.");
                 if (item.Frame.RawLength > Limits.MaxDecodedBytes - decoded)
                     throw new IndexLimitException("Decoded length budget exceeded.");
-                if (item.Frame.Ordinal > seen.Next)
+                // Reserve once at a pack's first inversion. Space only
+                // decreases, so a pack sent to the sorter cannot switch later.
+                if (seen.MapStart < 0 && item.Frame.Ordinal > seen.Next && pack.FrameCount <= capacity - reserved)
+                {
+                    map ??= new Extent[capacity];
+                    seen.MapStart = reserved;
+                    reserved += pack.FrameCount;
+                }
+                if (seen.MapStart >= 0) seen.Defer(item.Frame, map!);
+                else if (item.Frame.Ordinal > seen.Next)
                 {
                     pending ??= new LocationSort(Limits, ct, PhysicalOrder);
                     pending.Add(new(pack.PackId, item.Frame));
@@ -223,16 +242,18 @@ internal sealed class IndexStore
                 else seen.Accept(item.Frame, Limits.Pack.MaxDecodedBytes);
                 ++actual;
                 decoded += item.Frame.RawLength;
+                collect?.Invoke(item);
             }, ct);
             if (actual != frames) throw new InvalidDataException("Catalog omits or repeats pack frames.");
             pending?.Finish(row => coverage[row.PackId].Accept(row.Frame, Limits.Pack.MaxDecodedBytes));
             foreach (var seen in coverage.Values)
             {
                 ct.ThrowIfCancellationRequested();
+                if (seen.MapStart >= 0) seen.Drain(map!, Limits.Pack.MaxDecodedBytes, ct);
                 seen.CheckComplete();
             }
             return new(coverage.Count, actual, view.SegmentsOpened, view.BytesOpened, pending?.RunsWritten ?? 0,
-                pending?.BytesWritten ?? 0, pending?.PeakBytes ?? 0);
+                pending?.BytesWritten ?? 0, pending?.PeakBytes ?? 0) { DecodedBytes = decoded };
         }
         finally
         {
@@ -240,22 +261,49 @@ internal sealed class IndexStore
         }
     }
 
+    private readonly record struct Extent(long Offset, int Stored, int Raw)
+    {
+        internal Extent(PackLocation frame) : this(frame.Offset, frame.StoredLength, frame.RawLength) { }
+    }
+
     private sealed class Coverage(PackDescriptor pack)
     {
         internal PackDescriptor Descriptor => pack;
         internal int Next { get; private set; }
+        internal int MapStart { get; set; } = -1;
         private long _position = PackLayout.HeaderBytes;
         private long _decoded;
 
-        internal void Accept(PackLocation frame, long limit)
+        internal void Defer(PackLocation frame, Extent[] map)
         {
-            if (frame.Ordinal != Next || frame.Offset != _position)
+            ref var slot = ref map[MapStart + frame.Ordinal];
+            // Every legal offset follows the nonempty pack header, even
+            // for a zero-byte frame. Zero therefore means no frame.
+            if (frame.Ordinal < Next || slot.Offset != 0)
+                throw new InvalidDataException("Repeated deferred frame across ranges.");
+            slot = new(frame);
+        }
+
+        internal void Drain(Extent[] map, long limit, CancellationToken ct)
+        {
+            while (Next < pack.FrameCount)
+            {
+                if ((Next & 4095) == 0) ct.ThrowIfCancellationRequested();
+                Accept(Next, map[MapStart + Next], limit);
+            }
+        }
+
+        internal void Accept(PackLocation frame, long limit) => Accept(frame.Ordinal, new(frame), limit);
+
+        private void Accept(int ordinal, Extent frame, long limit)
+        {
+            if (ordinal != Next || frame.Offset != _position)
                 throw new InvalidDataException("Missing, repeated or non-contiguous frame across ranges.");
-            if (frame.RawLength > limit - _decoded)
+            if (frame.Raw > limit - _decoded)
                 throw new IndexLimitException("Decoded pack length exceeds the limit.");
             ++Next;
-            _position = checked(_position + frame.StoredLength);
-            _decoded += frame.RawLength;
+            _position = checked(_position + frame.Stored);
+            _decoded += frame.Raw;
         }
 
         internal void CheckComplete()

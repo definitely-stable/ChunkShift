@@ -68,14 +68,89 @@ internal sealed class RepositoryReadView
         return RepositoryPackReader.OpenAsync(_files, Generation.Head, pack, ct);
     }
 
-    // The mutator admits new packs through the verified builder and inherits
-    // old pins only from the accepted parent. Never trust a loose GIC file.
-    internal void ValidateIndex(CancellationToken ct)
+    // Supplied only by a writer that admitted this exact parent under the
+    // same limits. The parent images live for one staging attempt.
+    internal sealed record AdmittedParent(RepositoryRoot Root, IndexCatalog Catalog, long DecodedBytes);
+
+    internal (long Decoded, long Inherited) ValidateIndex(CancellationToken ct, AdmittedParent? parent = null)
     {
-        var coverage = _store.Validate(_index.Catalog, CheckPack, ct);
+        ct.ThrowIfCancellationRequested();
+        if (parent != null && TryValidateAppend(parent, ct) is { } decoded)
+            return (decoded, parent.Root.Locations);
+        var coverage = _store.Validate(_index.Catalog, CheckPack, ct, _files.Limits.MaxAdmissionMapBytes);
         if (coverage.Packs != Root.Packs.Count || coverage.Locations != Root.Locations)
             throw new InvalidDataException("Incomplete retained pack coverage.");
+        return (coverage.DecodedBytes, 0);
     }
+
+    // Inherit only cross-segment coverage of a proven suffix. The fresh
+    // view still reads, hashes and structurally validates every GIX.
+    private long? TryValidateAppend(AdmittedParent parent, CancellationToken ct)
+    {
+        const int maxDelta = 4096;
+        var entries = _index.Catalog.Entries;
+        int prefix = entries.Length - parent.Catalog.Entries.Length;
+        long added = Root.Locations - parent.Root.Locations;
+        if (parent.Root.Locations == 0 || added is < 0 or > maxDelta || entries.Length > 65_536 ||
+            prefix < 0 || !entries[prefix..].SequenceEqual(parent.Catalog.Entries) || _index.SegmentsOpened != 0)
+            return null;
+        foreach (var slot in entries[..prefix])
+            if (slot.Level != 0) return null;
+
+        // Both roots are strictly ordered by PackId. The old pack set,
+        // including every physical descriptor, must be an exact subsequence.
+        int previous = 0;
+        foreach (var pack in Root.Packs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (previous < parent.Root.Packs.Count && parent.Root.Packs[previous] == pack) ++previous;
+        }
+        if (previous != parent.Root.Packs.Count)
+            throw new InvalidDataException("Append changed a retained pack.");
+
+        var keys = new ChunkObjectKey[entries.Length + (int)added];
+        int count = 0;
+        long decoded = parent.DecodedBytes;
+        if (prefix != 0)
+        {
+            var delta = IndexCatalog.Create(entries[..prefix], null, _store.Limits);
+            if (delta.Locations != added) throw new InvalidDataException("Incorrect delta extent.");
+            var extra = _store.Validate(delta, pack =>
+            {
+                CheckPack(pack);
+                if (parent.Root.Find(pack.PackId) != null)
+                    throw new InvalidDataException("Append repeats an inherited pack.");
+            }, ct, _files.Limits.MaxAdmissionMapBytes, hit => keys[count++] = hit.Frame.Key);
+            if (extra.Packs != Root.Packs.Count - previous || extra.Locations != added)
+                throw new InvalidDataException("Incomplete delta pack coverage.");
+            if (extra.DecodedBytes > _store.Limits.MaxDecodedBytes - decoded)
+                throw new IndexLimitException("Decoded length budget exceeded.");
+            decoded += extra.DecodedBytes;
+        }
+        else if (added != 0) throw new InvalidDataException("Missing delta.");
+
+        // A first-key probe forces every slot through the existing pinned
+        // window loader. Each changed key also goes through the normal merge
+        // across all layers, including length and combined copy limits.
+        foreach (var slot in entries)
+            keys[count++] = new(slot.Segment.Suite, new(slot.Segment.First));
+        Array.Sort(keys, 0, count, KeyOrder);
+        int distinct = 0;
+        for (int i = 0; i < count; ++i)
+            if (distinct == 0 || keys[i] != keys[distinct - 1]) keys[distinct++] = keys[i];
+        int answered = 0;
+        _index.BatchLocate(keys.AsSpan(0, distinct), (query, hit) =>
+        {
+            if (query > answered || query < answered - 1 || hit.Frame.Key != keys[query])
+                throw new InvalidDataException("Incorrect admission probe result.");
+            answered = query + 1;
+        }, ct);
+        if (answered != distinct || _index.SegmentsOpened != entries.Length)
+            throw new InvalidDataException("Incomplete physical segment validation.");
+        return decoded;
+    }
+
+    private static readonly IComparer<ChunkObjectKey> KeyOrder = Comparer<ChunkObjectKey>.Create(IndexOrder.Compare);
 
     internal Task CheckManifestAsync(ManifestDescriptor manifest, HashSet<PackId>? dependencies, CancellationToken ct) =>
         ManifestFiles.CheckAsync(_files, manifest, _index, dependencies, ct);
