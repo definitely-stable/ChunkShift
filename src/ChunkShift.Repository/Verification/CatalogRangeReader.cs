@@ -26,7 +26,9 @@ internal sealed partial class VerifiedRangeReader
         ReadOnlySpan<RangeEndpoint> inputs, FetchPolicy? policy = null, CancellationToken ct = default)
     {
         if (inputs.Length > FetchPolicy.MaximumSources) throw new ArgumentOutOfRangeException(nameof(inputs));
-        var view = new RepositoryStore(directory, limits).Open(pinned, ct);
+        var files = new PublicationFiles(directory, limits, null);
+        using var opening = files.Pin();
+        var view = new RepositoryReadView(files, files.Generation(pinned), ct);
         var packLimits = limits.Index.Pack;
         var endpoints = inputs.ToArray();
         var eligible = new HashSet<PackId>();
@@ -63,6 +65,6 @@ internal sealed partial class VerifiedRangeReader
             decoder.Verify(new(frame.Key, frame.Ordinal, frame.Offset, frame.RawLength,
                 frame.StoredLength, frame.Crc32C, (PackEncoding)frame.Encoding), stored, decoded);
         }
-        return new(pinned.Id.Value, endpoints, Locate, policy, Verify);
+        return new(pinned.Id.Value, endpoints, Locate, policy, Verify) { _pin = files.Pin() };
     }
 }

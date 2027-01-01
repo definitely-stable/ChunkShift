@@ -6,8 +6,22 @@ using ChunkShift.Repository.Packs;
 namespace ChunkShift.Repository.Catalogs;
 
 /// <summary>One pinned generation, single consumer. No path or ref lookup can advance it.</summary>
-internal sealed class RepositoryReadView
+internal sealed class RepositoryReadView : IDisposable
 {
+    private readonly FileStream? _pin;
+    private void CheckOpen() => ObjectDisposedException.ThrowIf(_pin is { CanRead: false }, this);
+    public void Dispose() => _pin?.Dispose();
+
+    internal void VisitAll(Action<IndexHit> emit, CancellationToken ct)
+    {
+        CheckOpen();
+        _index.VisitAll(hit =>
+        {
+            CheckPack(hit.Pack);
+            emit(hit);
+        }, ct);
+    }
+
     private readonly PublicationFiles _files;
     private readonly IndexStore _store;
     private readonly GlobalIndex _index;
@@ -15,8 +29,10 @@ internal sealed class RepositoryReadView
     internal CatalogGeneration Generation { get; }
     internal RepositoryRoot Root { get; }
 
-    internal RepositoryReadView(PublicationFiles files, CatalogGeneration generation, CancellationToken ct)
+    internal RepositoryReadView(PublicationFiles files, CatalogGeneration generation, CancellationToken ct,
+        FileStream? pin = null)
     {
+        _pin = pin;
         _files = files;
         Generation = generation;
         Root = files.Root(generation.Root, ct);
@@ -35,6 +51,7 @@ internal sealed class RepositoryReadView
 
     internal IndexHit[] Locate(ChunkObjectKey key, CancellationToken ct = default)
     {
+        CheckOpen();
         var hits = _index.Locate(key, ct);
         foreach (var hit in hits) CheckPack(hit.Pack);
         return hits;
@@ -43,6 +60,7 @@ internal sealed class RepositoryReadView
     internal void BatchLocate(ReadOnlySpan<ChunkObjectKey> queries, Action<int, IndexHit> emit,
         CancellationToken ct = default)
     {
+        CheckOpen();
         ArgumentNullException.ThrowIfNull(emit);
         _index.BatchLocate(queries, (i, hit) =>
         {
@@ -51,8 +69,11 @@ internal sealed class RepositoryReadView
         }, ct);
     }
 
-    internal Task<FileStream> OpenManifestAsync(int ordinal, CancellationToken ct = default) =>
-        ManifestFiles.OpenAsync(_files, Root.Manifests[ordinal], ct);
+    internal Task<FileStream> OpenManifestAsync(int ordinal, CancellationToken ct = default)
+    {
+        CheckOpen();
+        return ManifestFiles.OpenAsync(_files, Root.Manifests[ordinal], ct);
+    }
 
     internal async Task<byte[]> ReadAsync(ChunkObjectKey key, int expectedLength, CancellationToken ct = default)
     {
@@ -65,6 +86,7 @@ internal sealed class RepositoryReadView
 
     internal Task<RepositoryPackReader> OpenPackAsync(PackId id, CancellationToken ct = default)
     {
+        CheckOpen();
         var pack = Root.Find(id) ?? throw new KeyNotFoundException("Pack is not retained by this generation.");
         return RepositoryPackReader.OpenAsync(_files, Generation.Head, pack, ct);
     }
@@ -197,11 +219,13 @@ internal sealed class RepositoryReadView
 
     // A scrub checks persisted bytes even when lookups have populated the
     // reader's windows. Reopen this exact pin, never the moving ref.
-    internal Task VerifyAsync(CancellationToken ct = default)
+    internal async Task VerifyAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var fresh = new RepositoryReadView(_files, _files.Generation(Generation.Head), ct);
-        return fresh.VerifyCoreAsync(ct);
+        using var session = _files.Pin();
+        CheckOpen();
+        using var fresh = new RepositoryReadView(_files, _files.Generation(Generation.Head), ct);
+        await fresh.VerifyCoreAsync(ct).ConfigureAwait(false);
     }
 
     // Sort the index projection by physical ordinal and compare every field

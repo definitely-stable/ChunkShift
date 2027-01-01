@@ -11,8 +11,14 @@ internal sealed record RangeResult(int OutputBytes, int UniqueFrames, int Packs,
 /// One pinned metadata snapshot. Sources are caller-owned, exact-read transports.
 /// Partial reads never populate a whole-pack lease or bypass logical verification.
 /// </summary>
-internal sealed partial class VerifiedRangeReader
+internal sealed partial class VerifiedRangeReader : IDisposable
 {
+    private FileStream? _pin;
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _busy, 2) == 0) _pin?.Dispose();
+    }
+
     private delegate void Lookup(ChunkObjectKey[] keys, Action<Hash256, StoredFrame> add, CancellationToken ct);
     private delegate void Decode(StoredFrame frame, ReadOnlySpan<byte> stored, Span<byte> decoded);
     private readonly Dictionary<Hash256, RangeEndpoint> _sources = [];
@@ -134,7 +140,9 @@ internal sealed partial class VerifiedRangeReader
         SafeFileHandle? staging, long targetStart, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (Interlocked.Exchange(ref _busy, 1) != 0)
+        int state = Interlocked.CompareExchange(ref _busy, 1, 0);
+        ObjectDisposedException.ThrowIf(state == 2, this);
+        if (state != 0)
             throw new InvalidOperationException("Use one consumer per pinned view.");
         try
         {
@@ -281,6 +289,9 @@ internal sealed partial class VerifiedRangeReader
             if (buffer is { Length: > 0 }) await stream!.WriteAsync(buffer, ct).ConfigureAwait(false);
             return new(window.OutputBytes, progress.Count, packs, ranges, transfers, authenticated, first, rejected.OrderBy(id => id.ToHexLower(), StringComparer.Ordinal).ToArray());
         }
-        finally { Volatile.Write(ref _busy, 0); }
+        finally
+        {
+            if (Interlocked.CompareExchange(ref _busy, 0, 1) == 2) _pin?.Dispose();
+        }
     }
 }

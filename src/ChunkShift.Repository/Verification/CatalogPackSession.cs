@@ -16,6 +16,7 @@ internal sealed partial class VerifiedPackSession
         budget.Validate();
         ct.ThrowIfCancellationRequested();
         var files = new PublicationFiles(directory, limits, null);
+        using var opening = files.Pin();
         var view = new RepositoryReadView(files, files.Generation(head), ct);
         var pack = view.Root.Find(id) ?? throw new KeyNotFoundException("Pack outside this generation.");
         var policy = limits.Index.Pack;

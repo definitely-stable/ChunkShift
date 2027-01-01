@@ -51,7 +51,7 @@ internal static class V1RepositoryCommands
         CatalogGeneration.CheckName(name);
         string cut = args.Length == 4 ? "none" : args[5];
         if (cut is not ("none" or "fail-report") &&
-            !Enum.GetValues<PublicationPoint>().Any(point => Label(point) == cut))
+            !Enum.GetValues<PublicationPoint>().Any(point => point <= PublicationPoint.DependenciesChecked && Label(point) == cut))
             throw new ArgumentException("Unknown cut.");
         var limits = new RepositoryLimits();
         var store = new RepositoryStore(root, limits, point =>
