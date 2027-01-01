@@ -1,4 +1,6 @@
 using System;
+using System.Runtime;
+using System.Runtime.InteropServices;
 using ChunkShift.Hashing;
 using ChunkShift.Primitives;
 
@@ -50,8 +52,13 @@ public class HashSuiteHasherTests
         // and the original 64-byte regression costs 16 KiB in the first batch.
         long first = Measure();
         long repeated = Measure();
-        Assert.InRange(Math.Min(first, repeated), 0, backendBudget + 1024);
-        Assert.InRange(Math.Max(first, repeated), 0, backendBudget + 4096);
+        const long smallerLimit = backendBudget + 1024;
+        const long largerLimit = backendBudget + 4096;
+        long smaller = Math.Min(first, repeated);
+        if (smaller < 0 || smaller > smallerLimit || Math.Max(first, repeated) > largerLimit)
+        {
+            ReportFailure(first, repeated);
+        }
 
         long Measure()
         {
@@ -65,6 +72,18 @@ public class HashSuiteHasherTests
             long delta = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.True(valid);
             return delta;
+        }
+
+        // Query the environment only on failure, after both original batches.
+        static void ReportFailure(long firstBatch, long repeatedBatch)
+        {
+            Assert.Fail(
+                $"Thread allocations for {iterations} calls per batch. First={firstBatch} B, repeated={repeatedBatch} B. " +
+                $"Allowed smaller=0..{smallerLimit} B, larger=0..{largerLimit} B. " +
+                $"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, " +
+                $"{RuntimeInformation.ProcessArchitecture}, CPUs={Environment.ProcessorCount}, " +
+                $"serverGC={GCSettings.IsServerGC}, poolThread={Thread.CurrentThread.IsThreadPoolThread}, " +
+                $"syncContext={SynchronizationContext.Current?.GetType().Name ?? "none"}.");
         }
     }
 

@@ -40,7 +40,7 @@ jobs:
           if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.cases -ne 21600 -or $s.case_issued -ne 6 -or $s.case_validated -ne 6 -or $s.matrix_cases -ne 768 -or $s.matrix_issued -ne 24 -or $s.matrix_validated -ne 6 -or $s.scenarios -ne 174 -or $s.scenario_issued -ne 72 -or $s.scenario_validated -ne 0 -or $s.replay_denied -ne 22542 -or $s.qualification -ne "TRUSTED_EVIDENCE_PROPOSAL_MODEL_ONLY" -or $s.authority -ne "NONE" -or $s.ack_status -ne "UNKNOWN" -or $s.physical_replay) { throw "Model qualification differs" }
       - name: Preserve exact-head deterministic corpus
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-recovery-proposal-${{ matrix.os }}
           path: ${{ runner.temp }}/recovery-proposal/
