@@ -61,6 +61,7 @@ internal static class Channel
 // or metadata cache. Presigned pack reads are counted by the range source.
 internal sealed class Grants(Uri origin)
 {
+    private readonly List<string> _index = [];
     internal int Gets { get; private set; }
     internal int Creates { get; private set; }
     internal int RefGets { get; private set; }
@@ -75,6 +76,7 @@ internal sealed class Grants(Uri origin)
         {
             if (head) ++RefGets;
             else ++Gets;
+            if (Path.GetExtension(key) is ".gic" or ".gix") _index.Add(key);
             Console.WriteLine($"G\t{key}");
         }
         else if (condition == "*")
@@ -96,7 +98,20 @@ internal sealed class Grants(Uri origin)
         return result;
     }
 
-    internal void Reset() => Gets = Creates = RefGets = RefCreates = RefUpdates = 0;
+    internal void Reset()
+    {
+        Gets = Creates = RefGets = RefCreates = RefUpdates = 0;
+        _index.Clear();
+    }
+
+    // Measure only immutable index files actually downloaded on this pin.
+    // The local signer already checked every key against the wire grammar.
+    internal long IndexBytes(string cache)
+    {
+        Channel.Require(_index.Count == 0 || _index.Count == 2 &&
+            _index.Select(key => Path.GetExtension(key)).Distinct().Count() == 2);
+        return _index.Sum(key => new FileInfo(Path.Combine(cache, key)).Length);
+    }
 
     internal void Check(int gets, int creates, int refGets, int refCreates, int refUpdates) =>
         Channel.Require((Gets, Creates, RefGets, RefCreates, RefUpdates) ==

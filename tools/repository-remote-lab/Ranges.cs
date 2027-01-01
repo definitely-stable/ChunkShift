@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using ChunkShift.Primitives;
@@ -10,9 +11,9 @@ namespace ChunkShift.Repository.RemoteLab;
 
 internal sealed class Ranges(Uri origin) : IDisposable
 {
-    private const int RequestBytes = 64 << 10;
+    private const int SmallLimit = 64 << 10;
     private static readonly FetchPolicy Policy = new(Parallelism: 2, GapBytes: 0,
-        RequestBytes: RequestBytes, PrimaryOnly: true);
+        RequestBytes: 4 << 20, PrimaryOnly: true);
     private sealed record Source(PackDescriptor Descriptor, Uri Target, string Validator);
     private readonly Dictionary<Hash256, Source> _sources = [];
     private readonly ConcurrentQueue<HttpRangeAttempt> _attempts = new();
@@ -60,11 +61,24 @@ internal sealed class Ranges(Uri origin) : IDisposable
         grants.Check(1, 0, 0, 0, 0);
         _sources.Add(pack.PackId.Value, new(pack, uri, tag!));
         _http ??= new HttpRangeSource(uri, tag!, maxConcurrency: 2, maxAttempts: 1,
-            maxRangeBytes: RequestBytes, observe: _attempts.Enqueue);
+            maxRangeBytes: Policy.RequestBytes, observe: _attempts.Enqueue);
         Record(phase, 1, (int)response.StatusCode, 1, Microseconds(start));
     }
 
     private readonly record struct Extent(Hash256 Pack, long Offset, int Length);
+
+    // Measure the first externally visible verified stream output. The pin
+    // does not expose a callback for internal frame verification or file I/O.
+    private sealed class CapturedOutput : MemoryStream
+    {
+        internal long FirstWrite { get; private set; }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!buffer.IsEmpty && FirstWrite == 0) FirstWrite = Stopwatch.GetTimestamp();
+            return base.WriteAsync(buffer, cancellationToken);
+        }
+    }
 
     // Independent of the range planner. Compare exact unions of physical
     // frame extents and actual reads. Reject overlaps even if totals agree.
@@ -94,10 +108,16 @@ internal sealed class Ranges(Uri origin) : IDisposable
     }
 
     internal async Task RestoreAsync(string phase, RemoteMetadataPin pin, Image image,
-        int offset, int length, int packCount, bool file, CancellationToken ct)
+        int offset, int length, int packCount, bool file, CancellationToken ct, bool limited = false)
     {
         Phase = phase;
-        var http = _http!;
+        var source = _sources[image.Added.PackId.Value];
+        using var smaller = limited
+            ? new HttpRangeSource(source.Target, source.Validator, maxConcurrency: 2, maxAttempts: 1,
+                maxRangeBytes: SmallLimit, observe: _attempts.Enqueue)
+            : null;
+        var http = smaller ?? _http!;
+        int limit = limited ? SmallLimit : Policy.RequestBytes;
         var actual = new ConcurrentQueue<Extent>();
         var pieces = image.Pieces.Where(p => p.Start < offset + length &&
             p.Start + p.Location.Frame.RawLength > offset).ToArray();
@@ -113,10 +133,11 @@ internal sealed class Ranges(Uri origin) : IDisposable
             Require(pack == new RangePack(pin.Head.Id.Value, descriptor.PackId.Value, descriptor.PackDigest.Value,
                 descriptor.HashSuite, descriptor.PhysicalBytes, descriptor.FrameCount));
             var endpoint = http.BindPack(pack, target.Target, target.Validator, multipart: false);
-            Require(endpoint.Remote && endpoint.Batch == null && endpoint.Proof == null);
+            Require(endpoint.Remote && endpoint.Batch == null && endpoint.Proof == null &&
+                endpoint.MaxReadBytes == limit);
             async ValueTask Read(long start, long total, Memory<byte> output, CancellationToken token)
             {
-                Require(total == pack.Bytes && output.Length <= RequestBytes);
+                Require(total == pack.Bytes && output.Length <= limit);
                 await endpoint.Read(start, total, output, token).ConfigureAwait(false);
                 actual.Enqueue(new(pack.Id, start, output.Length));
             }
@@ -128,12 +149,14 @@ internal sealed class Ranges(Uri origin) : IDisposable
         _attempts.Clear();
         int requests = http.Requests;
         long before = http.ReceivedBytes;
-        using var output = new MemoryStream();
+        using var output = new CapturedOutput();
         long started = Start(phase);
         var summary = file
             ? await pin.ToNewFileAsync(ordinal, offset, length, path, Bind, Policy, ct: ct).ConfigureAwait(false)
             : await pin.ToStreamAsync(ordinal, offset, length, output, Bind, Policy, ct: ct).ConfigureAwait(false);
         long elapsed = Microseconds(started);
+        long first = file ? 0 : Stopwatch.GetElapsedTime(started, output.FirstWrite).Ticks / 10;
+        Require(file || first > 0 && first <= elapsed);
         byte[] bytes = file ? await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false) : output.ToArray();
         Require(bytes.AsSpan().SequenceEqual(image.Bytes.AsSpan(offset, length)));
         if (!file) await File.WriteAllBytesAsync(path, bytes, ct).ConfigureAwait(false);
@@ -141,15 +164,19 @@ internal sealed class Ranges(Uri origin) : IDisposable
         int calls = http.Requests - requests;
         long received = http.ReceivedBytes - before;
         Require(expected.SequenceEqual(Union(actual)) && expected.Sum(x => x.Length) == received &&
-            expected.Sum(x => 1 + (x.Length - 1) / RequestBytes) == calls && calls == actual.Count &&
+            expected.Sum(x => 1 + (x.Length - 1) / limit) == calls && calls == actual.Count && calls <= 30 &&
             _attempts.Count == calls && http.Retries == 0 &&
-            _attempts.All(x => x is { Number: 1, Parts: 1, Outcome: RangeOutcome.Success, Concurrency: 1 or 2 }));
+            _attempts.All(x => x is { Number: 1, Parts: 1, Outcome: RangeOutcome.Success, Concurrency: 1 or 2,
+                Limit: 2 }));
+        // Bit i is set when the i-th completion observed two active calls
+        // at admission. This fixture has two slots and at most 15 calls.
+        int overlaps = _attempts.Select((x, i) => (x.Concurrency - 1) << i).Sum();
         Require(summary.OutputBytes == length && summary.Windows == 1 && summary.Occurrences == pieces.Length &&
             summary.WindowKeys == distinct.Length && summary.InputHits == 0 && summary.Packs == packCount &&
             summary.Ranges == expected.Length && summary.Fetched == received && summary.Authenticated == 0 &&
             summary.Rejections == 0);
         Record(phase, offset, length, summary.Occurrences, summary.WindowKeys, summary.Packs, summary.Ranges,
-            calls, received, summary.Authenticated, _attempts.Max(x => x.Concurrency), elapsed);
+            calls, received, summary.Authenticated, _attempts.Max(x => x.Concurrency), overlaps, first, elapsed);
     }
 
     internal async Task RejectStaleAsync(RemoteMetadataPin held, Image first, Image second, CancellationToken ct)

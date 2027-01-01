@@ -89,6 +89,8 @@ internal sealed class Program(Uri origin, Fixture fixture)
             using var pin = await PinAsync(cache, "delta2", g2, 2, 5, delta, ct).ConfigureAwait(false);
             await ranges.RestoreAsync("file1", held, first, 0, first.Bytes.Length, 1, true, ct).ConfigureAwait(false);
             await ranges.RestoreAsync("file2", pin, second, 0, second.Bytes.Length, 2, true, ct).ConfigureAwait(false);
+            await ranges.RestoreAsync("split2", pin, second, 0, second.Bytes.Length, 2, true, ct, limited: true)
+                .ConfigureAwait(false);
             await ranges.RejectStaleAsync(held, first, second, ct).ConfigureAwait(false);
         }
 
@@ -185,7 +187,10 @@ internal sealed class Program(Uri origin, Fixture fixture)
             Require(pin.Head == expected.Head && pin.CacheHits == hits && pin.ImmutableDownloads == downloads &&
                 pin.MetadataBytesDownloaded == bytes + 2 * MetadataHttpSource.RefBytes &&
                 pin.Manifests.Count == expected.Head.Sequence);
-            Record(phase, hits, downloads, _reader.RefGets, pin.MetadataBytesDownloaded, Microseconds(start));
+            long elapsed = Microseconds(start);
+            long index = _reader.IndexBytes(fixture.Cache);
+            Require(downloads == 0 ? index == 0 : index > 0 && index < bytes);
+            Record(phase, hits, downloads, _reader.RefGets, pin.MetadataBytesDownloaded, index, elapsed);
             return pin;
         }
         catch

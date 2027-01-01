@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from collections import Counter
 import contextlib
+import ctypes
 from datetime import datetime, timezone
 from hashlib import file_digest, sha256
 import json
@@ -14,9 +15,10 @@ import subprocess
 import sys
 import tempfile
 from threading import Timer
+import time
 from urllib.parse import urlsplit
 
-from audit import EXPERIMENT, FIELDS, LANES, audit, compare, files, parse_row, payloads, require
+from audit import EXPERIMENT, FIELDS, LANES, LIMIT, SMALL, audit, compare, files, parse_row, payloads, redacted, require
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -59,11 +61,13 @@ def information(tools, sequence, development):
     sdk = subprocess.check_output(["dotnet", "--version"], cwd=REPO, text=True, stderr=subprocess.DEVNULL).strip()
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", sdk) is not None)
     return {
-        "experiment_id": EXPERIMENT, "run_id": None if development else run, "issues": [13, 148],
+        "experiment_id": EXPERIMENT, "run_id": run, "development_only": development, "issues": [13, 148],
         "started_utc": started.isoformat(), "commit": commit, "dirty_tree": base["dirty_tree"],
         "definition_sha256": definition.hexdigest(), "providers_sha256": base["definition_sha256"],
-        "assemblies_sha256": binaries, "environment": dict(base["environment"], sdk=sdk, dotnet_processors=2),
-        "workload": {"id": "local-remote-commit-v1", "request_bytes": 64 << 10, "parallelism": 2,
+        "assemblies_sha256": binaries, "environment": dict(base["environment"], sdk=sdk, dotnet_processors=2,
+                                                            mode="Release JIT"),
+        "workload": {"id": "local-remote-commit-v2", "request_bytes": LIMIT, "parallelism": 2,
+                     "split_endpoint_bytes": SMALL,
                      "metadata_bytes": 8 << 20, "metadata_files": 16, "max_pins": 2,
                      "content_sha256": [sha256(data).hexdigest() for data in payloads()]},
     }
@@ -162,6 +166,21 @@ def exercise(provider, tools, revision):
     return lane
 
 
+def reap():
+    # Called by the standalone Linux runner only, after both the managed
+    # child and the provider group have stopped. A nested service can leave
+    # an exited worker behind on hosts whose PID 1 does not wait for it.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            require(time.monotonic() < deadline)
+            time.sleep(0.02)
+
+
 def main():
     parser = Parser(description=__doc__)
     parser.add_argument("--tools", type=Path, required=True)
@@ -174,7 +193,18 @@ def main():
     tools = args.tools.resolve(strict=True)
     with open(os.devnull, "w") as quiet, contextlib.redirect_stderr(quiet), contextlib.redirect_stdout(quiet):
         record = information(tools, args.sequence, args.development)
-        record["lanes"] = {name: exercise(name, tools, record["commit"]) for name in LANES}
+        # PR_SET_CHILD_SUBREAPER is process-local. Do not rely on an init
+        # daemon to reap grandchildren of this disposable runner.
+        require(ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0)
+        record["lanes"] = {}
+        for name in LANES:
+            lane = exercise(name, tools, record["commit"])
+            record["lanes"][name] = lane
+            try:
+                reap()
+            except Exception:
+                lane["passed"] = False
+                lane.setdefault("failure", {"phase": "cleanup"})
     passed = all(lane["passed"] for lane in record["lanes"].values())
     if passed:
         try:
@@ -183,9 +213,10 @@ def main():
             passed = False
             record["failure"] = "comparison"
     record.update(finished_utc=stamp(), passed=passed)
+    text = json.dumps(record, indent=2, sort_keys=True, allow_nan=False)
+    redacted(text)
     with args.output.open("x", encoding="utf-8") as destination:
-        json.dump(record, destination, indent=2, sort_keys=True, allow_nan=False)
-        destination.write("\n")
+        destination.write(text + "\n")
     for name, lane in record["lanes"].items():
         print(name, "passed" if lane["passed"] else "failed", lane.get("failure", {}).get("phase", ""))
     return 0 if passed else 1

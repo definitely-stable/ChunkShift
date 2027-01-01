@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from audit import FIELDS, GRANTS, LANES, PREFIX, audit, compare, files, parse_row, payloads
+from audit import FIELDS, GRANTS, LANES, PREFIX, audit, compare, files, parse_row, payloads, redacted
 import run
 
 
@@ -29,17 +29,18 @@ def sample():
     add("advance2", 9, 9, 2, 0, 1, 6, two, 1)
     for name in ("staleWriter", "stalePin", "wrongHead"):
         add(name, 1, 1)
-    add("cold1", 0, 5, 2, 7756, 1)
-    add("warm1", 5, 0, 2, 256, 1)
-    add("delta2", 2, 5, 2, 7756, 1)
-    add("warm2", 7, 0, 2, 256, 1)
+    add("cold1", 0, 5, 2, 7756, 1000, 1)
+    add("warm1", 5, 0, 2, 256, 0, 1)
+    add("delta2", 2, 5, 2, 7756, 1200, 1)
+    add("warm2", 7, 0, 2, 256, 0, 1)
     add("probe1", 1, 206, 1, 1)
     add("probe2", 1, 206, 1, 1)
     add("wrongVersion", 1, 412, 0, 1)
-    add("stream1", 13_003, 121_003, 15, 15, 1, 1, 2, 130_000, 0, 1, 1)
-    add("file1", 0, a, 65, 65, 1, 1, 9, a, 0, 1, 1)
-    add("file2", 0, b, 114, 114, 2, 2, 15, b, 0, 2, 1)
-    add("stream2", PREFIX - 50_013, 159_734, 22, 22, 2, 2, 3, 170_000, 0, 2, 1)
+    add("stream1", 13_003, 121_003, 15, 15, 1, 1, 1, 130_000, 0, 1, 0, 1, 1)
+    add("file1", 0, a, 65, 65, 1, 1, 1, a, 0, 1, 0, 0, 1)
+    add("file2", 0, b, 114, 114, 2, 2, 2, b, 0, 2, 1, 0, 1)
+    add("split2", 0, b, 114, 114, 2, 2, 15, b, 0, 2, 2, 0, 1)
+    add("stream2", PREFIX - 50_013, 159_734, 22, 22, 2, 2, 2, 170_000, 0, 2, 2, 1, 1)
     return rows
 
 
@@ -51,7 +52,9 @@ class RemoteCommitTests(unittest.TestCase):
                            ("advance2", "ref_updates"), ("race", "ref_gets"), ("staleWriter", "ref_gets"),
                            ("delta2", "hits"), ("cold1", "downloads"), ("warm2", "downloaded_bytes"),
                            ("file1", "received_bytes"), ("file2", "requests"), ("stream2", "packs"),
-                           ("stream1", "proof_bytes"), ("wrongVersion", "body_bytes")):
+                           ("stream1", "proof_bytes"), ("wrongVersion", "body_bytes"),
+                           ("split2", "requests"), ("split2", "first_write_us"), ("stream1", "first_write_us"),
+                           ("stream1", "overlap_mask"), ("warm1", "index_bytes")):
             invalid = copy.deepcopy(rows)
             invalid[phase][key] += 1
             with self.subTest(phase=phase), self.assertRaises(ValueError):
@@ -62,7 +65,7 @@ class RemoteCommitTests(unittest.TestCase):
     def test_compare_independent_of_elapsed_time_and_concurrency(self):
         lanes = {lane: dict(rows=sample(), grants=GRANTS, passed=True) for lane in LANES}
         row = lanes[LANES[1]]["rows"]["stream2"]
-        row.update(peak=1, elapsed_us=1000)
+        row.update(peak=1, overlap_mask=0, first_write_us=10, elapsed_us=1000)
         compare(lanes)
         row["received_bytes"] += 1
         with self.assertRaises(ValueError):
@@ -72,7 +75,12 @@ class RemoteCommitTests(unittest.TestCase):
         rows = sample()
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
-            (folder / "cache").mkdir()
+            cache = folder / "cache"
+            cache.mkdir()
+            for i in ("1", "2"):
+                for suffix, size in (("gic", 100), ("gix", 1000), ("gen", 400), ("root", 1000), ("csm", 5000)):
+                    (cache / f"{i}.{suffix}").write_bytes(bytes(size))
+            (folder / "split2.bin").write_bytes(payloads()[1])
             for i, data in enumerate(payloads(), start=1):
                 (folder / f"file{i}.bin").write_bytes(data)
                 sample_row = rows[f"stream{i}"]
@@ -85,6 +93,10 @@ class RemoteCommitTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     files(folder, rows)
                 path.write_bytes(original)
+            (cache / "1.gix").write_bytes(bytes(900))
+            (cache / "1.root").write_bytes(bytes(1100))
+            with self.assertRaises(ValueError):
+                files(folder, rows)
 
     def test_reject_non_numeric_extra_and_duplicate_observations(self):
         rows = {}
@@ -111,6 +123,12 @@ class RemoteCommitTests(unittest.TestCase):
         self.assertEqual("", output.getvalue())
         self.assertEqual({"phase": "service"}, lane["failure"])
         self.assertNotIn("private diagnostic", str(lane))
+
+    def test_refuse_diagnostic_markers_in_retained_data(self):
+        redacted("verified_bytes")
+        for field in ("X-Amz-", "Credential", "ETag", "authorization", "password"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                redacted(field)
 
 
 if __name__ == "__main__":

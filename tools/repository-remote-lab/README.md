@@ -34,8 +34,11 @@ python3 -B "$lab/audit.py" /tmp/remote-commit.json
 ```
 
 Use a clean checkout, new output path and unique daily sequence 1–999.
-`--development` permits exploratory runs without a RunId. The worker checks
-that all three .NET assemblies carry the checkout revision. The definition
+`--development` marks a RunId exploratory and excludes it from decisions.
+The standalone runner uses the Linux child subreaper facility for retired
+service workers. It requires a private tool directory and cannot reuse a
+live server. The worker checks that all three .NET assemblies carry the
+checkout revision. The definition
 digest covers the tracked files in this lab (including `providers`), the
 Repository `Remote` and `Verification` directories and its project file.
 In sorted repository-relative order hash each ASCII filename, a zero byte
@@ -55,8 +58,9 @@ R2 S3 binding. Each uses an isolated private data directory and one new
 
 Adopt both **as local integration fixtures** only if each passes every check
 below and the two sets of semantic counters match. Compare all fields
-except elapsed times and observed peak concurrency. Defer on incomplete
-admission, infrastructure failure or missing evidence. Reject a local
+except elapsed times, first stream write times, peak concurrency and
+overlap masks. Defer on incomplete admission, infrastructure failure or
+missing evidence. Reject a local
 service for this profile on a reproducible correctness failure. No latency
 threshold applies. One execution per lane cannot establish speed differences,
 long-term durability or hosted provider behavior.
@@ -92,7 +96,8 @@ long-term durability or hosted provider behavior.
    both its old validator and the current G2 validator. The trusted local
    generation and sequence remain authoritative. Admit G2 with two hits
    (unchanged segment and manifest) and five downloads. With both pins
-   held, restore G1 and G2 to separate new files. A read of G1 with G2's
+   held, restore G1 and G2 to separate new files. Restore G2 again with
+   only the endpoint byte limit reduced. A read of G1 with G2's
    pack validator must fail with HTTP 412 and leave no target or temporary
    file. Close the cache and reopen G2 with seven hits and no immutable
    transfers. Restore a clipped stream crossing both physical packs.
@@ -111,9 +116,13 @@ long-term durability or hosted provider behavior.
   first magic byte and EOF. These two bytes are charged separately. No
   per-chunk HEAD, bucket listing or full-pack GET occurs in reconstruction.
 * [The reader](Ranges.cs) calls `HttpRangeSource.BindPack` with multipart
-  disabled, concurrency two, one attempt, 64 KiB maximum requests and a
-  zero-byte gap. Check every successful attempt for one part. Require
-  exact equality of the ordered union of retrieved byte intervals with
+  disabled, concurrency two, one attempt, a 4 MiB policy and a zero-byte
+  gap. Run `file2` with a 4 MiB endpoint and `split2` with a separate
+  64 KiB endpoint using the same pin and signed pack objects. Require two
+  requests in the first case. In the second, round each pack interval up
+  separately in 64 KiB units and sum. Both must consume exactly the logical
+  file length in body bytes. Check every successful attempt for one part.
+  Require exact equality of the ordered union of retrieved byte intervals with
   the complete stored extents of the distinct requested frames. Reject
   overlaps, holes and excess bytes. Count selected frames, coalesced
   intervals and individual HTTP calls separately. The production reader
@@ -126,11 +135,24 @@ long-term durability or hosted provider behavior.
   results. [Python](audit.py) independently regenerates the sources and
   compares every file and saved stream byte. It checks raw pack accounting
   (168 fixed bytes plus 60 per frame plus payload), both cache ledgers,
+  the two sets of immutable metadata still on disk, index bytes,
   grant counts, request bounds, version rejection and matching lane results.
   [Negative controls](test_commit.py) exercise the arithmetic, altered
   outputs, command validation and diagnostic suppression.
 
 ## Accounting boundaries
+
+The measured workload is `local-remote-commit-v2`. Each restore fits one
+verified window. `first_write_us` measures entry into the first nonempty
+stream write after verification. File results use zero for this unavailable
+observation. They become visible after whole-file validation and install.
+`elapsed_us` covers the restore through completion, before the independent
+byte checks. A set bit **i** of `overlap_mask` marks two active transfers
+sampled just after admission of request **i** in zero-based observer
+completion order. Unset bits indicate one. These samples do not measure
+the duration of overlap. Pin `index_bytes` counts only downloaded GIC and
+GIX bodies. Pin `downloaded_bytes` includes those, other missing immutable
+metadata and both 128-byte ref responses.
 
 An application grant counts one publication or metadata request, or one
 pack-validator probe. Single-range reads reuse grants. Count their sends and
