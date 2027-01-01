@@ -78,7 +78,7 @@ internal static class Program
     private static async Task<object> ReadAsync(string mode, Uri origin, RepositoryHead expected,
         CancellationToken ct)
     {
-        using var metadata = new RemoteMetadataCache(Path.GetFullPath("cache"), origin);
+        using var metadata = new RemoteMetadataCache(Directory.CreateDirectory("cache").FullName, origin);
         using var source = HttpRangeSource.ForRepository(origin, maxConcurrency: 2);
         var reads = new List<object>();
         for (int i = 0; i < 2; ++i)
