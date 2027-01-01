@@ -1,0 +1,149 @@
+path	research_blob	main_blob	disposition
+.github/workflows/benchmark-lab.yml	25e9c1a8d0b7c9c9d7720b26cba9826e1f617687	a5a2bf4bac3ad539ea869ac2305d0d0e1275c883	retain lab checks in consumer port #152
+.github/workflows/core012-consumers.yml	9f049a3510fbd2ae6272f43ff59d1ba3577df39d	-	archive one-off campaigns, see #633
+.github/workflows/heavy-validation.yml	1ae2bf622fa9056f34f3b16eba68570bce1abc3e	435a6752df5e8da429a39ed4811351dfb169062f	current multi-target gate #629
+README.md	ec8fb99610c23c959c673f99ae05849dc3d05126	ec4756be44235792a1dc350e1434df693dbe24e6	preserve current navigation and registry
+benchmarks/core012/Core.cs	67f3e58e2ced840ad65f493300d36edac7608f24	-	version-bound lab
+benchmarks/core012/Measure.cs	3fa37b19083f0547c795ffec2d59e6503c776b7e	-	version-bound lab
+benchmarks/core012/Patching.cs	4a6e3bb808f8086da7b6fbeb3c76f4372198aeec	-	version-bound lab
+benchmarks/core012/Pilot.cs	87b117c75c1cc91331438af470747fa5703a8600	-	version-bound lab
+benchmarks/core012/README.md	366966250423342d5ac84ff4c336ff9b87e406d4	-	version-bound lab
+benchmarks/core012/check_stage.py	89f2e2778a4d69cb355ba8b9b0377e2a941ad439	-	version-bound lab
+benchmarks/core012/collect.py	c75a494ccc9c642f2e3354be8d47a43698604e2a	-	version-bound lab
+benchmarks/core012/compose.py	3055521fa1b8d0ec7d4dcf1348242ce68513e722	-	version-bound lab
+benchmarks/core012/corpus.py	760554b94d88f85bcf985fbb208ea95a2dad0bdb	-	version-bound lab
+benchmarks/core012/evaluate.py	b2bf94f687a1ffe0bfa583034dd1a48f5e5e8eb2	-	version-bound lab
+benchmarks/core012/evidence.py	9901da45fa47a8c6aa83d374b708d32241e5518f	-	version-bound lab
+benchmarks/core012/feed.py	b0288754b4f06e2fbf58839cd152e70607797063	-	version-bound lab
+benchmarks/core012/hosts.py	01c60eb905c78ccb902dac8c865a8e62fb3e311b	-	version-bound lab
+benchmarks/core012/hygiene.py	fbc06d5ff1ca4909f92fc1d51b91d82a9c601593	-	version-bound lab
+benchmarks/core012/inputs.json	2ce630ee7eb3d0b9fd4474298dd6ec8ab64a6b24	-	version-bound lab
+benchmarks/core012/matched.py	67c200895d96633e7f3a2cedbbd72105ff52a081	-	version-bound lab
+benchmarks/core012/matrix.py	36a247a28c3a59056879bb04c9a366b09f069f22	-	version-bound lab
+benchmarks/core012/pack.py	88f18aba1bbcf01ba8ac777f9dc1621dbc5e4a18	-	version-bound lab
+benchmarks/core012/qualify.py	5620a5ae2f5c4e0d0f935247e4dee7b23bf51c84	-	version-bound lab
+benchmarks/core012/records.py	dfc0c8819c39129184d84cb0961b2e3e3cd7e5c3	-	version-bound lab
+benchmarks/core012/sequence.py	1e7566b04828cd7cb5b752a587c8664c8d4f9598	-	version-bound lab
+benchmarks/core012/smoke.py	cc0bde6c1e6d9fbceafc09042c18d6c757e552ad	-	version-bound lab
+benchmarks/core012/stage_tests.py	5f45935a3166c5c4b632a1da85b1e4fbe91d76f7	-	version-bound lab
+benchmarks/core012/test_evidence.py	8004d879ca55498dde38f9e21488884694e90492	-	version-bound lab
+benchmarks/core012/test_matched.py	ffa07cfb4106c17e35417d0eefbd504d68545314	-	version-bound lab
+benchmarks/core012/test_matrix.py	067f0bad40154072a64e9fa8a50bc90d1c49656c	-	version-bound lab
+benchmarks/core012/test_qualification.py	34a3e9de8a93e8cbf910978083cd7d14667ee365	-	version-bound lab
+benchmarks/core012/test_sequence.py	4ce8275428d0e2fe7cb3013486681397cd961b88	-	version-bound lab
+benchmarks/core012/test_stage.py	c5a78eacf0a4c1b56a83a1035bc90dcefc13c4f3	-	version-bound lab
+benchmarks/experiments/core011-csm-g1-reader-sources.v2.json	c7e68f2c515a31670c01ee0c388ac27a82192fea	-	source qualification #630
+benchmarks/experiments/core012-hash/Allocation.cs	aa1e3504ef850e0c409f4733a00002e419dd97b2	-	version-bound lab
+benchmarks/experiments/core012-hash/run.py	3ed73d68a875331920a52aa5873bbb2b01320ea0	-	version-bound lab
+benchmarks/experiments/core012-sequence/README.md	2c589d3016bfd32cadf3473dc1d3ba427e9863da	-	version-bound lab
+benchmarks/experiments/core012-sequence/sequence.patch	6a55e10118d05c22b9d79d34877377213db550a6	-	version-bound lab
+benchmarks/experiments/core012-sequence/tests.patch	86d945fbe9160d0af04ed4d522b7f450e817bcea	-	version-bound lab
+benchmarks/experiments/core012-verify/Program.cs	b51b9e7bfcf3d85d789f526b3e0cd0f42a19536c	-	version-bound lab
+benchmarks/experiments/core012-verify/README.md	3e8a753f317b172145788f1ea077e6f4f1fa84db	-	version-bound lab
+benchmarks/experiments/core012-verify/VerifyCounters.csproj.in	8e8c73302664d1bc84551d05a03ec47b24047d69	-	version-bound lab
+benchmarks/experiments/core012-verify/VerifyIntegrityHygieneTests.cs.in	98cb168a8a7fa73ebd97eedf3ca02609918f2fe8	-	version-bound lab
+benchmarks/experiments/core012-verify/barrier.patch	b722e30dd7e9f048b9db60381fe58d225bb54669	-	version-bound lab
+benchmarks/experiments/core012-verify/hygiene.sh	7976f48936dd5237f66e3b9d7c9b8493a8e810ad	-	version-bound lab
+benchmarks/experiments/core012-verify/observe.patch	0980681064d58ef1d2e56fbffd22506a9447754d	-	version-bound lab
+benchmarks/experiments/core012-writer/B.patch	078a337ae18065008b2ef003c2aad80aa5d1dada	-	writer #636
+benchmarks/experiments/core012-writer/C.patch	a521ee2d9b56057943581ccb58d2d0b38ad81d70	-	writer #636
+benchmarks/experiments/core012-writer/Program.cs	2d7f9ad80ec6c8a74f7eaa6582372e9924204447	-	writer #636
+benchmarks/experiments/core012-writer/README.md	2ab6347cc089dce23ae316d1759d811c2d06e77b	-	writer #636
+benchmarks/experiments/core012-writer/WriterChecks.cs	9985897dc59929b18e31cda396011b47c61e3de3	-	writer #636
+benchmarks/experiments/core012-writer/WriterLab.csproj.in	8e8c73302664d1bc84551d05a03ec47b24047d69	-	writer #636
+benchmarks/experiments/core012-writer/WriterMatched.cs	a70e665989beca1de9529f1feb24a2958fdc0420	-	writer #636
+benchmarks/experiments/core012-writer/WriterMeasurement.cs	446685d4d7be73bfe84abf17e103034c1047785d	-	writer #636
+benchmarks/experiments/core012-writer/check-capacity.py	279ac4d7da9fb817b8d53bc2bdcfe61bdf6481bd	-	writer #636
+benchmarks/experiments/core012-writer/compare.py	50e05b1b9fb7f51b21e68dc5de7564437926158b	-	writer #636
+benchmarks/experiments/research-registry.v1.json	a22232825bcc4412dec83db7fe274ab04fb19dda	082b40ae75dd8aa37970d7f96448462e336dfba7	preserve current navigation and registry
+benchmarks/scripts/core011_csm_g1i_caps.py	9086414c82912b3b6d449da51656368489984016	8ead25261710cc73b41a169d3616a4c8f8bf5e64	source qualification #630
+benchmarks/scripts/core011_csm_g1j1_isolation.py	fe22eb01d40539152c986e24c67a00f5d1132aa4	566678565ba99946a82f67bdc8db5f0b459c6087	source qualification #630
+benchmarks/scripts/core011_csm_g1j2_plan.py	f668584a5c34bde050e8da1a382963e35c2498db	16457aa87e966007343096908a91188458531666	source qualification #630
+benchmarks/scripts/core011_csm_g1j2b_binary.py	608fda7d37c69e03946ade1a48a8a8db139f50a2	e5bd715ca79d70a23ad8f46f3bd595d6363d1bb0	source qualification #630
+benchmarks/scripts/core011_csm_g1j2c_roslyn.py	cf10f29f8a88f45a4aca6426c276ca94b1358e85	a33b8e604aef9989021e940a9096ce84dc76de48	source qualification #630
+benchmarks/scripts/core012_scanner_probe.cs	6b03680d25825e8892b394f148321b23def3286f	-	version-bound lab
+benchmarks/scripts/core012_scanner_probe.py	0f2552769d1f8213b2bc95292dd1d6af401394b3	-	version-bound lab
+benchmarks/scripts/core012_scanner_variants.py	a0fc40e8806e91261fef3557356e07fd692fd925	-	version-bound lab
+benchmarks/scripts/test_core011_csm_g1i_caps.py	1134f2e8a905644e771614b6f6260d377b83be03	f73d2eb89b47801965799c87c8ef3965fa2cb5c9	source qualification #630
+benchmarks/scripts/test_core011_csm_g1j1_isolation.py	5a9f498428732fce6aba8ed0a508a91b9b980519	bc8cd072614ab26f9e50cc87a23ba902754d8e83	source qualification #630
+benchmarks/scripts/test_core011_csm_g1j2_plan.py	c5e6134d9040904fb2b2f477f1e7dce51b7170c3	339800dfbed38a765b8c28b341a1b594ad404924	source qualification #630
+benchmarks/scripts/test_core011_csm_g1j2c_roslyn.py	bc39e88394f1788bacc88bb02e8d72941b541e08	b8cb9d1b9bb6c514f2377d783ae5c8b1b703fd82	source qualification #630
+benchmarks/scripts/test_core012_scanner_variants.py	6674dec58f75da80bdf79fc63a4da51abb09dcd8	-	version-bound lab
+docs/benchmarks/CORE011-CSM-001-G1-REPLAY.md	89e90275723cc0c0a65b7afd05e7e130bd59d0bf	-	source qualification #630
+docs/benchmarks/CORE012-BUFFER-RETURN.md	818e00b534e1627fb58f8e416aeb7609580e4d85	-	archived protocol
+docs/benchmarks/CORE012-PAIR-PROTOCOL.md	3486baba0dc0c1653d1f82e97589e58a090ed03d	-	archived protocol
+docs/benchmarks/CORE012-SECONDARY-PROTOCOL.md	1242930fbae252fae8ad0198a6562fc66ba15a55	-	archived protocol
+docs/benchmarks/CORE012-SEQUENTIAL-VERIFY.md	badaca7a7491a3ab25fddb1d5a178295b9bdb303	-	archived protocol
+docs/benchmarks/CORE012-WRITER-OUTPUT.md	f5df88309d452186460a5edc649ad65d24563db5	-	writer #636
+docs/benchmarks/CORE012-WRITER-PACKAGES.md	dd195ae012f448850892b90f1711382788e4a14e	-	writer #636
+docs/research/EXPERIMENT-INDEX.md	ce2cce7088505bb4a49b3132ec2499ce987859f0	38acbf99bc98709c30d508422df6967f79602b28	preserve current navigation and registry
+docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-501.md	9454bb9ce499bb3cae6259830b6fb9cc93264cdb	-	archived evidence
+docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-601.md	1ff6ca7b81fd5dd1ba25e0eb3ffd847192b7b996	-	archived evidence
+docs/research/results/CORE-VERIFY-004-EVIDENCE-20261230-830.md	a847bbbc004203c68643d2af79fe640668baf0fa	-	archived evidence
+docs/research/results/CORE011-CSM-001-EVIDENCE-20261230-110.md	3c83eae752b815513531f554797cc2decdb8a6ca	-	archived evidence
+docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-550.md	9c93fca19d7823f10822a923b5b0ca4b4744d65a	-	writer #636
+docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-812.md	8699722d9a9d6a307075f56728382adea40a5135	-	writer #636
+docs/research/results/CORE011-FUZZ-001-002-EVIDENCE-20261230-301.md	b55b71cc5fcdd42fb47ea70fb86020d0bfc4e6fc	-	archived evidence
+docs/research/results/CORE011-HASH-001-EVIDENCE-20261230-201.md	2db90c200a5895b628c500139f321761b1ce7899	-	archived evidence
+docs/research/results/CORE011-SCAN-002-003-005-EVIDENCE-20261230-401.md	21fd99e977bc23407ce9a22a308432cfb806eee3	-	archived evidence
+docs/research/results/CORE011-SCAN-002-003-EVIDENCE-20261230-202.md	14a8e40d4885f87503a523549725115f23624458	-	archived evidence
+docs/research/results/CORE011-SCAN-002-EVIDENCE-20261230-704.md	f9b446e8baac40c40c420d93dff01ae0fb6e56f3	-	archived evidence
+docs/research/results/CORE011-SCAN-005-EVIDENCE-20261230-435.md	7fc0edcfd313b6af9094c3c77ccac65d133e85e2	-	archived evidence
+docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-401.md	d185e1c2ea3d0d05fbd8c5732ef527023ae7716c	-	archived evidence
+docs/research/results/CORE012-PAIR-001-EVIDENCE-20261230-850.md	e5bc6e4e3189b359328d9e39c87e997ccdeba01a	-	archived evidence
+docs/research/results/core012/base-probe.jsonl	4a7dd8a4361725b91611ecefc8a763a021180690	-	archived evidence
+docs/research/results/core012/consumers-401.json	f81bd390ba3a4cf601a434e7b1fdbf5095457d4d	-	archived evidence
+docs/research/results/core012/dispatch-hosted.json	827747395591ac6de025b380869607a2096e635c	-	archived evidence
+docs/research/results/core012/dispatch-hosted.zip	6f32a81538c40b0e7e27106394274a2a651bbf60	-	archived evidence
+docs/research/results/core012/fixed-probe.jsonl	c160f2cd20258bd6d2ae226d88341c54d7d6d29e	-	archived evidence
+docs/research/results/core012/g1-110.json	9280ce46125d60aab776f7344b6cc23e8564972d	-	archived evidence
+docs/research/results/core012/hash-211.json	55bcca8d1d124873697dc62fd0313bead4618964	-	archived evidence
+docs/research/results/core012/p6-after-191.jsonl	3e22779f7e1f305e3456864c4fe95a990f8b77ef	-	archived evidence
+docs/research/results/core012/p6-after-64.jsonl	3e22779f7e1f305e3456864c4fe95a990f8b77ef	-	archived evidence
+docs/research/results/core012/p6-before-191.jsonl	f9c7b94206940ca627f064b07c2d534675376b2f	-	archived evidence
+docs/research/results/core012/p6-before-64.jsonl	d5b3e61413a2c1317ec54c554b4bd71c6a2698b6	-	archived evidence
+docs/research/results/core012/pair-hosted.json	32170627262df8fb9a6c30f044872eca9d515d32	-	archived evidence
+docs/research/results/core012/pair-hosted.zip	62efbc91820c2b2df53ac7eeb4e591324c9a4b37	-	archived evidence
+docs/research/results/core012/paired-x64.zip	bf910f57a8d4fb13b5a8bb729bb666137518841c	-	archived evidence
+docs/research/results/core012/returns-435.json	a11dc8453273026e0cba32edb0ae9671a931eed0	-	archived evidence
+docs/research/results/core012/returns-435.jsonl	e483b07d88738754556605c2dbceaa71bd1b8658	-	archived evidence
+docs/research/results/core012/scanner-301-semantic.json	7dc19e6ca64d10c1274cfbae3facba21d59bb387	-	archived evidence
+docs/research/results/core012/scanner-301.json	09d0bfc7d92ba6c314bae1e63b8b808e5b703da1	-	archived evidence
+docs/research/results/core012/scanner-401.json	5f170c01415f327e5b83965df73290dc1d2548b5	-	archived evidence
+docs/research/results/core012/verify-counters.csv	ad923af7b2354710240034454941a542fa83f3d8	-	archived evidence
+docs/research/results/core012/verify-hosted.json	714f8cdaba1aac1250a92c64cec0040f855f30fe	-	archived evidence
+docs/research/results/core012/verify-hosted.zip	7b556b76b5624de6a86362dbc1a212d46a057e1c	-	archived evidence
+docs/research/results/core012/verify-runs.csv	108deb81f392419ffb67e3309fe914cc118ad284	-	archived evidence
+docs/research/results/core012/verify-seq-hosted.json	4b651393ca7bf1d5f7f775d45f45e9160a86d6f3	-	archived evidence
+docs/research/results/core012/verify-seq-hosted.zip	2a7b0cc1df863a9963442a10a7c0d99bc9600c33	-	archived evidence
+docs/research/results/core012/writer-550.zip	a7a1c2315015d5d987f4c9252fcb1bc2c9a9ccb6	-	archived evidence
+docs/research/results/core012/writer-hosted.json	70bf3e76eef28353f239a6d8f02f0b2445b203c3	-	archived evidence
+docs/research/results/core012/writer-hosted.zip	246de13355d56f5f5026260a62e00ae7823092f0	-	archived evidence
+src/ChunkShift.Patching/IO/PendingFile.cs	638ac9fec2824ea143a08ec17663b6eb26033c2a	638ac9fec2824ea143a08ec17663b6eb26033c2a	main #632
+src/ChunkShift/ChunkManifest.cs	b0e6d2d790c1b0aaac26ef3991ff8d9ea20dde2e	b0e6d2d790c1b0aaac26ef3991ff8d9ea20dde2e	identical on main
+src/ChunkShift/Manifest/CsmIntegrityVerifier.cs	a1ff140953075bfce66426f8e813707f1fe46d63	b9a8968b8f090aff6cb486facc3c2042592913e7	main #634 supersedes
+src/ChunkShift/ManifestVerificationResult.cs	fd317ed9b180394f283a223bf434c3852c141e7b	fd317ed9b180394f283a223bf434c3852c141e7b	identical on main
+tests/ChunkShift.PackageSmoke/Program.cs	ad837562682ec63f79fbc61de6d3f67000dd8054	ad837562682ec63f79fbc61de6d3f67000dd8054	identical on main
+tests/ChunkShift.Patching.Tests/IO/PendingFileTests.cs	04f512ee59de5c0a8d48f5f1b41db4a187e85ed3	04f512ee59de5c0a8d48f5f1b41db4a187e85ed3	main #632
+tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialFuzzTests.cs	d99d97c562683918de5f9fa0b71c4fc8002f2eb3	d99d97c562683918de5f9fa0b71c4fc8002f2eb3	main #629
+tests/ChunkShift.Tests/Fuzzing/ScannerDifferentialOracle.cs	c15c91608f3abbb8a2db6459c7853c25a3234b94	c15c91608f3abbb8a2db6459c7853c25a3234b94	main #629
+tests/ChunkShift.Tests/Manifest/CsmMalformedInputTests.cs	7ae2471560835fd91a9bf7a3e718cb6cdd6779ca	7ae2471560835fd91a9bf7a3e718cb6cdd6779ca	identical on main
+tests/ChunkShift.Tests/Manifest/VerificationSemanticsMatrixTests.cs	fb34058c139c0f9e3ba16ae9143a93342f406d1e	fb34058c139c0f9e3ba16ae9143a93342f406d1e	identical on main
+tests/ChunkShift.Tests/Manifest/VerifyContentIntegrityTests.cs	1d23bf3d390c6b35aa516c734237ecf74446c9c2	2ac0476b239e8d56094b30f537709a658f9bca2c	main #634 supersedes
+tests/ChunkShift.Tests/Manifest/VerifyIntegrityBufferTests.cs	8fc8c1c705585c9754b222ef9904338ec8ef55fb	8fc8c1c705585c9754b222ef9904338ec8ef55fb	main #634
+tools/csp-fixtures/decode.py	d63de750f2432a176aabb9f915f0c0ef1e86d62b	d63de750f2432a176aabb9f915f0c0ef1e86d62b	main #635
+tools/csp-fixtures/forward_apply.py	f33e1acee958f9d16fe302986d864c7f3dcbad7b	f33e1acee958f9d16fe302986d864c7f3dcbad7b	main #635
+tools/csp-fixtures/test_repeated_lengths.py	5417669d079d5b0d9aeb359565230a64c60dc264	5417669d079d5b0d9aeb359565230a64c60dc264	main #635
+tools/reference/run_scanner_fuzz.py	84c159755dc7fe0efcbc1996a84064f8d3fba967	aeab84948ae1b31878a9dd4e6a927d124ca0bd69	current multi-target gate #629
+tools/release-compat/ApplyChecks.cs	17b2f3343ea066b287885f0b63304eed87ee8e7c	-	standalone consumer port #152
+tools/release-compat/Consumer.csproj	6bb9365d3db2414291d57c18902d4a69ace081d9	-	standalone consumer port #152
+tools/release-compat/NuGet.Isolated.config	72158546288f424935d809bd718b37e98e4cbbea	-	standalone consumer port #152
+tools/release-compat/Program.cs	5eb4b3450dbc82bbad6310db6067d4426b566c1e	-	standalone consumer port #152
+tools/release-compat/README.md	fc16f610ad3a03e3c2783968e8718fd4988c80f6	-	standalone consumer port #152
+tools/release-compat/inputs.py	13b8d233828b90d3c64a40ddd964d2b48f694327	-	standalone consumer port #152
+tools/release-compat/p6.py	5dd9a4c8c8f96e44f66c1306db7c0864836fecb8	-	standalone consumer port #152
+tools/release-compat/p6/Program.cs	07992bf6e82942a4aac834951ad2ecd773e1ca78	-	standalone consumer port #152
+tools/release-compat/packages.py	1f687fec4380673b94b9ee1ff5f35fcae8ed32d3	-	standalone consumer port #152
+tools/release-compat/run.py	db0f8190e2d330236a1c97d54b4a4e624018283b	-	standalone consumer port #152
+tools/release-compat/test_controls.py	e9e28968a5f90306b7e27185dea7dc826472d479	-	standalone consumer port #152
+tools/release-compat/test_restore.py	f8af88131aeca4c2799356f39e3a39960857e980	-	standalone consumer port #152
