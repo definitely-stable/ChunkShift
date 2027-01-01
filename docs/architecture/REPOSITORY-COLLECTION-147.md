@@ -280,3 +280,28 @@ partial sweep. The model covers process loss. Host power failure still
 requires filesystem-specific qualification.
 [Evidence](../research/results/REPO-GC-001-EVIDENCE-20270101-001.md)
 separates large synthetic mark measurements from small payload trials.
+
+## REPO-GC-003 scale protocol
+
+Can the exact join account for every alternate and predicted reclaim
+byte at 1M, 10M and 100M physical **metadata** rows within a bounded
+resource envelope? Compare production A segments, root membership,
+external marks and the production join against closed-form counts.
+Use a fresh Linux x64 Release .NET 10 process per size. The
+[worker](../../tools/repository-pack-lab/V1JoinScale.cs) reuses the
+ordered synthetic descriptors from the segment lab. Each key occurs
+twice. In each five-pack group keep two full packs, half of a third
+and none of the last two. Collapse the duplicate copies. Generate
+one million physical rows per segment and reverse the 250,000-key
+live groups before the bounded sort. There are no physical payloads.
+
+Reject any mismatched descriptor, count, byte estimate, spill length
+or residual mark file. Require at most 1 GiB process peak and at most
+256 bytes per pack for a separate allocation of the statistics table.
+The runner sets a 768 MiB managed heap limit. This allocation measurement
+excludes other stages, and cumulative allocations are reported separately
+from RSS. Record one exploratory observation per size. Keep failed
+runs. There is no throughput threshold. The 1B row is an arithmetic
+projection, subject to raising deployment budgets where necessary.
+Do not infer payload throughput, crash durability or economic policy.
+A successful outcome qualifies the accounting check only.
