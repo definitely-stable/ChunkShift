@@ -1,0 +1,1494 @@
+{
+  "assemblies": {
+    "A": "c9fe304ac865a886b01d89012f1c0fd33cfd8c7ef933e84bdc3f2a79c4faeafd",
+    "B": "b103b352d0b3f89e8bc09ba0fffb7ab965ab9f4f0b453b42e58a62be5759b6eb",
+    "worker": "3f96e4db1c3ac0b79f1444fd86da746445a24057697900984e57972c21e73b79",
+    "core": "88ff61243d75837a3cef7bbe9de4230a09ecbe2b5f1848aa5926835ec95f0717"
+  },
+  "runs": [
+    {
+      "startUtc": "2027-01-01T20:18:29Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 6199.083,
+          "wallMs": 8665.9869,
+          "allocatedBytes": 103809112,
+          "startRss": 41779200,
+          "endRss": 99741696,
+          "peakRss": 99741696,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 386.2816,
+          "structureMs": 3265.6548
+        }
+      },
+      "rawSha256": "3a3e5e5fb8b194706df49fadd98a53637507520e59eaade5c73ac9932ef5f347",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-001-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/0/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:18:38Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 5580.984,
+          "wallMs": 10587.5209,
+          "allocatedBytes": 57015312,
+          "startRss": 41619456,
+          "endRss": 99581952,
+          "peakRss": 99581952,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 342.2689,
+          "structureMs": 3496.2131
+        }
+      },
+      "rawSha256": "8a6a25de949aeb9babfd56945cbef878ef1b36365936441fae143c27d3ec3021",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-002-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/1/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:18:50Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3398.092,
+          "wallMs": 4403.9956,
+          "allocatedBytes": 57009120,
+          "startRss": 41562112,
+          "endRss": 99590144,
+          "peakRss": 99590144,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 191.4133,
+          "structureMs": 1479.4765
+        }
+      },
+      "rawSha256": "c3f1fe2928ef2300122148728ed3b988352b9b8213cebcaae640a9078a8871fc",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-003-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/2/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:18:56Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3222.907,
+          "wallMs": 4033.5045,
+          "allocatedBytes": 103809112,
+          "startRss": 41648128,
+          "endRss": 99540992,
+          "peakRss": 99540992,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 218.9587,
+          "structureMs": 1315.4429
+        }
+      },
+      "rawSha256": "10efd5b7f012dee70c3b6f6b458c37df7bfb091e0ac2720cc73daa446dbfbb7d",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-004-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/3/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:00Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3140.915,
+          "wallMs": 4769.0903,
+          "allocatedBytes": 51802208,
+          "startRss": 41627648,
+          "endRss": 94605312,
+          "peakRss": 94605312,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 239.2726,
+          "structureMs": 1568.3117
+        }
+      },
+      "rawSha256": "7e3649c56b65333dc3b0f185ffcafefd920de7c46dde1fd9300e7516c070a164",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-005-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/4/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:06Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 2851.509,
+          "wallMs": 4583.8514,
+          "allocatedBytes": 51802176,
+          "startRss": 41689088,
+          "endRss": 94670848,
+          "peakRss": 94670848,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 311.1628,
+          "structureMs": 1459.6084
+        }
+      },
+      "rawSha256": "b7a4f6f464d77cd5a3fc3f5eb3f7e9a5cd0c58fc1dabe7bff7dbc29d30908c7e",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-006-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/5/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:11Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3550.421,
+          "wallMs": 6323.9519,
+          "allocatedBytes": 51808368,
+          "startRss": 41603072,
+          "endRss": 94601216,
+          "peakRss": 94601216,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 238.6652,
+          "structureMs": 2851.0462
+        }
+      },
+      "rawSha256": "6cfe1075ae0a6d722cb203d8b9715909d3db042d044c666154f053868dd5150e",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-007-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/6/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:19Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3770.076,
+          "wallMs": 4645.304,
+          "allocatedBytes": 51802208,
+          "startRss": 41660416,
+          "endRss": 94654464,
+          "peakRss": 94654464,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 154.8925,
+          "structureMs": 1257.6404
+        }
+      },
+      "rawSha256": "87b65e98a096e5dd77eb0296ba4fad18b89fa8cc619ed9242651c826bebf6d0c",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-008-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/7/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:24Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 6752.676,
+          "wallMs": 9553.6922,
+          "allocatedBytes": 99809032,
+          "startRss": 41582592,
+          "endRss": 143388672,
+          "peakRss": 143388672,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 274.7605,
+          "structureMs": 1527.1645
+        }
+      },
+      "rawSha256": "8ef550c8d1291ed23cc774c50194022df853f7b42242e8a03a3bf6578d596fed",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-009-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/8/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:34Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 5776.496,
+          "wallMs": 7509.9836,
+          "allocatedBytes": 99809064,
+          "startRss": 41558016,
+          "endRss": 143265792,
+          "peakRss": 143265792,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 162.1001,
+          "structureMs": 1340.074
+        }
+      },
+      "rawSha256": "46470f81e7d8af67f8a947475c48262293558613168b7be467fbd31fbfc9fd89",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-010-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/9/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:43Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 6211.63,
+          "wallMs": 8726.3701,
+          "allocatedBytes": 99809064,
+          "startRss": 41701376,
+          "endRss": 143409152,
+          "peakRss": 143409152,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 190.3802,
+          "structureMs": 1162.5543
+        }
+      },
+      "rawSha256": "2b3e5816c85a02dd17cb3e73601c40ff5357e9452a55141d6f09bcdc5c586cc7",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-011-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/10/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:19:53Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 8667.837,
+          "wallMs": 13023.0611,
+          "allocatedBytes": 99815248,
+          "startRss": 41627648,
+          "endRss": 143347712,
+          "peakRss": 143347712,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 210.3625,
+          "structureMs": 1643.4425
+        }
+      },
+      "rawSha256": "683dd8f5590d9f462d5ef7ae6e7e67ab52c2b15b14f5e48cf0fdd11846e8378c",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-012-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/11/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:07Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "coverage",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "Packs": 42,
+          "Locations": 2097153,
+          "SegmentsOpened": 5,
+          "BytesOpened": 130039926,
+          "Runs": 0,
+          "SpillBytesWritten": 0,
+          "PeakTemporaryBytes": 0,
+          "DecodedBytes": 8388612
+        }
+      },
+      "rawSha256": "d17c1cc691d8461029658f0e3ac93ccfa9fcedb98c19b945eb946cf535aed1c1",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-013-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/12/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:13Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "coverage",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "Packs": 42,
+          "Locations": 2097153,
+          "SegmentsOpened": 5,
+          "BytesOpened": 130039926,
+          "Runs": 0,
+          "SpillBytesWritten": 0,
+          "PeakTemporaryBytes": 0,
+          "DecodedBytes": 8388612
+        }
+      },
+      "rawSha256": "6825ad11bb27920f46b3596f889f748293c6116fea0e1e800676403aed641f32",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-014-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/13/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:21Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "coverage",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "Packs": 42,
+          "Locations": 2097153,
+          "SegmentsOpened": 5,
+          "BytesOpened": 130039926,
+          "Runs": 2,
+          "SpillBytesWritten": 50598344,
+          "PeakTemporaryBytes": 50598344,
+          "DecodedBytes": 8388612
+        }
+      },
+      "rawSha256": "1f21a08880caa0dd7a8d508659a1a3f170f63f8e45bbee42a2135bba7b77272d",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-015-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/14/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:28Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "reject",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+          "rejected": true,
+          "reason": "Missing, repeated or non-contiguous frame across ranges."
+        }
+      },
+      "rawSha256": "db9928803544b4f03c000a507c6aaa884c954572d7e3e8a74297e6339e636e3d",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-016-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/15/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:36Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "reject",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+          "rejected": true,
+          "reason": "Repeated deferred frame across ranges."
+        }
+      },
+      "rawSha256": "5f50cb7b6994486ca80d0e5c199574b82baaae95804151f4559ad14029ce2a23",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-017-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/16/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:20:42Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "reject",
+        "map": 12582912,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+          "rejected": true,
+          "reason": "Missing, repeated or non-contiguous frame across ranges."
+        }
+      },
+      "rawSha256": "7aff8a0f40182cbd47e179ceabb7fa9bb8ee42fe18d47f7e2ae21b906fe4a819",
+      "runId": "REPO-PUBLISH-008/RUN-20270101-018-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/runs/17/raw"
+    }
+  ],
+  "model": {
+    "locations": 2097153,
+    "imageBytes": 130039926,
+    "logicalSha256": "08f66d7029d7fb07f0bd1c977f5421b9b8ed44c7b2bca912d2a76ed7994f6fee",
+    "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+    "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+    "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+    "lanes": {
+      "fit": {
+        "mapBytes": 16777224,
+        "remaining": 0,
+        "deferredPacks": [],
+        "pending": 0,
+        "runs": 0,
+        "spillBytes": 0
+      },
+      "default": {
+        "mapBytes": 16777216,
+        "remaining": 49999,
+        "deferredPacks": [
+          "4e47e520b8a79c04467a4f04388cd32cae264b188aede983d707d808e56fbede"
+        ],
+        "pending": 49999,
+        "runs": 0,
+        "spillBytes": 0
+      },
+      "spill": {
+        "mapBytes": 12582912,
+        "remaining": 25711,
+        "deferredPacks": [
+          "ec9519652ac9ac43949a35397a269b0a14b25d821c9e61cce9519dd81f5e6f33",
+          "bb185297451b03f99863a64b774c1ff34e6e31913adaf779684ee1e2e26bded9",
+          "414415c6297d22c41454e55c45d6b22ad38a86b1a6d14bf1276e66bd46390f5e",
+          "335d74ecc9d68faeea806136f9862d5e82e289bfc3e1ec8d8454fd9991fcca74",
+          "8e9557b0079eaedcdc243cd9b98c691f061db647a6174fc85cec2d51ae37b27c",
+          "5029fbfbf26bd4fb1d88505782b9d905a644cb36f97fae65a8d5f328b26cb8bb",
+          "d96d55a5763e4c6fdb33aa29bb63c4dc9ec37b6be1ca7542ae4fda6635234bec",
+          "8f6909364468fd9c45066b42289b0db17bdae157862a211fb9ab23232092f7d7",
+          "c59dfe5d4a74c812967451674a87a9d66d9a0bda4d11ad0e4e673a2936a47db7",
+          "a0dc237593d09a52a8dcb3b5bc90c5c63035b2c858564439c1855aee746c6a74",
+          "4e47e520b8a79c04467a4f04388cd32cae264b188aede983d707d808e56fbede"
+        ],
+        "pending": 549982,
+        "runs": 2,
+        "spillBytes": 50598344
+      }
+    }
+  },
+  "reference": {
+    "coverage-default": {
+      "mode": "coverage",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 0,
+        "SpillBytesWritten": 0,
+        "PeakTemporaryBytes": 0,
+        "DecodedBytes": 8388612
+      }
+    },
+    "coverage-fit": {
+      "mode": "coverage",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 0,
+        "SpillBytesWritten": 0,
+        "PeakTemporaryBytes": 0,
+        "DecodedBytes": 8388612
+      }
+    },
+    "reject-fit": {
+      "mode": "reject",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Repeated deferred frame across ranges."
+      }
+    },
+    "reject-default": {
+      "mode": "reject",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Missing, repeated or non-contiguous frame across ranges."
+      }
+    },
+    "coverage-spill": {
+      "mode": "coverage",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 2,
+        "SpillBytesWritten": 50598344,
+        "PeakTemporaryBytes": 50598344,
+        "DecodedBytes": 8388612
+      }
+    },
+    "reject-spill": {
+      "mode": "reject",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Missing, repeated or non-contiguous frame across ranges."
+      }
+    }
+  },
+  "reverse": [
+    {
+      "startUtc": "2027-01-01T20:21:08Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3504.027,
+          "wallMs": 6733.6025,
+          "allocatedBytes": 57009096,
+          "startRss": 41717760,
+          "endRss": 99696640,
+          "peakRss": 99696640,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 483.9062,
+          "structureMs": 1970.6658
+        }
+      },
+      "rawSha256": "9481b94a8757da5a0959ad38c9ecf1de7cd38ff4fc4e50df4f1e73fef2e1f1b9",
+      "voluntary": 38,
+      "involuntary": 1535,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-019-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/0/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:17Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3078.829,
+          "wallMs": 4460.0233,
+          "allocatedBytes": 103809112,
+          "startRss": 41656320,
+          "endRss": 99622912,
+          "peakRss": 99622912,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 245.1992,
+          "structureMs": 1136.6795
+        }
+      },
+      "rawSha256": "86700a6b13702a18531c6efc1450cc5017299e86da6cc79ec309ce80aa423712",
+      "voluntary": 29,
+      "involuntary": 587,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-020-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/1/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:23Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 4303.39,
+          "wallMs": 5598.0871,
+          "allocatedBytes": 103815280,
+          "startRss": 41771008,
+          "endRss": 99684352,
+          "peakRss": 99684352,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 226.8578,
+          "structureMs": 1882.6271
+        }
+      },
+      "rawSha256": "a5da02180b5a84ff82abcf15c8ca0ef91c4d7e0c42f01855f7b20f05213d2ff9",
+      "voluntary": 37,
+      "involuntary": 706,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-021-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/2/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:30Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777216,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 2243.205,
+          "wallMs": 2770.6023,
+          "allocatedBytes": 57009120,
+          "startRss": 41668608,
+          "endRss": 99627008,
+          "peakRss": 99627008,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 168.1367,
+          "structureMs": 844.8496
+        }
+      },
+      "rawSha256": "dd80195de354863933bf185a2fb602e4805fcd03937e54ab8ed36e9452a4ed5f",
+      "voluntary": 32,
+      "involuntary": 491,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-022-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/3/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:33Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 3047.539,
+          "wallMs": 3879.9471,
+          "allocatedBytes": 51802200,
+          "startRss": 41668608,
+          "endRss": 94642176,
+          "peakRss": 94642176,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 149.2484,
+          "structureMs": 1680.7495
+        }
+      },
+      "rawSha256": "a2282089a1978a689d3a2465ed76df6c6b672769afa5fc349b9c0164c1fe3dc4",
+      "voluntary": 27,
+      "involuntary": 353,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-023-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/4/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:38Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 4919.954,
+          "wallMs": 7257.2814,
+          "allocatedBytes": 51802184,
+          "startRss": 41603072,
+          "endRss": 94597120,
+          "peakRss": 94597120,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 356.5062,
+          "structureMs": 3619.4874
+        }
+      },
+      "rawSha256": "9310c8bf5d5f3a409a76f351aeaf6025e4cf4dff62e9de3ab5a5fb15772a44e4",
+      "voluntary": 37,
+      "involuntary": 705,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-024-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/5/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:46Z",
+      "assembly": "B",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 4281.607,
+          "wallMs": 5455.1806,
+          "allocatedBytes": 51802184,
+          "startRss": 41664512,
+          "endRss": 94658560,
+          "peakRss": 94658560,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 367.9049,
+          "structureMs": 1942.9994
+        }
+      },
+      "rawSha256": "f58aa30e74255853271d69451447b1ca455c2341123e15fdf4e57e6c41f20be5",
+      "voluntary": 41,
+      "involuntary": 468,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-025-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": true,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/6/raw"
+    },
+    {
+      "startUtc": "2027-01-01T20:21:52Z",
+      "assembly": "A",
+      "raw": {
+        "mode": "admit",
+        "map": 16777224,
+        "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+        "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+        "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+        "image": 130039926,
+        "result": {
+          "decoded": 8388612,
+          "inherited": 0,
+          "cpuMs": 2885.638,
+          "wallMs": 3879.4715,
+          "allocatedBytes": 51808392,
+          "startRss": 41701376,
+          "endRss": 94679040,
+          "peakRss": 94679040,
+          "imageBytes": 130039926,
+          "parsedBytes": 130039926,
+          "imageHashMs": 105.1456,
+          "structureMs": 985.2809
+        }
+      },
+      "rawSha256": "ce1be33cd0a95ee517d63a07fa326d4a86e0757994f5ec3c454d426ce22ecb0c",
+      "voluntary": 27,
+      "involuntary": 490,
+      "runId": "REPO-PUBLISH-008/RUN-20270101-026-ad0d79a-linux-x64",
+      "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+      "dirty": false,
+      "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+      "experimentId": "REPO-PUBLISH-008",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/reverse/7/raw"
+    }
+  ],
+  "diagnostic": {
+    "rows": [
+      {
+        "assembly": "A",
+        "warmup": true,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 3854.67,
+            "wallMs": 5365.9496,
+            "allocatedBytes": 51809008,
+            "startRss": 44187648,
+            "endRss": 96706560,
+            "peakRss": 96706560,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 273.6861,
+            "structureMs": 1930.1402
+          }
+        },
+        "rawSha256": "b0a72280b61c1660e416209c214d87705b0bde76e19a41fd58a1307770e6cb8e"
+      },
+      {
+        "assembly": "B",
+        "warmup": true,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 5325.875,
+            "wallMs": 7028.4648,
+            "allocatedBytes": 51801352,
+            "startRss": 70283264,
+            "endRss": 101240832,
+            "peakRss": 101240832,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 209.0378,
+            "structureMs": 2807.5813
+          }
+        },
+        "rawSha256": "210a0d358f3d33bd0b9941fa43699b15217acd6b812241b7b891e15d4e8dc592"
+      },
+      {
+        "assembly": "A",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 4881.621,
+            "wallMs": 6260.3523,
+            "allocatedBytes": 51800576,
+            "startRss": 70541312,
+            "endRss": 101412864,
+            "peakRss": 101412864,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 263.6243,
+            "structureMs": 1614.1718
+          }
+        },
+        "rawSha256": "d01c0e8f65fb356badfaed45bd73be74b1e856bb12226f9cccbe988365d4c79b"
+      },
+      {
+        "assembly": "B",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 2908.735,
+            "wallMs": 3638.3759,
+            "allocatedBytes": 51801792,
+            "startRss": 70598656,
+            "endRss": 101519360,
+            "peakRss": 101519360,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 197.7847,
+            "structureMs": 1180.1004
+          }
+        },
+        "rawSha256": "1acaada9ff097a3a97dc350679d090bdbd460e7b6371c16afad7c66e21b02b07"
+      },
+      {
+        "assembly": "B",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 3143.52,
+            "wallMs": 4136.9118,
+            "allocatedBytes": 51800584,
+            "startRss": 70647808,
+            "endRss": 101519360,
+            "peakRss": 101519360,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 222.4471,
+            "structureMs": 1413.1351
+          }
+        },
+        "rawSha256": "07f77ef471545c856d433ab18243ec0618249f195dbbcf2898359054ef0c9c3c"
+      },
+      {
+        "assembly": "A",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 5825.105,
+            "wallMs": 7202.3453,
+            "allocatedBytes": 51800576,
+            "startRss": 70647808,
+            "endRss": 101519360,
+            "peakRss": 101519360,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 301.1679,
+            "structureMs": 3153.5217
+          }
+        },
+        "rawSha256": "da4ba1abd4849c4377bf5a2407b8297951a63acbcdab81922cf1367c366de95e"
+      },
+      {
+        "assembly": "B",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 10324.644,
+            "wallMs": 14957.7234,
+            "allocatedBytes": 51801792,
+            "startRss": 70647808,
+            "endRss": 101519360,
+            "peakRss": 101519360,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 483.2367,
+            "structureMs": 4198.7695
+          }
+        },
+        "rawSha256": "2380d348ce55db9d6e51d58a7584f91095d63e667b9f08c414a2b35d2032440a"
+      },
+      {
+        "assembly": "A",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 4267.111,
+            "wallMs": 7442.5277,
+            "allocatedBytes": 51800576,
+            "startRss": 70647808,
+            "endRss": 101531648,
+            "peakRss": 101531648,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 275.4828,
+            "structureMs": 3389.914
+          }
+        },
+        "rawSha256": "9b8107ddc24c781436b4e761cda595331964319834c1f20dbf3c276f5c4007c8"
+      },
+      {
+        "assembly": "A",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 3649.914,
+            "wallMs": 5131.9746,
+            "allocatedBytes": 51800576,
+            "startRss": 70660096,
+            "endRss": 101531648,
+            "peakRss": 101531648,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 276.4768,
+            "structureMs": 1365.2989
+          }
+        },
+        "rawSha256": "0820ebe7e52eec0f4edfb05f39544887fff01208b906a2ac5c5797dc5564836a"
+      },
+      {
+        "assembly": "B",
+        "warmup": false,
+        "raw": {
+          "mode": "admit",
+          "map": 16777224,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "image": 130039926,
+          "result": {
+            "decoded": 8388612,
+            "inherited": 0,
+            "cpuMs": 3314.789,
+            "wallMs": 4286.4894,
+            "allocatedBytes": 51801816,
+            "startRss": 70660096,
+            "endRss": 101531648,
+            "peakRss": 101531648,
+            "imageBytes": 130039926,
+            "parsedBytes": 130039926,
+            "imageHashMs": 313.0951,
+            "structureMs": 1309.7754
+          }
+        },
+        "rawSha256": "b9dba19c79e24488380da00cb6ace49653e54ab644f721de12936e785f0b3005"
+      }
+    ],
+    "codeShape": [
+      {
+        "throughMapAndCommonTail": {
+          "count": 257,
+          "sha256": "6910f6e36463bca131358ee8eba7ce2c643ce17ba9cc887d57e4aad9ad9025b9"
+        },
+        "overflowBody": {
+          "count": 58,
+          "sha256": "bb4258bc8cee888a9c7dd2e51cc2b9cfba68553e0e9e2a716dbd9400bd117f00"
+        }
+      },
+      {
+        "throughMapAndCommonTail": {
+          "count": 257,
+          "sha256": "6910f6e36463bca131358ee8eba7ce2c643ce17ba9cc887d57e4aad9ad9025b9"
+        },
+        "overflowBody": {
+          "count": 68,
+          "sha256": "dd477be2eadb90f535f26d323c880f8f2347fec5ae647ea49fcccc9cca9379be"
+        }
+      }
+    ],
+    "driverSha256": "4e1fd405684bf801af9dfea5b32807d1209b65a94b98b4c7b335022384750559",
+    "disassemblySha256": "cd7e531d28311cbacd9acd5990848989ad936ab26c6d46890f5aed6050161ba6",
+    "runId": "REPO-PUBLISH-008/RUN-20270101-027-ad0d79a-linux-x64",
+    "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+    "dirty": true,
+    "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+    "experimentId": "REPO-PUBLISH-008",
+    "issues": [
+      11,
+      145
+    ],
+    "startUtc": "Fri Jan  1 20:27:43 UTC 2027",
+    "rawLocation": "results.json#/diagnostic/rows"
+  },
+  "experimentId": "REPO-PUBLISH-008",
+  "evidenceId": "REPO-PUBLISH-008/EVIDENCE-20270101-001",
+  "issues": [
+    11,
+    145
+  ],
+  "definition": {
+    "diagnosticProtocol": "2027-01-01. The two completed fresh-process timing blocks stay frozen. Exact-fit CPU rose in four pairs while hash and structural validation also varied. The full-map path does not create a pending sorter. Diagnose separately in a single fresh process with two isolated AssemblyLoadContexts and one exact worker per context. Use the same G1 exact-fit map, all validation and digest checks, no added workload inside the timed interval. Warm both first (A,B), force GC outside each call, then measure A,B,B,A,B,A,A,B once. Capture JIT disassembly of ValidateView and its callbacks. Report differences in operations on the mapped path, CPU, wall, hash and structural times. Use this for diagnosis only. Keep both prior blocks and warmups. No timing improvement claims. Hold if the fresh-process effect persists in the same-process diagnostic or an unexplained additional mapped-path cost is found. One process, CPU 4, soft/hard CPU caps 179/180 seconds.\n",
+    "diagnosticProtocolSha256": "959153742fae0fec21bcedb79a541709427af73926ebe7a08650fa893c9e86bd",
+    "reverseProtocol": "2027-01-01. All 12 timed observations in the primary trial are retained and frozen. Both default wall pairs are slower with B despite mixed process CPU signs. Both exact-fit CPU pairs are slower with B despite mixed wall signs. Repeat these two controls once in the opposite balanced launch order (default BAAB then fit ABBA) without changing the catalog, fixture, probe, library or limits. Record process wall minus process CPU time and scheduler context switches. Keep both series unpooled. A sustained adverse CPU or wall result in the same control and launch directions requires further investigation before adoption. End after this block.\n",
+    "reverseProtocolSha256": "008823dfbc04f7a5932e440956e5d44a0a5229318618c940e9b4eab8e5604b64",
+    "protocol": "REPO-PUBLISH-008. Frozen before modifying production. Base ad0d79a. 2027-01-01. Use the existing G1 and shadow control from REPO-PUBLISH-007, unchanged probe, identical core and all original checks. A = baseline IndexStore implementation. B = bound the reservation for physical pending rows at first inversion by catalog.Locations minus the number of mapped ordinal slots. Never subtract prior accepted rows twice. Reject implausible excess deferred rows as invalid coverage before the smaller buffer can turn them into a temporary-limit exception. Preserve membership, decoded budgets, checksums, retries and limits.\nRun fresh process ABBA for each of the 16 MiB default, 16 MiB + 8 byte exact-fit and 12 MiB spill lanes under the original limits. Reverse the order of the second lane. Keep every observation, separately repeat untimed candidate coverage, live G1 pins, three cross-segment negative checks, independent ordinal replay and allocation measurements. Require full agreement on all counts, pins, images read, decoded bytes, zero inheritance, actual spill counters, rejections and a material repeatable reduction of managed allocation at the default boundary. The unchanged fit and spill cases must show no material allocation regression. Report host timing and noisy observations, no latency acceptance claim. Investigate sustained CPU regressions. Use targeted Release unit tests on both target runtimes if feasible.\n",
+    "protocolSha256": "a4e63d4620f629c50c79f81c5f2c168ae64591f05a6c981b1e48fac1775dc833",
+    "baseCommit": "ad0d79ab30e2ad5f4ff0901bb935a23a9d2b2a04",
+    "candidateCommit": "b39a69fa9d0cda218ca5fb38c74cf2ea77ac96d8",
+    "assemblies": {
+      "A": "c9fe304ac865a886b01d89012f1c0fd33cfd8c7ef933e84bdc3f2a79c4faeafd",
+      "B": "b103b352d0b3f89e8bc09ba0fffb7ab965ab9f4f0b453b42e58a62be5759b6eb",
+      "worker": "3f96e4db1c3ac0b79f1444fd86da746445a24057697900984e57972c21e73b79",
+      "core": "88ff61243d75837a3cef7bbe9de4230a09ecbe2b5f1848aa5926835ec95f0717"
+    },
+    "previous": "REPO-PUBLISH-007/EVIDENCE-20270101-001",
+    "platform": {
+      "kernel": "Linux 6.18.64",
+      "distro": "Debian 13",
+      "arch": "AMD EPYC 9V74 x86_64",
+      "sdk": "11.0.101",
+      "runtime": ".NET 10.0.16 Release JIT",
+      "python": "CPython 3.14.10",
+      "cpu": "logical 4 in shared host",
+      "DOTNET_PROCESSOR_COUNT": "1",
+      "DOTNET_TieredCompilation": "0",
+      "scratch": "/dev/shm private directory",
+      "crcBackend": "sse42-x64"
+    },
+    "limits": {
+      "cpuSoft": 179,
+      "cpuHard": 180,
+      "unit": "CPU seconds per worker",
+      "managedHex": "30000000",
+      "heapBytes": 805306368,
+      "rssReviewBytes": 1073741824,
+      "mapBytes": [
+        16777224,
+        16777216,
+        12582912
+      ],
+      "peakTemporaryLimit": 193126584
+    },
+    "sourceSha256": {
+      "src/ChunkShift.Repository/Indexes/IndexStore.cs": "a56bb1f6dd5533a33f21ffec6b288fa931dd09ffb438faf72f39ea47d0686d37",
+      "tests/ChunkShift.Repository.Tests/Catalogs/AdmissionMapTests.cs": "1b3ad72379c64abbae841cd21822b51aa20613e2f3b6819cb67d6ac530d5c412",
+      "docs/research/results/data/REPO-PUBLISH-008-20270101-001/compare.py": "fc43c5a58414f4ffa7c1da783bbfb180dd534b7893508455f1f5876e7202854c",
+      "docs/research/results/data/REPO-PUBLISH-008-20270101-001/reverse.py": "6b5f98ba5c2be6a39d4b04f40e08469371e72d7e53c0d8187d146bbe12afffe9",
+      "docs/research/results/data/REPO-PUBLISH-008-20270101-001/PairedProbe.cs": "30f902676359aa9269442932ab5efee283f646441db0bd08c96c95e928831a0b",
+      "docs/research/results/data/REPO-PUBLISH-008-20270101-001/diagnose.sh": "f351d335010078b05dcaaca619f7e2936a0c739db32246f83faa6be3c472a43d",
+      "docs/research/results/data/REPO-PUBLISH-008-20270101-001/verify.py": "0d8786ae75b178450baffff693c3b962f1d4595b656b44699b9a4586095ee8ab",
+      "docs/research/results/data/REPO-PUBLISH-007-20270101-001/results.json": "08185c631b81cd0772cb7eb0d0cbc5f7073edfc75eaafbe0013ac47abf24c4cd",
+      "docs/research/results/data/REPO-PUBLISH-007-20270101-001/AdmissionProbe.cs": "762fc302ff35f9e165453f96e53f4dddd7c96ad169b370aff5e122a82ad02ad2",
+      "docs/research/results/data/REPO-PUBLISH-007-20270101-001/coverage.py": "578768c2d8ed6c53e16c5d746960f45a63fc1c26fb863fdcb1328e3f57a7ba16"
+    },
+    "note": "The B assembly was compiled from the uncommitted candidate on ad0d79a. All measured assemblies and the PDB source checksum were checked before the results were finalized. Same probe, core, catalog, segment bytes, root and worker limits throughout."
+  },
+  "fingerprint": "SHA-256 of compact key-sorted UTF-8 JSON definition",
+  "experimentDefinitionSha256": "40737bd0fc05af9b9e6ee3de0acae17ef0d2f98d09d2cee086ad9f7cc3189830",
+  "tests": [
+    {
+      "framework": "net10.0",
+      "configuration": "Release",
+      "passed": 78,
+      "filter": "FullyQualifiedName~ChunkShift.Repository.Tests.Catalogs.AdmissionMapTests|FullyQualifiedName~ChunkShift.Repository.Tests.Catalogs.AppendAdmissionTests|FullyQualifiedName~ChunkShift.Repository.Tests.Indexes.IndexRecoveryTests",
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "14a1d499a99fb107a0c0603f4392ce91fe75f9c4a7826819b97945ae87f42532"
+    },
+    {
+      "framework": "net11.0",
+      "configuration": "Release",
+      "passed": 78,
+      "filter": "FullyQualifiedName~ChunkShift.Repository.Tests.Catalogs.AdmissionMapTests|FullyQualifiedName~ChunkShift.Repository.Tests.Catalogs.AppendAdmissionTests|FullyQualifiedName~ChunkShift.Repository.Tests.Indexes.IndexRecoveryTests",
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "366fb50062b4e7a8d82b87198bcc17790124deb30e255af620aa1eb5c82b907c"
+    }
+  ],
+  "legacyControl": {
+    "test": "OverflowBufferExcludesAlreadyReservedPacks",
+    "framework": "net10.0",
+    "outcome": "Allocation assertion fails with original Repository.dll",
+    "sha256": "244c96e7904da66cb15e1ddb68a63c77216870332fdb7d3ee8f82bdb2b9fe81a"
+  }
+}
