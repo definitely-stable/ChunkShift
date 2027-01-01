@@ -122,6 +122,57 @@ public sealed class RestoreInputsTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ExhaustedRecoveryPreservesIntegrityAndTimeoutOverLaterMisses(bool corrupt, bool timeout)
+    {
+        using var reader = VerifiedRangeReader.FromRaw(Generation, []);
+        using var output = new MemoryStream();
+        List<InputObservation> events = [];
+        var seed = new RestoreInput(InputKind.Seed, (_, _, _, _) =>
+            ValueTask.FromResult(corrupt ? new InputRead(InputStatus.Supplied, A.Length)
+                : new InputRead(InputStatus.NotFound)));
+        var cache = new RestoreInput(InputKind.ChunkCache, (_, _, _, _) =>
+            ValueTask.FromResult(new InputRead(timeout ? InputStatus.Unavailable : InputStatus.NotFound)));
+        var patch = new RestoreInput(InputKind.PatchPayload, (_, _, _, _) =>
+            ValueTask.FromResult(new InputRead(InputStatus.NotFound)));
+        var inputs = new RestoreInputs([seed, cache, patch], events.Add, true, true);
+        var failure = await Record.ExceptionAsync(() => reader.RestoreAsync(new[] { Slice(A) }, output, inputs: inputs));
+        Assert.IsType(corrupt ? typeof(InvalidDataException) : typeof(TimeoutException), failure);
+        Assert.Equal(new[]
+        {
+            corrupt ? InputStatus.Corrupt : InputStatus.NotFound,
+            timeout ? InputStatus.Unavailable : InputStatus.NotFound,
+            InputStatus.NotFound
+        }, events.Select(e => e.Status));
+        Assert.Empty(output.ToArray());
+    }
+
+    [Fact]
+    public async Task ExhaustedRecoveryDoesNotRelabelADifferentMissingKey()
+    {
+        var (index, bytes) = await PackAsync();
+        await using var server = new RangeLoopback(bytes);
+        using var http = new HttpRangeSource(server.Uri, "\"test-v1\"");
+        using var reader = VerifiedRangeReader.FromRaw(Generation,
+            [(index, new(RangePack.FromRaw(Generation, index.Descriptor), http.ReadAsync))]);
+        List<InputObservation> events = [];
+        var seed = new RestoreInput(InputKind.Seed, (request, _, _, _) =>
+            ValueTask.FromResult(new InputRead(request.Key == Key(A) ? InputStatus.Corrupt : InputStatus.NotFound)));
+        var inputs = new RestoreInputs([seed], events.Add, true);
+        using var output = new MemoryStream();
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            reader.RestoreAsync(new[] { Slice(A), Slice([7], A.Length) }, output, inputs: inputs));
+        Assert.Empty(output.ToArray());
+        var result = await reader.RestoreAsync(new[] { Slice(A) }, output, inputs: inputs);
+        Assert.Equal(A, output.ToArray());
+        Assert.Equal(1, result.Ranges);
+        Assert.Equal(new[] { InputStatus.Corrupt, InputStatus.NotFound, InputStatus.Corrupt },
+            events.Select(e => e.Status));
+    }
+
     [Fact]
     public async Task TimeoutCanFallBackToVerifiedPayloadButCancellationOrAFalseReceiptCannot()
     {

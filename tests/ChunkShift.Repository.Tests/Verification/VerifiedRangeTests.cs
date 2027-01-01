@@ -205,14 +205,39 @@ public sealed partial class VerifiedRangeTests
     }
 
     [Fact]
-    public async Task CorruptPrimaryRemainsReportedIfAlternateTransportFails()
+    public async Task ExcessCopiesFailAsAResourceLimitWithoutDroppingVerifiedAlternatives()
+    {
+        byte[][] keys = Enumerable.Range(0, 256).Select(i => new[] { (byte)i }).ToArray();
+        var copies = new (VerifiedRawPack, RangeEndpoint)[17];
+        for (int i = 0; i < 17; ++i)
+        {
+            var pack = await WriteAsync(keys);
+            copies[i] = (pack.Index, new(pack.Identity, pack.Read));
+        }
+        using var output = new MemoryStream();
+        using var reader = VerifiedRangeReader.FromRaw(Generation, copies);
+        var slices = keys.Select((key, target) => Slice(key, target)).ToArray();
+        await Assert.ThrowsAsync<FetchLimitException>(() => reader.RestoreAsync(slices, output));
+        Assert.Empty(output.ToArray());
+        using var exact = VerifiedRangeReader.FromRaw(Generation, copies.AsSpan(0, 16));
+        var result = await exact.RestoreAsync(slices, output);
+        Assert.Equal(4096, result.CandidateLocations);
+        Assert.Equal(keys.SelectMany(key => key), output.ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CorruptPrimaryRemainsReportedIfAlternateTransportFails(bool denied)
     {
         var packs = new[] { await WriteAsync(A), await WriteAsync(A) }.OrderBy(
             p => p.Identity.Id.ToHexLower(), StringComparer.Ordinal).ToArray();
         packs[0].Bytes[64] ^= 1;
         var reader = VerifiedRangeReader.FromRaw(Generation,
             [(packs[0].Index, new(packs[0].Identity, packs[0].Read)),
-             (packs[1].Index, new(packs[1].Identity, (_, _, _, _) => throw new HttpRequestException("offline")))],
+             (packs[1].Index, new(packs[1].Identity, (_, _, _, _) => throw (denied
+                 ? (Exception)new UnauthorizedAccessException("offline")
+                 : new HttpRequestException("offline"))))],
             new(Alternates: 1));
         var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
             reader.RestoreAsync(new[] { Slice(A) }, Stream.Null));
