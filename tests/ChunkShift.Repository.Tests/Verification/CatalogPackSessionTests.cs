@@ -121,7 +121,11 @@ public sealed class CatalogPackSessionTests : IDisposable
         await store.PublishAsync("main", null, [first, second]);
         var key = Key(raw, Sha);
         Assert.Equal(PackEncoding.Raw, Assert.Single(store.Open("main").Locate(key)).Frame.Encoding);
-        using var session = await OpenAsync(first, new());
+        // An all-raw pack fits the base metadata allowance with no copy bindings.
+        using var session = await OpenAsync(first, new()
+        {
+            Index = new() { Pack = new() { MaxMetadataBytes = 168 + 64 } }
+        });
         await session.ReadAsync(key, raw.Length);
         Assert.Equal(raw, await session.ReadAsync(key, raw.Length));
         Assert.Equal(1, session.Hits);
@@ -133,7 +137,7 @@ public sealed class CatalogPackSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task CopyBindingBudgetIsEnforcedBeforeDecode()
+    public async Task RepresentationBindingBudgetIsEnforcedBeforeDecode()
     {
         var pack = await WriteAsync(Data, Sha);
         var store = new RepositoryStore(_directory);
@@ -177,6 +181,44 @@ public sealed class CatalogPackSessionTests : IDisposable
             OpenAsync(pack, new() { Index = new() { Pack = new() { Activity = activity } } }));
         Assert.Equal(1, activity.DecoderCalls);
         Assert.Contains("Logical chunk digest", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangedRepresentationWithUnchangedCrcFailsBeforeDecode(bool bypass)
+    {
+        var pack = await WriteAsync(Data, Sha);
+        var store = new RepositoryStore(_directory);
+        await store.PublishAsync("main", null, [pack]);
+        var key = Key(Data, Sha);
+        var frame = Assert.Single(store.Open("main").Locate(key)).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, frame.Encoding);
+        var activity = new PackCodecActivity();
+        using var session = await OpenAsync(pack,
+            new() { Index = new() { Pack = new() { Activity = activity } } },
+            bypass ? new(1, Data.Length) : Budget);
+        if (bypass) await session.ReadAsync(key, Data.Length);
+        Assert.Equal(0, session.Count);
+        string path = Path.Combine(_directory, pack.PackId.Value.ToHexLower() + ".pack");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsAny<IOException>(() => File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+            return;
+        }
+
+        long decoded = activity.DecoderCalls;
+        using var writer = File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var stored = File.ReadAllBytes(path).AsSpan((int)frame.Offset, frame.StoredLength).ToArray();
+        // Difference of the two equal-CRC test payloads in VerifiedPackSessionTests.
+        byte[] delta = [0, 3, 244, 243, 80, 19];
+        for (int i = 0; i < delta.Length; ++i) stored[i] ^= delta[i];
+        Assert.Equal(frame.Crc32C, ~RawPackCrc32C.Append(uint.MaxValue, stored, true));
+        RandomAccess.Write(writer, stored, frame.Offset);
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(key, Data.Length).AsTask());
+        Assert.Contains("Changed encoded frame", error.Message);
+        Assert.Equal(decoded, activity.DecoderCalls);
+        Assert.True(session.IsClosed);
     }
 
     [Fact]
