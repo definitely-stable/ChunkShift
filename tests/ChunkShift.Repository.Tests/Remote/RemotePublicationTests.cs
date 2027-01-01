@@ -197,6 +197,35 @@ public sealed partial class RemoteMetadataTests
         Assert.All(target.Calls, call => Assert.Equal("GET", call.Verb));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUnreadableOrSupersededRefAfterSuccessIsNotARejectedWrite(bool corrupt)
+    {
+        var (head, _) = await PublishAsync([2, 4]);
+        await using var target = new CommitOrigin();
+        using var remote = new RemotePublisher(target.Origin, Qualified);
+        byte[] replacement = CatalogGeneration.EncodeRef("main", new(default, head.Sequence + 1));
+        if (corrupt) replacement[^1] ^= 1;
+        target.After = (call, reply) =>
+        {
+            if (call.Verb == "PUT" && call.Key == RefKey)
+            {
+                Assert.Equal(CatalogGeneration.EncodeRef("main", head), target.Files[RefKey]);
+                target.Files[RefKey] = replacement;
+            }
+            return reply;
+        };
+
+        var outcome = await Assert.ThrowsAsync<RemoteOutcomeUnknownException>(() =>
+            remote.PublishAsync(_origin, "main", head, null));
+        Assert.Equal(head, outcome.Candidate);
+        if (corrupt) Assert.IsType<InvalidDataException>(outcome.InnerException);
+        else Assert.IsType<RemotePublicationConflictException>(outcome.InnerException);
+        Assert.Single(target.Calls, c => c.Verb == "PUT" && c.Key == RefKey);
+        Assert.Equal(replacement, target.Files[RefKey]);
+    }
+
     [Fact]
     public async Task UnstableInputIsRejectedBeforeClaimingItsImmutableName()
     {
