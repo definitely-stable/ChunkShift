@@ -105,6 +105,17 @@ extra segment. A dense-only bound undercounted a valid G4 by 68 bytes at
 5,461 distinct keys with capacity 1,024. Earlier recorded budgets refer
 to their original worker. Recompute the plan with the current worker.
 
+At 50,000 frames per pack the corrected logical allowances are
+
+| Distinct keys | G1 slots | G3/G4 slots at most | G5 slots at most | Largest GIX set bound | Repository allowance | Scratch ceiling |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000,000 | 20 | 22 | 21 | 620,339,918 | 2,568,162,618 | 920,000,092 |
+| 100,000,000 | 200 | 202 | 201 | 6,230,754,158 | 25,159,707,738 | 9,200,000,092 |
+
+The last three columns are bytes. These projections preserve the
+[start floors](../../docs/research/results/data/REPO-PUBLISH-006-20270101-001/PLAN-10M-100M.md).
+They do not supply physical measurements at these scales.
+
 Run `python3.14 -B tools/repository-pack-lab/physical_smoke.py "$dll"`
 from the repository root for two small G1–G5 fixtures, independent byte
 and plan checks and the 10M and 100M capacity calculations only.
