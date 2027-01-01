@@ -18,7 +18,7 @@ from collect_restore import DATASETS, ENVIRONMENT, LOCAL, REMOTE
 from qualify_stack import FIFO, LAB, STACK
 
 
-def check(directory, experiment):
+def check(directory, experiment, datasets=DATASETS):
     local = experiment == LOCAL
     manifest = json.loads((directory / "manifest.json").read_text())
     rev = manifest["revision"]
@@ -28,7 +28,7 @@ def check(directory, experiment):
             manifest["protocol"] == LAB + "/RESTORE.md" and proof["revision"] == rev and
             proof["fifo"] == FIFO and proof["stack"] == STACK and
             all(proof["passed"][tfm] > 0 for tfm in TFMS), "qualification")
-    expected = [(dataset, tfm) for dataset in (DATASETS if local else ("ranges",)) for tfm in TFMS]
+    expected = [(dataset, tfm) for dataset in (datasets if local else ("ranges",)) for tfm in TFMS]
     ids = set()
     prior = None
     libraries = {}
@@ -54,7 +54,10 @@ def check(directory, experiment):
             with gzip.open(path) as source:
                 data = source.read(1 << 20)
                 require(len(data) < 1 << 20 and hashlib.sha256(data).hexdigest() == record["tsv_sha256"], filename)
-    (audit_restore if local else audit_ranges).audit(directory)
+    if local:
+        audit_restore.audit(directory, datasets)
+    else:
+        audit_ranges.audit(directory)
     return {k: manifest[k] for k in ("revision", "integration", "definition_git_tree", "protocol_sha256")} | libraries
 
 
@@ -89,7 +92,7 @@ def summarize(group, lane, references, count, timing):
     return result
 
 
-def analyze(local, remote):
+def analyze(local, remote, followup=None):
     require(check(local, LOCAL) == check(remote, REMOTE), "different local and remote builds")
     result = {}
     for key, group in grouped(local, audit_restore.RESULT, DATASETS, ("suite", "readers", "phase")).items():
@@ -99,6 +102,17 @@ def analyze(local, remote):
         result["/".join(key)] = {
             str(mode): summarize(group, str(mode), ["-2" if mode == -1 else "0"], 7, "total_ms")
             for mode in audit_ranges.MODES}
+    if followup:
+        check(followup, LOCAL, ("zstd",))
+        fields = ("suite", "readers", "phase")
+        lanes = (("B", ""), ("F", "B"), ("D", "B"), ("W", "BFD"), ("Z", "B"), ("P", "BFZ"))
+        for key, group in grouped(followup, audit_restore.RESULT, ("zstd",), fields).items():
+            baseline = result["/".join(key)]
+            measured = {lane: summarize(group, lane, refs, 6, "reader_ms") for lane, refs in lanes}
+            for lane, row in measured.items():
+                for counter in ("requests", "logical", "admitted", "hits", "retained", "avoided", "reads", "stored_hash"):
+                    require(row.get(counter) == baseline[lane].get(counter), (key, lane, counter))
+            result["reuse/" + "/".join(key)] = measured
     return result
 
 
@@ -106,5 +120,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("local", type=Path)
     parser.add_argument("remote", type=Path)
+    parser.add_argument("--followup", type=Path)
     args = parser.parse_args()
-    print(json.dumps(analyze(args.local, args.remote), indent=2, allow_nan=False))
+    print(json.dumps(analyze(args.local, args.remote, args.followup), indent=2, allow_nan=False))

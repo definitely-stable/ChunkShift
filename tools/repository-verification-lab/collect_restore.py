@@ -30,7 +30,7 @@ def freeze(path):
     return hashes
 
 
-def collect(stack, corpus, out, local_id, remote_id):
+def collect(stack, corpus, out, local_id, remote_id, followup):
     revision = require_clean()
     proof = json.loads((stack / "qualification.json").read_text())
     if (proof["revision"] != revision or proof["stack"] != STACK or proof["fifo"] != FIFO or
@@ -51,7 +51,10 @@ def collect(stack, corpus, out, local_id, remote_id):
                   definition_git_tree=capture("git", "rev-parse", "HEAD:" + LAB),
                   protocol=protocol, protocol_sha256=digest(ROOT / protocol),
                   packages_props_sha256=digest(ROOT / "Directory.Packages.props"))
+    datasets = ("zstd",) if followup else DATASETS
     for experiment, sequence in ((LOCAL, local_id), (REMOTE, remote_id)):
+        if followup and experiment == REMOTE:
+            break
         target = out / experiment
         local = experiment == LOCAL
         manifest = dict(**common, experiment=experiment, issues=[139, 11, 13, 144, 145, 148] if local else [148, 139, 13],
@@ -59,7 +62,7 @@ def collect(stack, corpus, out, local_id, remote_id):
         if local:
             manifest["histories"] = {name: dict(files_sha256=expected, provenance_sha256=digest(
                 corpus / name / "provenance.json")) for name, expected in FILES_SHA256.items()}
-        for name in DATASETS if local else ("ranges",):
+        for name in datasets if local else ("ranges",):
             for tfm in TFMS:
                 folder = target / tfm
                 folder.mkdir(parents=True, exist_ok=True)
@@ -91,7 +94,10 @@ def collect(stack, corpus, out, local_id, remote_id):
                 manifest["runs"].append(record)
                 (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
                 sequence += 1
-        (audit_restore if local else audit_ranges).audit(target)
+        if local:
+            audit_restore.audit(target, datasets)
+        else:
+            audit_ranges.audit(target)
     if require_clean() != revision or proof["sources"] != fingerprint(stack):
         raise RuntimeError("Source changed during measurement")
 
@@ -103,8 +109,9 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--local-id", type=int, default=13)
     parser.add_argument("--remote-id", type=int, default=1)
+    parser.add_argument("--zstd-followup", action="store_true")
     args = parser.parse_args()
     if (platform.system() != "Linux" or platform.machine() != "x86_64" or
             not 1 <= args.local_id <= 990 or not 1 <= args.remote_id <= 998):
         parser.error("Use Linux x64 and a valid initial sequence for each experiment")
-    collect(args.stack.resolve(), args.corpus.resolve(), args.out.resolve(), args.local_id, args.remote_id)
+    collect(args.stack.resolve(), args.corpus.resolve(), args.out.resolve(), args.local_id, args.remote_id, args.zstd_followup)

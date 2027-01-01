@@ -457,4 +457,47 @@ public sealed class CatalogPackSessionTests : IDisposable
         if (split) await Assert.ThrowsAsync<PackLimitException>(() => reader.RestoreAsync(request, Stream.Null));
         else await Assert.ThrowsAsync<Indexes.IndexLimitException>(() => reader.RestoreAsync(request, Stream.Null));
     }
+
+    [Fact]
+    public async Task ReusingEqualLengthCompressedArraysReplacesBothPrivateWitnesses()
+    {
+        static byte[] Frame(int seed)
+        {
+            var value = new byte[65536];
+            new Random(seed).NextBytes(value.AsSpan(0, 16384));
+            for (int i = 1; i < 4; ++i) value.AsSpan(0, 16384).CopyTo(value.AsSpan(i * 16384));
+            return value;
+        }
+
+        byte[] left = Frame(139), right = Frame(148);
+        using var ingest = new PackIngest(_directory, new() { CompressionLevel = 3 });
+        await ingest.AppendAsync(left, Key(left, Sha));
+        await ingest.AppendAsync(right, Key(right, Sha));
+        var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
+        var store = new RepositoryStore(_directory);
+        var root = await store.PublishAsync("main", null, [pack]);
+        var view = store.Open(root.Head);
+        var original = Assert.Single(view.Locate(Key(left, Sha))).Frame;
+        var replacement = Assert.Single(view.Locate(Key(right, Sha))).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, original.Encoding);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, replacement.Encoding);
+        Assert.Equal(original.StoredLength, replacement.StoredLength);
+        var charge = original.StoredLength + original.RawLength;
+        using var reader = await OpenAsync(pack, new(), new(1, charge));
+        byte[] output = new byte[2 * left.Length];
+        for (int step = 0; step < 4; ++step)
+        {
+            var value = (step & 1) == 0 ? left : right;
+            var req = new RestoreRequest(Key(value, Sha), value.Length);
+            await reader.RestoreWindowAsync(new[] { req, req }, output);
+            Assert.True(output.AsSpan(0, value.Length).SequenceEqual(value));
+            Assert.True(output.AsSpan(value.Length).SequenceEqual(value));
+            output.AsSpan().Fill(0xab);
+            Assert.Equal(value, await reader.ReadAsync(req.Key, req.RawLength));
+            Assert.Equal(charge, reader.RetainedBytes);
+            Assert.Equal(1, reader.Count);
+            Assert.Equal(2 * (step + 1), reader.Hits);
+            Assert.Equal((step + 1) * original.StoredLength, reader.StoredHashedBytes);
+        }
+    }
 }

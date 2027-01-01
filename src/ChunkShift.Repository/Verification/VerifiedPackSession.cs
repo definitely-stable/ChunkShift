@@ -96,7 +96,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
                 }
             }
             _deferred = -1;
-            byte[]? witness = null;
+            byte[]? witness = null, encoded = null;
             while (Entries.Count >= budget.MaxEntries || charge > budget.MaxBytes - RetainedBytes)
             {
                 Entries.Remove(_order.Dequeue(), out var retired);
@@ -105,6 +105,11 @@ internal sealed partial class VerifiedPackSession : IDisposable
                 // witness, never a caller's output or a still-indexed buffer.
                 byte[] candidate = retired.Decoded ?? retired.Stored;
                 if (candidate.Length == raw.Length) witness = candidate;
+                // The encoded and decoded arrays of a compressed entry are
+                // distinct. A point miss already owns its encoded array.
+                if (pointStorage == null && frame.Encoding != 0 && retired.Decoded != null &&
+                    retired.Stored.Length == stored.Length)
+                    encoded = retired.Stored;
             }
 
             // Overwrite the complete array before assigning a new identity. The
@@ -112,9 +117,10 @@ internal sealed partial class VerifiedPackSession : IDisposable
             // detached private compressed array may be transferred as-is.
             witness ??= GC.AllocateUninitializedArray<byte>(raw.Length);
             raw.CopyTo(witness);
+            if (encoded != null) stored.CopyTo(encoded);
             var proof = frame.Encoding == 0
                 ? new Entry(frame, witness, null)
-                : new Entry(frame, pointStorage ?? stored.ToArray(), witness);
+                : new Entry(frame, pointStorage ?? encoded ?? stored.ToArray(), witness);
             Entries.Add(frame.Ordinal, proof);
             _order.Enqueue(frame.Ordinal);
             RetainedBytes += charge;

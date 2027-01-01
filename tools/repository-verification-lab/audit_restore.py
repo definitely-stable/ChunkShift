@@ -194,9 +194,9 @@ def predictions(path, name, source):
                     yield (name, suite, readers, sample, position, lane, phase), expected
 
 
-def audit(directory: Path):
+def audit(directory: Path, datasets=(*FIXTURES, "managed-p0")):
     for tfm in ("net10.0", "net11.0"):
-        for name in (*FIXTURES, "managed-p0"):
+        for name in datasets:
             source = name.removesuffix("-p0")
             path = directory / tfm / f"{name}.tsv"
             rows = table(path, RESULT)

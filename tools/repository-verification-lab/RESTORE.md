@@ -146,3 +146,17 @@ The collector builds before timing and checks the integration fingerprint
 on both sides. Retain each compressed TSV, its uncompressed hash, command,
 timestamps, runtime, provenance and DLL digest. A new measurement needs
 unused RunId sequences via `--local-id` and `--remote-id`.
+
+## Follow-up fixed before collecting the second sample set
+
+In the first set, compressed mixed windows allocated close to four times
+the managed bytes of D. The fixed-size Zstd workload repeatedly evicts
+equal-sized private stored arrays. Change only window admission so it can
+reuse one of those completely detached arrays after a full overwrite.
+Qualify both runtimes again. Run the exact same six-lane schedule for
+`zstd` alone with `collect_restore.py --zstd-followup --local-id 23`.
+Keep both datasets. Check identical logical work, counts and output and
+require at least a 20% drop in median W mixed allocations in **each**
+hash/runtime/reader cell against the first set. Keep the original mixed
+W/F time and allocation gate. Report W/D and timing changes separately.
+Use `--followup PATH` with the analyzer for the extra measurement folder.
