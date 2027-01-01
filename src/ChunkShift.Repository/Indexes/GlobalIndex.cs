@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Packs;
 
@@ -218,35 +219,39 @@ internal sealed class GlobalIndex
     private void Resolve(ChunkObjectKey key, int query, Action<int, IndexHit> emit,
         ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
     {
-        if (_layers.Length > 1)
-        {
-            _matches.Clear();
-            _seen.Clear();
-        }
+        // A layer owns its window until the next query. Hold only the first
+        // row group and pay for a dictionary merge only on a cross-layer tie.
+        Layer? first = null;
+        IndexSegment.Matches group = default;
+        bool merged = false;
         foreach (var layer in _layers)
         {
-            var matches = layer.Locate(key, remaining, ct);
-            for (int i = 0; i < matches.Count; ++i)
+            var matches = layer.Locate(key, query, remaining, ct);
+            if (matches.Count == 0) continue;
+            if (first == null)
+            {
+                first = layer;
+                group = matches;
+                continue;
+            }
+            if (!merged)
+            {
+                _matches.Clear();
+                _seen.Clear();
+                Merge(first, group, ct);
+                merged = true;
+            }
+            Merge(layer, matches, ct);
+        }
+        if (!merged)
+        {
+            if (first == null) return;
+            for (int i = 0; i < group.Count; ++i)
             {
                 ct.ThrowIfCancellationRequested();
-                var hit = layer.Hit(matches.Row(i));
-                if (_layers.Length == 1)
-                {
-                    emit(query, hit);
-                    continue;
-                }
-                if (_seen.TryGetValue(hit.Pack.PackId, out int index))
-                {
-                    if (_matches[index] != hit) throw new InvalidDataException("Conflicting physical copies.");
-                    continue;
-                }
-                if (_matches.Count != 0 && _matches[0].Frame.RawLength != hit.Frame.RawLength)
-                    throw new InvalidDataException("Conflicting logical lengths across segments.");
-                if (_matches.Count >= _limits.MaxCopiesPerKey)
-                    throw new IndexLimitException("Too many active copies of one key.");
-                _seen.Add(hit.Pack.PackId, _matches.Count);
-                _matches.Add(hit);
+                emit(query, first.Hit(group.Row(i)));
             }
+            return;
         }
         // A complete key must fit in one segment after compaction or
         // a full rebuild, including copies found on different levels.
@@ -256,6 +261,55 @@ internal sealed class GlobalIndex
             ct.ThrowIfCancellationRequested();
             emit(query, hit);
         }
+    }
+
+    private void Merge(Layer layer, IndexSegment.Matches matches, CancellationToken ct)
+    {
+        for (int i = 0; i < matches.Count; ++i)
+        {
+            ct.ThrowIfCancellationRequested();
+            var hit = layer.Hit(matches.Row(i));
+            var prior = CollectionsMarshal.AsSpan(_matches);
+            int index = FindCopy(prior, hit.Pack.PackId);
+            if (index >= 0)
+            {
+                if (prior[index] != hit) throw new InvalidDataException("Conflicting physical copies.");
+                continue;
+            }
+            if (!prior.IsEmpty && prior[0].Frame.RawLength != hit.Frame.RawLength)
+                throw new InvalidDataException("Conflicting logical lengths across segments.");
+            if (_matches.Count >= _limits.MaxCopiesPerKey)
+                throw new IndexLimitException("Too many active copies of one key.");
+            if (prior.Length == SmallGroup)
+                for (int j = 0; j < prior.Length; ++j) _seen.Add(prior[j].Pack.PackId, j);
+            if (prior.Length >= SmallGroup) _seen.Add(hit.Pack.PackId, prior.Length);
+            _matches.Add(hit);
+        }
+    }
+
+    // A handful of copies fit a short exact scan. Build the map once
+    // when a fifth distinct pack arrives, bounding work for large groups.
+    private const int SmallGroup = 4;
+
+    private int FindCopy(ReadOnlySpan<IndexHit> prior, PackId id)
+    {
+        if (prior.Length > SmallGroup)
+            return _seen.TryGetValue(id, out int index) ? index : -1;
+        for (int i = 0; i < prior.Length; ++i)
+            if (prior[i].Pack.PackId == id) return i;
+        return -1;
+    }
+
+    private static int Before(ReadOnlySpan<ChunkObjectKey> queries, ChunkObjectKey lower)
+    {
+        int lo = 0, hi = queries.Length;
+        while (lo < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (IndexOrder.Compare(queries[mid], lower) < 0) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
     }
 
     // A view pins exactly one immutable catalog, so a slot identifies a
@@ -300,13 +354,7 @@ internal sealed class GlobalIndex
         internal static bool Needed(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> queries)
         {
             var first = new ChunkObjectKey(d.Suite, new(d.First));
-            int lo = 0, hi = queries.Length;
-            while (lo < hi)
-            {
-                int mid = lo + (hi - lo) / 2;
-                if (IndexOrder.Compare(queries[mid], first) < 0) lo = mid + 1;
-                else hi = mid;
-            }
+            int lo = Before(queries, first);
             return lo < queries.Length && queries[lo].HashSuite == d.Suite &&
                 IndexOrder.Compare(queries[lo].ChunkId.Value, d.Last) <= 0;
         }
@@ -316,6 +364,8 @@ internal sealed class GlobalIndex
         IndexSegment.OrderScratch order, Func<int, Stream> openImage)
     {
         private int _slot, _next, _extra;
+        private int _resume, _stop;
+        private bool _sparseRun;
         private int _loaded = -1;
         private IndexSegment.Window? _segment;
         private bool _consecutive;
@@ -326,7 +376,11 @@ internal sealed class GlobalIndex
 
         internal VerifiedSuffix Prior { private get; set; }
 
-        internal void Reset() => Move(start);
+        internal void Reset()
+        {
+            _resume = _stop = 0;
+            Move(start);
+        }
 
         private void Move(int slot)
         {
@@ -403,18 +457,7 @@ internal sealed class GlobalIndex
                 }
                 var image = Load(queries[(i + 1)..], ct);
                 var d = image.Descriptor;
-                int stop = i + 1;
-                if (stop < queries.Length && !After(d, queries[stop]))
-                {
-                    int high = queries.Length;
-                    ++stop;
-                    while (stop < high)
-                    {
-                        int mid = stop + (high - stop) / 2;
-                        if (After(d, queries[mid])) high = mid;
-                        else stop = mid + 1;
-                    }
-                }
+                int stop = i + 1 + Covered(d, queries[(i + 1)..]);
                 for (; i < stop; ++i)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -449,12 +492,64 @@ internal sealed class GlobalIndex
             return key.HashSuite == d.Suite && IndexOrder.Compare(key.ChunkId.Value, d.First) >= 0;
         }
 
-        internal IndexSegment.Matches Locate(ChunkObjectKey key,
+        // The current query is in d. Find the end of its run without
+        // reading a later slot or discarding lookahead used by the image LRU.
+        private static int Covered(SegmentDescriptor d, ReadOnlySpan<ChunkObjectKey> rest)
+        {
+            if (rest.IsEmpty || After(d, rest[0])) return 0;
+            int lo = 1, hi = rest.Length;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (After(d, rest[mid])) hi = mid;
+                else lo = mid + 1;
+            }
+            return lo;
+        }
+
+        internal IndexSegment.Matches Locate(ChunkObjectKey key, int query,
             ReadOnlySpan<ChunkObjectKey> remaining, CancellationToken ct)
         {
-            if (!Select(key)) return default;
-            var result = Load(remaining, ct).Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
-            _consecutive = true;
+            // VisitAll uses -1 and advances the same cursors independently.
+            if (query >= 0 && query < _resume) return default;
+            if (query < 0 || query >= _stop)
+            {
+                if (!Select(key))
+                {
+                    if (query >= 0)
+                    {
+                        if (_slot == end) _resume = int.MaxValue;
+                        else
+                        {
+                            var d = catalog.Entries[_slot].Segment;
+                            _resume = query + 1 + Before(remaining, new(d.Suite, new(d.First)));
+                        }
+                    }
+                    return default;
+                }
+                var image = Load(remaining, ct);
+                if (query >= 0)
+                {
+                    int count = 1 + Covered(image.Descriptor, remaining);
+                    _stop = query + count;
+                    // Large batches amortize the scan and benefit from its
+                    // sequential access. Only short, widely spaced runs skip
+                    // the 32-row probe in favor of a suffix lower bound.
+                    _sparseRun = count <= 128 && image.Descriptor.Keys >= 8 * count;
+                }
+            }
+            var segment = _segment!;
+            var result = segment.Find(key.ChunkId.Value, ref _next, ref _extra, _consecutive);
+            _consecutive = query < 0 || !_sparseRun;
+            // Small deltas can span a large stable range. After a miss,
+            // skip only queries strictly below this verified lower bound.
+            if (query >= 0 && result.Count == 0 && _stop - query > 2)
+            {
+                int ahead = _stop - query - 1;
+                if (_next == segment.Descriptor.Keys) _resume = _stop;
+                else if (segment.Descriptor.Keys - _next < ahead / 4)
+                    _resume = query + 1 + Before(remaining[..ahead], segment.Key(_next));
+            }
             return result;
         }
 

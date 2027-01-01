@@ -1,5 +1,7 @@
 # Repository Pack Lab (PROVISIONAL / PRE-FREEZE)
 
+For direct A at scale, see [catalog recovery, multilayer BatchLocate and the billion-key probe](V1-QUALIFICATION.md).
+
 See [the separate Fixed24 candidate guide](PACK-V1.md) for Pack v1 (#144),
 including the Python oracle, independent vectors, differential and process
 tests. The two formats use distinct commands, magic values and parsers.

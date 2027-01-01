@@ -23,6 +23,8 @@ internal static class Program
                 "  repo-compact|repo-rebuild <dir> <name> <generation> <attempts> <cut|none>\n" +
                 "  repo-check <dir> <name> <generation|->\n" +
                 "  repo-reconcile <dir> <name> <generation>\n" +
+                "  repo-lifecycle <freshDir> <unique> <lookups>\n" +
+                "  index-billion <freshDir> <segments>\n" +
                 "  repo-series <seed|run|flush> <mixed|wide|spill> <source> <directory> <count> <mapMiB>\n" +
                 "  repo-append-trial <seed|run> <mixed|ceiling|combined> <source> <directory>\n" +
                 "  index-partition <privateDir> <parent> <targetBytes>\n" +
@@ -34,6 +36,7 @@ internal static class Program
                 "  index-http <origin> <catalog> <direct|e2|joined> <-|pin> <parallel> <probe> <queryFile>\n" +
                 "  index-ranges <dir> <catalog> <direct|e2|joined> <-|pin> <rangeBytes> <sections> <cacheBytes> <queryFile> ...\n" +
                 "  index-reuse <privateDir> <catalog> <queryFile> <single|spares>\n" +
+                "  index-multilayer <freshDir>\n" +
                 "  index-scale|index-copies|index-fanout <freshDir>\n" +
                 "  index-recover <ceiling|mixed|blake> <packDir> <freshDir>\n" +
                 "  index-e2-rebuild <freshDir> <maxSectionRows> <pack> ...\n" +
@@ -65,6 +68,12 @@ internal static class Program
         string cmd = args[0];
         switch (cmd)
         {
+            case "repo-lifecycle" when args.Length == 4:
+                Console.WriteLine(JsonSerializer.Serialize(await V1Lifecycle.RunAsync(args).ConfigureAwait(false), JsonOptions));
+                return 0;
+            case "index-billion" when args.Length == 3:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Billion(args), JsonOptions));
+                return 0;
             case "repo-series" when args.Length == 7:
                 Console.WriteLine(JsonSerializer.Serialize(await V1Series.RunAsync(args).ConfigureAwait(false), JsonOptions));
                 return 0;
@@ -100,6 +109,9 @@ internal static class Program
                 return 0;
             case "index-reuse" when args.Length == 5:
                 Console.WriteLine(JsonSerializer.Serialize(V1Segments.Replay(args[1], args[2], args[3], args[4]), JsonOptions));
+                return 0;
+            case "index-multilayer" when args.Length == 2:
+                Console.WriteLine(JsonSerializer.Serialize(V1Segments.Multilayer(args[1]), JsonOptions));
                 return 0;
             case "index-scale" or "index-copies" or "index-fanout" or "index-recover":
                 var segments = await V1Segments.RunAsync(args).ConfigureAwait(false);

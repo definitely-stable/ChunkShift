@@ -9,6 +9,19 @@ namespace ChunkShift.Repository;
 // payloads can be remote. Eligibility is resolved anew for every restore.
 internal sealed partial class VerifiedRangeReader
 {
+    // Use identical per-pack work accounting for prospective and active plans.
+    internal static void ChargeRangeFrame(PackLimits packLimits, Dictionary<PackId, long> decoded,
+        PackId id, PackLocation item)
+    {
+        packLimits.CheckRaw(item.Key, item.RawLength);
+        long total = decoded.GetValueOrDefault(id);
+        if (item.RawLength > packLimits.MaxDecodedBytes - total)
+            throw new PackLimitException("Requested frames exceed decoded pack work limit.");
+        decoded[id] = total + item.RawLength;
+        PackLimits.CheckLength(item.RawLength, packLimits.MaxMaterializedBytes);
+        PackLimits.CheckLength(item.StoredLength, packLimits.MaxStoredBytes);
+    }
+
     internal static VerifiedRangeReader FromCatalog(string directory, RepositoryHead pinned, RepositoryLimits limits,
         ReadOnlySpan<RangeEndpoint> inputs, FetchPolicy? policy = null, CancellationToken ct = default)
     {
@@ -38,13 +51,7 @@ internal sealed partial class VerifiedRangeReader
                 var item = hit.Frame;
                 if (keys[i] != item.Key) throw new InvalidDataException("Unexpected range key.");
                 if (!eligible.Contains(hit.Pack.PackId)) return;
-                packLimits.CheckRaw(item.Key, item.RawLength);
-                long total = decoded.GetValueOrDefault(hit.Pack.PackId);
-                if (item.RawLength > packLimits.MaxDecodedBytes - total)
-                    throw new PackLimitException("Requested frames exceed decoded pack work limit.");
-                decoded[hit.Pack.PackId] = total + item.RawLength;
-                PackLimits.CheckLength(item.RawLength, packLimits.MaxMaterializedBytes);
-                PackLimits.CheckLength(item.StoredLength, packLimits.MaxStoredBytes);
+                ChargeRangeFrame(packLimits, decoded, hit.Pack.PackId, item);
                 add(hit.Pack.PackId.Value, new(item.Key, item.Ordinal, item.Offset, item.RawLength,
                     item.StoredLength, item.Crc32C, (ushort)item.Encoding));
             }, token);

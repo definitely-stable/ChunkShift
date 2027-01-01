@@ -1,0 +1,1351 @@
+{
+  "protocol": "c72ad8311d8e0a381b4ea4ddc647e4c15bc83b36c835d264c4947341d0369997",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "arch": "x86_64",
+  "sdk": "11.0.101",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.16 [/workspace/.chunkshift-dotnet11/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.AspNetCore.App 11.0.1 [/workspace/.chunkshift-dotnet11/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.16 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 11.0.1 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]"
+  ],
+  "environment": {
+    "DOTNET_PROCESSOR_COUNT": "1",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "runs": [
+    {
+      "id": "REPO-LOC-002/RUN-20270101-005-874fd0d-linux-x64",
+      "lane": "base",
+      "started": "2027-01-01T14:49:04.929872+00:00",
+      "revision": "874fd0d515c90b6d6692f093c78d8155b954772a",
+      "dllSha256": "116872de42eebb8c822130c87839a501accdefc8bc92b26023c422c9111c452d",
+      "rows": [
+        {
+          "profile": "stable",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 55,
+          "oracle": 3219845,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 191.4824,
+              "cpuMs": 165.983,
+              "allocated": 0
+            },
+            {
+              "ms": 104.9284,
+              "cpuMs": 104.829,
+              "allocated": 0
+            },
+            {
+              "ms": 170.8168,
+              "cpuMs": 170.825,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3511,
+          "oracle": 14267536421,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 61.0235,
+              "cpuMs": 61.039,
+              "allocated": 0
+            },
+            {
+              "ms": 50.3821,
+              "cpuMs": 50.394,
+              "allocated": 0
+            },
+            {
+              "ms": 65.0236,
+              "cpuMs": 65.034,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 112348,
+          "oracle": 14719698248370,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 62.2721,
+              "cpuMs": 62.255,
+              "allocated": 0
+            },
+            {
+              "ms": 39.2573,
+              "cpuMs": 39.269,
+              "allocated": 0
+            },
+            {
+              "ms": 68.1896,
+              "cpuMs": 68.15,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 58,
+          "oracle": 3219848,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 288.5423,
+              "cpuMs": 288.551,
+              "allocated": 0
+            },
+            {
+              "ms": 251.8437,
+              "cpuMs": 251.847,
+              "allocated": 0
+            },
+            {
+              "ms": 496.0442,
+              "cpuMs": 493.834,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3599,
+          "oracle": 14419339122,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 221.4119,
+              "cpuMs": 221.422,
+              "allocated": 0
+            },
+            {
+              "ms": 427.8605,
+              "cpuMs": 427.834,
+              "allocated": 0
+            },
+            {
+              "ms": 264.6163,
+              "cpuMs": 264.538,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 115095,
+          "oracle": 14872784955412,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 180.9587,
+              "cpuMs": 180.972,
+              "allocated": 0
+            },
+            {
+              "ms": 306.7048,
+              "cpuMs": 306.603,
+              "allocated": 0
+            },
+            {
+              "ms": 184.7775,
+              "cpuMs": 184.564,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 140,
+          "oracle": 8117223,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 744.5006,
+              "cpuMs": 743.976,
+              "allocated": 0
+            },
+            {
+              "ms": 510.04,
+              "cpuMs": 510.019,
+              "allocated": 0
+            },
+            {
+              "ms": 548.2407,
+              "cpuMs": 548.142,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 8896,
+          "oracle": 36120286396,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 290.256,
+              "cpuMs": 290.265,
+              "allocated": 0
+            },
+            {
+              "ms": 290.899,
+              "cpuMs": 290.837,
+              "allocated": 0
+            },
+            {
+              "ms": 340.03,
+              "cpuMs": 341.368,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 228441,
+          "oracle": 29891671522567,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 352.484,
+              "cpuMs": 351.873,
+              "allocated": 0
+            },
+            {
+              "ms": 257.2795,
+              "cpuMs": 252.047,
+              "allocated": 0
+            },
+            {
+              "ms": 493.9121,
+              "cpuMs": 480.131,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 220,
+          "oracle": 12879380,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 787.6294,
+              "cpuMs": 690.001,
+              "allocated": 0
+            },
+            {
+              "ms": 569.764,
+              "cpuMs": 569.603,
+              "allocated": 0
+            },
+            {
+              "ms": 529.4035,
+              "cpuMs": 529.382,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 14044,
+          "oracle": 57070145684,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 1222.4068,
+              "cpuMs": 1171.488,
+              "allocated": 0
+            },
+            {
+              "ms": 525.1493,
+              "cpuMs": 525.149,
+              "allocated": 0
+            },
+            {
+              "ms": 512.8647,
+              "cpuMs": 512.827,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 449392,
+          "oracle": 58878792993480,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 447.2994,
+              "cpuMs": 447.34,
+              "allocated": 0
+            },
+            {
+              "ms": 346.2938,
+              "cpuMs": 346.298,
+              "allocated": 0
+            },
+            {
+              "ms": 381.0016,
+              "cpuMs": 380.417,
+              "allocated": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-LOC-002/RUN-20270101-006-cc8f316-linux-x64",
+      "lane": "candidate",
+      "started": "2027-01-01T14:49:20.999104+00:00",
+      "revision": "cc8f316b916a75fd17e2ba192f9b066bcd6753d7",
+      "dllSha256": "4e4bf456a166cd5c9526da8da77afe9e5a8ee40ca79fa2175116ebaa167aa0bb",
+      "rows": [
+        {
+          "profile": "stable",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 55,
+          "oracle": 3219845,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 77.8679,
+              "cpuMs": 78.159,
+              "allocated": 0
+            },
+            {
+              "ms": 124.0603,
+              "cpuMs": 124.062,
+              "allocated": 0
+            },
+            {
+              "ms": 67.1932,
+              "cpuMs": 67.203,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3511,
+          "oracle": 14267536421,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 41.1738,
+              "cpuMs": 41.193,
+              "allocated": 0
+            },
+            {
+              "ms": 48.1064,
+              "cpuMs": 48.118,
+              "allocated": 0
+            },
+            {
+              "ms": 50.1073,
+              "cpuMs": 50.118,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 112348,
+          "oracle": 14719698248370,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 39.79,
+              "cpuMs": 39.806,
+              "allocated": 0
+            },
+            {
+              "ms": 40.6915,
+              "cpuMs": 40.704,
+              "allocated": 0
+            },
+            {
+              "ms": 43.534,
+              "cpuMs": 43.543,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 58,
+          "oracle": 3219848,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 137.3225,
+              "cpuMs": 137.326,
+              "allocated": 0
+            },
+            {
+              "ms": 141.7986,
+              "cpuMs": 141.771,
+              "allocated": 0
+            },
+            {
+              "ms": 141.7144,
+              "cpuMs": 141.722,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3599,
+          "oracle": 14419339122,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 105.0494,
+              "cpuMs": 105.063,
+              "allocated": 0
+            },
+            {
+              "ms": 99.0278,
+              "cpuMs": 98.453,
+              "allocated": 0
+            },
+            {
+              "ms": 103.3523,
+              "cpuMs": 103.352,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 115095,
+          "oracle": 14872784955412,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 86.6679,
+              "cpuMs": 86.683,
+              "allocated": 0
+            },
+            {
+              "ms": 85.5352,
+              "cpuMs": 85.543,
+              "allocated": 0
+            },
+            {
+              "ms": 109.572,
+              "cpuMs": 109.58,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 140,
+          "oracle": 8117223,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 411.8368,
+              "cpuMs": 403.535,
+              "allocated": 0
+            },
+            {
+              "ms": 337.6711,
+              "cpuMs": 337.337,
+              "allocated": 0
+            },
+            {
+              "ms": 476.9161,
+              "cpuMs": 476.543,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 8896,
+          "oracle": 36120286396,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 274.5794,
+              "cpuMs": 274.579,
+              "allocated": 0
+            },
+            {
+              "ms": 268.0496,
+              "cpuMs": 268.057,
+              "allocated": 0
+            },
+            {
+              "ms": 259.5184,
+              "cpuMs": 259.323,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 228441,
+          "oracle": 29891671522567,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 299.1209,
+              "cpuMs": 299.13,
+              "allocated": 0
+            },
+            {
+              "ms": 254.3861,
+              "cpuMs": 254.051,
+              "allocated": 0
+            },
+            {
+              "ms": 224.7197,
+              "cpuMs": 224.727,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 220,
+          "oracle": 12879380,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 406.9414,
+              "cpuMs": 406.927,
+              "allocated": 0
+            },
+            {
+              "ms": 415.3146,
+              "cpuMs": 409.941,
+              "allocated": 0
+            },
+            {
+              "ms": 447.0781,
+              "cpuMs": 447.046,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 14044,
+          "oracle": 57070145684,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 518.8132,
+              "cpuMs": 518.807,
+              "allocated": 0
+            },
+            {
+              "ms": 568.6811,
+              "cpuMs": 568.127,
+              "allocated": 0
+            },
+            {
+              "ms": 455.5895,
+              "cpuMs": 452.963,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 449392,
+          "oracle": 58878792993480,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 210.0493,
+              "cpuMs": 210.029,
+              "allocated": 0
+            },
+            {
+              "ms": 216.2376,
+              "cpuMs": 216.245,
+              "allocated": 0
+            },
+            {
+              "ms": 224.4051,
+              "cpuMs": 224.412,
+              "allocated": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-LOC-002/RUN-20270101-007-cc8f316-linux-x64",
+      "lane": "candidate",
+      "started": "2027-01-01T14:49:31.412290+00:00",
+      "revision": "cc8f316b916a75fd17e2ba192f9b066bcd6753d7",
+      "dllSha256": "4e4bf456a166cd5c9526da8da77afe9e5a8ee40ca79fa2175116ebaa167aa0bb",
+      "rows": [
+        {
+          "profile": "stable",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 55,
+          "oracle": 3219845,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 66.2981,
+              "cpuMs": 66.37,
+              "allocated": 0
+            },
+            {
+              "ms": 64.1626,
+              "cpuMs": 64.173,
+              "allocated": 0
+            },
+            {
+              "ms": 64.0083,
+              "cpuMs": 64.019,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3511,
+          "oracle": 14267536421,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 54.2642,
+              "cpuMs": 51.624,
+              "allocated": 0
+            },
+            {
+              "ms": 112.1271,
+              "cpuMs": 109.282,
+              "allocated": 0
+            },
+            {
+              "ms": 209.7267,
+              "cpuMs": 174.316,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 112348,
+          "oracle": 14719698248370,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 33.5245,
+              "cpuMs": 33.54,
+              "allocated": 0
+            },
+            {
+              "ms": 32.7092,
+              "cpuMs": 32.721,
+              "allocated": 0
+            },
+            {
+              "ms": 32.7248,
+              "cpuMs": 32.734,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 58,
+          "oracle": 3219848,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 140.249,
+              "cpuMs": 140.238,
+              "allocated": 0
+            },
+            {
+              "ms": 139.4265,
+              "cpuMs": 139.434,
+              "allocated": 0
+            },
+            {
+              "ms": 136.1568,
+              "cpuMs": 136.165,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3599,
+          "oracle": 14419339122,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 100.6088,
+              "cpuMs": 97.965,
+              "allocated": 0
+            },
+            {
+              "ms": 98.898,
+              "cpuMs": 98.909,
+              "allocated": 0
+            },
+            {
+              "ms": 100.4712,
+              "cpuMs": 100.465,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 115095,
+          "oracle": 14872784955412,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 85.07,
+              "cpuMs": 85.084,
+              "allocated": 0
+            },
+            {
+              "ms": 89.2752,
+              "cpuMs": 89.284,
+              "allocated": 0
+            },
+            {
+              "ms": 97.823,
+              "cpuMs": 97.817,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 140,
+          "oracle": 8117223,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 796.322,
+              "cpuMs": 540.977,
+              "allocated": 0
+            },
+            {
+              "ms": 345.3548,
+              "cpuMs": 344.748,
+              "allocated": 0
+            },
+            {
+              "ms": 321.1591,
+              "cpuMs": 321.169,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 8896,
+          "oracle": 36120286396,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 313.2594,
+              "cpuMs": 313.059,
+              "allocated": 0
+            },
+            {
+              "ms": 294.6956,
+              "cpuMs": 294.182,
+              "allocated": 0
+            },
+            {
+              "ms": 196.0406,
+              "cpuMs": 196.053,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 228441,
+          "oracle": 29891671522567,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 158.2336,
+              "cpuMs": 159.575,
+              "allocated": 0
+            },
+            {
+              "ms": 177.2954,
+              "cpuMs": 177.305,
+              "allocated": 0
+            },
+            {
+              "ms": 159.6729,
+              "cpuMs": 159.68,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 220,
+          "oracle": 12879380,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 597.005,
+              "cpuMs": 596.963,
+              "allocated": 0
+            },
+            {
+              "ms": 776.7674,
+              "cpuMs": 744.928,
+              "allocated": 0
+            },
+            {
+              "ms": 454.1395,
+              "cpuMs": 454.144,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 14044,
+          "oracle": 57070145684,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 460.4971,
+              "cpuMs": 460.371,
+              "allocated": 0
+            },
+            {
+              "ms": 379.2344,
+              "cpuMs": 379.213,
+              "allocated": 0
+            },
+            {
+              "ms": 453.3945,
+              "cpuMs": 446.781,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 449392,
+          "oracle": 58878792993480,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 239.0167,
+              "cpuMs": 239.026,
+              "allocated": 0
+            },
+            {
+              "ms": 205.545,
+              "cpuMs": 205.551,
+              "allocated": 0
+            },
+            {
+              "ms": 252.8166,
+              "cpuMs": 252.653,
+              "allocated": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REPO-LOC-002/RUN-20270101-008-874fd0d-linux-x64",
+      "lane": "base",
+      "started": "2027-01-01T14:49:42.000638+00:00",
+      "revision": "874fd0d515c90b6d6692f093c78d8155b954772a",
+      "dllSha256": "116872de42eebb8c822130c87839a501accdefc8bc92b26023c422c9111c452d",
+      "rows": [
+        {
+          "profile": "stable",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 55,
+          "oracle": 3219845,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 77.8045,
+              "cpuMs": 77.864,
+              "allocated": 0
+            },
+            {
+              "ms": 66.407,
+              "cpuMs": 66.407,
+              "allocated": 0
+            },
+            {
+              "ms": 68.1815,
+              "cpuMs": 68.19,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3511,
+          "oracle": 14267536421,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 213.2283,
+              "cpuMs": 151.118,
+              "allocated": 0
+            },
+            {
+              "ms": 61.2519,
+              "cpuMs": 61.264,
+              "allocated": 0
+            },
+            {
+              "ms": 69.7508,
+              "cpuMs": 44.002,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "stable",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 112348,
+          "oracle": 14719698248370,
+          "catalog": "d460854601655a77ac697a76a139e5b9ed8af9a88ae064ded052942b0cf446ec",
+          "segmentsOpened": 1,
+          "residentImageBytes": 8129068,
+          "samples": [
+            {
+              "ms": 31.5941,
+              "cpuMs": 31.608,
+              "allocated": 0
+            },
+            {
+              "ms": 31.8252,
+              "cpuMs": 31.836,
+              "allocated": 0
+            },
+            {
+              "ms": 36.5875,
+              "cpuMs": 32.938,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 58,
+          "oracle": 3219848,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 183.4404,
+              "cpuMs": 173.472,
+              "allocated": 0
+            },
+            {
+              "ms": 176.165,
+              "cpuMs": 176.158,
+              "allocated": 0
+            },
+            {
+              "ms": 133.9251,
+              "cpuMs": 133.934,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 3599,
+          "oracle": 14419339122,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 285.5224,
+              "cpuMs": 269.927,
+              "allocated": 0
+            },
+            {
+              "ms": 199.2053,
+              "cpuMs": 163.556,
+              "allocated": 0
+            },
+            {
+              "ms": 168.6962,
+              "cpuMs": 162.947,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "sparse",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 115095,
+          "oracle": 14872784955412,
+          "catalog": "29efab6af4fbdb3efefebf725e36651e18db25602783927fb5c9b123341adef0",
+          "segmentsOpened": 4,
+          "residentImageBytes": 8328232,
+          "samples": [
+            {
+              "ms": 281.4558,
+              "cpuMs": 267.464,
+              "allocated": 0
+            },
+            {
+              "ms": 243.2702,
+              "cpuMs": 241.628,
+              "allocated": 0
+            },
+            {
+              "ms": 261.4969,
+              "cpuMs": 225.781,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 140,
+          "oracle": 8117223,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 1116.5666,
+              "cpuMs": 1032.631,
+              "allocated": 0
+            },
+            {
+              "ms": 786.1737,
+              "cpuMs": 744.864,
+              "allocated": 0
+            },
+            {
+              "ms": 569.4178,
+              "cpuMs": 523.134,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 8896,
+          "oracle": 36120286396,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 349.2642,
+              "cpuMs": 299.428,
+              "allocated": 0
+            },
+            {
+              "ms": 485.1492,
+              "cpuMs": 450.754,
+              "allocated": 0
+            },
+            {
+              "ms": 754.3731,
+              "cpuMs": 626.777,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "overlap",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 228441,
+          "oracle": 29891671522567,
+          "catalog": "145ab5d82483c3b0e2027592b0734c97f3106a880743cbdc9a64451869c84a49",
+          "segmentsOpened": 4,
+          "residentImageBytes": 16529420,
+          "samples": [
+            {
+              "ms": 676.4506,
+              "cpuMs": 538.802,
+              "allocated": 0
+            },
+            {
+              "ms": 591.5995,
+              "cpuMs": 467.703,
+              "allocated": 0
+            },
+            {
+              "ms": 778.0811,
+              "cpuMs": 638.743,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 64,
+          "repeats": 2048,
+          "expected": 220,
+          "oracle": 12879380,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 408.4762,
+              "cpuMs": 408.439,
+              "allocated": 0
+            },
+            {
+              "ms": 772.1408,
+              "cpuMs": 705.544,
+              "allocated": 0
+            },
+            {
+              "ms": 2034.0348,
+              "cpuMs": 1623.856,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 4096,
+          "repeats": 32,
+          "expected": 14044,
+          "oracle": 57070145684,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 2714.3907,
+              "cpuMs": 2084.086,
+              "allocated": 0
+            },
+            {
+              "ms": 2530.1095,
+              "cpuMs": 1623.246,
+              "allocated": 0
+            },
+            {
+              "ms": 3850.9918,
+              "cpuMs": 1522.922,
+              "allocated": 0
+            }
+          ]
+        },
+        {
+          "profile": "ties",
+          "length": 131072,
+          "repeats": 2,
+          "expected": 449392,
+          "oracle": 58878792993480,
+          "catalog": "b4f8705d401fc8fa8cd1a9bb446ba025a7eaffb6fba6eeb079d49bb7f0aa47ac",
+          "segmentsOpened": 4,
+          "residentImageBytes": 32516272,
+          "samples": [
+            {
+              "ms": 1713.2841,
+              "cpuMs": 726.6,
+              "allocated": 0
+            },
+            {
+              "ms": 1988.6252,
+              "cpuMs": 636.767,
+              "allocated": 0
+            },
+            {
+              "ms": 1425.2268,
+              "cpuMs": 482.357,
+              "allocated": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
