@@ -5,7 +5,7 @@ import { join } from "node:path";
 const require = createRequire(join(process.env.LOCAL_LAB_TOOLS, "package.json"));
 const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
 const { bucket, port, accessKeyId, secretAccessKey } =
-  JSON.parse(readFileSync("local.json", "utf8"));
+  JSON.parse(readFileSync(0, "utf8"));
 const mf = new Miniflare(convertV4MiniflareOptions({
   host: "127.0.0.1",
   port,

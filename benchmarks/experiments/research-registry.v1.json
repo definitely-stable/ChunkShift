@@ -537,6 +537,16 @@
       "question": "similarity-aware bounded dictionary/group selection"
     },
     {
+      "id": "REPO-COMP-004",
+      "issues": [138, 10, 144],
+      "area": "repository-compression",
+      "status": "DEFER",
+      "question": "What do opt-in L1/L3, fallback, transfer and restore cost on Fixed24 after deduplication?",
+      "protocol": "tools/repository-codec-screen/PROTOCOL.md",
+      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-001.md",
+      "decision": "DEFER a default change. Verify Raw fallback and byte accounting on the actual writer independently of timing and A2.4d."
+    },
+    {
       "id": "REPO-INDEX-005",
       "issues": [
         145,
@@ -838,8 +848,11 @@
         148
       ],
       "area": "repository-execution",
-      "status": "PLANNED",
-      "question": "vectored RandomAccess"
+      "status": "DEFER",
+      "question": "Does scatter/gather improve verified local execution at equivalent physical coverage?",
+      "protocol": "tools/repository-local-ranges/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-001-EVIDENCE-20270101-001.md",
+      "decision": "DEFER production selection. Retain the Linux syscall and verification controls."
     },
     {
       "id": "REPO-REMOTE-002",
@@ -861,8 +874,11 @@
         148
       ],
       "area": "repository-reconstruction",
-      "status": "PLANNED",
-      "question": "reflink/sparse local reconstruction"
+      "status": "DEFER",
+      "question": "Can verified private reflink or sparse reconstruction preserve publication and reduce writes?",
+      "protocol": "tools/repository-sparse-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-003-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic selection. This filesystem required the dense fallback for every clone."
     },
     {
       "id": "REPO-REMOTE-004",
@@ -881,7 +897,7 @@
       "status": "ADOPT",
       "question": "Do the two local S3 endpoints honor range validators and competing conditional writes?",
       "protocol": "tools/repository-remote-lab/providers/README.md",
-      "evidence": "docs/research/results/REPO-REMOTE-005-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-REMOTE-005-EVIDENCE-20270101-002.md",
       "decision": "Adopt the disposable local provider controls only. No hosted account, durability or latency qualification."
     },
     {
@@ -891,7 +907,7 @@
       "status": "ADOPT",
       "question": "Can conditional publication and pinned reconstruction preserve both generations under contention?",
       "protocol": "tools/repository-remote-lab/README.md",
-      "evidence": "docs/research/results/REPO-REMOTE-006-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-REMOTE-006-EVIDENCE-20270101-002.md",
       "decision": "Adopt both local integration fixtures for this verified publication and restore profile. Hosted providers and throughput claims remain open."
     },
     {
@@ -901,7 +917,7 @@
       "status": "ADOPT",
       "question": "Can a fresh process restore the pinned generation from only its trusted head, ref name, origin and read grants on both local object services?",
       "protocol": "tools/repository-remote-lab/COLD.md",
-      "evidence": "docs/research/results/REPO-REMOTE-007-EVIDENCE-20270101-002.md",
+      "evidence": "docs/research/results/REPO-REMOTE-007-EVIDENCE-20270101-003.md",
       "decision": "ADOPT the local interoperability test. Fresh readers need no publisher state or validator probes. Hosted storage and performance decisions remain open."
     },
     {
@@ -1164,6 +1180,26 @@
       "protocol": "tools/repository-pack-lab/V1-INGEST.md",
       "evidence": "docs/research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md",
       "decision": "Adopt verified convergence for ordinary local ingest in the private prototype. Defer performance claims."
+    },
+    {
+      "id": "REPO-INGEST-005",
+      "issues": [133, 10],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "How much CPU and private space do sealed raw packs use under repetition?",
+      "protocol": "tools/repository-pack-lab/ingest-meter/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-005-EVIDENCE-20270101-001.md",
+      "decision": "Adopt accounting for the raw pack fixture. Defer performance generalization."
+    },
+    {
+      "id": "REPO-INGEST-006",
+      "issues": [133, 10, 11],
+      "area": "repository-ingest",
+      "status": "EVIDENCE_READY",
+      "question": "Can managed writers converge across stale CAS, interrupted recovery and rebuild on a live generation?",
+      "protocol": "tools/repository-overlap-lab/README.md",
+      "evidence": "docs/research/results/REPO-INGEST-006-EVIDENCE-20270101-001.md",
+      "decision": "Adopt verified convergence and recovery for the local prototype. Defer performance limits, metadata reclamation and freeze."
     },
     {
       "id": "REPO-CRASH-001",

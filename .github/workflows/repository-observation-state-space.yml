@@ -40,7 +40,7 @@ jobs:
           if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.cases -ne 21600 -or $s.qualification -ne "GENERATIVE_OBSERVATION_MODEL_ONLY" -or $s.authority -ne "NONE" -or $s.provenance_witnesses -ne 10 -or $s.physical_replay) { throw "Model qualification differs" }
       - name: Preserve exact-head deterministic corpus
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-observation-state-space-${{ matrix.os }}
           path: ${{ runner.temp }}/observation-state-space/

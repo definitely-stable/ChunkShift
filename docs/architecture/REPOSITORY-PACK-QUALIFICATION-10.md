@@ -8,6 +8,9 @@ limits. **Partial** identifies the missing step. A test path describes
 what to review. Only the checks under [replay](#independent-replay)
 were run for that review. The [#133 follow-up](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md)
 records the separate implementation revision and contention screen.
+The [recovery contract](REPOSITORY-MANAGED-INGEST-133.md), accounting and
+populated-root checks below are later follow-ups. Each study names its
+own run and source revision.
 
 [PLAN §13](../../PLAN.md#13-later-tracks), the
 [Repository roadmap](../../ROADMAP.md) and
@@ -36,7 +39,7 @@ Fixed24, strict deduplication and the current defaults stay in place.
 | 6. Failure and recovery | Covered for injected failures | [Stream faults and cancellation](../../tests/ChunkShift.Repository.Tests/VerifiedChunkStagerTests.cs), [failed ownership](../../tests/ChunkShift.Repository.Tests/StagingFailureOwnershipTests.cs), [waves and dirty directories](../../tests/ChunkShift.Repository.Tests/IngestSessionTests.cs), [install cuts](../../tests/ChunkShift.Repository.Tests/Packs/PackInstallTests.cs), [ref and lost-response tests](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationFailureTests.cs). Row 4 adds filtered-copy cancellation, lost acknowledgements and recovery. No simulated failure establishes device durability. |
 | 7. Durability scope | Covered | [Local install](../../src/ChunkShift.Repository/Packs/PackFile.cs), [R1-C disposition](REPOSITORY-R1C-CLOSEOUT-SYNTHESIS-20261227.md). Windows and Linux require a stable owned namespace and supported same-filesystem primitives. Distinguish process visibility, OS flush and power-loss survival. No device-persistence authority. |
 | 8. API boundary | Covered | [Repository project](../../src/ChunkShift.Repository/ChunkShift.Repository.csproj) is non-packable. No public storage-provider family. |
-| 9. Throughput, amplification and contention | Partial | [Staging vs direct](../research/results/REPO-INGEST-001-EVIDENCE-20261126-001.md), [range staging](../research/results/REPO-INGEST-002-EVIDENCE-20261126-001.md) and [hosted holdout](../research/results/REPO-INGEST-003-EVIDENCE-20261126-001.md) measure earlier paths. [Concurrent screen](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md) measures independent named-ref writers, replay and pack amplification. Hash CPU attribution, true temporary-space peak and representative rates remain open. |
+| 9. Throughput, amplification and contention | Covered for the local prototype | [Staging vs direct](../research/results/REPO-INGEST-001-EVIDENCE-20261126-001.md), [range staging](../research/results/REPO-INGEST-002-EVIDENCE-20261126-001.md) and [hosted holdout](../research/results/REPO-INGEST-003-EVIDENCE-20261126-001.md) measure earlier paths. [Concurrent screen](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md) measures independent named-ref writers, replay and pack amplification. [Pack accounting](../research/results/REPO-INGEST-005-EVIDENCE-20270101-001.md) measures attributed CPU and exact pack staging lengths. [Live-generation races](../research/results/REPO-INGEST-006-EVIDENCE-20270101-001.md) measure replay, filtered copies, orphan cost and recovery under contention. |
 | 10. Integration into #10 | Covered for the prototype | [CDC through generation](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationTests.cs#L42) binds the identities. The [planner](../../src/ChunkShift.Repository/Catalogs/IngestPublication.cs) selects logical additions on each basis. Row 9 limits the performance claim. |
 
 ### Ordinary ingest and explicit placement
@@ -58,6 +61,29 @@ Each case reopens in a fresh process and checks the identities independently
 before and after rebuilding the index. This small screen intentionally
 leaves full-snapshot verification cost and orphan storage visible.
 
+### Managed ownership and cost
+
+[Managed ingest](REPOSITORY-MANAGED-INGEST-133.md) holds a writer lease
+before any installation. The local ref change is the visibility point.
+An offline collector requires both positive installation evidence and
+absence from all retained histories. An ambiguous installation stays in
+place. The [process probe](../../tools/repository-pack-lab/v1_ingest_recovery_process.py)
+and [I/O fault study](../../tools/repository-pack-lab/recovery-io/README.md)
+exercise interrupted returns and explicit errors. [Short writes](../../tests/ChunkShift.Repository.Tests/Packs/PackDestinationFailureTests.cs)
+also cover the destination stream. The pre-existing ownership rules for
+caller-managed staging are unchanged.
+
+The pack-only trial isolates hash CPU, duplicates and the high-water mark
+of private pack file lengths. The populated-root trial covers two or four
+writers in both orders. It returned 40 of 40 proven abandoned packs.
+At four writers with identical new keys, newly installed pack bytes per
+distinct new logical byte reached 8.418 before recovery. No duplicate
+location was made visible. At half overlap up to 194,968 bytes of immutable
+metadata remained outside the directly selected sets. That difference is
+not proof of ownership or permission to delete. Sampled private bytes
+across processes are lower bounds. Neither study measures block allocation
+or proves crash durability after power loss.
+
 ## #138 · Post-deduplication encoding
 
 [Issue](https://github.com/definitely-stable/ChunkShift/issues/138) ·
@@ -69,7 +95,7 @@ leaves full-snapshot verification cost and orphan storage visible.
 |---|---|---|
 | 1. Raw, per-chunk and block candidates | Covered for selection | A2.4d compares accelerated raw, single frames, 4 and 16 chunks and approximately 256 KiB and 1 MiB groups. Its container is CSCLAB03. [Fixed24 replay](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#new-a24d-replay-and-the-binary-holdout) checks the selected single-frame path. |
 | 2. Verify and deduplicate first | Covered | [PackIngest](../../src/ChunkShift.Repository/Packs/PackIngest.cs) checks the active or sealed owner before encoding a new entry. [Duplicate test](../../tests/ChunkShift.Repository.Tests/Packs/PackIngestTests.cs) accounts for compression attempts. Scope is the ingest session. |
-| 3. Raw fallback | Covered | [Encoder](../../src/ChunkShift.Repository/Packs/PackEncoder.cs) and [policy](PACK-V1-CANDIDATE.md#7-implementation-profile-informative). Level zero disables compression. Levels 1 and 3 are opt-in. The initial 500 basis points include the 60-byte entry cost. |
+| 3. Raw fallback | Covered | [Encoder](../../src/ChunkShift.Repository/Packs/PackEncoder.cs) and [policy](PACK-V1-CANDIDATE.md#7-implementation-profile-informative). [Exact savings controls](../../tests/ChunkShift.Repository.Tests/Packs/PackSavingsBoundaryTests.cs) pin rounding and the physical denominator. Level zero disables compression. Levels 1 and 3 are opt-in. The initial 500 basis points include the 60-byte entry cost. |
 | 4. Fetch and decode amplification | Covered for the tested inputs | A2.4d reports per-key fetched and decoded bytes and partial-group rewrite costs. [Range model](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#remote-range-model-for-148) counts application ranges, excluding transport. |
 | 5. Dictionary identity and lifetime | Excluded from v1 | The holdout binds exact dictionary bytes by SHA-256 and models retention. Implicit dependencies are rejected. The decoder refuses even an explicit zero dictionary ID. Reopening requires dictionary reachability through repack and GC. |
 | 6. Corruption and bounds | Covered | [Codec cases](../../tests/ChunkShift.Repository.Tests/Packs/PackCodecTests.cs), [window and entropy guard](../../src/ChunkShift.Repository/Packs/ZstdWindowGuard.cs). Truncation, invalid fields, excess output, invalid history and malformed tables fail closed. |
@@ -203,8 +229,9 @@ PY
 
 ## Remaining decisions
 
-- **Ingest qualification.** Measure attributed hash CPU, temporary-space
-  high-water marks and repeated contention on representative active roots.
+- **Ingest qualification.** Repeat the local CPU and contention protocols
+  on representative large roots. Measure joint high-water marks during
+  rebase and sorting and separate allocated blocks from logical lengths.
 - **Hosted checks.** Run the existing
   [JIT/NativeAOT probe and differential smoke](../../.github/workflows/repository-native-aot.yml),
   solution CI, heavy validation and CodeQL against the reviewed revision.

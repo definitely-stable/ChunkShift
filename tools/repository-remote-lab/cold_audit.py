@@ -10,8 +10,13 @@ import audit as control
 from audit import LANES, LIMIT, PIN, SMALL, payloads, redacted, require
 
 EXPERIMENT = "REPO-REMOTE-007"
-ARCHIVE = Path(__file__).resolve().parents[2] / "docs/research/results/data/REPO-REMOTE-006-20270101-001/local-commit.json"
-CONTROL_SHA = "b2940eb83ab07b191df6c05e6b29671aa2ac60eb33739364c5afaef240d1f606"
+DATA = Path(__file__).resolve().parents[2] / "docs/research/results/data"
+ORIGINAL_SHA = "b2940eb83ab07b191df6c05e6b29671aa2ac60eb33739364c5afaef240d1f606"
+CONTROL_SHA = "c6f8a2d4bcfc3c526bd3502294b46951f4687ef27ca10418b15a4bfd08930726"
+CONTROLS = {
+    ORIGINAL_SHA: DATA / "REPO-REMOTE-006-20270101-001/local-commit.json",
+    CONTROL_SHA: DATA / "REPO-REMOTE-006-20270101-002/local-commit.json",
+}
 CAPS = {"wide": LIMIT, "split": SMALL}
 OUTPUTS = ("first", "repeat", "seeded")
 RESTORE = ("limit length occurrences frames input_hits packs intervals requests received_bytes "
@@ -19,9 +24,10 @@ RESTORE = ("limit length occurrences frames input_hits packs intervals requests 
 FIELDS = dict(runtime="major minor patch", cold=PIN, warm=PIN, **dict.fromkeys(OUTPUTS, RESTORE))
 
 
-def archived():
-    raw = ARCHIVE.read_bytes()
-    require(sha256(raw).hexdigest() == CONTROL_SHA)
+def archived(digest=CONTROL_SHA):
+    require(digest in CONTROLS)
+    raw = CONTROLS[digest].read_bytes()
+    require(sha256(raw).hexdigest() == digest)
     record = json.loads(raw)
     control.decision(record)
     return record
@@ -107,7 +113,7 @@ def compare(lanes, prior):
 
 
 def decision(record):
-    prior = archived()
+    prior = archived(record["control_sha256"])
     require(record["experiment_id"] == EXPERIMENT and record["issues"] == [13, 148])
     require(record["dirty_tree"] is False and record["development_only"] is False and record["passed"] is True)
     commit = record["commit"]
@@ -115,13 +121,14 @@ def decision(record):
     prefix = f"{EXPERIMENT}/RUN-{started:%Y%m%d}-"
     require(re.fullmatch(r"[a-f0-9]{40}", commit) is not None)
     require(re.fullmatch(prefix + r"(?!000)[0-9]{3}-" + commit[:7] + r"-linux-x64", record["run_id"]) is not None)
-    require(record["providers_sha256"] == prior["providers_sha256"] and record["control_sha256"] == CONTROL_SHA)
+    require(record["providers_sha256"] == prior["providers_sha256"])
     require(set(record["assemblies_sha256"]) == set(prior["assemblies_sha256"]))
     for digest in (record["definition_sha256"], *record["assemblies_sha256"].values()):
         require(re.fullmatch(r"[a-f0-9]{64}", digest) is not None)
     for key in ("mode", "dotnet_processors", "seaweedfs", "miniflare", "workerd", "botocore",
                 "workerd_sha256", "weed_sha256"):
         require(record["environment"][key] == prior["environment"][key])
+    require(record["environment"].get("ws") == prior["environment"].get("ws"))
     require(record["workload"] == {**prior["workload"], "id": "local-cold-read-v1"})
     compare(record["lanes"], prior)
 

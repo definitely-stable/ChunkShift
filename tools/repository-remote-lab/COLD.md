@@ -11,9 +11,13 @@ Can a fresh process restore the G2 file from the verified head without publisher
 metadata or transport validators? Repeat the entire [006 control](README.md) with the
 current strict publisher on each provider. Require every control, including verified
 replay, stale publication, stale pins, wrong version and actual restored bytes. Compare
-all control counters with the [006 decision archive](../../docs/research/results/data/REPO-REMOTE-006-20270101-001/local-commit.json)
+all control counters with the [006 decision archive](../../docs/research/results/data/REPO-REMOTE-006-20270101-002/local-commit.json)
 except clocks, first output times, peak concurrency and overlap masks. The 006 oracle and
-archive remain authoritative for that run.
+archive remain authoritative for that run. Use the 002 control with the
+patched provider runtime. Older captures replay against the 001 control.
+The checker pins both files and rejects an unknown digest or a mismatched
+provider definition. The 002 control also matches the original logical
+counters and grant totals.
 
 * Launch one server at a time, SeaweedFS 4.60 then Miniflare 5.20261217.1 with workerd
   1.20261217.1. Use the same private signer, synthetic scope, Revision check, 150 s worker
@@ -72,7 +76,7 @@ export PYTHONPATH="$PWD/$lab:$tools/site"
 dotnet restore "$lab"
 dotnet build "$lab" -c Release --no-restore -m:2 -p:UseSharedCompilation=false --disable-build-servers
 (cd "$lab" && python3 -B -m unittest -v test_commit test_cold providers.test_session)
-python3 -B "$lab/audit.py" docs/research/results/data/REPO-REMOTE-006-20270101-001/local-commit.json
+python3 -B "$lab/audit.py" docs/research/results/data/REPO-REMOTE-006-20270101-002/local-commit.json
 taskset -c 0-3 python3 -B "$lab/cold_run.py" --tools "$tools" --output /tmp/remote-cold.json --sequence 1
 python3 -B "$lab/cold_audit.py" /tmp/remote-cold.json
 ```
