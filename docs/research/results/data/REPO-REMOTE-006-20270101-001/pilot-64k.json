@@ -1,0 +1,430 @@
+{
+  "assemblies_sha256": {
+    "ChunkShift.Repository.RemoteLab.dll": "c9e6f4595a63b447e8657f637580f7cdd05ac521497f6f8171c7b421fabc6f67",
+    "ChunkShift.Repository.dll": "e482a689b3661b8d6676bbe9dfae3e3e2d08aed71cc8e6962a3ca9a3330f09b3",
+    "ChunkShift.dll": "558a2fc5aa8c007a8ae5a2b76221b509bc674b893b04c27c3049f8290ac4b1d6"
+  },
+  "commit": "d4d1c61a42c27e497a6e443df0da661c9c91f70a",
+  "definition_sha256": "a2e6f2ecdf830d8eaa3a7b4466fa859562513b9fdcd32dd351ae001d89cc9944",
+  "development_only": true,
+  "dirty_tree": true,
+  "environment": {
+    "botocore": "1.45.11",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "distribution": "Debian GNU/Linux 13 (trixie)",
+    "dotnet_processors": 2,
+    "miniflare": "5.20261217.1",
+    "node": "v24.22.3",
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "sdk": "11.0.101",
+    "seaweedfs": "4.60",
+    "weed_sha256": "b4734c8bd2fe437b103e814c6b55110809aab4d3582c6a8fdb8d918777e7c67a",
+    "workerd": "1.20261217.1",
+    "workerd_sha256": "2fd184b4c58d85c1379668be2e3bd8531ef4ea37a455cc1c56e293974618169e"
+  },
+  "experiment_id": "REPO-REMOTE-006",
+  "finished_utc": "2027-01-01T20:30:10.042875+00:00",
+  "issues": [
+    13,
+    148
+  ],
+  "lanes": {
+    "miniflare": {
+      "finished_utc": "2027-01-01T20:30:10.041913+00:00",
+      "grants": {
+        "immutable_gets": 39,
+        "immutable_puts": 21,
+        "ref_creates": 1,
+        "ref_gets": 19,
+        "ref_updates": 2
+      },
+      "passed": true,
+      "rows": {
+        "advance2": {
+          "created": 6,
+          "elapsed_us": 4913745,
+          "immutable_gets": 9,
+          "immutable_puts": 9,
+          "ref_creates": 0,
+          "ref_gets": 2,
+          "ref_updates": 1,
+          "verified_bytes": 983780
+        },
+        "cold1": {
+          "downloaded_bytes": 2098,
+          "downloads": 5,
+          "elapsed_us": 1580036,
+          "hits": 0,
+          "ref_gets": 2
+        },
+        "delta2": {
+          "downloaded_bytes": 2604,
+          "downloads": 5,
+          "elapsed_us": 1009236,
+          "hits": 2,
+          "ref_gets": 2
+        },
+        "file1": {
+          "elapsed_us": 921228,
+          "frames": 6,
+          "intervals": 1,
+          "length": 524365,
+          "occurrences": 6,
+          "offset": 0,
+          "packs": 1,
+          "peak": 1,
+          "proof_bytes": 0,
+          "received_bytes": 524365,
+          "requests": 9
+        },
+        "file2": {
+          "elapsed_us": 2621298,
+          "frames": 12,
+          "intervals": 2,
+          "length": 917535,
+          "occurrences": 12,
+          "offset": 0,
+          "packs": 2,
+          "peak": 2,
+          "proof_bytes": 0,
+          "received_bytes": 917535,
+          "requests": 15
+        },
+        "fixture": {
+          "added_frames": 7,
+          "added_pack": 455349,
+          "first_bytes": 524365,
+          "original_frames": 6,
+          "original_pack": 524893,
+          "second_bytes": 917535,
+          "shared_frames": 5,
+          "shared_metadata": 1190,
+          "split": 462774
+        },
+        "probe1": {
+          "body_bytes": 1,
+          "elapsed_us": 126467,
+          "requests": 1,
+          "status": 206
+        },
+        "probe2": {
+          "body_bytes": 1,
+          "elapsed_us": 109813,
+          "requests": 1,
+          "status": 206
+        },
+        "publish1": {
+          "created": 6,
+          "elapsed_us": 6112800,
+          "immutable_gets": 6,
+          "immutable_puts": 6,
+          "ref_creates": 1,
+          "ref_gets": 2,
+          "ref_updates": 0,
+          "verified_bytes": 526735
+        },
+        "race": {
+          "elapsed_us": 8851198,
+          "immutable_gets": 6,
+          "immutable_puts": 6,
+          "inventory_bytes": 526735,
+          "ref_gets": 2,
+          "ref_updates": 1
+        },
+        "replay1": {
+          "created": 0,
+          "elapsed_us": 822761,
+          "immutable_gets": 6,
+          "immutable_puts": 0,
+          "ref_creates": 0,
+          "ref_gets": 2,
+          "ref_updates": 0,
+          "verified_bytes": 526735
+        },
+        "runtime": {
+          "major": 10,
+          "minor": 0,
+          "patch": 16
+        },
+        "stalePin": {
+          "elapsed_us": 50285,
+          "ref_gets": 1
+        },
+        "staleWriter": {
+          "elapsed_us": 141869,
+          "ref_gets": 1
+        },
+        "stream1": {
+          "elapsed_us": 2389719,
+          "frames": 1,
+          "intervals": 1,
+          "length": 121003,
+          "occurrences": 1,
+          "offset": 13003,
+          "packs": 1,
+          "peak": 1,
+          "proof_bytes": 0,
+          "received_bytes": 151071,
+          "requests": 3
+        },
+        "stream2": {
+          "elapsed_us": 449385,
+          "frames": 5,
+          "intervals": 2,
+          "length": 159734,
+          "occurrences": 5,
+          "offset": 412761,
+          "packs": 2,
+          "peak": 2,
+          "proof_bytes": 0,
+          "received_bytes": 314176,
+          "requests": 6
+        },
+        "warm1": {
+          "downloaded_bytes": 256,
+          "downloads": 0,
+          "elapsed_us": 399118,
+          "hits": 5,
+          "ref_gets": 2
+        },
+        "warm2": {
+          "downloaded_bytes": 256,
+          "downloads": 0,
+          "elapsed_us": 516151,
+          "hits": 7,
+          "ref_gets": 2
+        },
+        "wrongHead": {
+          "elapsed_us": 160212,
+          "ref_gets": 1
+        },
+        "wrongVersion": {
+          "body_bytes": 0,
+          "elapsed_us": 176080,
+          "requests": 1,
+          "status": 412
+        }
+      },
+      "started_utc": "2027-01-01T20:29:19.992283+00:00"
+    },
+    "seaweedfs": {
+      "finished_utc": "2027-01-01T20:29:19.992156+00:00",
+      "grants": {
+        "immutable_gets": 39,
+        "immutable_puts": 21,
+        "ref_creates": 1,
+        "ref_gets": 19,
+        "ref_updates": 2
+      },
+      "passed": true,
+      "rows": {
+        "advance2": {
+          "created": 6,
+          "elapsed_us": 651233,
+          "immutable_gets": 9,
+          "immutable_puts": 9,
+          "ref_creates": 0,
+          "ref_gets": 2,
+          "ref_updates": 1,
+          "verified_bytes": 983780
+        },
+        "cold1": {
+          "downloaded_bytes": 2098,
+          "downloads": 5,
+          "elapsed_us": 296993,
+          "hits": 0,
+          "ref_gets": 2
+        },
+        "delta2": {
+          "downloaded_bytes": 2604,
+          "downloads": 5,
+          "elapsed_us": 133728,
+          "hits": 2,
+          "ref_gets": 2
+        },
+        "file1": {
+          "elapsed_us": 349966,
+          "frames": 6,
+          "intervals": 1,
+          "length": 524365,
+          "occurrences": 6,
+          "offset": 0,
+          "packs": 1,
+          "peak": 1,
+          "proof_bytes": 0,
+          "received_bytes": 524365,
+          "requests": 9
+        },
+        "file2": {
+          "elapsed_us": 308285,
+          "frames": 12,
+          "intervals": 2,
+          "length": 917535,
+          "occurrences": 12,
+          "offset": 0,
+          "packs": 2,
+          "peak": 2,
+          "proof_bytes": 0,
+          "received_bytes": 917535,
+          "requests": 15
+        },
+        "fixture": {
+          "added_frames": 7,
+          "added_pack": 455349,
+          "first_bytes": 524365,
+          "original_frames": 6,
+          "original_pack": 524893,
+          "second_bytes": 917535,
+          "shared_frames": 5,
+          "shared_metadata": 1190,
+          "split": 462774
+        },
+        "probe1": {
+          "body_bytes": 1,
+          "elapsed_us": 20931,
+          "requests": 1,
+          "status": 206
+        },
+        "probe2": {
+          "body_bytes": 1,
+          "elapsed_us": 21566,
+          "requests": 1,
+          "status": 206
+        },
+        "publish1": {
+          "created": 6,
+          "elapsed_us": 1850489,
+          "immutable_gets": 6,
+          "immutable_puts": 6,
+          "ref_creates": 1,
+          "ref_gets": 2,
+          "ref_updates": 0,
+          "verified_bytes": 526735
+        },
+        "race": {
+          "elapsed_us": 1161322,
+          "immutable_gets": 6,
+          "immutable_puts": 6,
+          "inventory_bytes": 526735,
+          "ref_gets": 2,
+          "ref_updates": 1
+        },
+        "replay1": {
+          "created": 0,
+          "elapsed_us": 81598,
+          "immutable_gets": 6,
+          "immutable_puts": 0,
+          "ref_creates": 0,
+          "ref_gets": 2,
+          "ref_updates": 0,
+          "verified_bytes": 526735
+        },
+        "runtime": {
+          "major": 10,
+          "minor": 0,
+          "patch": 16
+        },
+        "stalePin": {
+          "elapsed_us": 9906,
+          "ref_gets": 1
+        },
+        "staleWriter": {
+          "elapsed_us": 44812,
+          "ref_gets": 1
+        },
+        "stream1": {
+          "elapsed_us": 1267543,
+          "frames": 1,
+          "intervals": 1,
+          "length": 121003,
+          "occurrences": 1,
+          "offset": 13003,
+          "packs": 1,
+          "peak": 1,
+          "proof_bytes": 0,
+          "received_bytes": 151071,
+          "requests": 3
+        },
+        "stream2": {
+          "elapsed_us": 130810,
+          "frames": 5,
+          "intervals": 2,
+          "length": 159734,
+          "occurrences": 5,
+          "offset": 412761,
+          "packs": 2,
+          "peak": 2,
+          "proof_bytes": 0,
+          "received_bytes": 314176,
+          "requests": 6
+        },
+        "warm1": {
+          "downloaded_bytes": 256,
+          "downloads": 0,
+          "elapsed_us": 41648,
+          "hits": 5,
+          "ref_gets": 2
+        },
+        "warm2": {
+          "downloaded_bytes": 256,
+          "downloads": 0,
+          "elapsed_us": 72946,
+          "hits": 7,
+          "ref_gets": 2
+        },
+        "wrongHead": {
+          "elapsed_us": 15679,
+          "ref_gets": 1
+        },
+        "wrongVersion": {
+          "body_bytes": 0,
+          "elapsed_us": 64669,
+          "requests": 1,
+          "status": 412
+        }
+      },
+      "started_utc": "2027-01-01T20:29:02.374776+00:00"
+    }
+  },
+  "passed": true,
+  "providers_sha256": "996e11ea4046b04254a014218fa4eef446fd9f114a94a65b1498bd9953c3fe63",
+  "registration": {
+    "assignment": "retrospective development-only",
+    "collected_definition_sha256": "4a824c8b9d728a5ed5f79493dbfc5c6f51eed8a113e5641075e992adf963be07",
+    "collected_payload_sha256": "0b3c73acd7807fea4770abc3fc2e9ad23b057d965bbbb98e8a6829182580a1b1",
+    "source_files_sha256": {
+      "src/ChunkShift.Repository/ChunkShift.Repository.csproj": "561b15fa48e4b65b1fb18b7f83b26d3d8fa757c82ecd14b314d746b805ce5e18",
+      "tools/repository-remote-lab/Channel.cs": "32131c38988001a035daeff0e78956e6f0f0e2307f3798167f44eda48ba01896",
+      "tools/repository-remote-lab/ChunkShift.Repository.RemoteLab.csproj": "6868a78289b18d0895dcd470ca1d4c8ab74f37e24192af2f3e25968dec750715",
+      "tools/repository-remote-lab/Fixture.cs": "3660b0a7a39c6684268ffb421d5c3d51225a636a347fe8f2ab63ad22f2fda876",
+      "tools/repository-remote-lab/Program.cs": "1cb785951c476276afacbe980895d718340f956491db71c517870d9fde167c64",
+      "tools/repository-remote-lab/README.md": "ba40eb429f5ddbf114424ea8cdfe5718acd1ef7f362a0ffb812723b16dc7a018",
+      "tools/repository-remote-lab/Ranges.cs": "2ab87e5f35f66ee3523fc1ff5b4fcbb23facf08aef6a59fc70f87059ccf2d49c",
+      "tools/repository-remote-lab/audit.py": "6c438e0d0df55c7f4f21177e208ec40144458a630e9662d3df5a22b6ef4f8003",
+      "tools/repository-remote-lab/run.py": "aac51b4df2f48cd760b796e5aac4c668feffb5aae6cda5364051de0cc001506d",
+      "tools/repository-remote-lab/test_commit.py": "8b48b5596d2feb1334bf36519227d83ad6f302d4845e6a2907daac6db7ffa394"
+    },
+    "source_snapshot_commit": "0c31f28a6d9f24746d7d2693e80af69e896265bb"
+  },
+  "run_id": "REPO-REMOTE-006/RUN-20270101-001-d4d1c61-linux-x64",
+  "started_utc": "2027-01-01T20:29:02.066179+00:00",
+  "workload": {
+    "content_sha256": [
+      "bf183d74979d35c75ecad41d0058f094ccf982125812be59838e2e0fdfea0d1e",
+      "1265819ef09e36b731fe76f2572f5cf8eb94715ce2aa8d8c3cf39dff19156942"
+    ],
+    "id": "local-remote-commit-v1",
+    "max_pins": 2,
+    "metadata_bytes": 8388608,
+    "metadata_files": 16,
+    "parallelism": 2,
+    "request_bytes": 65536
+  }
+}
