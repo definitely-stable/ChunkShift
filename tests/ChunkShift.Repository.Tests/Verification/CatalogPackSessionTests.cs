@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Catalogs;
+using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Tests;
@@ -455,7 +456,7 @@ public sealed class CatalogPackSessionTests : IDisposable
         // A segment can enforce its own decoded limit. With two separate
         // segments the restore must also enforce the sum across both hits.
         if (split) await Assert.ThrowsAsync<PackLimitException>(() => reader.RestoreAsync(request, Stream.Null));
-        else await Assert.ThrowsAsync<Indexes.IndexLimitException>(() => reader.RestoreAsync(request, Stream.Null));
+        else await Assert.ThrowsAsync<IndexLimitException>(() => reader.RestoreAsync(request, Stream.Null));
     }
 
     [Fact]

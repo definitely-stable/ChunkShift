@@ -81,9 +81,12 @@ commit named in the evidence. Fetch the pinned #645 head once if absent.
 The script refuses to overlay a checkout or an already integrated tree.
 It archives the candidate and the missing internal dependency sources to
 an empty directory, preserving the original Fixed24 and direct A code.
-The central ZstdSharp.Port version is unchanged. The resulting build must
-pass the integration tests on **both** runtimes. The normal main solution
-build contains P0 only until the catalog stack lands.
+The central ZstdSharp.Port version is unchanged. The current qualifier
+includes the pinned catalog, index and pack tests and Fixed24 vectors
+in the same test assembly. It requires the complete Repository suite
+on **both** runtimes, including all three imported test groups. Earlier
+measurement commits ran the focused verification tests. The normal main
+solution build contains P0 only until the catalog stack lands.
 
 ```sh
 git fetch origin refs/pull/645/head
@@ -101,8 +104,9 @@ value of persistent, global or cross-generation trust.
 
 For a short differential check of the integrated build, enter the isolated
 stack directory and set `out` to a separate empty directory. This check
-emits four deterministic rows, covering both hash suites, caller mutation,
-repeated reads and independent scrub. It does not collect timing samples.
+emits four deterministic reader rows covering both hash suites, caller
+mutation, repeated reads, a restore window and independent scrub. A fifth
+row confirms the HTTP range checks. It does not collect timing samples.
 
 ```sh
 dotnet build "$lab" -c Release -f net11.0

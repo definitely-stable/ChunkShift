@@ -49,6 +49,13 @@ def add_reference(out):
         path.write_text(contents.replace(marker, "namespace ChunkShift.Repository.VerificationLab.Reference;"))
 
 
+def add_item(project, item):
+    text = project.read_text()
+    if text.count("</Project>") != 1:
+        raise ValueError(f"Unexpected project file: {project}")
+    project.write_text(text.replace("</Project>", f"  <ItemGroup>{item}</ItemGroup>\n</Project>"))
+
+
 def qualify(out):
     if out.is_relative_to(ROOT):
         raise ValueError("Use a new directory outside the checkout")
@@ -57,30 +64,34 @@ def qualify(out):
     print("Candidate", revision, "Fixed24 and direct A", STACK, flush=True)
     extract(revision, ["Directory.Build.props", "Directory.Packages.props", "global.json", "README.md",
                        ".editorconfig", "src/ChunkShift", REPO, TESTS, LAB], out)
-    # No merge or checkout. Import only the missing internal dependency sources.
-    for name in ("Catalogs", "Packs", "Indexes", "LocalObjectFile.cs"):
-        if (out / REPO / name).exists():
-            raise ValueError(f"{name} already present, run the integrated tests directly")
-    extract(STACK, [REPO + "/" + name for name in ("Catalogs", "Packs", "Indexes", "LocalObjectFile.cs")], out)
+    # Compile both test suites together. Importing only the production sources
+    # would hide name collisions with the #645 test namespaces.
+    vectors = "tools/repository-pack-lab/v1-vectors/vectors.json"
+    paths = [REPO + "/LocalObjectFile.cs", vectors]
+    paths += [base + "/" + name for base in (REPO, TESTS) for name in ("Catalogs", "Packs", "Indexes")]
+    for path in paths:
+        if (out / path).exists():
+            raise ValueError(f"{path} already present, run the integrated tests directly")
+    extract(STACK, paths, out)
+    add_item(out / TESTS / "ChunkShift.Repository.Tests.csproj",
+             f'<EmbeddedResource Include="../../{vectors}" LogicalName="PackV1Vectors.json" />')
     project = out / REPO / "ChunkShift.Repository.csproj"
-    text = project.read_text()
-    if 'Include="ZstdSharp.Port"' not in text:
+    if 'Include="ZstdSharp.Port"' not in project.read_text():
         # Same central package version and dependency as #645, isolated copy only.
-        text = text.replace("</Project>", '  <ItemGroup><PackageReference Include="ZstdSharp.Port" /></ItemGroup>\n</Project>')
-        project.write_text(text)
+        add_item(project, '<PackageReference Include="ZstdSharp.Port" />')
     add_reference(out)
     counts = {}
     sources = fingerprint(out)
     for tfm in ("net10.0", "net11.0"):
         subprocess.run(["dotnet", "test", TESTS, "-f", tfm, "-c", "Release",
-                        "--filter", "FullyQualifiedName~PackSessionTests|FullyQualifiedName~VerifiedRange|FullyQualifiedName~HttpRange",
                         "--logger", f"trx;LogFileName={tfm}.trx", "--results-directory", str(out / "results")],
                        cwd=out, check=True)
         results = ElementTree.parse(out / "results" / f"{tfm}.trx")
         tests = results.findall(".//{*}UnitTestResult")
         names = [t.get("testName", "") for t in tests]
         expected = ("CatalogPackSessionTests.VerifiedRange", "VerifiedPackSessionTests.",
-                    "VerifiedRangeTests.", "HttpRangeSourceTests.")
+                    "VerifiedRangeTests.", "HttpRangeSourceTests.", "Tests.Catalogs.",
+                    "Tests.Packs.PackVectorTests.", "Tests.Indexes.")
         if (not all(any(case in name for name in names) for case in expected) or
                 not all(t.get("outcome") == "Passed" for t in tests)):
             raise RuntimeError(f"Missing or incomplete integration checks for {tfm}")
