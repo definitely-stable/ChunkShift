@@ -1,0 +1,1309 @@
+{
+  "experimentId": "REPO-PUBLISH-007",
+  "evidenceId": "REPO-PUBLISH-007/EVIDENCE-20270101-001",
+  "issues": [
+    11,
+    145
+  ],
+  "definition": {
+    "protocol": "REPO-PUBLISH-007. 2027-01-01. Use 9b28f18 worker on CPU 4, ulimit 180 CPU s per worker, 768 MiB managed heap, no full G1-G5. Stage first publication only with 2,099,201 distinct requested and 50,000 frames per pack. G1 therefore owns 2,097,153 addresses, all unique four-byte integers, 42 production-verified packs. Leave the two reserved additions outside the root. Reopen G1 with full coverage on the very same catalog and segment bytes. Compare exact-fitting 16 MiB + 8 to default 16 MiB and a separate smaller map demanding actual external spill. Each worker measures one complete admission pass, outside pack creation and publication. Keep the path unchanged. Compare one extra unmapped pack versus first actual spill. Capture CPU, wall, view size, process RSS, managed allocations and actual spill, plus independent false-coverage rejection. Pair both orders where feasible. Do not equate time in a query with admission. No throughputs, tails or timing acceptance decision.\n",
+    "repeat": "2027-01-01. The first six single admissions and all three coverage records are frozen. The two exact-fit CPU observations differ by 57%, making a timing interpretation of the one-entry boundary unsafe. Do a single secondary balanced default / fit / fit / default block on the pristine G1 namespace with identical limits, retain each observation separately, and do not pool with the primary series. The negative control is physically separate. No more publications or retries.\n",
+    "hashes": {
+      "protocol": "e9504f9d41fc0c5ee94c3af398456ed591da57fd5c1e0c1cc6ef879b416a0ed4",
+      "repeat": "527ea3ada058810194f36063df01647ac86fa0f3fc66385a1aff999dbc373733"
+    },
+    "protocolVersion": "1",
+    "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+    "worker": {
+      "ChunkShift.Repository.dll": "c9fe304ac865a886b01d89012f1c0fd33cfd8c7ef933e84bdc3f2a79c4faeafd",
+      "ChunkShift.dll": "88ff61243d75837a3cef7bbe9de4230a09ecbe2b5f1848aa5926835ec95f0717",
+      "ChunkShift.Repository.PackLab.dll": "fe00842331bf26852393af35c268a535d20d478f210e1beea719b12137d9eefd"
+    },
+    "probe": {
+      "ChunkShift.Repository.dll": "c9fe304ac865a886b01d89012f1c0fd33cfd8c7ef933e84bdc3f2a79c4faeafd",
+      "ChunkShift.dll": "88ff61243d75837a3cef7bbe9de4230a09ecbe2b5f1848aa5926835ec95f0717",
+      "ChunkShift.Repository.PackLab.dll": "3f96e4db1c3ac0b79f1444fd86da746445a24057697900984e57972c21e73b79"
+    },
+    "driver": {
+      "run.sh": "7eea087e052d71b1d2125abcd8a26c7e25ca148c3445b6395a2596c0caf71c33",
+      "AdmissionProbe.cs": "762fc302ff35f9e165453f96e53f4dddd7c96ad169b370aff5e122a82ad02ad2",
+      "measure.py": "6ed74959030d59ab42af33e83a6a77d9979b299337e3a36c9969fc0682e50dc7",
+      "check.py": "f88c55a8925a593fa035aa93b5c0404e5ad1a28faffd88df879d58292f58db98",
+      "coverage.py": "578768c2d8ed6c53e16c5d746960f45a63fc1c26fb863fdcb1328e3f57a7ba16",
+      "compile.sh": "41c1dea7109e4854bff2f7fb0de14500546ccd26c80d2f2c22f5660fa4379759"
+    },
+    "sources": {
+      "tools/repository-pack-lab/Program.cs": "99d62f0725d51de98292fec1769851bfb44d3fc021812fd11b61b5e4667257d7",
+      "tools/repository-pack-lab/V1PhysicalRepository.cs": "bcc798bd727074fbb83139e4430ca3e0c2a10083550ccb96683a8673cac48b24",
+      "src/ChunkShift.Repository/Indexes/IndexStore.cs": "5e471cf5a01a964f2e902ab5c543766af513b26ac3a664d0b6a52f5b8488ad7f",
+      "src/ChunkShift.Repository/Indexes/LocationSort.cs": "c14dbec25fe7796f82c98b0839a54f5872285ba76eebd789d31ccc07a2c59332",
+      "src/ChunkShift.Repository/Catalogs/RepositoryRoot.cs": "ad36e748faeb244884a8ccc42c17604eee14416b1b9c5a4e7a9a3c2629d14e3f",
+      "src/ChunkShift.Repository/Catalogs/RepositoryStore.cs": "7abe51d8c5e2948ef7750f788c8b46327cffc579dc4ce7e2d66715d9ffcabff4",
+      "src/ChunkShift.Repository/Catalogs/RepositoryReadView.cs": "2b80611ca9db0e89cd845924467187730bf0f61dc2d541f3ade28fad07ae709f"
+    },
+    "buildNote": "Unchanged worker and library binaries carry informational commit 607a97e just before staging commit 9b28f18. Recorded PDBs contain the listed source checksums. No library change between those revisions.",
+    "limits": {
+      "cpuSoft": 179,
+      "cpuHard": 180,
+      "unit": "CPU seconds per worker",
+      "managedHex": "30000000",
+      "heapBytes": 805306368,
+      "rssReviewBytes": 1073741824,
+      "mapBytes": [
+        16777224,
+        16777216,
+        12582912
+      ],
+      "peakTemporaryLimit": 193126584
+    },
+    "platform": {
+      "kernel": "Linux 6.18.64",
+      "distro": "Debian 13",
+      "arch": "AMD EPYC 9V74 x86_64",
+      "sdk": "11.0.101",
+      "runtime": ".NET 10.0.16 Release JIT",
+      "python": "CPython 3.14.10",
+      "cpu": "logical 4 in shared host",
+      "DOTNET_PROCESSOR_COUNT": "1",
+      "DOTNET_TieredCompilation": "0",
+      "scratch": "/dev/shm private directory",
+      "crcBackend": "sse42-x64"
+    },
+    "order": "fit default spill spill default fit, three independent coverage records, Python, negative, then separately default fit fit default"
+  },
+  "fingerprint": "SHA-256 of compact key-sorted UTF-8 JSON definition",
+  "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+  "setupNote": "The first valid preparation receipt was retained after correcting a launcher assumption of 20 packs per cohort. The actual bound was 524,800 frames and 10 full packs. The next invocation resumed from the original pinned receipt. No measurements were discarded.",
+  "controls": "The negative store is unselected and has a fresh path. Each pass confirms that main retains G1. Only mode=admit times production ValidateIndex. Diagnostic counters are obtained on separate unmodified IndexStore.Validate calls.",
+  "prepTimes": [
+    "Fri Jan  1 20:04:51 UTC 2027",
+    "Fri Jan  1 20:05:35 UTC 2027",
+    "Fri Jan  1 20:05:44 UTC 2027",
+    "Fri Jan  1 20:05:53 UTC 2027",
+    "Fri Jan  1 20:06:06 UTC 2027",
+    "Fri Jan  1 20:06:09 UTC 2027",
+    "Fri Jan  1 20:07:16 UTC 2027"
+  ],
+  "preparation": [
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "prepare",
+      "next": "prepare",
+      "checkpoint": "b688ceabb43a26b6e2378313e3ea646127ef96691bc542bb1a35a8cd82c96d41",
+      "prior": "start",
+      "seconds": 360,
+      "prepared": 10,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "create",
+          "elapsedMs": 12129.532,
+          "cpuMs": 8673.324,
+          "rss": 84897792,
+          "peak": 84897792,
+          "allocatedBytes": 176143648,
+          "faults": {
+            "minor": 22439,
+            "major": 3
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": {
+            "firstPack": 0,
+            "frames": 500000,
+            "packs": 10
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 0,
+          "name": "firstPack",
+          "elapsedMs": 1704.2827,
+          "cpuMs": 1276.295
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 0,
+      "peakSortFiles": 0,
+      "peakStagedIndexBytes": 0,
+      "peakSimultaneousSortAndIndexTempBytes": 0,
+      "peakRss": 85954560,
+      "elapsedMs": 13043.1463,
+      "retainedFileBytes": 32002547,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    },
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "prepare",
+      "next": "prepare",
+      "checkpoint": "69e70e974be68809ad46666ef544b36698f3bc06b6fb653dafd58d929d8e6c8d",
+      "prior": "b688ceabb43a26b6e2378313e3ea646127ef96691bc542bb1a35a8cd82c96d41",
+      "seconds": 360,
+      "prepared": 20,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "resume",
+          "elapsedMs": 244.834,
+          "cpuMs": 210.444,
+          "rss": 54435840,
+          "peak": 54435840,
+          "allocatedBytes": 228944,
+          "faults": {
+            "minor": 7218,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": null
+        },
+        {
+          "phase": "create",
+          "elapsedMs": 8505.1825,
+          "cpuMs": 6377.985,
+          "rss": 88399872,
+          "peak": 88399872,
+          "allocatedBytes": 176200480,
+          "faults": {
+            "minor": 21845,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": {
+            "firstPack": 10,
+            "frames": 500000,
+            "packs": 10
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 1,
+          "name": "firstPack",
+          "elapsedMs": 622.9799,
+          "cpuMs": 465.931
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 0,
+      "peakSortFiles": 0,
+      "peakStagedIndexBytes": 0,
+      "peakSimultaneousSortAndIndexTempBytes": 0,
+      "peakRss": 88412160,
+      "elapsedMs": 8798.6587,
+      "retainedFileBytes": 64004897,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    },
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "prepare",
+      "next": "prepare",
+      "checkpoint": "f79bf6881a5a337a7d5c8bc042406c62c43fa261d4f234cf14b4b218f5cfab09",
+      "prior": "69e70e974be68809ad46666ef544b36698f3bc06b6fb653dafd58d929d8e6c8d",
+      "seconds": 360,
+      "prepared": 30,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "resume",
+          "elapsedMs": 513.6514,
+          "cpuMs": 428.204,
+          "rss": 54669312,
+          "peak": 54669312,
+          "allocatedBytes": 253976,
+          "faults": {
+            "minor": 7223,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": null
+        },
+        {
+          "phase": "create",
+          "elapsedMs": 7161.154,
+          "cpuMs": 5417.449,
+          "rss": 88715264,
+          "peak": 88715264,
+          "allocatedBytes": 176181296,
+          "faults": {
+            "minor": 22195,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": {
+            "firstPack": 20,
+            "frames": 500000,
+            "packs": 10
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 1,
+          "name": "firstPack",
+          "elapsedMs": 767.0575,
+          "cpuMs": 601.243
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 0,
+      "peakSortFiles": 0,
+      "peakStagedIndexBytes": 0,
+      "peakSimultaneousSortAndIndexTempBytes": 0,
+      "peakRss": 88719360,
+      "elapsedMs": 7865.5606,
+      "retainedFileBytes": 96007247,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    },
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "prepare",
+      "next": "prepare",
+      "checkpoint": "7796c0a7ba475098e52688c21f0987b851e0d05b0f8d0ec6795b7c991bb8b28b",
+      "prior": "f79bf6881a5a337a7d5c8bc042406c62c43fa261d4f234cf14b4b218f5cfab09",
+      "seconds": 360,
+      "prepared": 40,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "resume",
+          "elapsedMs": 1332.0121,
+          "cpuMs": 752.136,
+          "rss": 54587392,
+          "peak": 54587392,
+          "allocatedBytes": 275576,
+          "faults": {
+            "minor": 7264,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": null
+        },
+        {
+          "phase": "create",
+          "elapsedMs": 10691.6345,
+          "cpuMs": 7676.281,
+          "rss": 90906624,
+          "peak": 90906624,
+          "allocatedBytes": 176176664,
+          "faults": {
+            "minor": 22872,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": {
+            "firstPack": 30,
+            "frames": 500000,
+            "packs": 10
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 1,
+          "name": "firstPack",
+          "elapsedMs": 1555.3419,
+          "cpuMs": 1169.904
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 0,
+      "peakSortFiles": 0,
+      "peakStagedIndexBytes": 0,
+      "peakSimultaneousSortAndIndexTempBytes": 0,
+      "peakRss": 90918912,
+      "elapsedMs": 12088.0708,
+      "retainedFileBytes": 128009597,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    },
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "prepare",
+      "next": "publish",
+      "checkpoint": "9b2bb3517fafa13d872e128bbd3883dc5ae2a357f73eafc867eb9840781983fd",
+      "prior": "7796c0a7ba475098e52688c21f0987b851e0d05b0f8d0ec6795b7c991bb8b28b",
+      "seconds": 360,
+      "prepared": 44,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "resume",
+          "elapsedMs": 502.492,
+          "cpuMs": 398.77,
+          "rss": 54497280,
+          "peak": 54497280,
+          "allocatedBytes": 300200,
+          "faults": {
+            "minor": 7232,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": null
+        },
+        {
+          "phase": "create",
+          "elapsedMs": 1427.1046,
+          "cpuMs": 987.23,
+          "rss": 79917056,
+          "peak": 79917056,
+          "allocatedBytes": 38262984,
+          "faults": {
+            "minor": 14072,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": {
+            "firstPack": 40,
+            "frames": 99202,
+            "packs": 4
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 1,
+          "name": "firstPack",
+          "elapsedMs": 789.3742,
+          "cpuMs": 471.882
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 0,
+      "peakSortFiles": 0,
+      "peakStagedIndexBytes": 0,
+      "peakSimultaneousSortAndIndexTempBytes": 0,
+      "peakRss": 79921152,
+      "elapsedMs": 2078.8416,
+      "retainedFileBytes": 134359465,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    },
+    {
+      "runtime": "10.0.16",
+      "architecture": "X64",
+      "processors": 1,
+      "crcBackend": "sse42-x64",
+      "stage": "publish",
+      "next": "append",
+      "checkpoint": "85d35cdafea468df43f3c1f1cdb20a765fb0482ea8109f7ff032bcf1fabc4fd3",
+      "prior": "9b2bb3517fafa13d872e128bbd3883dc5ae2a357f73eafc867eb9840781983fd",
+      "seconds": 360,
+      "prepared": 44,
+      "budget": {
+        "distinct": 2099201,
+        "framesPerPack": 50000,
+        "packs": 44,
+        "locations": 2099202,
+        "packBytes": 134356320,
+        "fullImageUpperBytes": 130167724,
+        "repositoryAllowanceBytes": 591968356,
+        "maxSegmentLocations": 500000,
+        "maxViewBytes": 134217728,
+        "sortRows": 500000,
+        "mergeFanIn": 256,
+        "maxTemporaryBytes": 193126584,
+        "maxAdmissionMapBytes": 16777216,
+        "maxCohortFrames": 524800,
+        "maxQueries": 1000000,
+        "rssReviewBytes": 1073741824
+      },
+      "phases": [
+        {
+          "phase": "resume",
+          "elapsedMs": 484.7996,
+          "cpuMs": 387.461,
+          "rss": 54423552,
+          "peak": 54423552,
+          "allocatedBytes": 308376,
+          "faults": {
+            "minor": 7266,
+            "major": 0
+          },
+          "segmentImageBytes": 0,
+          "segmentParsedBytes": 0,
+          "imageReadIncludingHashMs": 0,
+          "imageHashMs": 0,
+          "imageStructureMs": 0,
+          "sequence": null,
+          "generation": null,
+          "root": null,
+          "catalog": null,
+          "locations": null,
+          "packs": null,
+          "packBytes": null,
+          "detail": null
+        },
+        {
+          "phase": "publish",
+          "elapsedMs": 65097.7591,
+          "cpuMs": 42662.164,
+          "rss": 359522304,
+          "peak": 368943104,
+          "allocatedBytes": 918884632,
+          "faults": {
+            "minor": 121592,
+            "major": 0
+          },
+          "segmentImageBytes": 130039926,
+          "segmentParsedBytes": 130039926,
+          "imageReadIncludingHashMs": 873.484,
+          "imageHashMs": 742.7192,
+          "imageStructureMs": 4713.3355,
+          "sequence": 1,
+          "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+          "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+          "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+          "locations": 2097153,
+          "packs": 42,
+          "packBytes": 134224848,
+          "detail": {
+            "catalogBytes": 656,
+            "segments": 5,
+            "deltas": 0,
+            "keys": 2097153,
+            "extras": 0,
+            "indexBytes": 130039926,
+            "packTableBytes": 15960,
+            "packTableRows": 210,
+            "bytesPerLocation": 62.007839199142836,
+            "maxResidentImageBytes": 31003288
+          }
+        }
+      ],
+      "events": [
+        {
+          "phaseIndex": 1,
+          "name": "PacksReady",
+          "elapsedMs": 355.3771,
+          "cpuMs": 151.507
+        },
+        {
+          "phaseIndex": 1,
+          "name": "SegmentStaged",
+          "elapsedMs": 43106.6451,
+          "cpuMs": 32380.777
+        },
+        {
+          "phaseIndex": 1,
+          "name": "IndexReady",
+          "elapsedMs": 52830.5087,
+          "cpuMs": 38537.987
+        },
+        {
+          "phaseIndex": 1,
+          "name": "IndexAdmitted",
+          "elapsedMs": 64488.6145,
+          "cpuMs": 42421.288
+        },
+        {
+          "phaseIndex": 1,
+          "name": "DependenciesChecked",
+          "elapsedMs": 65003.2929,
+          "cpuMs": 42632.148
+        }
+      ],
+      "queries": [],
+      "peakSortBytes": 192938076,
+      "peakSortFiles": 5,
+      "peakStagedIndexBytes": 31003288,
+      "peakSimultaneousSortAndIndexTempBytes": 223941364,
+      "peakRss": 368943104,
+      "elapsedMs": 65620.04,
+      "retainedFileBytes": 264403888,
+      "restoredBytes": 0,
+      "sha256": null,
+      "projection": null
+    }
+  ],
+  "passes": {
+    "01-fit": {
+      "mode": "admit",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 3795.883,
+        "wallMs": 5645.7255,
+        "allocatedBytes": 51802200,
+        "startRss": 41676800,
+        "endRss": 94646272,
+        "peakRss": 94646272,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 163.6487,
+        "structureMs": 946.3963
+      },
+      "startUtc": "2027-01-01T20:07:39Z",
+      "rawSha256": "d32098ef2c8ca05b0705e4459f7a64409364660659cbce9ffd934877cf25fe15",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-001-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/01-fit"
+    },
+    "02-default": {
+      "mode": "admit",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 2583.576,
+        "wallMs": 3549.8455,
+        "allocatedBytes": 103809112,
+        "startRss": 41668608,
+        "endRss": 99622912,
+        "peakRss": 99622912,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 94.6046,
+        "structureMs": 730.9983
+      },
+      "startUtc": "2027-01-01T20:07:45Z",
+      "rawSha256": "61bac44d9857449f414963b9ef63a1abaddda14a331b7f6c64b8700bf491710b",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-002-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/02-default"
+    },
+    "03-spill": {
+      "mode": "admit",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 7057.216,
+        "wallMs": 9151.0817,
+        "allocatedBytes": 99809224,
+        "startRss": 41734144,
+        "endRss": 143441920,
+        "peakRss": 143441920,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 98.9602,
+        "structureMs": 1224.441
+      },
+      "startUtc": "2027-01-01T20:07:49Z",
+      "rawSha256": "1426c252c1bbf80769366f02e8a8fec5ebe4b42b8483b9d18e88387858bbdcf9",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-003-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/03-spill"
+    },
+    "04-spill": {
+      "mode": "admit",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 6519.879,
+        "wallMs": 8345.2665,
+        "allocatedBytes": 99809200,
+        "startRss": 41623552,
+        "endRss": 143355904,
+        "peakRss": 143355904,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 123.1412,
+        "structureMs": 1435.203
+      },
+      "startUtc": "2027-01-01T20:08:00Z",
+      "rawSha256": "7cb5d881ef140d56b083d6eaf7610926a1a8e9e5ad488229f1aa7af5167c5b16",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-004-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/04-spill"
+    },
+    "05-default": {
+      "mode": "admit",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 2568.301,
+        "wallMs": 2886.143,
+        "allocatedBytes": 103809112,
+        "startRss": 41648128,
+        "endRss": 99672064,
+        "peakRss": 99672064,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 116.8879,
+        "structureMs": 864.88
+      },
+      "startUtc": "2027-01-01T20:08:10Z",
+      "rawSha256": "f010b3e864f554e428ae2623229838811181da1bab6b591394976159724179cc",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-005-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/05-default"
+    },
+    "06-fit": {
+      "mode": "admit",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 2415.307,
+        "wallMs": 2788.1884,
+        "allocatedBytes": 51802200,
+        "startRss": 41680896,
+        "endRss": 94584832,
+        "peakRss": 94584832,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 145.5281,
+        "structureMs": 780.8043
+      },
+      "startUtc": "2027-01-01T20:08:14Z",
+      "rawSha256": "9c96dd5db88205efe2a2e3bed5e715c13373304bbc4b9dd08ed003228bde9de7",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-006-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/06-fit"
+    },
+    "coverage-fit": {
+      "mode": "coverage",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 0,
+        "SpillBytesWritten": 0,
+        "PeakTemporaryBytes": 0,
+        "DecodedBytes": 8388612
+      },
+      "startUtc": "2027-01-01T20:08:17Z",
+      "rawSha256": "6825ad11bb27920f46b3596f889f748293c6116fea0e1e800676403aed641f32",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-007-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/coverage-fit"
+    },
+    "coverage-default": {
+      "mode": "coverage",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 0,
+        "SpillBytesWritten": 0,
+        "PeakTemporaryBytes": 0,
+        "DecodedBytes": 8388612
+      },
+      "startUtc": "2027-01-01T20:08:20Z",
+      "rawSha256": "d17c1cc691d8461029658f0e3ac93ccfa9fcedb98c19b945eb946cf535aed1c1",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-008-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/coverage-default"
+    },
+    "coverage-spill": {
+      "mode": "coverage",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "Packs": 42,
+        "Locations": 2097153,
+        "SegmentsOpened": 5,
+        "BytesOpened": 130039926,
+        "Runs": 2,
+        "SpillBytesWritten": 50598344,
+        "PeakTemporaryBytes": 50598344,
+        "DecodedBytes": 8388612
+      },
+      "startUtc": "2027-01-01T20:08:25Z",
+      "rawSha256": "1f21a08880caa0dd7a8d508659a1a3f170f63f8e45bbee42a2135bba7b77272d",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-009-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/coverage-spill"
+    },
+    "inject": {
+      "mode": "inject",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "target": "4e47e520b8a79c04467a4f04388cd32cae264b188aede983d707d808e56fbede",
+        "original": 14583,
+        "repeated": 15655,
+        "firstRow": 232,
+        "lastRow": 1,
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "acceptedLocally": 2097153
+      },
+      "startUtc": "2027-01-01T20:09:14Z",
+      "rawSha256": "a3138b65220a403ec77c03cf250b0b5fa2c1022c9aef7dba1ffd1f1fdd282597",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-010-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/inject"
+    },
+    "reject-fit": {
+      "mode": "reject",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Repeated deferred frame across ranges."
+      },
+      "startUtc": "2027-01-01T20:09:19Z",
+      "rawSha256": "5f50cb7b6994486ca80d0e5c199574b82baaae95804151f4559ad14029ce2a23",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-011-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/reject-fit"
+    },
+    "reject-default": {
+      "mode": "reject",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Missing, repeated or non-contiguous frame across ranges."
+      },
+      "startUtc": "2027-01-01T20:09:22Z",
+      "rawSha256": "db9928803544b4f03c000a507c6aaa884c954572d7e3e8a74297e6339e636e3d",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-012-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/reject-default"
+    },
+    "reject-spill": {
+      "mode": "reject",
+      "map": 12582912,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "falseCatalog": "e9a958415d0452a9f63b995b600703fb7045e73de67b02b4c03112ad434643be",
+        "rejected": true,
+        "reason": "Missing, repeated or non-contiguous frame across ranges."
+      },
+      "startUtc": "2027-01-01T20:09:26Z",
+      "rawSha256": "7aff8a0f40182cbd47e179ceabb7fa9bb8ee42fe18d47f7e2ae21b906fe4a819",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-013-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/reject-spill"
+    },
+    "07-default": {
+      "mode": "admit",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 4598.555,
+        "wallMs": 5708.166,
+        "allocatedBytes": 103815280,
+        "startRss": 41775104,
+        "endRss": 99692544,
+        "peakRss": 99692544,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 302.051,
+        "structureMs": 2147.3478
+      },
+      "startUtc": "2027-01-01T20:09:36Z",
+      "rawSha256": "beaf284de97654adc0ea4220aad274eb17b1df6cf21dd8fa076738831d1ad45a",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-014-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/07-default"
+    },
+    "08-fit": {
+      "mode": "admit",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 3144.401,
+        "wallMs": 4107.65,
+        "allocatedBytes": 51808392,
+        "startRss": 41725952,
+        "endRss": 94646272,
+        "peakRss": 94646272,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 247.7945,
+        "structureMs": 1591.565
+      },
+      "startUtc": "2027-01-01T20:09:43Z",
+      "rawSha256": "a86610fdfdcaa2675df05dd51800492564fbaf2485f45ff86d25ee51cd0c7669",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-015-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/08-fit"
+    },
+    "09-fit": {
+      "mode": "admit",
+      "map": 16777224,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 2879.199,
+        "wallMs": 3907.0775,
+        "allocatedBytes": 51802176,
+        "startRss": 41586688,
+        "endRss": 94580736,
+        "peakRss": 94580736,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 307.2693,
+        "structureMs": 1088.0639
+      },
+      "startUtc": "2027-01-01T20:09:48Z",
+      "rawSha256": "a00ac92bb40845fc279dca314b8f6ea6c9277c4473d452df2bd1f2270d166d6d",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-016-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/09-fit"
+    },
+    "10-default": {
+      "mode": "admit",
+      "map": 16777216,
+      "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+      "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+      "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+      "image": 130039926,
+      "result": {
+        "decoded": 8388612,
+        "inherited": 0,
+        "cpuMs": 3181.326,
+        "wallMs": 4147.4792,
+        "allocatedBytes": 103809112,
+        "startRss": 41615360,
+        "endRss": 99586048,
+        "peakRss": 99586048,
+        "imageBytes": 130039926,
+        "parsedBytes": 130039926,
+        "imageHashMs": 183.3251,
+        "structureMs": 1947.5494
+      },
+      "startUtc": "2027-01-01T20:09:52Z",
+      "rawSha256": "c8ab4169634ec21da4d8932b3be1692116e31c1b66c5699d2c57ab5e3345b9a2",
+      "sourceChanges": false,
+      "runId": "REPO-PUBLISH-007/RUN-20270101-017-9b28f18-linux-x64",
+      "experimentDefinitionSha256": "03655301846c5cdb36e8ec9d7e996d940d2975ef2169588da6b27d60c1cfde02",
+      "experimentId": "REPO-PUBLISH-007",
+      "baseCommit": "9b28f180d785ea06631f36b47fbc61c8753c310d",
+      "issues": [
+        11,
+        145
+      ],
+      "rawLocation": "results.json#/passes/10-default"
+    }
+  },
+  "model": {
+    "locations": 2097153,
+    "imageBytes": 130039926,
+    "logicalSha256": "08f66d7029d7fb07f0bd1c977f5421b9b8ed44c7b2bca912d2a76ed7994f6fee",
+    "generation": "3ae192e9057742e5712bb03654e7391d96b468f9f7c602fbe71dfd4b4fb5923d",
+    "root": "58e195ea3ad48b98d512ed270bd9add93d1b6b8958a784bb812881846f2df86e",
+    "catalog": "15751055bde4b6f640b8eed889e47f818b7745b097176a10d57d7f738746dcb9",
+    "lanes": {
+      "fit": {
+        "mapBytes": 16777224,
+        "remaining": 0,
+        "deferredPacks": [],
+        "pending": 0,
+        "runs": 0,
+        "spillBytes": 0
+      },
+      "default": {
+        "mapBytes": 16777216,
+        "remaining": 49999,
+        "deferredPacks": [
+          "4e47e520b8a79c04467a4f04388cd32cae264b188aede983d707d808e56fbede"
+        ],
+        "pending": 49999,
+        "runs": 0,
+        "spillBytes": 0
+      },
+      "spill": {
+        "mapBytes": 12582912,
+        "remaining": 25711,
+        "deferredPacks": [
+          "ec9519652ac9ac43949a35397a269b0a14b25d821c9e61cce9519dd81f5e6f33",
+          "bb185297451b03f99863a64b774c1ff34e6e31913adaf779684ee1e2e26bded9",
+          "414415c6297d22c41454e55c45d6b22ad38a86b1a6d14bf1276e66bd46390f5e",
+          "335d74ecc9d68faeea806136f9862d5e82e289bfc3e1ec8d8454fd9991fcca74",
+          "8e9557b0079eaedcdc243cd9b98c691f061db647a6174fc85cec2d51ae37b27c",
+          "5029fbfbf26bd4fb1d88505782b9d905a644cb36f97fae65a8d5f328b26cb8bb",
+          "d96d55a5763e4c6fdb33aa29bb63c4dc9ec37b6be1ca7542ae4fda6635234bec",
+          "8f6909364468fd9c45066b42289b0db17bdae157862a211fb9ab23232092f7d7",
+          "c59dfe5d4a74c812967451674a87a9d66d9a0bda4d11ad0e4e673a2936a47db7",
+          "a0dc237593d09a52a8dcb3b5bc90c5c63035b2c858564439c1855aee746c6a74",
+          "4e47e520b8a79c04467a4f04388cd32cae264b188aede983d707d808e56fbede"
+        ],
+        "pending": 549982,
+        "runs": 2,
+        "spillBytes": 50598344
+      }
+    }
+  }
+}
