@@ -101,6 +101,32 @@ public sealed class SharedHistoryTests : IDisposable
         await Assert.ThrowsAsync<PublicationConflictException>(() => store.SweepAsync(ticket));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellationOrSecondaryDriftAfterSharedScrubPreventsUnlink(bool cancel)
+    {
+        PublicationFiles.CreateCollectible(Root, TimeSpan.Zero, ["main", "backup"]);
+        var publisher = Store();
+        var first = await SeedAsync(publisher);
+        var second = (await publisher.RepackAsync(first, collapseAlternates: true)).Head;
+        Alias("backup", second);
+        using var cts = new CancellationTokenSource();
+        var collector = new RepositoryStore(Root, checkpoint: point =>
+        {
+            if (point != PublicationPoint.HistoryVerified) return;
+            if (cancel) cts.Cancel();
+            else Alias("backup", first); // Inject a different valid pin before the exclusive recheck.
+        });
+        var ticket = collector.Retire(first);
+        if (cancel)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => collector.SweepAsync(ticket, cts.Token));
+        else
+            await Assert.ThrowsAsync<PublicationConflictException>(() => collector.SweepAsync(ticket));
+        using var prior = publisher.Open(first);
+        await prior.VerifyAsync();
+    }
+
     [Fact]
     public async Task MigrationVerifiesSharedHistoryOnceAndChecksEverySequence()
     {
