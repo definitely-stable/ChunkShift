@@ -1,0 +1,146 @@
+[
+  {
+    "pr": 346,
+    "run": 38519788135,
+    "stored": "archives/artifact-11874225332.zip",
+    "sha256": "6ca9fb8d35026422aaa60aa1978467680df0f202dcdb3e3650225d63a19149ab",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2A-20261014-001.md",
+    "size": 190200,
+    "expires": "2027-01-12T06:01:09Z"
+  },
+  {
+    "pr": 346,
+    "run": 38519788135,
+    "stored": "archives/artifact-11874205299.zip",
+    "sha256": "c04b736952189751625e9d5b1a78870dd02ef782ac5816ee08c56cad2ea2a12f",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2A-20261014-001.md",
+    "size": 190282,
+    "expires": "2027-01-12T06:01:09Z"
+  },
+  {
+    "pr": 348,
+    "run": 38578155654,
+    "stored": "archives/artifact-11903205068.zip",
+    "sha256": "16a109d5e80aeb50eaa662413649d06c6cb3154428472ae170e34caf5339fb91",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B-20261014-002.md",
+    "size": 187169,
+    "expires": "2027-01-12T14:10:29Z"
+  },
+  {
+    "pr": 348,
+    "run": 38578155654,
+    "stored": "archives/artifact-11902915560.zip",
+    "sha256": "cdf9688aa721fe24ab898ec977093a1b70faef6e98e35e0d97c3535e81caadef",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B-20261014-002.md",
+    "size": 187031,
+    "expires": "2027-01-12T14:10:29Z"
+  },
+  {
+    "pr": 350,
+    "run": 38601339456,
+    "stored": "archives/artifact-11913349552.zip",
+    "sha256": "d97180ab3ef6b8d0214d110dc92b3b600a5c7edbbdc63560e704ef6206392aa5",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2A-20261014-003.md",
+    "size": 191357,
+    "expires": "2027-01-12T16:49:26Z"
+  },
+  {
+    "pr": 350,
+    "run": 38601339456,
+    "stored": "archives/artifact-11913209458.zip",
+    "sha256": "da915a264f944ae2d3fb7bfa1942af433d57c5f2045af4cf2e8f5baf51c57c46",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2A-20261014-003.md",
+    "size": 195040,
+    "expires": "2027-01-12T16:49:26Z"
+  },
+  {
+    "pr": 350,
+    "run": 38601339456,
+    "stored": "archives/artifact-11913164444.zip",
+    "sha256": "16be6fb8126cb5c6916a620a80ae196b65db15a0e9be04667637ffd4d67b9d6c",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2A-20261014-003.md",
+    "size": 195011,
+    "expires": "2027-01-12T16:49:26Z"
+  },
+  {
+    "pr": 350,
+    "run": 38601339456,
+    "stored": "archives/artifact-11912854735.zip",
+    "sha256": "dfa6fb83ec12ebe3bda2e708f1792aecdc31dc770c259695b8f048771ab9ae52",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2A-20261014-003.md",
+    "size": 191370,
+    "expires": "2027-01-12T16:49:26Z"
+  },
+  {
+    "pr": 355,
+    "run": 38617726233,
+    "stored": "archives/artifact-11920478875.zip",
+    "sha256": "3e12d5d0e7e2abf1577f3c4ffa9576fe3838f89d83c615d5b718ce2fca02d57d",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2B-20261014-004.md",
+    "size": 217473,
+    "expires": "2027-01-12T18:44:35Z"
+  },
+  {
+    "pr": 355,
+    "run": 38617726233,
+    "stored": "archives/artifact-11919869451.zip",
+    "sha256": "534e871a1afb6d10066cb7735308a65aca7245e8061caffb9a1fea3230bf147b",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2B-20261014-004.md",
+    "size": 203711,
+    "expires": "2027-01-12T18:44:35Z"
+  },
+  {
+    "pr": 355,
+    "run": 38617726233,
+    "stored": "archives/artifact-11919699531.zip",
+    "sha256": "c40ebbfbbe0a969b091c9cf6a576def481052e1451c96dbd66c18e95294955c7",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2B-20261014-004.md",
+    "size": 217333,
+    "expires": "2027-01-12T18:44:35Z"
+  },
+  {
+    "pr": 355,
+    "run": 38617726233,
+    "stored": "archives/artifact-11919449733.zip",
+    "sha256": "9ffea1b909f5cbddbb602b07d74d23578cc14f1c49bb44d0cde22648d757b121",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2B2B-20261014-004.md",
+    "size": 203705,
+    "expires": "2027-01-12T18:44:35Z"
+  },
+  {
+    "pr": 358,
+    "run": 38678447873,
+    "stored": "archives/artifact-11947781603.zip",
+    "sha256": "bc85135c32013723a78b5dd42a0238f8eb3a05b2a7e3dfd6ab02e05d7a2a3196",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2C0-20261015-005.md",
+    "size": 15700,
+    "expires": "2027-01-13T03:51:44Z"
+  },
+  {
+    "pr": 358,
+    "run": 38678447873,
+    "stored": "archives/artifact-11946961682.zip",
+    "sha256": "a4b697459bc718cc7ca2f3908528a24cceb3452f5cab2869ab4b03268fc7ff7e",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2C0-20261015-005.md",
+    "size": 16436,
+    "expires": "2027-01-13T03:51:44Z"
+  },
+  {
+    "pr": 361,
+    "run": 38688877051,
+    "stored": "archives/artifact-11951390744.zip",
+    "sha256": "5d42d83ca02c7d4bd823aad1c72552ffb7720e0c4ed967ec1d35fddb6db8f08e",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2C1-20261015-006.md",
+    "size": 99216,
+    "expires": "2027-01-13T05:49:30Z"
+  },
+  {
+    "pr": 361,
+    "run": 38688877051,
+    "stored": "archives/artifact-11951136842.zip",
+    "sha256": "6d7e3113b2076aa45b5ac5dfcd11f348fe11c64d106f58341f30dffb1a4e96da",
+    "reported": "docs/research/results/CORE011-CSM-004-E3R2C1-20261015-006.md",
+    "size": 94652,
+    "expires": "2027-01-13T05:49:30Z"
+  }
+]
