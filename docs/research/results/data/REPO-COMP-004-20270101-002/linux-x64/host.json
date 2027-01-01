@@ -1,0 +1,15 @@
+{
+  "issue": 138,
+  "experiment": "REPO-COMP-004",
+  "utc": "2027-01-01T22:54:07.1905289Z",
+  "cpu": "model name\t: AMD EPYC 9V45 96-Core Processor",
+  "os": "Linux",
+  "arch": "X64",
+  "attempt": 1,
+  "githubRun": "53211767270",
+  "commit": "d99d5b9fe46c224610002a3a2018bb09f6038374",
+  "protocol": "41b588203a96afde3d8cd882e4c2c0f040e221ffe997b12b7a8099ed799fe6d3",
+  "sdk": "11.0.101",
+  "purpose": "correctness and single-sample cost diagnostics",
+  "python": "Python 3.14.10"
+}

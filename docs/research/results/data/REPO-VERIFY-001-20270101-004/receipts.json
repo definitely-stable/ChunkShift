@@ -1,0 +1,29 @@
+{
+  "head": "b000ac17825198726497872b1f7088514e8479de",
+  "run": "53211274034",
+  "source": "https://github.com/definitely-stable/ChunkShift/actions/runs/53211274034",
+  "workflow": "Repository retention model",
+  "attempt": 1,
+  "results": [
+    {
+      "id": 18429598011,
+      "node_id": "MDg6QXJ0aWZhY3QxODQyOTU5ODAxMQ==",
+      "name": "retention-model-53211274034-1",
+      "size_in_bytes": 93812,
+      "url": "https://api.github.com/repos/definitely-stable/ChunkShift/actions/artifacts/18429598011",
+      "archive_download_url": "https://api.github.com/repos/definitely-stable/ChunkShift/actions/artifacts/18429598011/zip",
+      "expired": false,
+      "digest": "sha256:3a2c8ac996f70620da12a931bfb38a48cfec5cb5cefa7b9f719b8cd421b7defb",
+      "created_at": "2027-01-01T22:46:42Z",
+      "updated_at": "2027-01-01T22:46:42Z",
+      "expires_at": "2027-01-15T22:46:41Z",
+      "workflow_run": {
+        "id": 53211274034,
+        "repository_id": 1380406408,
+        "head_repository_id": 1380406408,
+        "head_branch": "lab/11-retention-model",
+        "head_sha": "b000ac17825198726497872b1f7088514e8479de"
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "purpose": "conformance only",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "commit": "bc935c7891ea10eed8d4bb9403ce648c67f83989",
+  "python": "Python 3.14.11",
+  "experiment": "REPO-REMOTE-001",
+  "run": "REPO-REMOTE-001/RUN-20270101-001-bc935c7-Windows-X64-gh53210738732",
+  "sdk": "11.0.101",
+  "utc": "2027-01-01T22:42:54.9261775Z",
+  "clean": true,
+  "issue": 148,
+  "protocol": "8535f3d9c0673a19889986dc394b6a63a91f72f3e98861355eef434886b9f04a"
+}

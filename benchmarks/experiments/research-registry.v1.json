@@ -543,8 +543,8 @@
       "status": "DEFER",
       "question": "What do opt-in L1/L3, fallback, transfer and restore cost on Fixed24 after deduplication?",
       "protocol": "tools/repository-codec-screen/PROTOCOL.md",
-      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-001.md",
-      "decision": "DEFER a default change. Verify Raw fallback and byte accounting on the actual writer independently of timing and A2.4d."
+      "evidence": "docs/research/results/REPO-COMP-004-EVIDENCE-20270101-002.md",
+      "decision": "DEFER default changes. Hosted Fixed24 sizes, payload digests, fallback and codec counts match the local screen. A2.4d latency confirmation and wire qualification remain separate."
     },
     {
       "id": "REPO-INDEX-005",
@@ -689,11 +689,11 @@
         147
       ],
       "area": "repository-correctness",
-      "status": "DEFER",
+      "status": "EVIDENCE_READY",
       "question": "bounded concurrent publication/retention model checking",
       "protocol": "tools/repository-retention-model/README.md",
-      "evidence": "docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-003.md",
-      "decision": "DEFER pending hosted replay of v3. Three local snapshots replay offline. V3 covered 5,809 states, 22,148 baseline edges, 210,115 postcondition probes and 64/64 named faults. The GC model assumes stable staging and atomic moves. No backend or durability promotion."
+      "evidence": "docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-004.md",
+      "decision": "Hosted v3 matched the independently reviewed 5,809 states, 22,148 edges and 64 shortest witnesses. All 75,797 target substitutions failed. DEFER production. GC assumes stable private names, atomic moves, complete history and no PackId reuse. Real .NET and backend testing remain separate gates."
     },
     {
       "id": "REPO-VERIFY-002",
@@ -883,8 +883,8 @@
       "status": "DEFER",
       "question": "Does scatter/gather improve verified local execution at equivalent physical coverage?",
       "protocol": "tools/repository-local-ranges/README.md",
-      "evidence": "docs/research/results/REPO-REMOTE-001-EVIDENCE-20270101-001.md",
-      "decision": "DEFER production selection. Retain the Linux syscall and verification controls."
+      "evidence": "docs/research/results/REPO-REMOTE-001-EVIDENCE-20270101-002.md",
+      "decision": "DEFER production selection. Gather saved a copy but lost its latency advantage on Windows. The contiguous plan won all 21 cross-host median comparisons."
     },
     {
       "id": "REPO-REMOTE-002",
