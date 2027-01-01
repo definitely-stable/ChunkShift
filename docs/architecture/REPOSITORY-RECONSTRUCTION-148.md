@@ -118,8 +118,13 @@ before applying the same greedy criteria.
 Reserve complete stored frames and any proof coverage for **all** selected
 packs before spending transfer capacity on optional gaps. First take
 the union of touching and overlapping intervals. A positive gap between
-these runs must fit the per-request byte price (`GapBytes`) and save a
+these runs is eligible up to and including `GapBytes`. It must save a
 transfer after splitting at the smaller of the policy and endpoint caps.
+Equality at this limit permits a tie in estimated bytes plus per-call
+cost. To require a strict saving at request price `C` and positive
+per-byte price `b`, choose `ceil(C / b) - 1` for the largest eligible
+integer gap. Clamp that value to the supported interval of 0 to 1 MiB.
+A zero limit still allows the union of touching and overlapping data.
 Compute this with ceiling division before any multipart grouping. Cost
 estimation can consider the current spare capacity. Once mandatory coverage
 is fixed, spend the actual remainder in selected pack order and then
