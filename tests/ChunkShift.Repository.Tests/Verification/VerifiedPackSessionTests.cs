@@ -174,6 +174,37 @@ public sealed class VerifiedPackSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task EvictionNeverOverwritesCallerArraysOrTransfersVerificationToAnotherFrame()
+    {
+        byte[] left = "left"u8.ToArray();
+        byte[] right = "rght"u8.ToArray();
+        RawPackDescriptor descriptor;
+        await using (var file = File.Create(_path))
+        using (var writer = new PrivateRawPackWriter(file, new(4096, 4096, 8, 1024), HashSuiteIds.Sha256V1))
+        {
+            await writer.AppendMemoryAsync(left, Key(left));
+            await writer.AppendMemoryAsync(right, Key(right));
+            descriptor = await writer.CompleteAsync();
+        }
+
+        using var session = await OpenAsync(descriptor, new(1, left.Length));
+        var first = await session.ReadAsync(Key(left), left.Length);
+        var hit = await session.ReadAsync(Key(left), left.Length);
+        var replaced = await session.ReadAsync(Key(right), right.Length);
+        Assert.Equal(left, first);
+        Assert.Equal(left, hit);
+        Assert.Equal(right, replaced);
+        first[0] ^= 1;
+        hit[1] ^= 1;
+        replaced[2] ^= 1;
+        Assert.Equal(right, await session.ReadAsync(Key(right), right.Length));
+        Assert.Equal(left, await session.ReadAsync(Key(left), left.Length));
+        Assert.Equal(2, session.Hits);
+        Assert.Equal(3 * left.Length, session.VerifiedBytes);
+        Assert.Equal(left.Length, session.RetainedBytes);
+    }
+
+    [Fact]
     public async Task DisabledCacheAlwaysVerifiesAndNegativeBudgetsAreRejected()
     {
         RawPackDescriptor pack = await WriteAsync();

@@ -114,7 +114,10 @@ and [GCS generations](https://docs.cloud.google.com/storage/docs/metadata#genera
 `VerificationBudget` caps entry count and retained array payload bytes
 independently. Either zero disables admission. FIFO evicts before adding.
 An oversize frame bypasses admission without displacing smaller entries.
-Empty frames still cost an entry. Long arithmetic checks remaining space
+Empty frames still cost an entry. On eviction a single consumer can reuse
+the detached private raw array only when the size is identical. Overwrite
+the entire array before indexing it under a new ordinal. No buffer escapes
+the lease or stays in a spare pool. Long arithmetic checks remaining space
 before adding stored and decoded lengths. At most one entry per physical
 ordinal lives in the dictionary and the FIFO. Their capacity and object
 headers scale with peak admitted count. No array is sized from the

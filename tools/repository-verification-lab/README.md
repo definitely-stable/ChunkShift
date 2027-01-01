@@ -112,3 +112,21 @@ dotnet publish "$lab" -c Release -f net11.0 -r linux-x64 --self-contained true \
 test "$(wc -l < "$out/aot.txt")" -eq 4
 diff -u "$out/jit.txt" "$out/aot.txt"
 ```
+
+## Bounded buffer reuse follow-up
+
+After the first six runs at `0eb45d9`, admissions allocated a new private
+raw copy on every miss, approaching twice B's managed allocation on the
+raw sweep. Repeat the complete protocol with `--first-id 7` in a new
+directory. Only C's admission changes. It may recycle an exact-length
+private raw array removed from the same FIFO, overwriting every byte
+before insertion. No pool or retained spare capacity is added.
+
+Require identical correctness, eligibility, hit and budget results. Retain
+this change only for at least 20% lower median C allocations in **both**
+the first and mixed phases in every runtime/format/suite/reader cell,
+compared with the original C. The two processes have different random
+pack ids. Attribute no wall-time changes to the recycling alone. Repeat
+the original paired hot gate and require both series to support a hot
+performance recommendation. Preserve the first series and its failures.
+No changes to the sequential rule.

@@ -71,6 +71,44 @@ public sealed class CatalogPackSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task EvictedDecodedStorageDoesNotAliasCallerResultsOrRetainItsOldIdentity()
+    {
+        var other = (byte[])Data.Clone();
+        other[^1] = 1;
+        using var ingest = new PackIngest(_directory, new() { CompressionLevel = 3 });
+        await ingest.AppendAsync(Data, Key(Data, Sha));
+        await ingest.AppendAsync(other, Key(other, Sha));
+        var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
+        var store = new RepositoryStore(_directory);
+        await store.PublishAsync("main", null, [pack]);
+        var view = store.Open("main");
+        var firstFrame = Assert.Single(view.Locate(Key(Data, Sha))).Frame;
+        var secondFrame = Assert.Single(view.Locate(Key(other, Sha))).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, firstFrame.Encoding);
+        Assert.Equal(PackEncoding.ZstdSingleChunk, secondFrame.Encoding);
+
+        var activity = new PackCodecActivity();
+        using var session = await OpenAsync(pack,
+            new() { Index = new() { Pack = new() { Activity = activity } } }, new(1, 1 << 20));
+        long opened = activity.DecoderCalls;
+        var initial = await session.ReadAsync(Key(Data, Sha), Data.Length);
+        var hit = await session.ReadAsync(Key(Data, Sha), Data.Length);
+        var different = await session.ReadAsync(Key(other, Sha), other.Length);
+        Assert.Equal(Data, initial);
+        Assert.Equal(Data, hit);
+        Assert.Equal(other, different);
+        Assert.Equal(other.Length + secondFrame.StoredLength, session.RetainedBytes);
+        different[^1] = 2;
+        initial[^1] = 3;
+        hit[^1] = 4;
+        Assert.Equal(other, await session.ReadAsync(Key(other, Sha), other.Length));
+        Assert.Equal(Data, await session.ReadAsync(Key(Data, Sha), Data.Length));
+        Assert.Equal(2, session.Hits);
+        Assert.Equal(opened + 3, activity.DecoderCalls);
+        Assert.Equal(Data.Length + firstFrame.StoredLength, session.RetainedBytes);
+    }
+
+    [Fact]
     public async Task ActiveDirectCopiesDoNotShareProofsAcrossPacksOrGenerations()
     {
         var store = new RepositoryStore(_directory);

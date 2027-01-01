@@ -48,16 +48,24 @@ internal sealed partial class VerifiedPackSession : IDisposable
         {
             long charge = stored.LongLength + (frame.Encoding == 0 ? 0 : raw.LongLength);
             if (budget.MaxEntries == 0 || budget.MaxBytes == 0 || charge > budget.MaxBytes) return;
+            byte[]? witness = null;
             while (Entries.Count >= budget.MaxEntries || charge > budget.MaxBytes - RetainedBytes)
             {
                 Entries.Remove(_order.Dequeue(), out var retired);
                 RetainedBytes -= retired!.Charge;
+                // This lease has one consumer. Only reuse a fully detached private
+                // witness, never a caller's output or a still-indexed buffer.
+                byte[] candidate = retired.Decoded ?? retired.Stored;
+                if (candidate.Length == raw.Length) witness = candidate;
             }
 
-            // The caller owns raw. On compressed reads only the stored array can be transferred.
+            // Overwrite the complete array before assigning a new identity. The
+            // caller owns raw. A compressed stored array can be transferred as-is.
+            witness ??= new byte[raw.Length];
+            raw.AsSpan().CopyTo(witness);
             var proof = frame.Encoding == 0
-                ? new Entry(frame, (byte[])stored.Clone(), null)
-                : new Entry(frame, stored, (byte[])raw.Clone());
+                ? new Entry(frame, witness, null)
+                : new Entry(frame, stored, witness);
             Entries.Add(frame.Ordinal, proof);
             _order.Enqueue(frame.Ordinal);
             RetainedBytes += charge;
