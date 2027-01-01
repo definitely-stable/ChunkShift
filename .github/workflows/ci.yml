@@ -586,12 +586,12 @@ jobs:
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence artifacts/package-smoke/patching-jit-linux-x64.txt
-          # The same packed Patching package over the published Core 0.1.0.
+          # The same packed Patching package over the published Core 0.1.1.
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
             -p:ChunkShiftTargetFramework=net10.0 \
-            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.1 \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
-            -- --evidence artifacts/package-smoke/patching-core-0.1.0.txt
+            -- --evidence artifacts/package-smoke/patching-core-0.1.1.txt
           # net11.0 consumer exercises the inbox System.IO.Compression Zstandard backend.
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
             -p:ChunkShiftTargetFramework=net11.0 \
@@ -600,12 +600,12 @@ jobs:
             -- --evidence artifacts/package-smoke/patching-jit-net11-linux-x64.txt
           dotnet run --project tests/ChunkShift.Patching.PackageSmoke/ChunkShift.Patching.PackageSmoke.csproj -c Release \
             -p:ChunkShiftTargetFramework=net11.0 \
-            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" -p:ChunkShiftCoreVersion=0.1.1 \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
-            -- --evidence artifacts/package-smoke/patching-net11-core-0.1.0.txt
-          diff -u artifacts/package-smoke/patching-jit-linux-x64.txt artifacts/package-smoke/patching-core-0.1.0.txt
+            -- --evidence artifacts/package-smoke/patching-net11-core-0.1.1.txt
+          diff -u artifacts/package-smoke/patching-jit-linux-x64.txt artifacts/package-smoke/patching-core-0.1.1.txt
           diff -u artifacts/package-smoke/patching-jit-linux-x64.txt artifacts/package-smoke/patching-jit-net11-linux-x64.txt
-          diff -u artifacts/package-smoke/patching-jit-net11-linux-x64.txt artifacts/package-smoke/patching-net11-core-0.1.0.txt
+          diff -u artifacts/package-smoke/patching-jit-net11-linux-x64.txt artifacts/package-smoke/patching-net11-core-0.1.1.txt
 
       - name: Build and run samples against produced package
         shell: bash
@@ -749,7 +749,7 @@ jobs:
           dotnet pack src/ChunkShift.Patching/ChunkShift.Patching.csproj -c Release --no-build --no-restore -o artifacts/packages "-p:PackageVersion=$env:PACKAGE_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Consume Patching NuGet with packed Core and published Core 0.1.0 (net10.0 and net11.0)
+      - name: Consume Patching NuGet with packed Core and published Core 0.1.1 (net10.0 and net11.0)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -760,10 +760,10 @@ jobs:
           $paths = @()
           foreach ($tfm in @('net10.0', 'net11.0')) {
             $packed = Join-Path $evidence "patching-windows-$tfm-packed-core.txt"
-            $released = Join-Path $evidence "patching-windows-$tfm-published-core-0.1.0.txt"
+            $released = Join-Path $evidence "patching-windows-$tfm-published-core-0.1.1.txt"
             dotnet run --project $project -c Release "-p:ChunkShiftTargetFramework=$tfm" "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $packed
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            dotnet run --project $project -c Release "-p:ChunkShiftTargetFramework=$tfm" "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:ChunkShiftCoreVersion=0.1.0" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $released
+            dotnet run --project $project -c Release "-p:ChunkShiftTargetFramework=$tfm" "-p:ChunkShiftPackageVersion=$env:PACKAGE_VERSION" "-p:ChunkShiftCoreVersion=0.1.1" "-p:RestoreAdditionalProjectSources=$feed" -- --evidence $released
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $paths += @($packed, $released)
           }
@@ -783,7 +783,7 @@ jobs:
               throw "Patching public facade evidence differs: $path"
             }
           }
-          Write-Host 'Windows packed Patching + published Core 0.1.0 (net10.0 and net11.0): identical public-facade evidence'
+          Write-Host 'Windows packed Patching + published Core 0.1.1 (net10.0 and net11.0): identical public-facade evidence'
 
       - name: Upload Windows NuGet consumer evidence
         if: always()
