@@ -5,6 +5,9 @@ This refines the sequencing in PLAN/ROADMAP, not RFC-0001 or persisted formats.
 Core/Patching 0.1.1 remains unchanged. R0/R1-A/R1-B1/R1-B2a/H/R1-B2b are
 accepted correctness baselines, not production ingest or durability claims.
 
+For the 2027-01-01 status of #10 and its ingest, compression and pack
+criteria, see the [qualification review](REPOSITORY-PACK-QUALIFICATION-10.md).
+
 ## External design inputs (not performance evidence for ChunkShift)
 
 - [Restic v0.20.0 file saver](https://github.com/restic/restic/blob/v0.20.0/internal/archiver/file_saver.go),
