@@ -102,3 +102,29 @@ generation separately. No proof can be exported to open another session.
 - Callers stage output until successful completion. A failed operation
   may have delivered earlier, independently verified blocks. Cancellation
   and callback exceptions release the single-reader guard.
+
+## Local repository consumer
+
+`ManifestWindows.OpenAsync` opens a manifest by ordinal in a pinned read
+view. Admission pays both the repository's existing pass over the physical
+file (descriptor size and SHA-256) and the CSM verification pass. It checks
+the manifest identity, hash suite and size against the pinned descriptor.
+The caller retains the view until the session closes. Indexed queries
+reuse that admitted representation. Each query without a BIDX rewinds,
+streams and checks the resulting identity, file digest and physical length.
+
+`ReadAsync` delivers borrowed windows, valid only during the awaited callback.
+Each carries the retained head, first chunk ordinal and output offset relative
+to the requested interval. Within the window, targets start at zero and
+advance in occurrence order. The existing verified reader accepts at most
+256 slices, 8 MiB of output and 8 MiB of distinct raw frames per window.
+Duplicate keys count once toward the raw budget and once per occurrence
+toward output. A single frame exceeding the decode limit fails explicitly.
+
+The consumer must resolve through the same retained head and stage bytes
+until all windows succeed. The integration tests use direct BatchLocate
+and a verified local range source while a newer generation exists. Core
+keeps the planner internal and grants the repository assembly access.
+There is no reverse project dependency. Physical coalescing and transport
+remain separate work under [#13](https://github.com/definitely-stable/ChunkShift/issues/13)
+and [#148](https://github.com/definitely-stable/ChunkShift/issues/148).
