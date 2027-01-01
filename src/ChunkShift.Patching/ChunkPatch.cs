@@ -314,7 +314,7 @@ public static class ChunkPatch
     /// Applies a CSP v1 patch over a supplied base and replaces
     /// <paramref name="destinationPath"/> with the verified target.
     /// </summary>
-    /// <param name="patch">Readable and seekable CSP stream owned by the caller.</param>
+    /// <param name="patch">Readable CSP stream owned by the caller; may be non-seekable.</param>
     /// <param name="baseManifest">Readable base CSM stream owned by the caller.</param>
     /// <param name="baseContent">Readable and seekable base content stream owned by the caller.</param>
     /// <param name="destinationPath">Destination file path whose existing file is replaced.</param>
@@ -332,6 +332,14 @@ public static class ChunkPatch
     /// and the re-chunk check agree with the embedded manifest. An existing
     /// destination file is replaced; the replacement is not advertised as
     /// crash-durable, because the destination directory is not flushed.
+    /// </para>
+    /// <para>
+    /// When <paramref name="patch"/> is seekable, the patch structure, physical
+    /// digest and base binding are verified before any temporary file is
+    /// created. When <paramref name="patch"/> is non-seekable, it is streamed
+    /// once front to back into the temporary file and the same verdict order is
+    /// decided after end of stream; nothing is published before every check
+    /// passes, and any failure deletes the temporary file.
     /// </para>
     /// <para>
     /// A patch that carries no <c>BASE</c> section ignores a supplied base, and
@@ -353,9 +361,11 @@ public static class ChunkPatch
     /// and no temporary file remains.
     /// </para>
     /// <para>
-    /// Streams are never disposed, and only the patch and the base content are
-    /// repositioned. The operation re-chunks the verified reconstruction with
-    /// the embedded manifest's profile when this build registers it.
+    /// Streams are never disposed. Only <paramref name="baseContent"/> and a
+    /// seekable <paramref name="patch"/> are repositioned; a non-seekable
+    /// <paramref name="patch"/> is read once forward only. The operation
+    /// re-chunks the verified reconstruction with the embedded manifest's
+    /// profile when this build registers it.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">
@@ -398,7 +408,6 @@ public static class ChunkPatch
         CancellationToken cancellationToken = default)
     {
         ThrowIfNotReadable(patch, nameof(patch));
-        ThrowIfNotSeekable(patch, nameof(patch));
         ThrowIfNotReadable(baseManifest, nameof(baseManifest));
         ThrowIfNotReadable(baseContent, nameof(baseContent));
         ThrowIfNotSeekable(baseContent, nameof(baseContent));
@@ -422,7 +431,7 @@ public static class ChunkPatch
     /// Applies a self-contained CSP v1 patch and replaces
     /// <paramref name="destinationPath"/> with the verified target.
     /// </summary>
-    /// <param name="patch">Readable and seekable CSP stream owned by the caller.</param>
+    /// <param name="patch">Readable CSP stream owned by the caller; may be non-seekable.</param>
     /// <param name="destinationPath">Destination file path whose existing file is replaced.</param>
     /// <param name="cancellationToken">Cooperative cancellation token.</param>
     /// <returns>The outcome and the embedded target manifest.</returns>
@@ -443,6 +452,14 @@ public static class ChunkPatch
     /// flushed.
     /// </para>
     /// <para>
+    /// When <paramref name="patch"/> is seekable, the patch structure and
+    /// physical digest are verified before any temporary file is created. When
+    /// <paramref name="patch"/> is non-seekable, it is streamed once front to
+    /// back into the temporary file and the same verdict order is decided after
+    /// end of stream; nothing is published before every check passes, and any
+    /// failure deletes the temporary file.
+    /// </para>
+    /// <para>
     /// A malformed patch throws <see cref="InvalidDataException"/>; input that
     /// needs semantics this build does not implement throws
     /// <see cref="NotSupportedException"/>; integrity mismatches and exceeded
@@ -452,9 +469,10 @@ public static class ChunkPatch
     /// and no temporary file remains.
     /// </para>
     /// <para>
-    /// Streams are never disposed, and only the patch is repositioned. The
-    /// operation re-chunks the verified reconstruction with the embedded
-    /// manifest's profile when this build registers it.
+    /// Streams are never disposed; a seekable <paramref name="patch"/> is
+    /// repositioned while a non-seekable <paramref name="patch"/> is read once
+    /// forward only. The operation re-chunks the verified reconstruction with
+    /// the embedded manifest's profile when this build registers it.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">
@@ -462,7 +480,7 @@ public static class ChunkPatch
     /// <see langword="null"/>. Thrown by this call, not by the returned task.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="patch"/> is not readable or not seekable, or
+    /// <paramref name="patch"/> is not readable, or
     /// <paramref name="destinationPath"/> is empty. Thrown by this call, not by
     /// the returned task.
     /// </exception>
@@ -494,7 +512,6 @@ public static class ChunkPatch
         CancellationToken cancellationToken = default)
     {
         ThrowIfNotReadable(patch, nameof(patch));
-        ThrowIfNotSeekable(patch, nameof(patch));
         ArgumentException.ThrowIfNullOrEmpty(destinationPath);
 
         return CspApplier.ApplyAsync(

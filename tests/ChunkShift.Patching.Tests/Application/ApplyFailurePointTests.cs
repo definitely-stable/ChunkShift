@@ -163,6 +163,98 @@ public sealed class ApplyFailurePointTests : IDisposable
         AssertDestinationUnchanged();
     }
 
+    [Theory]
+    [MemberData(nameof(Checks))]
+    public async Task ForwardOnly_PrePublicationFailures_KeepTheDestination(string checkName)
+    {
+        ChunkingCheck check = Enum.Parse<ChunkingCheck>(checkName);
+        (PatchScenario scenario, byte[] baseManifest, _, byte[] patch) =
+            await CreateInsertedPatchAsync();
+
+        // 1. Wrong base over non-seekable patch.
+        byte[] otherContent = CspBytes.CreateXorShiftBytes(
+            scenario.BaseContent.Length,
+            0x5EED3001u);
+        byte[] otherManifest = await CreationTestSupport.CreateManifestAsync(
+            otherContent,
+            HashSuiteIds.Sha256V1);
+        File.WriteAllBytes(Destination, DestinationBytes);
+
+        PatchApplyResult wrongBase = await ApplyAsync(
+            check,
+            new ForwardOnlyReadStream(patch),
+            new ForwardOnlyReadStream(otherManifest),
+            new MemoryStream(otherContent, writable: false),
+            Destination);
+
+        Assert.False(wrongBase.IsApplied);
+        Assert.Equal(PatchApplyFailure.BaseMismatch, wrongBase.Failures);
+        AssertDestinationUnchanged();
+
+        // 2. Corrupt PAYL byte over non-seekable patch.
+        CspReader reader = await CreationTestSupport.OpenAsync(patch);
+        CspIndexEntry first = reader.Index[0];
+        int storedAt = checked(
+            (int)first.PayloadOffset +
+            CspFormat.PaylEntryHeaderSize +
+            (first.DictionaryCount * CspFormat.DictionaryReferenceSize));
+        byte[] corrupted = (byte[])patch.Clone();
+        corrupted[storedAt] ^= 0xFF;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => ApplyAsync(
+            check,
+            new ForwardOnlyReadStream(corrupted),
+            new ForwardOnlyReadStream(baseManifest),
+            new MemoryStream(scenario.BaseContent, writable: false),
+            Destination));
+
+        AssertDestinationUnchanged();
+
+        // 3. Payload hash mismatch over non-seekable patch.
+        CspApplyVector vector = CspApplyVectors.Find("payload-hash.csp");
+        PatchApplyResult hashFailure = await ApplyAsync(
+            check,
+            new ForwardOnlyReadStream(CspApplyVectors.ReadPatch(vector.Name)),
+            new ForwardOnlyReadStream(CspApplyVectors.ReadBaseManifest(vector)),
+            new MemoryStream(CspApplyVectors.ReadBaseContent(vector), writable: false),
+            Destination);
+
+        Assert.False(hashFailure.IsApplied);
+        Assert.Equal(PatchApplyFailure.PayloadChunk, hashFailure.Failures);
+        AssertDestinationUnchanged();
+
+        // 4. Cancelled base read over non-seekable patch.
+        using var cancellation = new CancellationTokenSource();
+        using var cancellingBase = new InterruptingReadStream(
+            new MemoryStream(scenario.BaseContent, writable: false),
+            cancellation,
+            5);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ApplyAsync(
+            check,
+            new ForwardOnlyReadStream(patch),
+            new ForwardOnlyReadStream(baseManifest),
+            cancellingBase,
+            Destination,
+            cancellation.Token));
+
+        AssertDestinationUnchanged();
+
+        // 5. Base I/O failure mid-apply over non-seekable patch.
+        using var failingBase = new InterruptingReadStream(
+            new MemoryStream(scenario.BaseContent, writable: false),
+            5);
+
+        await Assert.ThrowsAsync<IOException>(() => ApplyAsync(
+            check,
+            new ForwardOnlyReadStream(patch),
+            new ForwardOnlyReadStream(baseManifest),
+            failingBase,
+            Destination));
+
+        AssertDestinationUnchanged();
+    }
+
     private static async Task<(PatchScenario Scenario, byte[] BaseManifest, byte[] TargetManifest, byte[] Patch)>
         CreateInsertedPatchAsync()
     {
