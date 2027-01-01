@@ -96,3 +96,19 @@ The standalone audit also accepts the checked-in evidence directory.
 The timing runs intentionally use tiny synthetic local packs. They cannot
 qualify a storage provider, claim disk-cold throughput or establish the
 value of persistent, global or cross-generation trust.
+
+For a short differential check of the integrated build, enter the isolated
+stack directory and set `out` to a separate empty directory. This check
+emits four deterministic rows, covering both hash suites, caller mutation,
+repeated reads and independent scrub. It does not collect timing samples.
+
+```sh
+dotnet build "$lab" -c Release -f net11.0
+dotnet "$lab/bin/Release/net11.0/ChunkShift.Repository.VerificationLab.dll" probe jit > "$out/jit.txt"
+dotnet publish "$lab" -c Release -f net11.0 -r linux-x64 --self-contained true \
+  -p:PublishAot=true -p:PublishTrimmed=true -p:ILLinkTreatWarningsAsErrors=true \
+  -p:IlcTreatWarningsAsErrors=true --artifacts-path "$out/build" -o "$out/aot"
+"$out/aot/ChunkShift.Repository.VerificationLab" probe aot > "$out/aot.txt"
+test "$(wc -l < "$out/aot.txt")" -eq 4
+diff -u "$out/jit.txt" "$out/aot.txt"
+```

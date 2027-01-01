@@ -210,9 +210,48 @@ internal static class ReaderTrial
         }
     }
 
+    private static async Task ProbeAsync(bool native)
+    {
+        if (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported == native)
+            throw new InvalidOperationException("Unexpected execution mode.");
+#if HAS_CATALOG
+        string[] formats = ["raw", "zstd"];
+#else
+        string[] formats = ["raw"];
+#endif
+        foreach (var format in formats)
+        foreach (bool blake in new[] { false, true })
+        {
+            var directory = Directory.CreateTempSubdirectory("verification-probe-");
+            try
+            {
+                var f = await BuildAsync(directory.FullName, format, blake);
+                using var reader = await f.Open('C');
+                var state = reader.Session!;
+                byte[] original = await reader.ReadAsync(f.Keys[0]);
+                if (!original.AsSpan().SequenceEqual(f.Data[0])) throw new InvalidDataException("Miss differs.");
+                original[0] ^= 1;
+                await ReadAsync(reader, f, [0]);
+                await state.ScrubAsync();
+                if (state.Hits != 1 || state.AvoidedBytes != Size || state.VerifiedBytes != Size)
+                    throw new InvalidDataException("Wrong verification state.");
+                Console.WriteLine($"{format} {f.Suite} {f.Corpus} pass");
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+    }
+
     private static async Task Main(string[] args)
     {
         Console.Error.WriteLine($"{RuntimeInformation.FrameworkDescription} {RuntimeInformation.ProcessArchitecture}");
+        if (args is ["probe", "aot" or "jit"])
+        {
+            await ProbeAsync(args[1] == "aot");
+            return;
+        }
         if (args is ["ordinals"])
         {
             OrdinalTrial.Run(Console.Out);
