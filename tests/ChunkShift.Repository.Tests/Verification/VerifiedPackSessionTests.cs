@@ -483,4 +483,21 @@ public sealed class VerifiedPackSessionTests : IDisposable
         Assert.Equal(Small, await reader.ReadAsync(Key(Small), Small.Length));
         await reader.RestoreWindowAsync(ReadOnlyMemory<RestoreRequest>.Empty, Memory<byte>.Empty);
     }
+
+    [Fact]
+    public async Task OneEntryCoversDistantRepeatsWithoutRearrangingLogicalOutput()
+    {
+        using var reader = await OpenAsync(await WriteAsync(), new(1, 16));
+        byte[][] order = [Other, Frame, Small, Other, Small, Frame];
+        var requests = order.Select(item => new RestoreRequest(Key(item), item.Length)).ToArray();
+        byte[] expected = order.SelectMany(item => item).ToArray();
+        byte[] output = new byte[expected.Length];
+        await reader.RestoreWindowAsync(requests, output);
+        Assert.Equal(expected, output);
+        Assert.Equal(3, reader.Hits);
+        Assert.Equal(1, reader.Count);
+        Assert.Equal(expected.Length / 2, reader.AdmittedBytes);
+        Assert.Equal(expected.Length / 2, reader.AvoidedBytes);
+        Assert.Equal(4, reader.ReadOperations);
+    }
 }

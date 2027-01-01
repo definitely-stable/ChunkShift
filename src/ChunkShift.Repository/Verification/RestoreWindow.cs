@@ -11,9 +11,9 @@ internal sealed partial class VerifiedPackSession
     private const int SequentialBytes = 256 << 10;
 
     /// <summary>
-    /// Restore one bounded window in occurrence order. Each occurrence reads
+    /// Restore one bounded window in physical order into logical offsets. Each occurrence reads
     /// its own stored bytes. Only adjacent physical extents share an I/O.
-    /// On failure discard the output, which may contain a verified prefix.
+    /// On failure discard the output, which may contain noncontiguous verified extents.
     /// </summary>
     internal async ValueTask RestoreWindowAsync(ReadOnlyMemory<RestoreRequest> requests,
         Memory<byte> output, CancellationToken ct = default)
@@ -30,16 +30,20 @@ internal sealed partial class VerifiedPackSession
             var items = requests.ToArray();
             var frames = Resolve(lease, items, output.Length, ct);
             if (frames.Length == 0) return;
-            var repeat = new bool[items.Length];
-            var future = lease.CanAdmit ? new HashSet<int>() : null;
-            int decodedBytes = 0;
-            for (int i = frames.Length - 1; i >= 0; --i)
+            // Group repeats by physical ordinal, keeping their logical output
+            // offsets. Even a one-entry budget can cover a run of repeats.
+            var offsets = new int[frames.Length];
+            int decodedBytes = 0, targetOffset = 0;
+            bool ordered = true;
+            for (int i = 0; i < frames.Length; ++i)
             {
                 var frame = frames[i];
+                offsets[i] = targetOffset;
+                targetOffset += frame.RawLength; // bounded by Resolve
                 if (frame.Encoding != 0) decodedBytes = Math.Max(decodedBytes, frame.RawLength);
-                // Admission is only a cost hint. It cannot certify any read.
-                repeat[i] = future != null && !future.Add(frame.Ordinal);
+                if (i > 0 && frame.Ordinal < frames[i - 1].Ordinal) ordered = false;
             }
+            if (!ordered) Array.Sort(frames, offsets, ByOrdinal);
 
             int storedBytes = 0;
             for (int i = 0; i < frames.Length;)
@@ -71,9 +75,9 @@ internal sealed partial class VerifiedPackSession
                         }
                     }
 
-                    Complete(lease, frame, stored, raw, proof != null, repeat[i], ct);
-                    raw.CopyTo(output.Span);
-                    output = output[frame.RawLength..];
+                    bool nextUse = i + 1 < frames.Length && frames[i + 1].Ordinal == frame.Ordinal;
+                    Complete(lease, frame, stored, raw, proof != null, nextUse, ct);
+                    raw.CopyTo(output.Span[offsets[i]..]);
                     start += frame.StoredLength;
                 }
             }
@@ -87,9 +91,12 @@ internal sealed partial class VerifiedPackSession
         finally { Exit(); }
     }
 
-    private static Frame[] Resolve(Lease lease, RestoreRequest[] requests, int outputBytes, CancellationToken ct)
+    private static readonly IComparer<StoredFrame> ByOrdinal =
+        Comparer<StoredFrame>.Create(static (left, right) => left.Ordinal.CompareTo(right.Ordinal));
+
+    private static StoredFrame[] Resolve(Lease lease, RestoreRequest[] requests, int outputBytes, CancellationToken ct)
     {
-        var frames = lease.LocateBatch?.Invoke(requests, ct) ?? new Frame[requests.Length];
+        var frames = lease.LocateBatch?.Invoke(requests, ct) ?? new StoredFrame[requests.Length];
         for (int i = 0; i < requests.Length; ++i)
         {
             ct.ThrowIfCancellationRequested();
@@ -105,7 +112,7 @@ internal sealed partial class VerifiedPackSession
         return frames;
     }
 
-    private static int RunBytes(Frame[] frames, ref int end)
+    private static int RunBytes(StoredFrame[] frames, ref int end)
     {
         var first = frames[end++];
         int size = first.StoredLength;

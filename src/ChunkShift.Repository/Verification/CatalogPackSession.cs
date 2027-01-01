@@ -25,7 +25,7 @@ internal sealed partial class VerifiedPackSession
             Task<PackVerification> Verify(CancellationToken token) =>
                 PackVerification.VerifyAsync(file, policy, pack, false, token, batchReads: true);
             var (index, bindings) = await OpenBoundIndexAsync(file, policy, pack, ct).ConfigureAwait(false);
-            Frame Bind(IndexHit hit)
+            StoredFrame Bind(IndexHit hit)
             {
                 if (!index.TryLocate(hit.Frame.Key, out var item) || item != hit.Frame)
                     throw new InvalidDataException("Active location differs from the verified pack.");
@@ -34,18 +34,18 @@ internal sealed partial class VerifiedPackSession
                     (ushort)item.Encoding);
             }
 
-            Frame Locate(ChunkObjectKey key, CancellationToken token)
+            StoredFrame Locate(ChunkObjectKey key, CancellationToken token)
             {
                 foreach (var hit in view.Locate(key, token))
                     if (hit.Pack == pack) return Bind(hit);
                 throw new KeyNotFoundException("No active copy in this pack.");
             }
 
-            Frame[] LocateBatch(RestoreRequest[] items, CancellationToken token)
+            StoredFrame[] LocateBatch(RestoreRequest[] items, CancellationToken token)
             {
                 var keys = items.Select(item => item.Key).Distinct().ToArray();
                 Array.Sort(keys, IndexOrder.Compare);
-                var resolved = new Dictionary<ChunkObjectKey, Frame>(keys.Length);
+                var resolved = new Dictionary<ChunkObjectKey, StoredFrame>(keys.Length);
                 view.BatchLocate(keys, (i, hit) =>
                 {
                     if (hit.Pack != pack) return;
@@ -71,7 +71,7 @@ internal sealed partial class VerifiedPackSession
     {
         private readonly PackDecoder _decoder = new(policy);
 
-        public void Verify(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
+        public void Verify(StoredFrame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
         {
             var location = new PackLocation(frame.Key, frame.Ordinal, frame.Offset, frame.RawLength,
                 frame.StoredLength, frame.Crc32C, (PackEncoding)frame.Encoding);

@@ -345,7 +345,9 @@ public sealed class CatalogPackSessionTests : IDisposable
         Assert.Equal(expected, output);
         Assert.Equal(3, reader.Hits);
         Assert.Equal(3, reader.Count);
-        Assert.Equal(3, reader.ReadOperations);
+        // Sorted physical runs [0], [0,1], [1,2], [2,3,4,5]. The repeated
+        // physical frames must be read again even though the output is batched.
+        Assert.Equal(4, reader.ReadOperations);
         Assert.Equal(opened + 2, activity.DecoderCalls);
         Assert.Equal(frames[1].StoredLength + frames[2].StoredLength, reader.StoredHashedBytes);
         Array.Fill(output, (byte)0xab);
@@ -373,5 +375,80 @@ public sealed class CatalogPackSessionTests : IDisposable
         Assert.True(reader.IsClosed);
         Assert.Equal(0, reader.Count);
         Assert.All(output, value => Assert.Equal(0, value));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VerifiedRangeDecodesRemoteFramesThroughPinnedDirectLocations(bool authenticated)
+    {
+        var activity = new PackCodecActivity();
+        var limits = new RepositoryLimits { Index = new() { Pack = new() { Activity = activity } } };
+        var pack = await WriteAsync(Data, Sha);
+        var store = new RepositoryStore(_directory, limits);
+        var initial = await store.PublishAsync("main", null, [pack]);
+        var key = Key(Data, Sha);
+        var item = Assert.Single(store.Open(initial.Head).Locate(key)).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, item.Encoding);
+        var path = Path.Combine(_directory, pack.PackId.Value.ToHexLower() + ".pack");
+        byte[] bytes = await File.ReadAllBytesAsync(path);
+        await using var server = new RangeLoopback(bytes);
+        using var remote = new HttpRangeSource(server.Uri, "\"test-v1\"");
+        var identity = new RangePack(initial.Head.Id.Value, pack.PackId.Value, pack.PackDigest.Value,
+            pack.HashSuite, pack.PhysicalBytes, pack.FrameCount);
+        var proof = authenticated
+            ? await RangeOutboard.BuildAsync(new MemoryStream(bytes), identity.Id, identity.Digest, bytes.Length, 16384)
+            : null;
+        var endpoint = new RangeEndpoint(identity, remote.ReadAsync, proof);
+        var reader = VerifiedRangeReader.FromCatalog(_directory, initial.Head, limits, [endpoint]);
+        var added = await WriteAsync(Data, Sha);
+        var newer = await store.PublishAsync("main", initial.Head, [added]);
+        Assert.Throws<InvalidDataException>(() =>
+            VerifiedRangeReader.FromCatalog(_directory, newer.Head, limits, [endpoint]));
+        Assert.Throws<InvalidDataException>(() => VerifiedRangeReader.FromCatalog(_directory, initial.Head, limits,
+            [endpoint with { Pack = identity with { Digest = default } }]));
+
+        // The metadata must suffice without a local payload or an advance to the new ref.
+        File.Delete(path);
+        var slices = new ChunkSlice[] { new(key, Data.Length, 8, 41, 0), new(key, Data.Length, 17, 107, 41) };
+        long opened = activity.DecoderCalls;
+        for (int i = 1; i <= 2; ++i)
+        {
+            using var output = new MemoryStream();
+            var stats = await reader.RestoreAsync(slices, output);
+            Assert.Equal(1, stats.UniqueFrames);
+            Assert.Equal(authenticated ? bytes.Length : item.StoredLength, stats.TransferBytes);
+            Assert.Equal(authenticated ? bytes.Length : 0, stats.AuthenticatedBytes);
+            Assert.Equal(new byte[148], output.ToArray());
+            Assert.Equal(opened + i, activity.DecoderCalls);
+        }
+        Assert.Equal(2, server.Requests);
+
+        bytes[(int)item.Offset] ^= 1;
+        using var rejected = new MemoryStream();
+        await Assert.ThrowsAsync<InvalidDataException>(() => reader.RestoreAsync(slices, rejected));
+        Assert.Equal(0, rejected.Length);
+        Assert.Equal(opened + 2, activity.DecoderCalls);
+        Assert.Equal(3, server.Requests);
+    }
+
+    [Fact]
+    public async Task VerifiedRangeHonorsAggregateDecodeLimitBeforeFetchingPartialSlices()
+    {
+        byte[] other = new byte[Data.Length];
+        other[0] = 1;
+        using var ingest = new PackIngest(_directory, new() { CompressionLevel = 3 });
+        await ingest.AppendAsync(Data, Key(Data, Sha));
+        await ingest.AppendAsync(other, Key(other, Sha));
+        var pack = Assert.Single((await ingest.CompleteAsync()).Packs);
+        var store = new RepositoryStore(_directory);
+        var root = await store.PublishAsync("main", null, [pack]);
+        var limits = new RepositoryLimits { Index = new() { Pack = new() { MaxDecodedBytes = Data.Length } } };
+        var identity = new RangePack(root.Head.Id.Value, pack.PackId.Value, pack.PackDigest.Value,
+            pack.HashSuite, pack.PhysicalBytes, pack.FrameCount);
+        var reader = VerifiedRangeReader.FromCatalog(_directory, root.Head, limits,
+            [new(identity, (_, _, _, _) => throw new InvalidOperationException("unexpected fetch"))]);
+        ChunkSlice[] request = [new(Key(Data, Sha), Data.Length, 0, 1, 0), new(Key(other, Sha), other.Length, 0, 1, 1)];
+        await Assert.ThrowsAsync<PackLimitException>(() => reader.RestoreAsync(request, Stream.Null));
     }
 }

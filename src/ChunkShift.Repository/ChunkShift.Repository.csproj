@@ -17,7 +17,7 @@
     <InternalsVisibleTo Include="ChunkShift.Repository.NativeAotProbe" />
     <InternalsVisibleTo Include="ChunkShift.Repository.VerificationLab" />
     <!-- #645 supplies the catalog and Fixed24 types. Build the adapter automatically with that stack. -->
-    <Compile Remove="Verification/CatalogPackSession.cs" Condition="!Exists('Catalogs/RepositoryReadView.cs')" />
+    <Compile Remove="Verification/CatalogPackSession.cs;Verification/CatalogRangeReader.cs" Condition="!Exists('Catalogs/RepositoryReadView.cs')" />
     <ProjectReference Include="..\ChunkShift\ChunkShift.csproj" />
     <PackageReference Include="Blake3" />
   </ItemGroup>

@@ -15,6 +15,21 @@ internal readonly record struct VerificationBudget(int MaxEntries, int MaxBytes)
 /// <summary>Storage namespace plus exact object key, and a provider-issued immutable version.</summary>
 internal readonly record struct RemoteObjectVersion(string ObjectName, string Version);
 
+// From one immutable index. An ordinal is meaningful only within that identity.
+internal readonly record struct StoredFrame(ChunkObjectKey Key, int Ordinal, long Offset, int RawLength,
+    int StoredLength, uint Crc32C, ushort Encoding)
+{
+    internal void VerifyStored(Hash256 id, ReadOnlySpan<byte> stored, bool accelerated)
+    {
+        if (stored.Length != StoredLength) throw new InvalidDataException("Incomplete stored frame.");
+        if (~RawPackCrc32C.Append(uint.MaxValue, stored, accelerated) != Crc32C)
+            throw new InvalidDataException($"Frame {Ordinal} failed CRC32C in pack {id.ToHexLower()}.");
+        if (Encoding == 0 && (stored.Length != RawLength ||
+            !ChunkDigest.Hash(Key.HashSuite, stored).Value.FixedTimeEquals(Key.ChunkId.Value)))
+            throw new InvalidDataException("Raw frame logical digest mismatch.");
+    }
+}
+
 /// <summary>
 /// A single consumer of one fully verified pack in one generation. Only exact
 /// re-reads of previously checked representations can reuse logical verification.
@@ -22,28 +37,25 @@ internal readonly record struct RemoteObjectVersion(string ObjectName, string Ve
 /// </summary>
 internal sealed partial class VerifiedPackSession : IDisposable
 {
-    // One descriptor and one immutable index give each ordinal exactly one interpretation.
-    private readonly record struct Frame(ChunkObjectKey Key, int Ordinal, long Offset, int RawLength,
-        int StoredLength, uint Crc32C, ushort Encoding);
-    private sealed record Entry(Frame Frame, byte[] Stored, byte[]? Decoded)
+    private sealed record Entry(StoredFrame Frame, byte[] Stored, byte[]? Decoded)
     {
         internal long Charge => Stored.LongLength + (Decoded?.LongLength ?? 0);
     }
 
     private interface IFrameDecoder : IDisposable
     {
-        void Verify(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded);
+        void Verify(StoredFrame frame, ReadOnlySpan<byte> stored, Span<byte> decoded);
     }
 
-    private sealed class Lease(FileStream file, Func<ChunkObjectKey, CancellationToken, Frame> locate,
+    private sealed class Lease(FileStream file, Func<ChunkObjectKey, CancellationToken, StoredFrame> locate,
         Func<CancellationToken, Task> scrub, VerificationBudget budget, bool acceleratedCrc,
         IFrameDecoder? decoder = null, Action? beforeAdmission = null,
-        Func<RestoreRequest[], CancellationToken, Frame[]>? locateBatch = null) : IDisposable
+        Func<RestoreRequest[], CancellationToken, StoredFrame[]>? locateBatch = null) : IDisposable
     {
         internal readonly FileStream File = file;
-        internal readonly Func<ChunkObjectKey, CancellationToken, Frame> Locate = locate;
+        internal readonly Func<ChunkObjectKey, CancellationToken, StoredFrame> Locate = locate;
         internal readonly Func<CancellationToken, Task> Scrub = scrub;
-        internal readonly Func<RestoreRequest[], CancellationToken, Frame[]>? LocateBatch = locateBatch;
+        internal readonly Func<RestoreRequest[], CancellationToken, StoredFrame[]>? LocateBatch = locateBatch;
         internal readonly bool CanAdmit = budget.MaxEntries > 0 && budget.MaxBytes > 0;
         internal readonly Action? BeforeAdmission = beforeAdmission;
         internal readonly bool AcceleratedCrc = acceleratedCrc;
@@ -51,13 +63,13 @@ internal sealed partial class VerifiedPackSession : IDisposable
         private readonly Queue<int> _order = [];
         internal long RetainedBytes { get; private set; }
 
-        internal void Decode(Frame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
+        internal void Decode(StoredFrame frame, ReadOnlySpan<byte> stored, Span<byte> decoded)
         {
             if (decoder == null) throw new InvalidDataException("Unsupported frame encoding.");
             decoder.Verify(frame, stored, decoded);
         }
 
-        internal long Remember(Frame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
+        internal long Remember(StoredFrame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
             byte[]? ownedEncoded = null)
         {
             long charge = (long)stored.Length + (frame.Encoding == 0 ? 0 : raw.Length);
@@ -161,11 +173,11 @@ internal sealed partial class VerifiedPackSession : IDisposable
             Task<VerifiedRawPack> Verify(CancellationToken token) =>
                 RawPackReader.VerifyWithCrcAsync(file, limits, true, expected, token);
             var pack = await Verify(ct).ConfigureAwait(false);
-            Frame Locate(ChunkObjectKey key, CancellationToken token)
+            StoredFrame Locate(ChunkObjectKey key, CancellationToken token)
             {
                 token.ThrowIfCancellationRequested();
                 if (!pack.TryLocate(key, out var item)) throw new KeyNotFoundException("Missing pack entry.");
-                if (item.Length > Array.MaxLength) throw new InvalidDataException("Frame cannot be materialized.");
+                if (item.Length > Array.MaxLength) throw new InvalidDataException("StoredFrame cannot be materialized.");
                 return new(key, item.Ordinal, item.Offset, (int)item.Length, (int)item.Length, item.Crc32C, 0);
             }
 
@@ -215,7 +227,7 @@ internal sealed partial class VerifiedPackSession : IDisposable
 
     // A hit certifies the current representation only after exact comparison.
     // On a miss CRC precedes logical verification and, where needed, decode.
-    private Entry? CheckStored(Lease lease, Frame frame, ReadOnlySpan<byte> stored)
+    private Entry? CheckStored(Lease lease, StoredFrame frame, ReadOnlySpan<byte> stored)
     {
         if (lease.Entries.TryGetValue(frame.Ordinal, out var proof))
         {
@@ -224,15 +236,11 @@ internal sealed partial class VerifiedPackSession : IDisposable
             return proof;
         }
 
-        if (~RawPackCrc32C.Append(uint.MaxValue, stored, lease.AcceleratedCrc) != frame.Crc32C)
-            throw new InvalidDataException($"Frame {frame.Ordinal} failed CRC32C in pack {PackId.ToHexLower()}.");
-        if (frame.Encoding == 0 && (stored.Length != frame.RawLength ||
-            !ChunkDigest.Hash(frame.Key.HashSuite, stored).Value.FixedTimeEquals(frame.Key.ChunkId.Value)))
-            throw new InvalidDataException("Raw frame logical digest mismatch.");
+        frame.VerifyStored(PackId, stored, lease.AcceleratedCrc);
         return null;
     }
 
-    private void Complete(Lease lease, Frame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
+    private void Complete(Lease lease, StoredFrame frame, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> raw,
         bool hit, bool admit, CancellationToken ct, byte[]? ownedEncoded = null)
     {
         if (hit)
