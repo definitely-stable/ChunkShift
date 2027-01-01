@@ -1,15 +1,11 @@
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
-using System.Text;
 using ChunkShift.Primitives;
 using ChunkShift.Repository.Collection;
 using ChunkShift.Repository.Indexes;
 using ChunkShift.Repository.Packs;
 
 namespace ChunkShift.Repository.Catalogs;
-
-internal sealed record CollectionResult(RepositoryHead Head, long LiveKeys, IReadOnlyList<PackLiveness> Packs,
-    long CopiedFrames);
 
 internal sealed partial class RepositoryStore
 {
@@ -56,13 +52,33 @@ internal sealed partial class RepositoryStore
         CancellationToken ct = default) =>
         RepackAsync("main", expected, manifestsOnly, collapseAlternates, runKeys, ct);
 
-    internal async Task<CollectionResult> RepackAsync(string name, RepositoryHead expected,
+    internal Task<CollectionResult> RepackAsync(string name, RepositoryHead expected,
         bool manifestsOnly = false, bool collapseAlternates = false, int runKeys = 65536,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        CollectAsync(name, expected, manifestsOnly, collapseAlternates, runKeys, false, null, ct);
+
+    internal async Task<CollectionPlan> PlanRepackAsync(string name, RepositoryHead expected,
+        bool manifestsOnly = false, bool collapseAlternates = false, int runKeys = 65536,
+        CancellationToken ct = default) =>
+        (await CollectAsync(name, expected, manifestsOnly, collapseAlternates, runKeys, true, null, ct)
+            .ConfigureAwait(false)).Plan;
+
+    internal Task<CollectionResult> RepackAsync(CollectionPlan preview, CancellationToken ct = default) =>
+        CollectAsync(preview.Name, preview.Basis, preview.ManifestsOnly, preview.CollapseAlternates,
+            preview.RunKeys, false, preview, ct);
+
+    private async Task<CollectionResult> CollectAsync(string name, RepositoryHead expected,
+        bool manifestsOnly, bool collapseAlternates, int runKeys, bool preview,
+        CollectionPlan? approval, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var session = BeginWriter(name);
-        if (Head(name) != expected) throw new PublicationConflictException("Stale collection basis.");
+        using var session = _files.PinRetention(out var policy);
+        if (!policy.Names.Contains(name, StringComparer.Ordinal))
+            throw new InvalidOperationException("Unregistered collection ref.");
+        var refs = ObserveRefs(policy, ct);
+        if (Head(name) != expected || approval != null &&
+            (policy.Digest != approval.Policy || !refs.SequenceEqual(approval.Refs)))
+            throw new PublicationConflictException("Stale collection basis.");
         using var basis = Open(expected, ct);
         await basis.VerifyAsync(ct).ConfigureAwait(false);
         using var marks = await LiveKeySet.CreateAsync(MarkAsync(basis.Root, manifestsOnly, ct),
@@ -78,58 +94,51 @@ internal sealed partial class RepositoryStore
             Index = Limits.Index with { MaxTemporaryBytes = Limits.Index.MaxTemporaryBytes - marks.Length }
         };
         var worker = new RepositoryStore(_files.DirectoryPath, remaining, _files.Signal);
-        return await worker.ApplyAsync(name, basis, marks, collapseAlternates, ct).ConfigureAwait(false);
+        using var spool = new OrdinalPlan(_files.Temp());
+        var plan = worker.Plan(name, basis, policy, refs, manifestsOnly, collapseAlternates, runKeys,
+            Limits.Index.MaxTemporaryBytes, marks, spool, ct);
+        _files.Signal(PublicationPoint.PlanReady);
+        _files.CheckObservation(plan, ct);
+        if (approval != null && !approval.SameDecision(plan))
+            throw new PublicationConflictException("Collection plan changed. Review a new plan.");
+        if (preview || plan.RetiringBytes == 0) return new(expected, plan);
+        return await worker.ApplyAsync(plan, basis, marks, spool, ct).ConfigureAwait(false);
     }
 
-    private async Task<CollectionResult> ApplyAsync(string name, RepositoryReadView basis, LiveKeySet marks,
-        bool collapseAlternates, CancellationToken ct)
+    private CollectionPlan Plan(string name, RepositoryReadView basis, RetentionPolicy policy, ProtectedRef[] refs,
+        bool manifestsOnly, bool collapseAlternates, int runKeys, long temporaryLimit, LiveKeySet marks,
+        OrdinalPlan spool, CancellationToken ct)
     {
-        var expected = basis.Generation.Head;
-
-        // Sort selected rows back into physical order. Spool only the
-        // ordinals of partially retained packs, never a bitmap per chunk.
-        using var spool = new FileStream(_files.Temp(), FileMode.CreateNew, FileAccess.ReadWrite,
-            FileShare.None, 65536, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
-        Dictionary<PackId, PackLiveness> stats;
-        using (var order = new LocationSort(Limits.Index, ct, IndexStore.PhysicalOrder, basis.Root.Locations))
-        using (var output = new BinaryWriter(spool, Encoding.UTF8, leaveOpen: true))
+        // Only partial packs need a spool. Bound live run bytes and the
+        // ordinal file together while the final merge still has open inputs.
+        using var order = new LocationSort(Limits.Index, ct, IndexStore.PhysicalOrder, basis.Root.Locations);
+        var stats = PackLiveness.Join(basis, marks, collapseAlternates, order, ct);
+        _files.Signal(PublicationPoint.LivenessJoined);
+        order.Finish(row =>
         {
-            stats = PackLiveness.Join(basis, marks, collapseAlternates, order, ct);
-            order.Finish(row =>
-            {
-                var item = stats[row.PackId];
-                if (item.SelectedFrames == item.Pack.FrameCount) return;
-                if (spool.Position > Limits.Index.MaxTemporaryBytes - sizeof(int) - order.LiveBytes)
-                    throw new IndexLimitException("Ordinal plan exceeds the temporary byte limit.");
-                output.Write(row.Frame.Ordinal);
-            });
-        }
+            var item = stats[row.PackId];
+            if (item.Action == PackAction.Replace)
+                spool.Write(row.Frame.Ordinal, Limits.Index.MaxTemporaryBytes - order.LiveBytes);
+        });
+        long peak = Math.Max(marks.PeakTempBytes, marks.Length +
+            Math.Max(order.PeakBytes, order.LiveBytes + spool.Length));
+        return Describe(name, basis, policy, refs, manifestsOnly, collapseAlternates, runKeys,
+            temporaryLimit, marks, stats, spool.Rewind(), peak, ct);
+    }
 
-        spool.Position = 0;
-        using var ordinals = new BinaryReader(spool, Encoding.UTF8, leaveOpen: true);
-        var packs = new List<PackDescriptor>(basis.Root.Packs.Count);
-        long copied = 0;
-        foreach (var pack in basis.Root.Packs)
+    private async Task<CollectionResult> ApplyAsync(CollectionPlan plan, RepositoryReadView basis, LiveKeySet marks,
+        OrdinalPlan ordinals, CancellationToken ct)
+    {
+        var expected = plan.Basis;
+        var packs = new List<PackDescriptor>(plan.Packs.Count);
+        foreach (var item in plan.Packs)
         {
             ct.ThrowIfCancellationRequested();
-            var item = stats[pack.PackId];
-            if (item.SelectedFrames == 0) continue;
-            if (item.SelectedFrames == pack.FrameCount) packs.Add(pack);
-            else
-            {
+            if (item.Action == PackAction.Keep) packs.Add(item.Pack);
+            else if (item.Action == PackAction.Replace)
                 packs.Add(await RewriteAsync(item, ordinals, ct).ConfigureAwait(false));
-                copied += item.SelectedFrames;
-            }
         }
-        if (spool.Position != spool.Length) throw new InvalidDataException("Unexpected ordinal plan tail.");
-        spool.SetLength(0);
-        var summary = basis.Root.Packs.Select(pack => stats[pack.PackId]).ToArray();
-        if (copied == 0 && packs.Count == basis.Root.Packs.Count)
-        {
-            if (Head(name) != expected) throw new PublicationConflictException("Stale collection result.");
-            return new(expected, marks.Count, summary, 0);
-        }
-
+        ordinals.Finish(plan.OrdinalDigest);
         _files.Barrier(ct);
         _files.Signal(PublicationPoint.PacksReady);
         packs.Sort(static (a, b) => IndexOrder.Compare(a.PackId.Value, b.PackId.Value));
@@ -147,7 +156,7 @@ internal sealed partial class RepositoryStore
         _files.Put(_files.GenerationPath(id), file => file.Write(image), PublicationPoint.GenerationInstalled, ct);
         _files.Barrier(ct);
         var candidate = _files.Generation(id);
-        var swap = await _files.TrySwapAsync(name, expected, candidate, async token =>
+        var swap = await _files.TrySwapAsync(plan.Name, expected, candidate, async token =>
         {
             await AdmitAsync(candidate, Change.Rebuild, null, token).ConfigureAwait(false);
             using var check = Open(candidate.Head, token);
@@ -155,13 +164,13 @@ internal sealed partial class RepositoryStore
             // Exhaust and authenticate the same marks against the new
             // projection before any visible ref update.
             PackLiveness.Join(check, marks, false, null, token);
-        }, ct).ConfigureAwait(false);
+        }, ct, plan).ConfigureAwait(false);
         if (swap != SwapResult.Published)
             throw new PublicationConflictException("Concurrent publication. Recompute the entire collection.");
-        return new(candidate.Head, marks.Count, summary, copied);
+        return new(candidate.Head, plan);
     }
 
-    private async Task<PackDescriptor> RewriteAsync(PackLiveness item, BinaryReader ordinals, CancellationToken ct)
+    private async Task<PackDescriptor> RewriteAsync(PackLiveness item, OrdinalPlan ordinals, CancellationToken ct)
     {
         var pack = item.Pack;
         var limits = Limits.Index.Pack;
@@ -175,7 +184,7 @@ internal sealed partial class RepositoryStore
         for (int i = 0; i < item.SelectedFrames; ++i)
         {
             ct.ThrowIfCancellationRequested();
-            int ordinal = ordinals.ReadInt32();
+            int ordinal = ordinals.Read();
             if (ordinal <= prior || ordinal >= pack.FrameCount) throw new InvalidDataException("Invalid copy plan.");
             await trusted.CopyFrameAsync(ordinal, writer, ct).ConfigureAwait(false);
             _files.Signal(PublicationPoint.FrameCopied);

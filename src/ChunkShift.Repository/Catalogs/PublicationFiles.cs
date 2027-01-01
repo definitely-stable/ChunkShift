@@ -11,7 +11,8 @@ internal enum PublicationPoint
     PacksReady, SegmentStaged, SegmentInstalled, CatalogInstalled, ManifestInstalled, RootInstalled,
     GenerationInstalled, RefStaged, RefSwapped, RefSynced,
     IndexReady, CandidateOpened, IndexAdmitted, DependenciesChecked,
-    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled, HistoryVerified
+    MarkRun, MarkMerge, MarksReady, FrameCopied, RetirementStarted, PackDeleted, MigrationStaged, MigrationInstalled, HistoryVerified,
+    LivenessJoined, PlanReady
 }
 
 internal sealed class PublicationUnknownException(string name, RepositoryHead candidate, Exception inner)
@@ -156,8 +157,20 @@ internal sealed partial class PublicationFiles
     [LibraryImport("libc", EntryPoint = "flock", SetLastError = true)]
     private static partial int Flock(SafeFileHandle handle, int operation);
 
+    internal void CheckObservation(CollectionPlan plan, CancellationToken ct)
+    {
+        using var session = PinRetention(out var policy);
+        if (policy.Digest != plan.Policy) throw new PublicationConflictException("Retention policy changed.");
+        foreach (var observed in plan.Refs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Head(observed.Name) != observed.Head)
+                throw new PublicationConflictException("A protected head changed during collection.");
+        }
+    }
+
     internal async Task<SwapResult> TrySwapAsync(string name, RepositoryHead? expected, CatalogGeneration candidate,
-        Func<CancellationToken, Task> admit, CancellationToken ct)
+        Func<CancellationToken, Task> admit, CancellationToken ct, CollectionPlan? collection = null)
     {
         CatalogGeneration.CheckName(name);
         if (candidate.Parent != expected?.Id || candidate.Head.Sequence - 1 != (expected?.Sequence ?? 0))
@@ -165,6 +178,7 @@ internal sealed partial class PublicationFiles
         ct.ThrowIfCancellationRequested();
         string stage = Temp();
         bool owned = false, attempted = false;
+        List<SafeFileHandle>? siblings = null;
         try
         {
             using (var file = Create(stage))
@@ -183,6 +197,20 @@ internal sealed partial class PublicationFiles
             await admit(ct).ConfigureAwait(false);
             using var guard = TryLock(name);
             if (guard is null) return SwapResult.Busy;
+            if (collection != null)
+            {
+                // A repack preview includes every name. Keep the final check
+                // atomic with its CAS. All locks are nonblocking and bounded.
+                siblings = new(collection.Refs.Count);
+                foreach (var observed in collection.Refs)
+                {
+                    if (observed.Name == name) continue;
+                    var sibling = TryLock(observed.Name);
+                    if (sibling == null) return SwapResult.Busy;
+                    siblings.Add(sibling);
+                }
+                CheckObservation(collection, ct);
+            }
             if (Head(name) != expected) return SwapResult.Stale;
             ct.ThrowIfCancellationRequested();
             // The only visibility transition. Cancellation cannot turn it
@@ -202,6 +230,8 @@ internal sealed partial class PublicationFiles
         }
         finally
         {
+            if (siblings != null)
+                foreach (var sibling in siblings) sibling.Dispose();
             if (owned && !attempted) File.Delete(stage);
         }
     }

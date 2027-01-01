@@ -96,6 +96,53 @@ authorize DELETE on remote providers.
   Installed packs and immutable index objects need separate capacity.
   Any limit violation aborts without granting deletion permission.
 
+## One plan per decision
+
+`PlanRepackAsync` and `RepackAsync` use the same full scrub, sorted
+mark/merge join and private ordinal spool. The preview performs no
+publication or deletion. It returns the ref, basis, policy digest and
+all observed heads (including uninitialized names), selection and
+scratch settings, unique live count, ordered per-pack decisions, digest
+of selected partial-pack ordinals and peak logical scratch length during
+planning. The peak covers marks, physical ordering runs and ordinals.
+It excludes installed objects, filesystem overhead and later index
+construction. No ordinal array is retained. The plan has one entry per
+bounded root pack and one observation per registered name.
+
+Each entry records the exact pack, live and selected frame counts and
+stored extents. `Keep` preserves all locations in a pack. `Retire`
+omits the complete pack from the proposed root. `Replace` retains a
+proper subset under a fresh physical identity. Unselected live copies
+are accounted for separately from unreachable frames. Full retirement
+requires no payload rewrite. For partial packs report estimated savings
+divided by the sum of source verification bytes, selected stored reads
+and new physical pack bytes. This ratio excludes the common scrub,
+index and publication I/O. It describes the requested plan without
+introducing a dead-space threshold or a new locality policy.
+
+Gross retiring bytes include every old pack that the new root omits.
+The replacement pack cost is known before writing because the encoded
+frame lengths do not change. Net savings assume eventual release of the
+old bytes. The entire previous root remains held at a depth of two or
+more, or if any protected name is uninitialized. Otherwise subtract
+packs still named by other heads to estimate release after grace.
+A repack plan alone grants zero immediate deletion authority.
+
+A caller can submit a preview. The executor recomputes it and rejects
+any difference before rewriting. It also checks the spool against the
+decision digest after copying. Immediately before a repack CAS, acquire
+the bounded set of ref locks without waiting, recheck policy and every
+head and release after the swap protocol. A failed acquisition or a
+stale observation requires a new plan. Ordinary append and index work
+retain the single-ref CAS. Preview does not take the write locks.
+
+`PlanSweepAsync` and `SweepAsync` independently recompute the same
+PackId-ordered, physically present victims for a retirement ticket.
+An unexpired grace gives zero eligible bytes. Eligibility still requires
+exclusion, a fresh observation check and a durable directory barrier for
+each group. Absence after an earlier partial unlink counts as already
+reclaimed. A changed extent aborts the operation.
+
 ## Rewrite, publish, retire
 
 For each completely live pack, keep the exact descriptor. Omit unselected
