@@ -147,6 +147,10 @@ def check(record):
     corpus = record["inputs"]
     require(set(corpus) == set(FAMILIES) and all(corpus[k]["sha256"] == p for k, (_, p) in PIN.items()),
             "Corpus pin")
+    for name in FAMILIES:
+        if name not in PIN:
+            raw = source(name)
+            require(corpus[name] == dict(bytes=len(raw), sha256=digest(raw)), "Proxy input pin")
     require([w["suite"] for w in record["workers"]] == [1, 2], "Suite order")
     logical = {}
     for worker in record["workers"]:
@@ -175,7 +179,26 @@ def check(record):
     print(record["runId"], "42 cells, 126 pack proofs, 4 threshold pairs and all controls passed.")
 
 
-def capture(dll, number):
+def check_host(record, host):
+    os_id = {"Linux": "linux", "Windows": "win"}[host["os"]]
+    arch = host["arch"].lower()
+    require(arch in ("x64", "arm64") and host["githubRun"].isdecimal(), "Runner")
+    day = datetime.fromisoformat(record["startUtc"]).strftime("%Y%m%d")
+    expected = (f"{ID}/RUN-{day}-{host['attempt']:03d}-{host['commit'][:7]}-"
+                f"{os_id}-{arch}-gh{host['githubRun']}")
+    require(record["experiment"] == host["experiment"] == ID and host["issue"] == 138
+            and record["runId"] == expected and record["commit"] == host["commit"]
+            and record["dirty"] is False, "Checkout or RunId")
+    require(host["protocol"] == record["sources"]["tools/repository-codec-screen/PROTOCOL.md"],
+            "Protocol revision")
+    require(host["sdk"] == record["sdk"] and host["sdk"].startswith("11.")
+            and host["python"] == "Python " + record["python"].split()[0]
+            and record["python"].startswith("3.14."), "Toolchain")
+    require(all(w["arch"].lower() == arch and w["runtime"].startswith(".NET 10.")
+                for w in record["workers"]), "Worker runtime or architecture")
+
+
+def capture(dll, number, host):
     def command(*args):
         return subprocess.check_output(args, cwd=ROOT, text=True).strip()
 
@@ -185,10 +208,14 @@ def capture(dll, number):
     platform_id = ("win" if os.name == "nt" else "linux") + "-" + {
         "amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(arch, arch)
     run = f"{ID}/RUN-{start:%Y%m%d}-{number:03d}-{commit[:7]}-{platform_id}"
+    if host is not None:
+        run += "-gh" + host["githubRun"]
     print(run, flush=True)
     files = [HERE / p for p in ("Program.cs", "ChunkShift.Repository.CodecScreen.csproj", "screen.py", "PROTOCOL.md")]
     files += [LAB / "v1_pack_verifier.py", LAB / "v1_zstd_window.py", HERE.parent / "csm-fixtures/blake3_reference.py",
               ROOT / "Directory.Packages.props"]
+    if host is not None:
+        files.append(ROOT / ".github/workflows/repository-codec-screen.yml")
     pins = {p.relative_to(ROOT).as_posix(): digest(p.read_bytes()) for p in files}
     cpu = platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "unknown")
     if Path("/proc/cpuinfo").exists():
@@ -202,7 +229,8 @@ def capture(dll, number):
                   affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
                   mode="Release JIT, 1 warm-up + 21 observations per suite, tiering off",
                   packages={"ZstdSharp.Port": "0.9.1", "Blake3": "3.1.0"},
-                  command="python -B tools/repository-codec-screen/screen.py <Release DLL> <output> --number " + str(number),
+                  command="python -B tools/repository-codec-screen/screen.py <Release DLL> <output> " +
+                          ("--host host.json" if host is not None else f"--number {number}"),
                   inputs={}, workers=[])
     for suite in (1, 2):
         with tempfile.TemporaryDirectory() as work:
@@ -226,18 +254,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dll", type=Path, nargs="?")
     parser.add_argument("output", type=Path)
-    parser.add_argument("--number", type=int)
+    run = parser.add_mutually_exclusive_group()
+    run.add_argument("--number", type=int)
+    run.add_argument("--host", type=Path, help="Hosted CI run identity and toolchain")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    host = json.loads(args.host.read_bytes()) if args.host else None
     if args.check:
-        check(json.loads(gzip.decompress(args.output.read_bytes())))
-        return
-    require(args.dll and args.dll.is_file() and args.number and 1 <= args.number <= 999 and not args.output.exists(),
-            "Provide the Release DLL, a new output file and --number 1..999")
-    record = capture(args.dll.resolve(), args.number)
+        record = json.loads(gzip.decompress(args.output.read_bytes()))
+    else:
+        number = host["attempt"] if host is not None else args.number
+        require(args.dll and args.dll.is_file() and number and 1 <= number <= 999 and not args.output.exists(),
+                "Provide the Release DLL, a new output file and --number 1..999 or --host")
+        record = capture(args.dll.resolve(), number, host)
+    if host is not None:
+        check_host(record, host)
     check(record)
-    with args.output.open("xb") as target:
-        target.write(gzip.compress((json.dumps(record, sort_keys=True)+"\n").encode(), mtime=0))
+    if not args.check:
+        with args.output.open("xb") as target:
+            target.write(gzip.compress((json.dumps(record, sort_keys=True)+"\n").encode(), mtime=0))
 
 
 if __name__ == "__main__":
