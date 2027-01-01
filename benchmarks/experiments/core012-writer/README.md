@@ -30,15 +30,62 @@ The LF SHA-256 values of `src/ChunkShift/Manifest/CsmEncoderSession.cs` are
 | B | `93033c8ace71bec311c3c3fdaf8e2d5945bf1deca367c5f5f8acaa0aa2157880` |
 | C | `fa681c173dcafd88987f4b3ecd84cb88920d833973c52c88433dbe94579cc8dd` |
 
-## Build and check
+## Functional qualification on current main
 
-Use a separate clean copy of the same source for each variant. If starting
-from the base revision above, copy this directory into each at the same
-relative path.
+For new checks use the project and pinned SDK of the same committed tree.
+The following command needs Git, the SDK selected by `global.json`, the
+target runtime, NuGet restore access or its cache, and Python 3.11 or
+later. Choose a new output directory and a unique invocation ID.
+
+```bash
+python3 -B benchmarks/experiments/core012-writer/qualify.py \
+    /tmp/writer-check-001 writer-check-001 --framework net10.0
+```
+
+Use `net8.0` or `net11.0` for the other current targets. The command
+archives selected inputs from HEAD. It ignores local edits, restores Core
+and the non-packable lab in three separate temporary directories and applies
+an exact, hash-checked patch only to the intended encoder in B and C.
+Neither the product checkout nor its build outputs are edited. The lab
+does not depend on the package-reduction or workflow branches.
+
+All three lanes run the same checks. These cover allocation boundaries,
+all 8,192 layouts, held writes including cancellation and injected faults,
+and an untimed public Create witness over the pinned 1 MiB input. The
+independent decoder checks the 72 edge cases after comparing all 216 files.
+The layout digest must also match the historical A control. A fresh
+`qualification.json` records the checked revision, runtime, variant hashes,
+run identities and output digests only after every check passes. Intermediate
+files may remain on failure. The separate million-record comparison and
+timing modes below are outside this command.
+
+## Historical decision
+
+- [Functional evidence 550](../../../docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-550.md)
+  describes the original output checks, the 64/65 growth trigger and the
+  2,048-file corpus. The [matched diagnostic](../../../docs/benchmarks/CORE012-WRITER-OUTPUT.md)
+  compares ready records with full Create.
+- [Hosted evidence 812](../../../docs/research/results/CORE011-CSM-004-EVIDENCE-20261230-812.md)
+  used the [reduced package protocol](../../../docs/benchmarks/CORE012-WRITER-PACKAGES.md).
+  B/A passed 31 of 42 rows, C/A 20 of 42 and C/B 14 of 42. Every
+  protected row had to pass. Retain A and **DEFER** both alternatives.
+  The original data and protocols remain pinned to their historical sources.
+
+The engineering tree now builds Core with Blake3 3.1.0 and three target
+frameworks. The reduced-package decision used 3.0.2 and two frameworks.
+A present-day functional pass cannot authorize a performance transfer
+between these configurations. The earlier reader decision is independent.
+
+## Manual checks in disposable copies
+
+Use a separate clean copy of the same source for each variant. For an
+original run, use the lab and framework targets at the revision recorded
+in that series. For current checks use the isolated command above or
+these steps inside disposable copies.
 Use the same runtime and restore sources for each pair. The project is
 deliberately outside the solution. In each copy run the following from the
-repository root, setting `variant` to A, B or C, `tfm` to net8.0 or net10.0,
-and `out` to a fresh absolute output directory per variant and TFM.
+repository root, setting `variant` to A, B or C, `tfm` to a target declared
+in the template, and `out` to a fresh output directory per variant and TFM.
 Use distinct run IDs for each invocation.
 
 ```bash
