@@ -37,22 +37,14 @@ internal sealed partial class RepositoryStore
         {
             var copy = new RepositoryStore(stage, Limits);
             byte[] buffer = new byte[64 << 10];
-            foreach (var head in heads.Values)
+            await VisitHistoryAsync(heads, keep: null, async head =>
             {
-                var cursor = head;
-                if (cursor.Sequence > Limits.MaxHistory)
-                    throw new InvalidDataException("Migration exceeds history budget.");
-                while (true)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var generation = _files.Generation(cursor);
-                    await CopyGenerationAsync(copy._files, generation, buffer, ct).ConfigureAwait(false);
-                    using var view = copy.Open(cursor, ct);
-                    await view.VerifyAsync(ct).ConfigureAwait(false);
-                    if (generation.Parent is not { } previous) break;
-                    cursor = new(previous, cursor.Sequence - 1);
-                }
-            }
+                var generation = _files.Generation(head);
+                await CopyGenerationAsync(copy._files, generation, buffer, ct).ConfigureAwait(false);
+                using var view = copy.Open(head, ct);
+                await view.VerifyAsync(ct).ConfigureAwait(false);
+                return generation.Parent;
+            }, ct).ConfigureAwait(false);
 
             copy._files.Barrier(ct);
             foreach (var (name, head) in heads)
