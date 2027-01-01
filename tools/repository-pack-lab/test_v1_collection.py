@@ -47,3 +47,28 @@ class CollectionEvidenceTests(unittest.TestCase):
         self.assertEqual(result["newBytes"] - half, result["oldBytes"] // 2)
         self.assertGreater(result["oldBytes"], result["newBytes"])
         self.assertEqual(result["oldBytes"] % 2, 0)
+
+    def test_shared_history_evidence(self):
+        image = (DATA.parent / "REPO-GC-002-20270101-001" / "runs.json").read_bytes()
+        self.assertIn(hashlib.sha256(image).hexdigest(),
+                      (DATA.parents[1] / "REPO-GC-002-EVIDENCE-20270101-001.md").read_text())
+        runs = json.loads(image)["runs"]
+        self.assertEqual(len({run["id"] for run in runs}), 6)
+        self.assertEqual(len({run["labSha256"] for run in runs}), 1)
+        binaries = [run["repositorySha256"] for run in runs]
+        self.assertEqual(len(set(binaries)), 3)
+        self.assertEqual(binaries, binaries[::-1])
+        self.assertEqual([run["variant"] for run in runs],
+                         ["per ref", "frontier", "frontier + size cap",
+                          "frontier + size cap", "frontier", "per ref"])
+        fixtures = {}
+        for run in runs:
+            rows = run["results"]
+            self.assertEqual([row["count"] for row in rows], [1, 8, 8, 32, 64, 256])
+            for row in rows:
+                self.assertEqual(row["victim"], fixtures.setdefault(row["shape"], row["victim"]))
+                self.assertEqual(len(row["samples"]), 3)
+                for sample in row["samples"]:
+                    self.assertGreater(sample["allocated"], 0)
+                    self.assertGreater(sample["ms"], 0)
+        self.assertEqual(len(fixtures), 6)

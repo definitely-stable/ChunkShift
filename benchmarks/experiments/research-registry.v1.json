@@ -686,6 +686,16 @@
       "decision": "Adopt bounded external marks for the managed prototype. Defer production storage and latency claims."
     },
     {
+      "id": "REPO-GC-002",
+      "issues": [12, 147],
+      "area": "repository-gc",
+      "status": "EVIDENCE_READY",
+      "question": "Can overlapping retention windows verify each exact generation once with bounded memory?",
+      "protocol": "docs/architecture/REPOSITORY-COLLECTION-147.md",
+      "evidence": "docs/research/results/REPO-GC-002-EVIDENCE-20270101-001.md",
+      "decision": "Adopt a bounded traversal frontier and root-sized sort scratch for the private prototype."
+    },
+    {
       "id": "REPO-LOC-002",
       "issues": [
         146,
