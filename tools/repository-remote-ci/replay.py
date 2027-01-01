@@ -1,4 +1,4 @@
-"""Replay REPO-REMOTE-005..008 from the checkout using only the Linux stdlib.
+"""Replay REPO-REMOTE-005..008 and REPO-REMOTE-011 from the checkout using only the Linux stdlib.
 
 Run with python3.14 -I -S -B tools/repository-remote-ci/replay.py.
 This verifies recorded observations. It never starts servers or signs requests.
@@ -26,10 +26,11 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "docs/research/results"
 LAB = ROOT / "tools/repository-remote-lab"
 MODEL = ROOT / "tools/repository-cost-model"
-sys.path[:0] = [str(LAB), str(MODEL)]
+sys.path[:0] = [str(LAB), str(MODEL), str(ROOT / "tools/repository-remote-range-lab")]
 import audit
 import cold_audit
 import costs
+import scope
 
 
 # The two excluded attempts are evidence too. Keep them distinct from
@@ -40,6 +41,8 @@ PINS = {
     "local-commit": (6, "b2940eb83ab07b191df6c05e6b29671aa2ac60eb33739364c5afaef240d1f606"),
     "cache-path-rejection": (7, "438454f6e6d14e5bc6dc3fac68a623c64306857f44b3936c54a9db5da2306b92"),
     "cold-readers": (7, "f1ad984d41cd50ff728a195a1fd810065ceaf1539c8b509c04c798221a7d5750"),
+    ("cold-readers", 2): (7, "b16366a79e089edad9a505734dc6862ff1455be61e709d528f56008d8f34b0c4"),
+    "receipt-range": (11, "58cbaa48e1e00a307aa50d1c86c1c73cff1c8c6a0d8bca58aecbd02da3b52bfe"),
     "costs": (8, "440b6b9e234665ef65823ebdaf152e224c8027cdfb78723fac1e2d4b6b1390dd"),
 }
 
@@ -49,16 +52,16 @@ def require(condition, label):
         raise ValueError(label)
 
 
-def load(name):
-    number, digest = PINS[name]
+def load(name, revision=1):
+    number, digest = PINS[name if revision == 1 else (name, revision)]
     experiment = f"REPO-REMOTE-{number:03}"
-    source = RESULTS / "data" / f"{experiment}-20270101-001" / f"{name}.json"
-    evidence = RESULTS / f"{experiment}-EVIDENCE-20270101-001.md"
+    source = RESULTS / "data" / f"{experiment}-20270101-{revision:03}" / f"{name}.json"
+    evidence = RESULTS / f"{experiment}-EVIDENCE-20270101-{revision:03}.md"
     with source.open("rb") as stream:
         raw = stream.read(1 << 20)
         require(not stream.read(1) and sha256(raw).hexdigest() == digest, f"capture pin for {name}")
     require(digest in evidence.read_text(encoding="utf-8"), f"missing evidence digest for {name}")
-    if number in (6, 7):
+    if number in (6, 7, 11):
         audit.redacted(raw.decode("utf-8"))
     return json.loads(raw)
 
@@ -185,6 +188,32 @@ class Captures(unittest.TestCase):
         with self.assertRaises(ValueError):
             cold_audit.decision(cold)
 
+    def test_007_full_admission_after_scope_and_011_scoped_receipt(self):
+        providers = load("local-s3")
+        original = load("cold-readers")
+        again = load("cold-readers", 2)
+        scoped = load("receipt-range")
+        cold_audit.decision(again)
+        scope.decision(scoped)
+        for record in (again, scoped):
+            self.assertEqual(record["providers_sha256"], providers["definition_sha256"])
+            for key, value in providers["environment"].items():
+                if key != "cpus":  # CPU affinity differed on the two reruns.
+                    self.assertEqual(record["environment"][key], value)
+
+        def stable(trial):
+            variable = {"elapsed_us", "first_write_us", "peak", "overlap_mask"}
+            return trial["grants"], {
+                k: {n: v for n, v in observed.items() if n not in variable}
+                for k, observed in trial["rows"].items()
+            }
+
+        for name in audit.LANES:
+            before, after = original["lanes"][name], again["lanes"][name]
+            self.assertEqual(stable(before["control"]), stable(after["control"]))
+            for case in cold_audit.CAPS:
+                self.assertEqual(stable(before["readers"][case]), stable(after["readers"][case]))
+
     def test_007_failed_reader_is_excluded_and_never_used_a_grant(self):
         rejected = load("cache-path-rejection")
         self.assertIs(rejected["passed"], False)
@@ -220,7 +249,7 @@ class Captures(unittest.TestCase):
 def load_tests(loader, tests, _):
     # These three suites use synthetic files and mocked channels. The live
     # providers package needs external dependencies and is never imported.
-    tests.addTests(loader.loadTestsFromNames(("test_commit", "test_cold", "test_costs")))
+    tests.addTests(loader.loadTestsFromNames(("test_commit", "test_cold", "test_costs", "test_scope")))
     return tests
 
 

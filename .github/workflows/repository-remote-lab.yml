@@ -9,11 +9,16 @@ on:
       - 'tools/repository-remote-lab/**'
       - 'tools/repository-cost-model/**'
       - 'tools/repository-static-lab/**'
+      - 'tools/repository-remote-range-lab/**'
+      - 'tools/repository-pin-screen/**'
+      - 'tools/repository-progress-lab/**'
       - 'tools/repository-verification-lab/audit_plan.py'
       - 'tools/reference/fastcdc_reference.py'
       - 'docs/architecture/FASTCDC-GEAR-V1.txt'
       - 'docs/research/results/REPO-REMOTE-00[5-9]-*.md'
       - 'docs/research/results/data/REPO-REMOTE-00[4-9]-*/**'
+      - 'docs/research/results/REPO-REMOTE-01[0-2]-*.md'
+      - 'docs/research/results/data/REPO-REMOTE-01[0-2]-*/**'
   workflow_dispatch:
 
 permissions:
@@ -35,7 +40,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
-      - name: Replay REPO-REMOTE-005 through 008 from pinned local captures
+      - name: Replay full and selective admission and the traffic cost controls
         shell: bash
         run: |
           set -euo pipefail
@@ -47,3 +52,14 @@ jobs:
           set -euo pipefail
           ulimit -v 393216 -t 45
           timeout 60s python -I -S -B -m unittest discover -s tools/repository-static-lab
+      - name: Verify the exact interval and progress traces and reject mutations
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 45
+          data=docs/research/results/data/REPO-REMOTE-010-20270101-001
+          timeout 60s python -I -S -B tools/repository-pin-screen/audit.py "$data/trace-001.jsonl" --mutate |
+            cmp - "$data/audit-001.txt"
+          data=docs/research/results/data/REPO-REMOTE-012-20270101-001
+          timeout 60s python -I -S -B tools/repository-progress-lab/audit.py "$data/trace-001.jsonl" --mutate |
+            cmp - "$data/audit-001.json"
