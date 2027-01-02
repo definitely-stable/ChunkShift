@@ -11,6 +11,7 @@ on:
       - 'tools/repository-overlap-lab/**'
       - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
       - 'docs/research/results/data/REPO-PUBLISH-005-20270101-003/**'
+      - 'docs/research/results/data/REPO-PUBLISH-008-20270101-001/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -79,6 +80,16 @@ jobs:
           python -B "$meter/check.py" "$data/REPO-INGEST-005-20270101-001/results.json"
           python -B -m unittest discover -s "$meter"
           python -B tools/repository-overlap-lab/check.py matrix "$data/REPO-INGEST-006-20270101-001"
+
+      - name: Check physical admission bounds and retained allocation controls
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        working-directory: docs/research/results/data/REPO-PUBLISH-008-20270101-001
+        run: |
+          set -euo pipefail
+          ulimit -v 131072 -t 25
+          sha256sum -c SHA256SUMS
+          timeout 30s python -E -s -S -B verify.py results.json
 
       - name: Check the recorded physical preparation ledger without publishing G1
         if: matrix.os == 'ubuntu-24.04'
