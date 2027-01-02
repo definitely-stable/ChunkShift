@@ -1,132 +1,85 @@
-# Independent review of REPO-REMOTE-014 run 001
+# REPO-REMOTE-014 · Independent replay of both captures
 
-**The retained run passes the functional checks. Defer any default
-change.** Reviewed `da71e93c6bd9fda4d0c2e93785f21cf836da1dc2` against
-`a569b3c`. No build, network operation or benchmark. The verifier uses
-only the standard library and takes the original capture as its argument.
+**Both records pass the functional screen. Defer changing the default.**
+
+Use standard-library Python 3.10+ and the two original files. No Git,
+.NET, nginx or network access is required for replay.
 
 ```sh
-python3 -I -S -B check.py /path/to/run-001.json
+python3 -I -S -B check.py run-001.json run-002.json
+python3 -I -S -B check.py --mutate run-001.json run-002.json
 ```
 
-Run `REPO-REMOTE-014/RUN-20270102-001-da71e93-linux-x64`. Original SHA-256
-`867a44996af2b2221cf04b9acf8d326c03281b5b305441e0868a489ebebb1df0`.
-The script is specific to this capture. In particular nginx order happened
-to agree with relay arrival order, and every parallel first pair preceded
-validator discovery. Other legitimate captures may differ. The final pin
-protects the entire record. Sixteen negative controls exercised the semantic
-audit before the final file hash check (see `negative.log`). Python 3.12.14
-and 3.14.10 both replayed the retained data.
+Both commands produced identical outputs on CPython 3.12.14 and 3.14.10.
+`report.log` preserves all 24 observations. The first table reproduces
+the previous audit. `negative.log` records 18 and 21 in-memory rejection
+checks, including both new timing bounds and the 002 audit clock. The
+semantic controls run after identifying each source file by SHA-256.
+An unrelated capture fails the initial pin check.
 
-## Reconciliation
+## Provenance and accounting
 
-The eight lab inputs matched the commit. The five DLL hashes matched the
-local build at review. This separate source check needs the original files.
-The offline script uses the retained artifact pin. The frame lengths,
-physical size and nginx binary identity agreed with the 009/002 record.
+* `REPO-REMOTE-014/RUN-20270102-001-da71e93-linux-x64`
+  SHA-256 `867a44996af2b2221cf04b9acf8d326c03281b5b305441e0868a489ebebb1df0`.
+* `REPO-REMOTE-014/RUN-20270102-002-eb7968f-linux-x64`
+  SHA-256 `9fcaa36481ee29fe6e888a8dd0e742c03cc52d2018bddeb12d388ee6a1b6aeb6`.
 
-* All 190 GETs reconciled with nginx, including 54 metadata GETs (38,436 B)
-  and 136 pack GETs (26,097,824 B). Across 16 paired connections all 918
-  FIFO charges sum to 26,136,260 body B. The per-pass peaks were 2, 1, 2.
-  Cold downloads cost 6,150 B, warm ref checks 256 B. Each new binding
-  rediscovers the validator, even with warm connections. All 116 conditional
-  requests used the observed pack tag. The other 20 pack GETs comprise
-  four single discoveries for joined reads and eight first pairs.
-* Regenerated the 128-byte named ref, 2,097,229 logical bytes, each of 29
-  frame locations, numbered 8,192-byte fillers, and all 16 multipart bodies
-  including boundaries. Twelve file digests and client checks match,
-  totaling 25,166,748 restored bytes. Each joined transfer adds 229,376 B
-  (+10.937%). Multipart adds 3,393 B (+0.162%). Its `Fetched` count excludes
-  MIME while `received` includes it.
-* The remaining five metadata object digests match writer pins. Their
-  original bytes cannot be reconstructed from these observations. The
-  application verified the selected frames and the complete restored
-  file. The joined gaps were checked offline. This study did not verify
-  the whole pack, the unused final filler or byte-level integrity of every
-  metadata object independently of capture. Tag equality is a consistency
-  check within this run. The remote trust anchor came from outside HTTP.
+For 002 the eight text inputs matched both commit `eb7968f` and the
+local files. The five DLL hashes matched the local build and 001. Only
+`SHAPED.md`, `shaped.py` and `shaped_audit.py` changed in the inventory.
+No rebuild was needed. Offline replay checks the canonical SHA-256 of
+the recorded 13-entry inventory per run, with sorted JSON keys and
+compact separators. It cannot attest to the original build process.
 
-## Time interpretation
+Each run had 190 GETs over 16 connection pairs and 918 service quanta
+covering 26,136,260 body bytes. The two records together cover 24 restored
+files, 380 GETs and 52,272,520 body bytes. Both preserve the 009/002
+fixture and nginx identity. The checker reconstructs each named ref, each
+requested raw region, joined fillers and exact MIME bytes. The other
+five metadata bodies are compared to writer pins. Validation of the
+actual output files took place during capture. The retained digests
+cannot replace the original bytes for arbitrary new verification.
 
-`report.log` has all 12 observations in launch order. Ratios below are
-max / min across two clients in the same mode and phase. There is no
-statistical generalization.
+The final 002 cell ended at 17.499764 s. The cleanup and source recheck
+ended at 17.606402 s. Audit completed at 17.754711 s. UTC spanned
+17.754729 s. The original 001 has a UTC end through audit and lacks
+the later monotonic audit field. Neither captures time to persist JSON.
 
-| Mode | Phase | First key, ms | First ratio | Restore, ms | Restore ratio |
+## Interpretation
+
+Cold joined transfers had minimum scheduled service of 277.353 ms in each
+trial. The relay interval spans first pack arrival to final body write.
+The remainder of restore includes work before and after that interval.
+
+| Run | Order | Relay ms | Excess service ms | Outside relay ms | Restore ms |
 |---|---|---:|---:|---:|---:|
-| singles | cold | 120.183–270.970 | 2.255 | 762.743–1153.553 | 1.512 |
-| singles | warm | 58.263–172.932 | 2.968 | 773.349–831.277 | 1.075 |
-| join | cold | 490.521–974.235 | 1.986 | 673.837–1281.694 | 1.902 |
-| join | warm | 418.591–461.288 | 1.102 | 441.234–610.664 | 1.384 |
-| multipart | cold | 247.920–371.407 | 1.498 | 615.982–700.776 | 1.138 |
-| multipart | warm | 160.208–174.193 | 1.087 | 365.738–406.421 | 1.111 |
+| 001 | Forward | 768.433 | 392.581 | 513.261 | 1,281.694 |
+| 001 | Reverse | 378.949 | 48.524 | 294.888 | 673.837 |
+| 002 | Forward | 393.888 | 55.468 | 252.330 | 646.218 |
+| 002 | Reverse | 386.575 | 57.030 | 356.929 | 743.504 |
 
-Multipart had the shortest observed restore in each direction and phase.
-Joined reads always delayed first verification most. Singles won the
-first-key comparison in both warm trials. Singles vs multipart reversed
-between cold trials. The initial interval was longest in 11 of 12 windows.
-Final warm singles took 58.263 ms to the first key and 78.403 ms for
-the longest wait. These measurements do not identify the first file byte.
+The joined cold relay spread fell from 389.484 ms to 7.313 ms.
+In 002 the reverse-order restore still took 97.286 ms longer, driven
+by 104.599 ms more outside the relay. The largest per-quantum excess
+over the minimum dropped from 184.512 to 15.635 ms. Counts at or above
+10 ms fell from 17 to 3. Both captures met the shared 8 MiB/s ceiling
+and 20 ms GET delay. Excess time includes any delay between the start
+of service and the pre-write timestamp beyond the mandatory wait.
 
-**Relay decomposition.** From first pack GET arrival to last call to
-write, the interval equals time to first service start + required service
-+ excess time between service start and write + previous write-to-drain
-times + gaps from prior drain to next service start. The last drain may
-finish after client delivery. `outside` subtracts this relay interval
-from the client restore duration. Neither component is a CPU measurement.
+Multipart had the shortest restore in seven of eight observed triples.
+In the first cold 002 triple join took 646.2184 ms and multipart took
+747.4735 ms. Joined reads delayed first verification most in all eight.
+The longest wait was the first wait in 22 of 24 windows. It measures
+first progress on distinct verified keys and excludes the final sink
+and file check. The restore measurement includes private-file completion
+and whole-file verification but excludes pinning and later lab readback.
 
-Cold joined transfers had relay durations of 768.433 and 378.949 ms for
-the same mandatory service of 277.353 ms. Excess service was 392.581 and
-48.524 ms. Two adjacent charges alone (cell 1, charge indices 25 and 26,
-GET 7) added 184.512 and 80.611 ms exceeding their scheduled minima.
-Of the 607.857 ms restore spread, 389.484 ms fell in the relay and
-218.373 ms outside it. Across all requests, actual pre-forward delay was
-20.127–58.931 ms and pack body rate over the recorded relay intervals
-was 2.484–5.908 MiB/s. The configured 8 MiB/s is a ceiling. Timer,
-scheduler, buffering, concurrent host load and runtime effects cannot
-be separated here. No sample should be dropped or numerically corrected.
-
-**Client code.** At the stated revision, `Program.cs:89–105` excludes
-metadata pinning and the later lab readback from `restoreTicks`.
-`RemoteMetadataPin.cs:41–73` and `ManifestRestore.cs:42–60` include
-manifest setup, private-file restore, flush, whole-file verification and
-install. In `VerifiedRangeReader.cs:213–227,238–266,274–319` the initial
-clock includes the window plan. Complete job buffers arrive before
-individual verification. `VerifiedPackSession.cs:22–31` checks both
-stored CRC and the logical hash of these Raw frames. The sampling lock
-records new keys before positional writes. Duplicate verifications cannot
-reset the interval. `ManifestRestore.cs:93–106` keeps the first window's
-initial wait and maximum across windows. The single-window sample has
-no retries, seeds, alternate placement, compression or cross-window gaps.
-The default watchdog starts after window construction and uses one minute.
-The client cancellation token covers both restores and has a 30 s limit.
-No timeout behavior was exercised.
-
-## Audit hardening opportunities
-
-These concern replay acceptance at `da71e93`. The actual capture also
-passes the stronger bounds.
-
-1. `shaped_audit.py:110–114` permits a first key after the first slice.
-   Require at least one complete pack response because all three jobs
-   receive the full body before verifying. For cold join in cell 1, a
-   synthetic 50 ms first and longest wait clears the 25.410 ms first-slice
-   minimum but violates the 768.433 ms earliest whole-body release.
-2. `shaped_audit.py:115–117` allows the final ref GET delay to count
-   toward the restore envelope. Subtract the last ref body write from
-   the next pass arrival or cell end. In cell 1 a synthetic 1455 ms
-   restore lies below 1467.080 ms but above the tighter 1443.136 ms.
-3. `shaped.py:188–205` bounds collection at 90 s and records elapsed
-   time before its own audit and JSON write. `shaped_audit.py:158–160,188`
-   only bounds that counter at 100 s and checks UTC ordering. Also bound
-   final cell end at 90 s and retain a consistent explicit end for the
-   100 s budget. This capture had 19.645377 s to the elapsed sample and
-   19.749145 s UTC through audit. Neither proves time to durable JSON.
-   The longest entire client cell was 4.168157 s.
-4. `shaped_audit.py:123–133` checks source hash syntax and required
-   basenames. Pin the original file and check source and executable hashes
-   separately, as done here. Preserve the test and rejected records.
-
-No production data-integrity regression was found in the reviewed diff.
-This is one unmodified local static origin, no CDN, remote provider,
-provider billing, WAN transport, durability or policy qualification.
+The second capture was scheduled after local solution tests under the
+revised protocol. The timings do not identify the cause of the variation
+or prove that the host was idle. These are two short local screens, one
+manifest window per restore, fixed process order and client-side cache
+reuse. They do not measure real WAN or cloud behavior, endpoint support
+outside this nginx fixture, tails under production load, cancellation or
+durability. The verifier intentionally checks the observed ordering and
+validator discovery on these two exact records. Other valid runs may
+have different ordering under concurrency.

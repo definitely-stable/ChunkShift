@@ -1,17 +1,2 @@
-fifty-ms-before-complete-body REJECT timing envelope
-restore-includes-earlier-ref REJECT timing envelope
-two-minute-wall REJECT budget
-ledger-over-budget REJECT budget
-double-charge REJECT charge partition
-short-service REJECT FIFO or rate
-idle-credit REJECT FIFO or rate
-short-delay REJECT relay order
-mime-rotation REJECT representation
-changed-body REJECT representation
-changed-filler REJECT representation
-wrong-ref REJECT named ref
-reuse-unpinned REJECT If-Match
-disconnected-origin REJECT origin correspondence
-warm-file REJECT cell
-lost-cache REJECT client accounting
-Restored input accepted 12
+001 - 18 rejected, restored input accepted. before complete body, includes final ref, UTC, collection, elapsed, overcharge, early write, overlap, short delay, boundary, MIME body, joined body, ref, condition, connection, file, cache, source
+002 - 21 rejected, restored input accepted. before complete body, includes final ref, UTC, collection, elapsed, audit=None, audit=17606401615, audit=100000000001, overcharge, early write, overlap, short delay, boundary, MIME body, joined body, ref, condition, connection, file, cache, source

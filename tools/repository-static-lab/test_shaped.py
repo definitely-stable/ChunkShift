@@ -3,6 +3,7 @@
 import asyncio
 from copy import deepcopy
 from hashlib import sha256
+import json
 from pathlib import Path
 import struct
 import unittest
@@ -80,6 +81,25 @@ def synthetic():
 class ShapedTests(unittest.TestCase):
     def test_control(self):
         review.check(synthetic())
+
+    def test_recorded_binaries_and_replay(self):
+        root = Path(__file__).resolve().parents[2] / "docs/research/results/data"
+        plain = json.loads((root / "REPO-REMOTE-009-20270102-002/run-003.json").read_bytes())
+        pins = [review.ORIGINAL, "9fcaa36481ee29fe6e888a8dd0e742c03cc52d2018bddeb12d388ee6a1b6aeb6"]
+        for serial, pin in enumerate(pins, 1):
+            path = root / "REPO-REMOTE-014-20270102-001" / f"run-{serial:03}.json"
+            raw = path.read_bytes()
+            self.assertEqual(sha256(raw).hexdigest(), pin)
+            review.replay(path)
+            data = json.loads(raw)
+            self.assertEqual(len(data["inputs"]), 13)
+            for name, digest in plain["inputs"].items():
+                if not name.endswith("/README.md"):
+                    self.assertEqual(data["inputs"][name], digest)
+            if serial == 1:
+                # The historical exception is restricted to the exact file.
+                with self.assertRaisesRegex(ValueError, "missing audit clock"):
+                    review.acquisition(data)
 
     def test_whole_job_precedes_first_key(self):
         data = synthetic()
