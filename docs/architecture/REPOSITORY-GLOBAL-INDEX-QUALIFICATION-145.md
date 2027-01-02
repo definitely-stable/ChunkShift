@@ -112,8 +112,8 @@ accounts separately for duplicated tables, sort passes and retained generations.
 The [memory-backed study](../research/results/REPO-INDEX-002-EVIDENCE-20270102-001.md)
 adds three RunIds to the original review. With 100M synthetic keys,
 the 1 MiB target reduced GIX bytes read from 1.74 GB to 66.7 MB for
-64 keys and from 6.17 GB to 0.96 GB for 1,000. In the latter case the
-reader opened 920 files instead of 199. The files occupied 12.41 GB
+64 keys and from 6.17 GB to 0.96 GB for 1,000. At 1,000 keys the number of
+opened GIX files rose from 199 to 920. The files occupied 12.41 GB
 of tmpfs for both layouts combined, outside the reader's memory budget.
 Both are direct A. Keep the existing default. Sparse misses clustered
 in just a few images and storage with high open costs can reverse the

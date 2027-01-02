@@ -1,6 +1,6 @@
 {
   "schema": "chunkshift.experiment-registry.v1",
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "status_values": [
     "PLANNED",
     "RUNNING",
