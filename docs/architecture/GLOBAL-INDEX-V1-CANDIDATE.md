@@ -5,6 +5,9 @@ the bytes produced by [Indexes](../../src/ChunkShift.Repository/Indexes) for
 the direct A baseline. It adds no public Repository surface. [Pack v1 Fixed24](PACK-V1-CANDIDATE.md),
 chunk identities, manifests and pack identities are unchanged.
 
+See the [internal qualification](REPOSITORY-GLOBAL-INDEX-QUALIFICATION-145.md)
+for the acceptance criteria, measured limits and remaining comparisons.
+
 ## Trust and use
 
 Immutable packs and a trusted selection of retained objects are the recovery
