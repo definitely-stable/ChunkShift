@@ -71,6 +71,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
           exit $LASTEXITCODE
+      - name: Interrupt generation publication and compaction and verify restart in new processes
+        shell: pwsh
+        run: |
+          python -B tools/repository-pack-lab/v1_repository_process.py
+          exit $LASTEXITCODE
       - name: Replay small physical generations with the independent oracle
         shell: pwsh
         run: |
