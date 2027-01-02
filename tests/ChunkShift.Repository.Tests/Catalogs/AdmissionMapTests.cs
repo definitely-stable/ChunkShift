@@ -204,6 +204,105 @@ public sealed class AdmissionMapTests : IDisposable
         }
     }
 
+    // Index-only ranges. Give each pack a disjoint key interval and choose
+    // the order in which admission encounters its one-byte physical frames.
+    private static IndexCatalog Ranges(IndexStore store, (int Count, int[] Ordinals)[] packs, bool split = false)
+    {
+        var keys = Enumerable.Range(0, packs.Sum(p => p.Ordinals.Length))
+            .Select(i => Key(BitConverter.GetBytes(i))).ToArray();
+        Array.Sort(keys, IndexOrder.Compare);
+        int next = 0;
+        var slots = new List<SegmentSlot>();
+        for (int i = 0; i < packs.Length; ++i)
+        {
+            var (count, order) = packs[i];
+            var id = new PackId(Key([(byte)i]).ChunkId.Value);
+            var pack = new PackDescriptor(id, default, Sha, PackLayout.Measure(count, count).PhysicalBytes, count);
+            var descriptors = new Dictionary<PackId, PackDescriptor> { [id] = pack };
+            var rows = new RebuiltLocation[order.Length];
+            for (int j = 0; j < order.Length; ++j)
+            {
+                int n = order[j];
+                rows[j] = new(id, new(keys[next++], n, PackLayout.HeaderBytes + n, 1, 1, 0, PackEncoding.Raw));
+            }
+            int width = split ? 1 : rows.Length;
+            for (int start = 0; start < rows.Length; start += width)
+            {
+                var image = IndexSegment.Create(rows.AsSpan(start, width), descriptors, store.Limits);
+                store.Put(image);
+                slots.Add(new(1, image.Descriptor));
+            }
+        }
+        return IndexCatalog.Create([.. slots], null, store.Limits);
+    }
+
+    [Fact]
+    public void OverflowBufferExcludesAlreadyReservedPacks()
+    {
+        const int mapped = 8192;
+        var store = new IndexStore(_root, Policy with { SortRows = 65_536, MaxTemporaryBytes = 0 });
+        var catalog = Ranges(store, [(mapped, Enumerable.Range(0, mapped).Reverse().ToArray()), (2, [1, 0])]);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var full = store.Validate(catalog, null, default, 8 * (mapped + 2));
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        var partial = store.Validate(catalog, null, default, 8 * (mapped + 1));
+        long delta = GC.GetAllocatedBytesForCurrentThread() - after;
+        Assert.Equal(full, partial);
+        Assert.Equal(0, partial.Runs);
+        // Even sizing to the catalog alone would add more than 800 KiB.
+        Assert.True(delta < after - start + (256 << 10));
+    }
+
+    [Fact]
+    public void LaterSmallPackCanReserveAfterOverflowAndEarlierPrefixIsCountedOnce()
+    {
+        var store = new IndexStore(_root, Policy with { SortRows = 4, MaxTemporaryBytes = 0 });
+        var catalog = Ranges(store, [(4, [0, 3, 2, 1]), (5, [4, 3, 2, 1, 0]), (2, [1, 0])]);
+        var full = store.Validate(catalog, null, default, 11 * 8);
+        var mixed = store.Validate(catalog, null, default, 6 * 8);
+        Assert.Equal(full, mixed);
+        Assert.Equal(11, mixed.DecodedBytes);
+        Assert.Equal(0, mixed.Runs);
+    }
+
+    [Fact]
+    public void FalseCoverageCannotTurnAnUndersizedCatalogIntoExtraSpills()
+    {
+        var store = new IndexStore(_root, Policy with { SortRows = 8, MaxTemporaryBytes = 0 });
+        var shortCatalog = Ranges(store, [(4, [3, 2, 1, 0]), (4, [3, 2, 1])]);
+        // Four mapped slots leave only two legitimate unmapped ordinals.
+        // Individually valid ranges hide three omissions behind duplicates.
+        var excess = Ranges(store, [(4, [3]), (2, [1, 1, 1, 1, 0])], split: true);
+        foreach (var bad in new[] { shortCatalog, excess })
+        {
+            Assert.Throws<InvalidDataException>(() => store.Validate(bad));
+            Assert.Throws<InvalidDataException>(() => store.Validate(bad, null, default, 4 * 8));
+        }
+    }
+
+    [Fact]
+    public void PendingRowsRespectExactSpillBudgetsAndCancellation()
+    {
+        const int map = 4 * 8;
+        const int bytes = 3 * LocationSort.Stride;
+        var limits = Policy with { SortRows = 2, MaxRuns = 2, MaxTemporaryBytes = bytes };
+        var store = new IndexStore(_root, limits);
+        var catalog = Ranges(store, [(4, [3, 2, 1, 0]), (4, [3, 2, 1, 0])]);
+        var coverage = store.Validate(catalog, null, default, map);
+        Assert.Equal(2, coverage.Runs);
+        Assert.Equal(bytes, coverage.SpillBytesWritten);
+        Assert.Equal(bytes, coverage.PeakTemporaryBytes);
+        var smaller = new IndexStore(_root, limits with { MaxTemporaryBytes = bytes - 1 });
+        Assert.Throws<IndexLimitException>(() => smaller.Validate(catalog, null, default, map));
+        var fewer = new IndexStore(_root, limits with { MaxRuns = 1 });
+        Assert.Throws<IndexLimitException>(() => fewer.Validate(catalog, null, default, map));
+        using var cts = new CancellationTokenSource();
+        int received = 0;
+        Assert.Throws<OperationCanceledException>(() => store.Validate(catalog, null, cts.Token, map,
+            _ => { if (++received == 7) cts.Cancel(); }));
+        Assert.Equal(coverage, store.Validate(catalog, null, default, map));
+    }
+
     [Fact]
     public void AnUnverifiedSlotCountCannotTriggerAnEagerMapAllocation()
     {

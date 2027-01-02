@@ -200,7 +200,7 @@ internal sealed class IndexStore
     {
         var catalog = view.Catalog;
         var coverage = new Dictionary<PackId, Coverage>();
-        long physical = 0, decoded = 0, frames = 0, actual = 0;
+        long physical = 0, decoded = 0, frames = 0, actual = 0, pendingRows = 0;
         LocationSort? pending = null;
         int capacity = (int)Math.Min(catalog.Locations, mapBytes / Unsafe.SizeOf<Extent>());
         int reserved = 0;
@@ -239,7 +239,13 @@ internal sealed class IndexStore
                 if (seen.MapStart >= 0) seen.Defer(item.Frame, map!);
                 else if (item.Frame.Ordinal > seen.Next)
                 {
-                    pending ??= new LocationSort(Limits, ct, PhysicalOrder);
+                    // Reserved packs can never enter this sorter. Their slots
+                    // include any prefix accepted before the first inversion.
+                    // Reject excess rows before they force a spurious spill.
+                    long bound = catalog.Locations - reserved;
+                    if (++pendingRows > bound)
+                        throw new InvalidDataException("Too many deferred frames for unmapped packs.");
+                    pending ??= new LocationSort(Limits, ct, PhysicalOrder, bound);
                     pending.Add(new(pack.PackId, item.Frame));
                 }
                 else seen.Accept(item.Frame);
