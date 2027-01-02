@@ -682,6 +682,15 @@
       "decision": "ADOPT the boundary and spill controls. Keep the current coverage policy and investigate right-sizing the fallback buffer."
     },
     {
+      "id": "REPO-PUBLISH-008",
+      "issues": [11, 145],
+      "area": "repository-publication",
+      "status": "ADOPT",
+      "question": "Can reserved pack slots bound physical-sort allocation without admitting malformed coverage or increasing spill?",
+      "evidence": "docs/research/results/REPO-PUBLISH-008-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the smaller sorter for verified unmapped rows. No timing or RSS claim."
+    },
+    {
       "id": "REPO-VERIFY-001",
       "issues": [
         11,
