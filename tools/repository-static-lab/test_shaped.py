@@ -36,7 +36,7 @@ def synthetic():
         count = client["reads"][0]["requests"]
         row = dict(mode=client["mode"], start=now, gets=[], charges=[], client=client, files=[])
         for read in client["reads"]:
-            read.update(firstVerifiedTicks=500000, longestWaitTicks=600000, restoreTicks=12000000)
+            read.update(firstVerifiedTicks=3_000_000, longestWaitTicks=3_100_000, restoreTicks=12000000)
             row["files"].append(read["digest"])
         for i, orig in enumerate(prototype["direct"]):
             if i == 7 + count:
@@ -80,6 +80,54 @@ def synthetic():
 class ShapedTests(unittest.TestCase):
     def test_control(self):
         review.check(synthetic())
+
+    def test_whole_job_precedes_first_key(self):
+        data = synthetic()
+        read = data["cells"][1]["client"]["reads"][0]
+        # One 32 KiB slice fits, but the complete joined body does not.
+        read.update(firstVerifiedTicks=500_000, longestWaitTicks=500_000)
+        with self.assertRaisesRegex(ValueError, "impossible progress"):
+            review.check(data)
+
+    def test_pin_is_outside_restore(self):
+        data = synthetic()
+        join = data["cells"][1]
+        # Long enough to include the final metadata delay, short enough for
+        # the weaker envelope that starts at arrival of the last ref GET.
+        span = join["gets"][8]["arrival"] - join["gets"][6]["arrival"]
+        join["client"]["reads"][0]["restoreTicks"] = span // 100
+        with self.assertRaisesRegex(ValueError, "reader exceeds"):
+            review.check(data)
+
+    def test_acquisition_envelope(self):
+        data = dict(started="2027-01-02T00:00:00+00:00", ended="2027-01-02T00:01:40+00:00",
+                    run="REPO-REMOTE-014/RUN-20270102-001-aaaaaaa-linux-x64",
+                    elapsedNs=94_000_000_000, auditedNs=100_000_000_000)
+        review.acquisition(data)
+        for key, value in (("auditedNs", data["auditedNs"] + 1), ("auditedNs", data["elapsedNs"] - 1),
+                           ("ended", "2027-01-02T00:01:40.000001+00:00"), ("ended", data["started"]),
+                           ("started", "2027-01-02T00:00:00")):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                review.acquisition({**data, key: value})
+        del data["auditedNs"]
+        with self.assertRaises(ValueError):
+            review.acquisition(data)
+
+    def test_collection_deadline(self):
+        data = synthetic()
+        # Insert a pause between clients, preserving every relative interval.
+        last = data["cells"][-1]
+        late = 90_000_000_001 - last["end"]
+        for key in ("start", "end"):
+            last[key] += late
+        for request in last["gets"]:
+            for key in ("arrival", "forward", "headers"):
+                request[key] += late
+        for charge in last["charges"]:
+            charge[2:] = [t + late for t in charge[2:]]
+        data["elapsedNs"] = last["end"]
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            review.check(data)
 
     def test_reject(self):
         data = synthetic()

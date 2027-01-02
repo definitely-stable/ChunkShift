@@ -66,8 +66,10 @@ starts at reader entry after pin and CSM window acquisition.
 `longestWaitTicks` includes that first wait and subsequent waits for
 a new verified key. `restoreTicks` covers `pin.ToNewFileAsync` through
 return. The last two counters exclude time before their respective
-operations. The reader cannot verify before the first pack bytes or
-finish before the last release. Socket timestamps bound these durations
+operations. The reader must receive at least one complete
+pack response before verifying a key. The restore fits between release
+of the final ref body and the next pass or process end. It cannot
+finish before release of the final pack body. Socket timestamps bound these durations
 without locating verification events inside the client.
 
 ## Reproduction and decision
@@ -86,10 +88,21 @@ python3.14 -B "$lab/shaped_audit.py" "$private/run-001.json"
 ```
 
 Keep the 30 s client cancellation, 40 s per process and a 90 s collection
-cutoff within a 100 s acquisition budget. Preserve any incomplete capture
+cutoff within a 100 s acquisition budget. Measure collection through
+the last client, then `elapsedNs` through cleanup and the input recheck.
+The UTC end and `auditedNs` include the semantic audit and exclude JSON
+serialization. The exact [initial record](../../docs/research/results/data/REPO-REMOTE-014-20270102-001/run-001.json)
+has only the UTC end for the latter bound. Preserve any incomplete capture
 as rejected. Require every gate above before accepting this functional
 screen. Compare first-key waits, longest waits and restore durations in
 launch order alongside observed request and byte costs. Report every
 cell. Two trials per mode cannot select a default or predict WAN, CDN,
 S3 or Cloudflare R2 behavior. The [synthetic controls](test_shaped.py)
 exercise the ledger and in-memory relay only.
+
+For the second capture use serial 2 with the same order, binaries and
+affinity after the local solution test has finished. The first run's
+joined cold transfers took very different times at the same charged
+rate. Check how much of that variation recurs and report both trials.
+This is a sensitivity check on a shared host. It cannot isolate CPU
+contention or qualify an endpoint policy.

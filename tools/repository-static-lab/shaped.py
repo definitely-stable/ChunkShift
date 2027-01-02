@@ -16,7 +16,7 @@ from time import monotonic_ns
 from audit import logical
 from origin import records, require, serve
 from run import BIN, DLL, LAB, REPO, digest, revision, worker
-from shaped_audit import check, reference
+from shaped_audit import acquisition, check, reference
 
 RATE = 8 << 20
 DELAY = 20_000_000
@@ -199,9 +199,12 @@ def capture(nginx, dest, serial):
                 all(digest(REPO / k) == v for k, v in inputs.items()), "source or binary moved")
         data["elapsedNs"] = monotonic_ns() - epoch
         check(data)
+        data["auditedNs"] = monotonic_ns() - epoch
+        data["ended"] = datetime.now(timezone.utc).isoformat()
+        acquisition(data)
         data["complete"] = True
     finally:
-        data["ended"] = datetime.now(timezone.utc).isoformat()
+        data.setdefault("ended", datetime.now(timezone.utc).isoformat())
         with dest.open("x", encoding="utf-8") as file:
             json.dump(data, file, sort_keys=True, separators=(",", ":"))
             file.write("\n")

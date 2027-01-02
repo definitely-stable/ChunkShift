@@ -1,7 +1,7 @@
 """Replay nginx traffic and shared-link service independently of the relay."""
 
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import cache
 from hashlib import sha256
 import json
@@ -14,6 +14,9 @@ from audit import client, intervals, logical, require, shape
 
 
 payload_bytes = cache(logical)
+# The first acquisition recorded UTC through the audit but sampled its
+# monotonic counter before it. No other run can omit the later sample.
+ORIGINAL = "867a44996af2b2221cf04b9acf8d326c03281b5b305441e0868a489ebebb1df0"
 
 
 def reference():
@@ -107,13 +110,13 @@ def timeline(row, count, peak):
         first, longest, elapsed = (read[k] for k in ("firstVerifiedTicks", "longestWaitTicks", "restoreTicks"))
         require(all(type(n) is int for n in (first, longest, elapsed)) and
                 0 < first <= longest <= elapsed, "invalid reader intervals")
-        # A key needs at least one released byte. Completion needs the final write.
+        # The reader buffers one complete response before checking its first key.
         # The reader starts before the first pack GET. Allow one 100 ns tick of truncation.
         arrival = gets[start]["arrival"]
-        require(100 * (first + 1) >= min(sends[i][0] for i in indices) - arrival and
+        require(100 * (first + 1) >= min(sends[i][-1] for i in indices) - arrival and
                 100 * (elapsed + 1) >= max(sends[i][-1] for i in indices) - arrival, "impossible progress")
         limit = gets[start + count]["arrival"] if start + count < len(gets) else row["end"]
-        require(elapsed * 100 <= limit - gets[start - 1]["arrival"] and
+        require(elapsed * 100 <= limit - sends[start - 1][-1] and
                 (first == longest or first + longest <= elapsed + 1), "reader exceeds its own pass")
 
 
@@ -156,7 +159,8 @@ def check(data):
         require([g["key"] for g in gets] == expect and type(reader["PeakConcurrency"]) is int and
                 reader["PeakConcurrency"] == peak, "unexpected access")
         require(all(type(n) is int for n in (row["start"], row["end"], data["elapsedNs"])) and
-                previous <= row["start"] < row["end"] <= data["elapsedNs"] <= 100_000_000_000 and
+                previous <= row["start"] < row["end"] <= min(90_000_000_000, data["elapsedNs"])
+                and data["elapsedNs"] <= 100_000_000_000 and
                 row["end"] - row["start"] <= 40_000_000_000, "client overlap or timeout")
         previous = row["end"]
         calls = data["origin"][offset:offset + len(expect)]
@@ -181,12 +185,22 @@ def check(data):
     require(offset == len(data["origin"]), "extra origin traffic")
 
 
-def replay(path):
-    data = json.loads(path.read_bytes())
-    require(data.get("complete") is True, "incomplete run")
-    start = datetime.fromisoformat(data["started"])
-    require(datetime.fromisoformat(data["ended"]) >= start and
+def acquisition(data, original=False):
+    start, end = (datetime.fromisoformat(data[k]) for k in ("started", "ended"))
+    require(start.tzinfo == end.tzinfo == timezone.utc and
+            timedelta() < end - start <= timedelta(seconds=100) and
             data["run"].startswith(f"REPO-REMOTE-014/RUN-{start:%Y%m%d}-"), "bad run dates")
+    if not original:
+        audited = data.get("auditedNs")
+        require(type(audited) is int and data["elapsedNs"] <= audited <= 100_000_000_000,
+                "missing audit clock or timeout")
+
+
+def replay(path):
+    raw = path.read_bytes()
+    data = json.loads(raw)
+    require(data.get("complete") is True, "incomplete run")
+    acquisition(data, sha256(raw).hexdigest() == ORIGINAL)
     check(data)
     print("cell mode pass packGETs packBodyBytes firstVerifiedTicks longestWaitTicks restoreTicks")
     for i, row in enumerate(data["cells"]):
