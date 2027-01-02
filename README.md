@@ -4,21 +4,21 @@ This is the **engineering repository** of ChunkShift, a .NET project for **conte
 
 The product lives in the publication repository, **[MrFr3di/ChunkShift](https://github.com/MrFr3di/ChunkShift)**: the `ChunkShift` NuGet package, releases, tags, the changelog and user-facing documentation. Questions, bug reports and security reports about the published package belong there.
 
-> **Project status:** ChunkShift Core `0.1.0` is published on [NuGet.org](https://www.nuget.org/packages/ChunkShift) (2026-09-27) from the publication repository — deterministic chunking with BLAKE3-256/SHA-256, the bounded raw scanner and CSM create/read/verify, with the frozen API ([#6](https://github.com/definitely-stable/ChunkShift/issues/6)), default profile `fastcdc.gear.chunkshift.v1.64k` ([#8](https://github.com/definitely-stable/ChunkShift/issues/8)) and CSM v1 format. `main` here tracks that shipped surface as its compatibility baseline. The active engineering stage is Patching (CSP, [#7](https://github.com/definitely-stable/ChunkShift/issues/7)). See [ROADMAP.md](ROADMAP.md#current-state).
+> **Project status:** [ChunkShift](https://www.nuget.org/packages/ChunkShift/0.1.1) (Core) and [ChunkShift.Patching](https://www.nuget.org/packages/ChunkShift.Patching/0.1.1) `0.1.1` were published from the publication repository on 2026-11-23. Core first shipped on 2026-09-27 with deterministic chunking, BLAKE3-256/SHA-256, the bounded raw scanner and CSM v1 create/read/verify. The shipped `0.1.1` API surface is the compatibility baseline here; this engineering `main` can also contain unreleased changes. CLI remains unpublished, and Repository is under development. See [ROADMAP.md](ROADMAP.md#current-state).
 
 ## Target usage layers
 
 ```text
-ChunkShift                                   0.1.0 published from the publication repository
+ChunkShift                                   0.1.1 published from the publication repository
   standalone embedded/local SDK
   deterministic chunking + raw chunk stream
   CSM create/read/verify
 
-ChunkShift.Patching                          next engineering stage (#7)
+ChunkShift.Patching                          0.1.1 published from the publication repository
   compare/diff + reuse analysis
   create/apply exact CSP binary updates
 
-ChunkShift.Cli                               create/inspect/verify/plan; engineering tool, not published
+ChunkShift.Cli                               manifest/patch commands; engineering tool, not published
   engineering and end-user workflows
 
 Future / preview:
@@ -29,20 +29,12 @@ Future / preview:
 
 The core package is intended to be useful by itself in desktop applications, launchers, build tools, services and ASP.NET Core hosts. It must not require Dependency Injection, ASP.NET Core, Patching or Repository.
 
-## Quickstart
+## Quickstart (published Core 0.1.1)
 
-Install the published package:
-
-```text
-dotnet add package ChunkShift
-```
-
-To try unreleased changes from this repository's `main`, pack it into a local feed (see [Building from source](#building-from-source)) and register that feed, so later restores (a fresh clone, CI) find it too:
+Install the published package into your application project:
 
 ```text
-dotnet pack src/ChunkShift/ChunkShift.csproj -c Release -o <feed> -p:PackageVersion=0.0.0-local.1
-dotnet nuget add source <feed> --name chunkshift-local
-dotnet add package ChunkShift --version 0.0.0-local.1
+dotnet add package ChunkShift --version 0.1.1
 ```
 
 Scan a stream into content chunks. The handler runs once per chunk, in order; `content` is borrowed and valid only until the returned `ValueTask` completes:
@@ -83,27 +75,49 @@ await using (FileStream manifest = File.OpenRead("build.csm"))
 
 Both paths read the source forward-only with bounded memory, so a network or request `Stream` works as well as a file. A failed `CreateAsync` leaves an incomplete manifest in its destination, which is why the snippet writes to a temporary file first. Complete console and ASP.NET Core request-streaming examples, including reserving the target name up front, are in [`samples/`](samples/README.md).
 
-### Choosing a verification method
+### Choosing a verification method (published 0.1.1)
 
 | Method | What a successful result establishes |
 | --- | --- |
 | `VerifyManifestAsync(manifest)` | The manifest passes its own integrity checks. No content is read. |
-| `VerifyContentIntegrityAsync(content, manifest)` | The bytes match the recorded chunk lengths and IDs, with no trailing data. Use this to check an installed file against a trusted manifest. |
-| `VerifyAsync(content, manifest)` | Repeating the declared chunking profile on the content reproduces the manifest identity. Use this when the boundaries matter. |
+| `VerifyAsync(content, manifest)` | Repeating the declared chunking profile on the content reproduces the manifest identity. |
 
-A file can match the IDs in a manifest whose boundaries differ from those
-produced by the declared profile. Check `IsValid` for success.
-`ContentBoundariesVerified` tells you whether chunking ran, even if the
-result was a mismatch. A damaged manifest can trigger a second pass in
-`VerifyContentIntegrityAsync` when the profile is usable and the content
-can be read from its starting position again. None of these methods
-authenticates the manifest or its source.
+Check `IsValid` for success. Neither method authenticates the manifest or
+its source. Keep both input streams stable until the call completes. The
+caller owns them; after a failure do not rely on their current positions.
 
-Keep both input streams stable until the call completes. The caller owns
-them. After a failure do not rely on the current positions. For read-only
-files the integrity check can request up to four 4 MiB working buffers per
-call, in addition to metadata. Bound concurrent checks to fit your memory
-budget.
+## Trying unreleased Core changes from engineering main
+
+To use methods that are not in the published 0.1.1 API, pack this repository's
+`main` into a local feed (see [Building from source](#building-from-source))
+and register that feed. Run the pack command in this repository and the
+`add package` command in your consumer project:
+
+```text
+dotnet pack src/ChunkShift/ChunkShift.csproj -c Release -o <feed> -p:PackageVersion=0.0.0-local.1
+dotnet nuget add source <feed> --name chunkshift-local
+dotnet add package ChunkShift --version 0.0.0-local.1
+```
+
+Use a new local package version whenever you repack; NuGet caches packages by
+version.
+
+### Additional verification API (engineering main only)
+
+`VerifyContentIntegrityAsync(content, manifest)` checks that the bytes match
+recorded chunk lengths and IDs, with no trailing data. Unlike `VerifyAsync`,
+a successful result does not by itself establish the declared chunking
+boundaries. `ManifestVerificationResult.ContentBoundariesVerified` tells you
+whether chunking ran, even if the result was a mismatch. Neither symbol is
+available in the published 0.1.1 package.
+
+A damaged manifest can trigger a second pass in `VerifyContentIntegrityAsync`
+when the profile is usable and the content can be read from its starting
+position again. For read-only files the integrity check can request up to
+four 4 MiB working buffers per call, in addition to metadata. Bound
+concurrent checks to fit your memory budget. As with the published methods,
+check `IsValid` and authenticate the expected manifest through your own
+trusted distribution policy.
 
 ## Architecture
 
@@ -117,7 +131,7 @@ The current architecture sources of truth are:
 - [ROADMAP.md](ROADMAP.md) — program sequence, release gates and current critical path
 - [PLAN.md](PLAN.md) — milestone deliverables, tests, benchmarks and exit criteria
 
-The raw chunk-stream API shape is evidence-selected: issue [#20](https://github.com/definitely-stable/ChunkShift/issues/20) compared push/pull, contiguous/segmented payload and Task/ValueTask alternatives and froze the callback with borrowed `ReadOnlyMemory<byte>` ([phase-2 evidence](docs/benchmarks/SCANNER-API-PHASE2-EVIDENCE-2026-09-23.md)). Issue [#6](https://github.com/definitely-stable/ChunkShift/issues/6) froze the complete minimal Core public API and NativeAOT contract as the Core `0.1.0` candidate ([audit](docs/architecture/CORE-0.1-API-FREEZE.md)); that surface shipped unchanged in `0.1.0` and is the `PublicAPI.Shipped.txt` baseline here. Compare/diff is not part of Core `0.1.0`; it belongs to `ChunkShift.Patching`.
+The raw chunk-stream API shape is evidence-selected: issue [#20](https://github.com/definitely-stable/ChunkShift/issues/20) compared push/pull, contiguous/segmented payload and Task/ValueTask alternatives and froze the callback with borrowed `ReadOnlyMemory<byte>` ([phase-2 evidence](docs/benchmarks/SCANNER-API-PHASE2-EVIDENCE-2026-09-23.md)). Issue [#6](https://github.com/definitely-stable/ChunkShift/issues/6) froze the complete minimal Core public API and NativeAOT contract as the Core `0.1.0` candidate ([audit](docs/architecture/CORE-0.1-API-FREEZE.md)); that surface shipped unchanged in `0.1.0`. The shipped `0.1.1` packages are the current `PublicAPI.Shipped.txt` compatibility baseline in this repository. Compare/diff is not part of Core `0.1.0`; it belongs to `ChunkShift.Patching`.
 
 ## Product boundaries
 

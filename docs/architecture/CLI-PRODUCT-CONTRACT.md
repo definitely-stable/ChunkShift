@@ -84,6 +84,17 @@ Create/apply must document three distinct properties:
 2. **Atomic visibility under supported FS conditions:** a same-directory staging file is moved/renamed as one final operation, subject to platform/filesystem semantics.
 3. **Crash durability:** NOT promised for the first release. A file flush alone does not establish persistence of the directory entry under loss of power.
 
+File publication verifies content bytes, not filesystem metadata. A new output
+uses platform-default creation permissions; `--overwrite` and `--in-place`
+replace the directory entry and do not guarantee retention of the old file's
+mode bits (including Unix executability), ownership or ACLs. On Unix an update
+can therefore both remove executable bits and widen access relative to the old
+file, depending on the process umask. CSP does not authenticate a target mode.
+Applications installing executables or sensitive files should reconstruct in a
+protected staging directory, establish the trusted target metadata, and publish
+under their own installation policy (see RFC-0006 §3 and §4.3). This does not
+change the CLI's existing publication behavior.
+
 Treat overwrite, rename, cancellation and output error as separate state transitions. A successful operation followed by a stdout error is a post-commit reporting failure, not a rollback. Staging must be cleaned after pre-commit failures; an existing destination must survive failed validation and cancellation.
 
 Threat boundary for first release: ordinary trusted local directories, not a privileged CLI operating in an attacker-writable directory under adversarial concurrent filesystem mutation. String comparison and `File.ResolveLinkTarget` neither identify hard links in all cases nor close TOCTOU races. Reject known unsafe aliases and test symlink/hardlink behavior on both OSes, but do not claim resistance to hostile concurrent path swaps without a separately approved handle-relative design. Do not weaken existing SDK wrong-base/corrupt-patch guarantees.
