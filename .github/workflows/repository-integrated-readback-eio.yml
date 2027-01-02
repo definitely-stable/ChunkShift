@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'tools/repository-crash-lab/**'
-      - 'src/**'
+      - 'src/*'
+      - 'src/ChunkShift/**'
+      - 'src/ChunkShift.Repository/**'
       - 'Directory.Build.props'
       - 'Directory.Build.targets'
       - 'Directory.Packages.props'

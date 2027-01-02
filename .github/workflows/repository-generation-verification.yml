@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'src/*'
+      - 'src/ChunkShift/**'
       - 'src/ChunkShift.Repository/**'
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
@@ -15,7 +17,11 @@ on:
       - 'docs/research/results/data/REPO-PUBLISH-005-20270101-003/**'
       - 'docs/research/results/data/REPO-PUBLISH-008-20270101-001/**'
       - 'Directory.*.props'
+      - 'Directory.Build.targets'
       - 'global.json'
+      - 'NuGet.config'
+      - 'NuGet.Config'
+      - 'nuget.config'
       - '.github/workflows/repository-generation-verification.yml'
 
 permissions:
