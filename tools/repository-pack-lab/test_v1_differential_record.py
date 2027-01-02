@@ -63,7 +63,7 @@ class Receipt(unittest.TestCase):
                             windowLogs=[10, 11, 12, 14, 16, 17, 18, 19, 20], corpusSha256="a"*64,
                             singleSegment=dict(cases=455, corpusSha256="b"*64))
         self.diff = dict(oracle, seed=144, start=0, generated=65536, allCuts=False, crossChecked=65580,
-                         checks={"ACCEPT": 2048, "REJECT": 63532}, corpusSha256="c"*64)
+                         checks={"ACCEPT": 12_000, "REJECT": 53_580}, corpusSha256="c"*64)
         for name, row in (("start.json", self.start), ("windows.json", self.windows), ("run.log", self.diff)):
             (self.out / name).write_text(json.dumps(row))
         self.receipt = self.out / "receipt.json"
@@ -113,6 +113,34 @@ class Receipt(unittest.TestCase):
             path.write_text(info.replace(old, new))
             with self.subTest(replacement=new), self.assertRaises(ValueError):
                 record.finish(self.out, "success")
+            self.receipt.unlink()
+
+    def test_verdict_bounds_from_the_mutation_schedule(self):
+        import v1_differential as oracle
+
+        # Inspect a single mutation cycle. Only three mutation categories
+        # can yield either outcome, regardless of the runtime's zstd version.
+        cycle = [oracle.generated(144, i)[2] for i in range(len(oracle.MUTATIONS))]
+        self.assertEqual(cycle, ["ACCEPT"] * 7 + ["REJECT"] * 31 + [None] * 3)
+        golden = [row["fullVerify"] for row in oracle.load_examples(oracle.VECTORS)]
+        n, tail = divmod(self.diff["generated"], len(cycle))
+
+        def minimum(verdict):
+            return golden.count(verdict) + n * cycle.count(verdict) + cycle[:tail].count(verdict)
+
+        low, high = minimum("ACCEPT"), self.diff["crossChecked"] - minimum("REJECT")
+        self.assertEqual((low, high), (11_204, 15_998))
+        for accepted in (2048, low - 1, low, high, high + 1):
+            values = {"ACCEPT": accepted, "REJECT": self.diff["crossChecked"] - accepted}
+            (self.out / "run.log").write_text(json.dumps({**self.diff, "checks": values}))
+            with self.subTest(accepted=accepted):
+                if low <= accepted <= high:
+                    record.finish(self.out, "success")
+                    record.verify(self.out, record.sha(self.receipt))
+                else:
+                    with self.assertRaisesRegex(ValueError, "Differential coverage"):
+                        record.finish(self.out, "success")
+                    self.assertEqual(json.loads(self.receipt.read_bytes())["status"], "failed")
             self.receipt.unlink()
 
     def test_incomplete_or_failed_job_never_passes(self):

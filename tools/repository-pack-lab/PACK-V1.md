@@ -229,8 +229,12 @@ summary must match the recorded Python and libzstd versions.
 A passing receipt requires the successful job step,
 unchanged source, 44 verified vectors, 315 explicit and 455 single-segment
 window profiles, and all 65,580 Python/.NET comparisons (seed 144, 65,536
-generated plus 44 vectors). A failed receipt or interruption before sealing
-cannot qualify a campaign.
+generated plus 44 vectors). The 11 accepted vectors and the fixed cases
+of each 41-case mutation cycle imply at least 11,204 accepts. The 33
+rejected vectors and forced negative cases imply at least 49,582 rejects.
+Only three categories per full cycle can go either way. The recorder
+checks both bounds and the exact sum. A failed receipt or interruption
+before sealing cannot qualify a campaign.
 
 Extract the artifact **outside** a clean checkout of the measured commit.
 Keep the receipt digest from the trusted job log with the artifact receipt.

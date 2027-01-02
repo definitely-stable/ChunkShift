@@ -103,10 +103,15 @@ def results(out, finished):
     checks = diff["checks"]
     require(diff["python"] == start["python"] and diff["zstd"] == windows["zstd"] == start["zstd"],
             "Oracle runtime drift")
+    # The 41-case schedule forces seven successes then 31 rejections.
+    # Three unconstrained cases may go either way. The last 18 are fixed.
+    cycles, tail = divmod(65_536, 41)
+    min_accept = 11 + cycles * 7 + min(tail, 7)
+    min_reject = 33 + cycles * 31 + min(max(tail - 7, 0), 31)
     require(diff["seed"] == 144 and diff["start"] == 0 and diff["allCuts"] is False and
             diff["generated"] == 65536 and diff["crossChecked"] == 65536 + 44 and
             checks.keys() == {"ACCEPT", "REJECT"} and all(type(v) is int and v > 0 for v in checks.values()) and
-            checks["ACCEPT"] >= 11 and checks["REJECT"] >= 33 and
+            checks["ACCEPT"] >= min_accept and checks["REJECT"] >= min_reject and
             sum(checks.values()) == diff["crossChecked"], "Differential coverage")
     corpora = {name: data["corpusSha256"] for name, data in
                (("windows", windows), ("single_segment", single), ("differential", diff))}
