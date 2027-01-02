@@ -1,7 +1,7 @@
 # ChunkShift implementation plan
 
 Status: Active  
-Last reviewed: 2027-01-01 (Patching, scanner and Repository checkpoint)
+Last reviewed: 2027-01-02 (Repository qualification)
 
 Program order: [ROADMAP.md](ROADMAP.md)  
 Release policy: [docs/RELEASES.md](docs/RELEASES.md)  
@@ -404,7 +404,7 @@ Repository remains downstream of the useful local Patching loop, but its impleme
 
 Accepted in #475, [Repository R0 preflight](docs/architecture/REPOSITORY-R0-PREFLIGHT-20261124.md), governed by accepted RFC-0001 §12. Define logical-vs-physical identity, publication/ref CAS, reader and live-writer retention, crash/durability tiers and preregistered benchmark criteria. Run an independent-from-production abstract state-model oracle with GitHub-hosted Linux/Windows tests. Model acceptance is **not** proof of real filesystem crash safety. Do not freeze Pack v1 or publish Repository API in R0.
 
-Track the operational gaps in #133 and #144 against the [Repository qualification checklist](docs/architecture/REPOSITORY-PACK-QUALIFICATION-10.md).
+The [Repository checkpoint](docs/architecture/REPOSITORY-ENGINEERING-CHECKPOINT-20270102.md) records internal acceptance, scale limits and outstanding M5–M7 work. See the [pack qualification checklist](docs/architecture/REPOSITORY-PACK-QUALIFICATION-10.md) for the #133 ingest result and the remaining #138 and #144 decisions.
 
 ### M5 — Repository foundation
 

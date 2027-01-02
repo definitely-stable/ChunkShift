@@ -376,6 +376,7 @@ The [NativeAOT probe](../../tools/repository-native-aot-probe/Candidate.cs)
 adds append, compaction, rebuild and pinned-reader checks for both suites
 inside the existing CRC cases. The local run covers Linux x64, including a
 second process probe with runtime file sharing locks disabled to exercise
-the explicit lock. Independent Windows and Linux arm64 qualification,
-host crashes, remote storage semantics, payload reclamation and public API
-design require their own gates.
+the explicit lock. The [three-host restart check](REPOSITORY-GENERATION-QUALIFICATION-11.md#publication-failures-and-collection)
+covers the small process fixture on Linux x64, Linux ARM64 and Windows
+x64. Host crashes, remote storage semantics, payload reclamation and
+public API design require their own gates.

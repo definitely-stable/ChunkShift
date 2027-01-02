@@ -340,10 +340,16 @@ LOCK
    differential smoke, fixture cuts, codec and installer checks call
    the managed lab. Keep those results distinct from the native probe.
 2. **Run the full protocol.** The [manual Pack workflow](../../.github/workflows/repository-pack-v1.yml)
-   defines a 65,536-case seeded campaign and six full platform/engine
-   lanes. Reserve fresh RunIds, including one for the separate differential
-   campaign. Retain revision, tooling, source and corpus digests, raw
-   observations, failures and audits. Require exact index and payload
+   defines a 65,536-case seeded campaign plus 44 fixed vectors and six
+   full platform and engine lanes. Reserve a
+   [fresh block of seven serials](../../tools/repository-pack-lab/PACK-V1.md#manual-long-campaign-and-receipt)
+   per attempt. Retain revision, tooling, source and corpus digests, raw
+   observations, failures and audits. Select [one complete artifact per lane](../../tools/repository-pack-v1-bench/README.md#measurement-receipts-and-hosted-replay)
+   from the same dispatch and trusted checkout, including the differential
+   record. Pin receipt digests from the corresponding logs. Keep ZIP
+   digests separately. Run [offline verification](../../tools/repository-pack-v1-bench/campaign.py)
+   on that selection. Never combine partial rounds or count a local
+   smoke as a hosted lane. Require exact index and payload
    accounting, full-key and physical multiset recovery, identical restored
    logical bytes and no false acceptance. Compare the [locked corpora](../../tools/repository-pack-v1-bench/corpus-lock.json)
    across lanes. Match [fresh assembly inputs](../../tools/repository-pack-v1-bench/Workloads.cs)
