@@ -59,24 +59,31 @@ static async Task<int> ScanAsync(string contentPath, CancellationToken cancellat
 
 static async Task<int> CreateAsync(string contentPath, string manifestPath, CancellationToken cancellationToken)
 {
-    // Reserve the target first with CreateNew (O_EXCL): an existing manifest
-    // fails the run at once, before any content is read, and no other writer
-    // can take the name meanwhile. Until the run ends, the reservation is an
-    // empty file, which verify rejects.
-    new FileStream(manifestPath, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
-
-    // The manifest is written forward while the content is read, so a failed
-    // or cancelled run would leave an incomplete CSM behind. Write it to a
-    // uniquely named temporary file and rename it over the reservation only
-    // after success.
-    string temporaryPath = Invariant($"{manifestPath}.{Path.GetRandomFileName()}.tmp");
+    string destinationPath = Path.GetFullPath(manifestPath);
+    string directory = Path.GetDirectoryName(destinationPath)
+        ?? throw new ArgumentException("Expected a file destination.", nameof(manifestPath));
+    // Use a short sibling name independent of the destination basename's length.
+    string temporaryPath = Path.Combine(directory, $".chunkshift-{Guid.NewGuid():N}.tmp");
+    bool ownsReservation = false;
+    bool ownsTemporary = false;
     ManifestInfo info;
 
     try
     {
-        await using FileStream content = OpenRead(contentPath);
+        // Reserve the target first with CreateNew (O_EXCL): an existing manifest
+        // fails the run at once, before any content is read. Until publication,
+        // the reservation is an empty file, which verify rejects.
+        using (var reservation = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            ownsReservation = true;
+        }
+
+        // Write the manifest privately: a failed or cancelled run must not
+        // publish an incomplete CSM. Mark ownership only after CreateNew succeeds.
+        await using (FileStream content = OpenRead(contentPath))
         await using (FileStream manifest = new(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
+            ownsTemporary = true;
             info = await ChunkManifest.CreateAsync(
                 content,
                 manifest,
@@ -84,19 +91,41 @@ static async Task<int> CreateAsync(string contentPath, string manifestPath, Canc
                 cancellationToken);
         }
 
-        File.Move(temporaryPath, manifestPath, overwrite: true);
+        cancellationToken.ThrowIfCancellationRequested();
+        File.Move(temporaryPath, destinationPath, overwrite: true);
+        ownsTemporary = false;
+        ownsReservation = false;
     }
-    catch
+    finally
     {
-        File.Delete(temporaryPath);
-        File.Delete(manifestPath);
-        throw;
+        // Attempt both cleanups independently; neither may hide the original
+        // I/O or cancellation error. Never remove an unowned or published file.
+        if (ownsTemporary)
+        {
+            TryDelete(temporaryPath);
+        }
+        if (ownsReservation)
+        {
+            TryDelete(destinationPath);
+        }
     }
 
     Console.WriteLine(Invariant($"manifest-id={info.ManifestId}"));
     Console.WriteLine(Invariant($"profile={info.ProfileId} hash-suite={info.HashSuite}"));
     Console.WriteLine(Invariant($"content-bytes={info.ContentLength} chunks={info.ChunkCount}"));
     return 0;
+}
+
+static void TryDelete(string path)
+{
+    try
+    {
+        File.Delete(path);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        // Best effort: preserve the failure that prevented publication.
+    }
 }
 
 static async Task<int> VerifyAsync(string contentPath, string manifestPath, CancellationToken cancellationToken)
