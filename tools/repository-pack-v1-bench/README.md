@@ -42,6 +42,78 @@ in any evidence record. Smoke runs have one round, reduced workloads and
 preparation worker. Starts are independent processes. A failed gate stops
 the driver. Preserve failure details before rerunning with a fresh serial.
 
+## Measurement receipts and hosted replay
+
+The [manual workflow](../../.github/workflows/repository-pack-v1.yml)
+reserves [seven serials per attempt](../repository-pack-lab/PACK-V1.md#manual-long-campaign-and-receipt).
+The hosted job adds `--hosted`. It checks the checked-out SHA, workflow
+dispatch, attempt, serial, runner image, architecture and engine together.
+A complete lane validates all 463 worker records. Accelerated lanes on
+the selected hosts require `sse42-x64` or `arm64-crc`. A local portable
+fallback remains useful for diagnostics.
+
+Once the initial manifest exists, [the driver](run.py) records the current
+stage and cell outside the timed process. An ordinary failure preserves
+the count of successfully validated cells, the error type, a child exit
+code when available and SHA-256 digests of the files that survived.
+A rejected observation can be present in the raw log without counting as
+completed. Cancellation, host or storage loss can leave no receipt at all.
+Only a passed receipt with all files is eligible. Keep failed attempts
+separately. Never concatenate rows from different attempts.
+
+Use the successful workflow logs as an independent source of the seven
+`receipt.json SHA-256` values. Retain the artifact ZIP digests separately.
+Extract each selected artifact outside a clean checkout at the reviewed
+commit into a directory named exactly like the artifact. Use the same
+`GITHUB_RUN_ID`, checkout and first serial for all seven. A partial rerun
+can supply a **whole** replacement lane from another attempt. The
+selection is explicit and the verifier never chooses an attempt for you.
+
+| Position | Artifact prefix | Expected engine |
+| ---: | --- | --- |
+| 0 | `pack-v1-ubuntu-24.04-jit` | Linux x64 JIT |
+| 1 | `pack-v1-ubuntu-24.04-aot` | Linux x64 NativeAOT |
+| 2 | `pack-v1-ubuntu-24.04-arm-jit` | Linux ARM64 JIT |
+| 3 | `pack-v1-ubuntu-24.04-arm-aot` | Linux ARM64 NativeAOT |
+| 4 | `pack-v1-windows-2025-jit` | Windows x64 JIT |
+| 5 | `pack-v1-windows-2025-aot` | Windows x64 NativeAOT |
+| 6 | `pack-v1-differential` | Linux x64 Python and JIT |
+
+Append `-attempt-N` using the corresponding attempt number. Supply
+`selection.json` outside the checkout with this structure. Replace every
+placeholder with a trusted value. Numbers are decimal strings.
+
+```json
+{
+  "dispatch": "<run ID>",
+  "head": "<full commit SHA>",
+  "first_serial": "<first serial>",
+  "selected": [
+    {"attempt": "1", "sha256": "<receipt 0 digest>"},
+    {"attempt": "2", "sha256": "<receipt 1 digest>"},
+    {"attempt": "1", "sha256": "<receipt 2 digest>"},
+    {"attempt": "1", "sha256": "<receipt 3 digest>"},
+    {"attempt": "1", "sha256": "<receipt 4 digest>"},
+    {"attempt": "1", "sha256": "<receipt 5 digest>"},
+    {"attempt": "1", "sha256": "<receipt 6 digest>"}
+  ]
+}
+```
+
+```bash
+python3.14 -B tools/repository-pack-v1-bench/campaign.py "$artifacts" "$selection"
+```
+
+[Replay](campaign.py) checks the selected receipts and their raw files,
+runs the schedule and accounting audit for each engine, reproduces every
+summary and checks the differential receipt. The locked inputs must match
+on every runner. Fresh assembly inputs must agree within each identical
+set of binary hashes. Different assemblies stay in separate groups.
+A successful replay establishes consistency with those trusted digests.
+It cannot attest to an endpoint, reproduce a measurement, prove that a
+workflow was authorized, or approve a format decision. The historical
+005 and 006 captures predate these receipts and remain historical.
+
 ## Lanes and inputs
 
 | Lane | Work |
