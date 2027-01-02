@@ -1,0 +1,115 @@
+{
+  "EvidenceId": "REPO-REMOTE-001/EVIDENCE-20270101-002",
+  "ExperimentId": "REPO-REMOTE-001",
+  "issue": "https://github.com/definitely-stable/ChunkShift/issues/148",
+  "pullRequest": "https://github.com/definitely-stable/ChunkShift/pull/678",
+  "commit": "bc935c7891ea10eed8d4bb9403ce648c67f83989",
+  "merged": "a27961e785bfd3e406116caf6ad11fa10bb8c7f5",
+  "dirty": false,
+  "protocol": "tools/repository-local-ranges/README.md",
+  "protocolSha256": "8535f3d9c0673a19889986dc394b6a63a91f72f3e98861355eef434886b9f04a",
+  "definitionSha256": "fc32b34a8c9d01aabfe56dcfb69b8d3af00285d30142b46c2f2c69bbd5f48254",
+  "definitionCommand": "sha256sum tools/repository-local-ranges/*.{cs,csproj,md,py} | LC_ALL=C sort -k2 | sha256sum",
+  "workflow": ".github/workflows/repository-local-transfers.yml",
+  "workflowSha256": "acc914aa968792cb98a436504ca2a1f8dc30d9d3af92207d0d8b612adb69151e",
+  "workflowRun": "https://github.com/definitely-stable/ChunkShift/actions/runs/53210738732",
+  "attempt": 1,
+  "purpose": "Hosted Release JIT conformance. The checkout is the PR head. No native trace, physical media inventory, binary hash or durable IO measurement.",
+  "corpus": {
+    "Pack": "e8134c8ae3d16d2777c2f0e8e62802e6edc810f660285089652b9618ff83f980",
+    "Catalog": "18cc31a30551042237beafe0bafd23ccd91f7c6c658bdde005120ec7a4487093",
+    "Bytes": 425356,
+    "Frames": 55
+  },
+  "env": {
+    "DOTNET_PROCESSOR_COUNT": "1",
+    "DOTNET_TieredCompilation": "0"
+  },
+  "normalization": "Three Windows UTF-8 JSON files use LF in Git. For original SHA-256, restore every LF to CRLF on Windows files only. Linux JSON bytes are unchanged.",
+  "exclusions": "None. All three hosts, controls, lanes and raw sample rows retained.",
+  "runs": [
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-001-bc935c7-Linux-X64-gh53210738732",
+      "runner": "ubuntu-24.04",
+      "job": "https://github.com/definitely-stable/ChunkShift/actions/runs/53210738732/job/164778769865",
+      "conclusion": "success",
+      "artifact": "local-transfers-ubuntu-24.04-1",
+      "id": 18429552689,
+      "archiveSha256": "4bdf0bdbb5c565617e348a236228f80198d88f21ad06886abd0373ca9a7d5517",
+      "uploadedUtc": "2027-01-01T22:43:38Z",
+      "members": {
+        "local-ranges-check.json": {
+          "path": "linux-x64/check.json",
+          "originalSha256": "f9e12b1ff71ff7989ecfff98994ec8cfd6436230eecf56f092f77c7c50f00e3a"
+        },
+        "local-ranges-host.json": {
+          "path": "linux-x64/host.json",
+          "originalSha256": "1d9defbdc3078a4bf965ebc7aae602bda789be01bd5ed32d6bc7a4448b3f3406"
+        },
+        "local-ranges-sample.json": {
+          "path": "linux-x64/sample.json",
+          "originalSha256": "9f663e487ceb80958ccd9c545c8e312adb85339b84442495e825836d71d00bff"
+        }
+      }
+    },
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-001-bc935c7-Linux-ARM64-gh53210738732",
+      "runner": "ubuntu-24.04-arm",
+      "job": "https://github.com/definitely-stable/ChunkShift/actions/runs/53210738732/job/164778769575",
+      "conclusion": "success",
+      "artifact": "local-transfers-ubuntu-24.04-arm-1",
+      "id": 18429916523,
+      "archiveSha256": "27601c60aa0ff8dd54fbb47bd328e4eef7fb92db7586e5e9b6cd52e6c5af061f",
+      "uploadedUtc": "2027-01-01T22:40:58Z",
+      "members": {
+        "local-ranges-check.json": {
+          "path": "linux-arm64/check.json",
+          "originalSha256": "ad859c326fb84de173eb93cf886ff88053ea118e86f10c607e41a0eb0403ff90"
+        },
+        "local-ranges-host.json": {
+          "path": "linux-arm64/host.json",
+          "originalSha256": "9729299a13cb38717a91ff8f762086ff64669dcc72655b57117034cdd5364055"
+        },
+        "local-ranges-sample.json": {
+          "path": "linux-arm64/sample.json",
+          "originalSha256": "35dca51e6d68c31cf069786f21a597a13f398785d8845ebe8f570f916d656cf8"
+        }
+      }
+    },
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-001-bc935c7-Windows-X64-gh53210738732",
+      "runner": "windows-2025",
+      "job": "https://github.com/definitely-stable/ChunkShift/actions/runs/53210738732/job/164778769812",
+      "conclusion": "success",
+      "artifact": "local-transfers-windows-2025-1",
+      "id": 18430655695,
+      "archiveSha256": "e3bcd3126c5ae5a95724658d299b4f367a4694dd37418bb65f5a92b086f70a7b",
+      "uploadedUtc": "2027-01-01T22:43:31Z",
+      "members": {
+        "local-ranges-check.json": {
+          "path": "windows-x64/check.json",
+          "originalSha256": "178e8715d18fb3dbe7d0a2a2975f0fa1cd106dfd783ded27f7dcb4a59391df98"
+        },
+        "local-ranges-host.json": {
+          "path": "windows-x64/host.json",
+          "originalSha256": "1919ec3908be01dd34595a20311dd3421d1685b2f8b4905ead1d2fde1e1872f1"
+        },
+        "local-ranges-sample.json": {
+          "path": "windows-x64/sample.json",
+          "originalSha256": "6ce6a343fb109ab766b7a7ffec02f85bc97d24e6d14ada3298c431cf4ef51d3f"
+        }
+      }
+    }
+  ],
+  "filesSha256": {
+    "linux-x64/check.json": "f9e12b1ff71ff7989ecfff98994ec8cfd6436230eecf56f092f77c7c50f00e3a",
+    "linux-x64/host.json": "1d9defbdc3078a4bf965ebc7aae602bda789be01bd5ed32d6bc7a4448b3f3406",
+    "linux-x64/sample.json": "9f663e487ceb80958ccd9c545c8e312adb85339b84442495e825836d71d00bff",
+    "linux-arm64/check.json": "ad859c326fb84de173eb93cf886ff88053ea118e86f10c607e41a0eb0403ff90",
+    "linux-arm64/host.json": "9729299a13cb38717a91ff8f762086ff64669dcc72655b57117034cdd5364055",
+    "linux-arm64/sample.json": "35dca51e6d68c31cf069786f21a597a13f398785d8845ebe8f570f916d656cf8",
+    "windows-x64/check.json": "06d4fe933ed9c1b6a56ea53e0baeaae6ef352a1fc114b0f9e31f9bfb7d05f1fa",
+    "windows-x64/host.json": "e0f1304d659eedb54c13eedc06525dad90fb58cb10fbfaee83e33bd8d6b15468",
+    "windows-x64/sample.json": "f2cbff4a32540e65f214e04715f69ac1143c779e68d0591d37ae23fa66da3b2f"
+  }
+}

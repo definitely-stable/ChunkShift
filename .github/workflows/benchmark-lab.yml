@@ -12,6 +12,11 @@ on:
       - "src/ChunkShift/Profiles/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
       - "docs/architecture/PROFILE-FINGERPRINT-V1.md"
+      - "docs/research/results/data/REPO-COMP-004-20270101-002/**"
+      - "docs/research/results/data/REPO-COMP-005-20270102-002/**"
+      - "docs/research/results/data/REPO-INDEX-002-20270102-001/**"
+      - "docs/research/results/data/REPO-REMOTE-001-20270101-002/**"
+      - "docs/research/results/data/REPO-VERIFY-001-20270101-004/**"
       - "tools/release-compat/**"
       - "tools/repository-pack-v1-bench/**"
       - "tools/repository-pack-lab/v1_differential_record.py"
@@ -32,6 +37,11 @@ on:
       - "src/ChunkShift/Manifest/CsmReader.cs"
       - "src/ChunkShift/Chunking/**"
       - "src/ChunkShift/Primitives/Hash256.cs"
+      - "docs/research/results/data/REPO-COMP-004-20270101-002/**"
+      - "docs/research/results/data/REPO-COMP-005-20270102-002/**"
+      - "docs/research/results/data/REPO-INDEX-002-20270102-001/**"
+      - "docs/research/results/data/REPO-REMOTE-001-20270101-002/**"
+      - "docs/research/results/data/REPO-VERIFY-001-20270101-004/**"
       - "tools/release-compat/**"
       - "tools/repository-pack-v1-bench/**"
       - "tools/repository-pack-lab/v1_differential_record.py"
@@ -91,6 +101,21 @@ jobs:
         run: |
           set -euo pipefail
           python3 benchmarks/scripts/verify_patch_enc_005_phase_a_decoder.py
+
+      - name: Check retained Repository measurements against their recorded controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 48
+          data=docs/research/results/data
+          python -I -S -B "$data/REPO-COMP-004-20270101-002/check.py"
+          python -I -S -B "$data/REPO-COMP-005-20270102-002/verify.py"
+          python -I -S -B "$data/REPO-INDEX-002-20270102-001/verify.py" --self-test
+          for host in linux-x64 linux-arm64 windows-x64; do
+            pair="$data/REPO-REMOTE-001-20270101-002/$host"
+            python -I -S -B tools/repository-local-ranges/verify.py --pair "$pair/check.json" "$pair/sample.json"
+          done
+          python -S -B tools/repository-retention-model/run.py verify "$data/REPO-VERIFY-001-20270101-004/results.json"
 
       - name: Validate benchmark evidence scripts
         shell: bash

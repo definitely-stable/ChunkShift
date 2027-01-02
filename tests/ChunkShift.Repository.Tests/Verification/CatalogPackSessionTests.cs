@@ -562,4 +562,52 @@ public sealed class CatalogPackSessionTests : IDisposable
         Assert.Throws<OperationCanceledException>(() =>
             new VerifiedRepositorySnapshot(_directory, "main", new(), new CancellationToken(true)));
     }
+
+    [Fact]
+    public async Task RemoteRangeWithConsistentStoredCrcRejectsADictionaryBeforeDecode()
+    {
+        var activity = new PackCodecActivity();
+        var limits = new RepositoryLimits { Index = new() { Pack = new() { Activity = activity } } };
+        var pack = await WriteAsync(Data, Sha);
+        var store = new RepositoryStore(_directory, limits);
+        var head = (await store.PublishAsync("main", null, [pack])).Head;
+        using var view = store.Open(head);
+        var key = Key(Data, Sha);
+        var frame = Assert.Single(view.Locate(key)).Frame;
+        Assert.Equal(PackEncoding.ZstdSingleChunk, frame.Encoding);
+        var path = Path.Combine(_directory, pack.PackId.Value.ToHexLower() + ".pack");
+        byte[] image = await File.ReadAllBytesAsync(path);
+        int start = checked((int)frame.Offset);
+        image[start + 4] |= 1;
+
+        // A pinned partial read has no whole-pack proof. Give the fixture
+        // a matching CRC and consistent index envelopes so the decoder's
+        // explicit ban on Dictionary_ID is what must stop the read.
+        uint crc = ~RawPackCrc32C.Append(uint.MaxValue, image.AsSpan(start, frame.StoredLength), false);
+        var files = new PublicationFiles(_directory, limits, null);
+        var space = view.Generation.IndexSpace;
+        var index = files.Index(space);
+        var segment = IndexSegment.Create([new(pack.PackId, frame with { Crc32C = crc })],
+            new Dictionary<PackId, PackDescriptor> { [pack.PackId] = pack }, limits.Index);
+        index.Put(segment);
+        var catalog = IndexCatalog.Create([new(1, segment.Descriptor)], null, limits.Index);
+        index.Put(catalog);
+        var generation = CatalogGeneration.Encode(head, view.Root.Id, space, catalog.Id);
+        var id = new GenerationId(IndexWire.Hash(generation.AsSpan(^IndexWire.Footer)));
+        await File.WriteAllBytesAsync(files.GenerationPath(id), generation);
+        await using var server = new RangeLoopback(image);
+        using var remote = new HttpRangeSource(server.Uri, "\"test-v1\"");
+        using var reader = VerifiedRangeReader.BindCatalog(_directory, store.Resolve(id), limits,
+            source => remote.Endpoint(source));
+        using var output = new MemoryStream();
+        long calls = activity.DecoderCalls;
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            reader.RestoreAsync(new[] { new ChunkSlice(key, Data.Length, 0, 1, 0) }, output));
+        Assert.Contains("Dictionary_ID", error.Message);
+        Assert.Equal(1, remote.Requests);
+        Assert.Equal(0, remote.Retries);
+        Assert.Equal(calls, activity.DecoderCalls);
+        Assert.Empty(output.ToArray());
+        Assert.Equal(head, store.Head("main"));
+    }
 }

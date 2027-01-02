@@ -127,8 +127,14 @@ public sealed class ManifestWindowTests : IDisposable
         await store.RebuildAsync("main", head);
         using var reader = snapshot.LocalRanges();
         string destination = Path.Combine(_directory, "new.bin");
-        var summary = await ManifestRestore.ToNewFileAsync(windows, reader, 5, image.Length - 8, destination);
+        var observations = new List<RangeResult>();
+        var summary = await ManifestRestore.ToNewFileAsync(windows, reader, 5, image.Length - 8, destination,
+            observe: observations.Add);
         Assert.True(summary.Windows >= 2);
+        Assert.Equal(summary.Windows, observations.Count);
+        Assert.Equal(observations[0].FirstVerified, summary.FirstVerified);
+        Assert.Equal(observations.Max(r => r.LongestWaitForKey), summary.LongestWaitForKey);
+        Assert.All(observations, r => Assert.True(r.LongestWaitForKey >= r.FirstVerified));
         Assert.True(summary.Occurrences > summary.WindowKeys);
         Assert.InRange(summary.MaximumWindowBytes, 1, VerifiedPackSession.WindowBytes);
         Assert.Equal(image.AsSpan(5, image.Length - 8).ToArray(), File.ReadAllBytes(destination));

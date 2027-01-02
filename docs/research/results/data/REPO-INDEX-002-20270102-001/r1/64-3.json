@@ -1,0 +1,45 @@
+{
+  "index": 3,
+  "layout": 0,
+  "startedUtc": "2027-01-02T00:09:13.347213+00:00",
+  "finishedUtc": "2027-01-02T00:09:19.088852+00:00",
+  "worker": {
+    "repositorySha256": "9a0a25696a7d71c2694b57d7e454b2bb5724edc05561292705a483d3ff7e0032",
+    "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+    "catalogBytes": 22496,
+    "keys": "2f91c93c49e63f4371e82adc0bab651091d9a4ec8c642bb228104a3c8158f418",
+    "hits": 48,
+    "count": 64,
+    "digest": "5854b6cb605e7d6808cb99210c8611754116e3bfed68400db546dcecebf79624",
+    "budget": 67108864,
+    "maximumResidentBytes": 31009596,
+    "opens": 56,
+    "bytes": 1736537376,
+    "resident": 31009596,
+    "open": {
+      "ms": 9.6249,
+      "cpuMs": 9.633,
+      "allocated": 84368
+    },
+    "batch": {
+      "ms": 4375.4135,
+      "cpuMs": 4351.458,
+      "allocated": 31061240
+    },
+    "start": {
+      "rss": 50888704,
+      "peak": 50888704,
+      "managed": 205608,
+      "minor": 6281,
+      "major": 0
+    },
+    "finish": {
+      "rss": 82059264,
+      "peak": 82059264,
+      "managed": 31375088,
+      "minor": 13891,
+      "major": 0
+    },
+    "exitPeak": 85454848
+  }
+}

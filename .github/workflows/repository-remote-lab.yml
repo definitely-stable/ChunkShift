@@ -18,7 +18,9 @@ on:
       - 'docs/research/results/REPO-REMOTE-00[5-9]-*.md'
       - 'docs/research/results/data/REPO-REMOTE-00[4-9]-*/**'
       - 'docs/research/results/REPO-REMOTE-01[0-2]-*.md'
+      - 'docs/research/results/REPO-REMOTE-014-*.md'
       - 'docs/research/results/data/REPO-REMOTE-01[0-2]-*/**'
+      - 'docs/research/results/data/REPO-REMOTE-014-*/**'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +54,9 @@ jobs:
           set -euo pipefail
           ulimit -v 393216 -t 45
           timeout 60s python -I -S -B -m unittest discover -s tools/repository-static-lab
+          data=docs/research/results/data/REPO-REMOTE-014-20270102-001
+          timeout 60s python -I -S -B "$data/check.py" "$data"/run-*.json | cmp - "$data/report.log"
+          timeout 60s python -I -S -B "$data/check.py" --mutate "$data"/run-*.json | cmp - "$data/negative.log"
       - name: Verify the exact interval and progress traces and reject mutations
         shell: bash
         run: |

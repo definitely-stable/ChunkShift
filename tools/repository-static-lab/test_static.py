@@ -34,6 +34,20 @@ class StaticReaderTests(unittest.TestCase):
                 self.assertEqual(digest, first["inputs"][path])
         self.assertEqual(data["nginx"], first["nginx"])
 
+    def test_instrumented_reader(self):
+        path = BASE.parent / "REPO-REMOTE-009-20270102-002/run-003.json"
+        raw = path.read_bytes()
+        self.assertEqual(sha256(raw).hexdigest(),
+                         "ed6d299951b90aeb6404507d5998a04b0124f1de328a30c46879549b9db6c44d")
+        audit.replay(path)
+        data = json.loads(raw)
+        self.assertEqual(data["nginx"], load("run-002")["nginx"])
+        clients = [c[k] for c in data["cells"] for k in ("client", "restart") if k in c]
+        self.assertEqual(len(clients), 8)
+        for reader in clients:
+            for r in reader["reads"]:
+                self.assertTrue(0 < r["firstVerifiedTicks"] <= r["longestWaitTicks"] <= r["restoreTicks"])
+
     def test_negative_history(self):
         preflight = load("dev-preflight")
         self.assertEqual(preflight["cells"], [dict(mode="singles", service="origin")])

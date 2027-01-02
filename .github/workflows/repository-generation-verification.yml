@@ -7,6 +7,8 @@ on:
       - 'src/ChunkShift.Repository/**'
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
+      - 'tools/repository-gap-lab/**'
+      - 'docs/research/results/data/REPO-REMOTE-013-20270101-001/**'
       - 'tools/repository-pack-lab/**'
       - 'tools/repository-overlap-lab/**'
       - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
@@ -48,12 +50,31 @@ jobs:
             python -B tools/repository-verification-lab/qualify_stack.py --tests-only (Join-Path $env:RUNNER_TEMP 'generation-tests')
           }
           exit $LASTEXITCODE
+      - name: Verify policy-dependent transfer sizes on fresh loopback and retained ranges
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lab=tools/repository-gap-lab
+          data=docs/research/results/data/REPO-REMOTE-013-20270101-001
+          dotnet build "$lab" -c Release
+          DOTNET_PROCESSOR_COUNT=1 DOTNET_GCHeapHardLimit=18000000 \
+            timeout 90s dotnet "$lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll" > "$RUNNER_TEMP/gaps.json"
+          ulimit -v 131072 -t 45
+          timeout 55s python -I -S -B "$lab/check.py" "$RUNNER_TEMP/gaps.json"
+          timeout 55s python -I -S -B "$lab/check.py" "$data/trace.json"
+
       - name: Check reader and writer exclusion across processes and restart after interrupted GC
         shell: pwsh
         run: |
           dotnet build tools/repository-pack-lab -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tools/repository-pack-lab/v1_collection_process.py tools/repository-pack-lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll
+          exit $LASTEXITCODE
+      - name: Interrupt generation publication and compaction and verify restart in new processes
+        shell: pwsh
+        run: |
+          python -B tools/repository-pack-lab/v1_repository_process.py
           exit $LASTEXITCODE
       - name: Replay small physical generations with the independent oracle
         shell: pwsh

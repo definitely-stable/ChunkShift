@@ -113,14 +113,36 @@ the retry. This requires at most one extra key and PackId per candidate
 in this comparison mode. The normal greedy algorithm favors useful key
 count, then bytes plus the configured per-request penalty, then PackId.
 An optional local-first policy ranks local packs ahead of remote packs
-before applying the same greedy criteria. Merge a positive gap only when
-it fits the configured penalty and reduces the number of transfers after
-splitting at the lower of the policy and endpoint caps. Count requests
-using ceiling division, before any optional multipart grouping. Adjacent
-and overlapping intervals always share their union. Greedy selection
-may make more requests or
-exceed a window that a different plan could fit. These are bounded
-heuristics. They do not prove global optimality.
+before applying the same greedy criteria.
+
+Reserve complete stored frames and any proof coverage for **all** selected
+packs before spending transfer capacity on optional gaps. First take
+the union of touching and overlapping intervals. A positive gap between
+these runs is eligible up to and including `GapBytes`. It must save a
+transfer after splitting at the smaller of the policy and endpoint caps.
+Equality at this limit permits a tie in estimated bytes plus per-call
+cost. To require a strict saving at request price `C` and positive
+per-byte price `b`, choose `ceil(C / b) - 1` for the largest eligible
+integer gap. Clamp that value to the supported interval of 0 to 1 MiB.
+A zero limit still allows the union of touching and overlapping data.
+Compute this with ceiling division before any multipart grouping. Cost
+estimation can consider the current spare capacity. Once mandatory coverage
+is fixed, spend the actual remainder in selected pack order and then
+ascending offset. An independent `ExtraBytes` ceiling limits those
+additional bytes over the entire window per pass. The 16 MiB transfer
+ceiling still covers both required and extra bytes. Proof alignment is
+required coverage. No extra reads may be charged against decode or
+reorder capacity. Replanning after rejection starts a new bounded pass.
+
+In an ordinary bulk restore use BatchLocate and this plan for the
+whole logical window. Zero price keeps exact runs and can still require
+one GET per disjoint frame. Select a positive price for a measured
+endpoint where latency or request charges justify extra bytes, or use
+a supported disjoint transport. For example, with 960 KiB gaps and
+a 2 MiB overfetch allowance at most two such gaps can be bridged even
+when many more merges would save calls. No price or reduction in GETs
+is guaranteed on an arbitrary fragmented layout. Greedy choice of
+replicas can still miss a globally feasible cover.
 
 A RangeEndpoint can implement an exact batch read. Group consecutive
 intervals of one pack, up to eight and at most the configured request
@@ -172,3 +194,23 @@ different threads. A thrown observation aborts that request. Cancellation
 and malformed responses have no ordinary transport retry. Only a
 verified new key resets the reconstruction watchdog. Permanent failure
 of the stream or staging sink never installs a target.
+
+### Verified progress
+
+The successful range result records the elapsed time to the first
+verified key and the longest wait for a new key. The monotonic clock
+starts on entry to the range reader for that window. Count the initial
+wait and then each interval between consecutive first verifications
+of distinct keys. The clock is sampled under the same lock as the
+watchdog reset. A verified seed counts. A retry, duplicated occurrence
+or second verification of the same key does not start a new interval.
+An empty window reports zero. The reader keeps the existing bounded
+key set and three scalar durations.
+
+The manifest summary reports the first window's initial wait and the
+largest wait in any window. Windows are admitted separately. There is
+no cross-window clock. Metadata pinning, manifest planning, final sink
+drain and full-file verification can take additional time. Time to a
+verified key is distinct from time to first output. A failed operation
+returns no success summary. Measure timeout and cancellation separately
+at the caller, including any wait after the last verified key.
