@@ -140,12 +140,12 @@ public static class ChunkPatch
     /// </para>
     /// <para>
     /// The base manifest is read once into a materialized locator of at most
-    /// 4,194,304 records. The target manifest is copied byte-for-byte and read a
-    /// second time in lockstep with <paramref name="targetContent"/>,
-    /// every chunk of which is hashed against its <see cref="ChunkId"/>; the base
-    /// content is read at the offsets of candidate dictionary chunks. Streams
-    /// are never disposed, and only the target manifest and the base content are
-    /// repositioned.
+    /// 4,194,304 records. The target manifest must remain byte-for-byte stable
+    /// across verification, copying and any reread for records above the cache
+    /// limit. Every chunk of <paramref name="targetContent"/> is hashed against
+    /// its <see cref="ChunkId"/>. The base content is read at the offsets of
+    /// candidate dictionary chunks. Streams are never disposed, and only the
+    /// target manifest and the base content are repositioned.
     /// </para>
     /// <para>
     /// If the operation fails or is cancelled, the bytes already written remain
@@ -173,8 +173,8 @@ public static class ChunkPatch
     /// </exception>
     /// <exception cref="InvalidDataException">
     /// Either manifest is not a well-formed CSM representation or fails
-    /// verification, the target content does not match the target manifest, or
-    /// the base content does not match the base manifest.
+    /// verification, the target manifest changes between reads, or the target
+    /// or base content does not match its manifest.
     /// </exception>
     /// <exception cref="NotSupportedException">
     /// A manifest declares a hash suite this build does not support, the base
@@ -244,10 +244,10 @@ public static class ChunkPatch
     /// <c>BASE</c> section.
     /// </para>
     /// <para>
-    /// The target manifest is copied byte-for-byte and read a second time in
-    /// lockstep with <paramref name="targetContent"/>, every chunk of which is
-    /// hashed against its <see cref="ChunkId"/>. Streams are never disposed, and
-    /// only the target manifest is repositioned.
+    /// The target manifest must remain byte-for-byte stable across verification,
+    /// copying and any reread for records above the cache limit. Every chunk of
+    /// <paramref name="targetContent"/> is hashed against its <see cref="ChunkId"/>.
+    /// Streams are never disposed, and only the target manifest is repositioned.
     /// </para>
     /// <para>
     /// If the operation fails or is cancelled, the bytes already written remain
@@ -272,8 +272,8 @@ public static class ChunkPatch
     /// not by the returned task.
     /// </exception>
     /// <exception cref="InvalidDataException">
-    /// The manifest is not a well-formed CSM representation or fails
-    /// verification, or the target content does not match the target manifest.
+    /// The manifest is malformed, fails verification or changes between reads,
+    /// or the target content does not match the target manifest.
     /// </exception>
     /// <exception cref="NotSupportedException">
     /// The manifest declares a hash suite this build does not support, or the

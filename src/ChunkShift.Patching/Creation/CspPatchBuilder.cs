@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using ChunkShift.Patching.Encoding;
 using ChunkShift.Patching.Format;
 using ChunkShift.Patching.Hashing;
@@ -139,9 +140,10 @@ internal static partial class CspPatchBuilder
         }
 
         long targetStart = targetManifest.Position;
+        using var replay = new TargetManifestReplay(targetManifest);
         List<ChunkInfo>? targetRecords = [];
         ManifestInfo target = await ReadManifestAsync(
-            targetManifest,
+            replay,
             "target",
             chunk =>
             {
@@ -159,6 +161,8 @@ internal static partial class CspPatchBuilder
                 targetRecords.Add(chunk);
             },
             cancellationToken).ConfigureAwait(false);
+
+        replay.EndPass();
 
         if (baseInfo is not null && baseInfo.HashSuite != target.HashSuite)
         {
@@ -185,11 +189,18 @@ internal static partial class CspPatchBuilder
 
         // The Core reader rejects bytes after the TRAILER, so the manifest runs
         // from its start to the end of the stream.
-        targetManifest.Position = targetStart;
+        replay.Position = targetStart;
+        long length = replay.Length;
+        if (targetStart < 0 || length < targetStart || length - targetStart != target.PhysicalLength)
+        {
+            throw new InvalidDataException("The target manifest length changed between reads.");
+        }
+
         await writer.WriteTargetManifestAsync(
-            targetManifest,
-            checked(targetManifest.Length - targetStart),
+            replay,
+            target.PhysicalLength,
             cancellationToken).ConfigureAwait(false);
+        replay.EndPass();
 
         // D16: a patch created with a base always carries BASE, even when every
         // target chunk ends up in the payload.
@@ -202,7 +213,7 @@ internal static partial class CspPatchBuilder
 
         if (targetRecords is null)
         {
-            targetManifest.Position = targetStart;
+            replay.Position = targetStart;
         }
 
         if (execution.WorkerCount == 0)
@@ -212,7 +223,7 @@ internal static partial class CspPatchBuilder
                 baseRecords,
                 baseIds,
                 baseContent,
-                targetManifest,
+                replay,
                 targetRecords,
                 targetContent,
                 target.HashSuite,
@@ -227,13 +238,18 @@ internal static partial class CspPatchBuilder
                 baseRecords,
                 baseIds,
                 baseContent,
-                targetManifest,
+                replay,
                 targetRecords,
                 targetContent,
                 target.HashSuite,
                 policy,
                 execution,
                 cancellationToken).ConfigureAwait(false);
+        }
+
+        if (targetRecords is null)
+        {
+            replay.EndPass();
         }
 
         CspWriteResult result = await writer
@@ -248,6 +264,74 @@ internal static partial class CspPatchBuilder
             checked((long)result.PhysicalLength),
             checked((long)result.PayloadEntryCount),
             checked((long)result.StoredPayloadBytes));
+    }
+
+    // Bind the bytes copied to TCSM and any uncached record pass to the
+    // verified input. The CSM FileDigest excludes the trailer. This private
+    // digest covers every byte, is never serialized, and adds no source pass.
+    // Forward seek information for Core's remaining-physical-length checks.
+    private sealed class TargetManifestReplay(Stream source) : Stream
+    {
+        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        private byte[]? _verified;
+
+        internal void EndPass()
+        {
+            byte[] actual = _hash.GetHashAndReset();
+            if (_verified is not null && !CryptographicOperations.FixedTimeEquals(_verified, actual))
+            {
+                throw new InvalidDataException("The target manifest changed between reads.");
+            }
+
+            _verified ??= actual;
+        }
+
+        public override bool CanRead => source.CanRead;
+        public override bool CanSeek => source.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => source.Length;
+        public override long Position { get => source.Position; set => source.Position = value; }
+        public override long Seek(long offset, SeekOrigin origin) => source.Seek(offset, origin);
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer) => Observe(buffer, source.Read(buffer));
+
+        public override Task<int> ReadAsync(
+            byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            return Observe(buffer.Span, read);
+        }
+
+        private int Observe(ReadOnlySpan<byte> buffer, int read)
+        {
+            if ((uint)read > (uint)buffer.Length)
+            {
+                throw new InvalidOperationException(ByteCountMessage);
+            }
+
+            _hash.AppendData(buffer[..read]);
+            return read;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _hash.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 
     /// <summary>
@@ -1602,7 +1686,7 @@ internal static partial class CspPatchBuilder
                 byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
                 if (Candidate.Length != 0)
                 {
-                    ArrayPool<byte>.Shared.Return(Candidate);
+                    ArrayPool<byte>.Shared.Return(Candidate, clearArray: true);
                 }
 
                 Candidate = next;
@@ -1627,7 +1711,7 @@ internal static partial class CspPatchBuilder
                 byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
                 if (_frame.Length != 0)
                 {
-                    ArrayPool<byte>.Shared.Return(_frame);
+                    ArrayPool<byte>.Shared.Return(_frame, clearArray: true);
                 }
 
                 _frame = next;
@@ -1650,7 +1734,7 @@ internal static partial class CspPatchBuilder
         {
             if (buffer.Length != 0)
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
                 buffer = [];
             }
         }
@@ -1659,7 +1743,7 @@ internal static partial class CspPatchBuilder
         {
             if (buffer.Length != 0)
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
             }
 
             return [];
