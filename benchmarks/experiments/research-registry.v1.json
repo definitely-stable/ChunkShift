@@ -553,8 +553,8 @@
       "status": "DEFER",
       "question": "How do A2.4d Z1-L3 and hardware-verified C0H compare on all four holdouts in each suite and host?",
       "protocol": "tools/repository-a24d-pair/PROTOCOL.md",
-      "evidence": "docs/research/results/REPO-COMP-005-EVIDENCE-20270101-001.md",
-      "decision": "DEFER default changes. The Linux x64 control reproduced historical geometry and independently verified 16 images in the short budget. Timing was inconclusive. Hosted comparisons remain open."
+      "evidence": "docs/research/results/REPO-COMP-005-EVIDENCE-20270102-002.md",
+      "decision": "DEFER default changes. All three hosted targets verified the historical A2.4d pair. On holdouts using compressed frames Z1-L3 p95 was 1.634–3.603 times C0H and sequential throughput was 0.361–0.669 times C0H. Fixed24 qualification remains separate."
     },
     {
       "id": "REPO-INDEX-005",
