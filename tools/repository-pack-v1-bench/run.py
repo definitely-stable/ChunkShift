@@ -1,6 +1,5 @@
 """Run one sequential, isolated REPO-PACK-001 host/engine lane."""
 import argparse
-import datetime as dt
 import gzip
 import hashlib
 import json
@@ -14,27 +13,20 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from audit import audit, micro, path_data, schedule, validate_inputs
+from audit import audit, check_worker, micro, path_data, schedule, validate_inputs
+from lane import assignment, record as capture, sha, utc
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 PROTOCOL = REPO / 'docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md'
 LAB = HERE.parent / 'repository-compression-lab'
 APP = 'ChunkShift.Repository.PackV1Bench'
+SEEDS = dict(micro=144024, mixed=144001, queries=991144, replay_queries=20261227)
 BUILDS = HERE / 'obj/isolated'
-
-
-def sha(path):
-    with path.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
 def command(*args):
     return subprocess.check_output(args, text=True, cwd=REPO).strip()
-
-
-def utc():
-    return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
 def state():
@@ -42,7 +34,9 @@ def state():
 
 
 def definitions():
-    files = [PROTOCOL, REPO / 'Directory.Build.props', REPO / 'Directory.Packages.props', REPO / 'global.json',
+    files = [PROTOCOL, REPO / '.github/workflows/repository-pack-v1.yml',
+             HERE.parent / 'repository-pack-lab/v1_differential_record.py',
+             REPO / 'Directory.Build.props', REPO / 'Directory.Packages.props', REPO / 'global.json',
              LAB / 'A24dCorpusGenerator.cs', LAB / 'A24dPackFormat.cs', LAB / 'ReaderOperationProfile.cs']
     files += [f for f in HERE.iterdir() if f.suffix in {'.cs', '.py', '.csproj', '.json'}]
     return {f.relative_to(REPO).as_posix(): sha(f) for f in sorted(files)}
@@ -133,6 +127,7 @@ def main():
     parser.add_argument('--out', type=Path, required=True, help='new directory outside the checkout')
     parser.add_argument('--serial', type=int, required=True, help='fresh three-digit RunId suffix')
     parser.add_argument('--storage', default='unspecified', help='host storage description')
+    parser.add_argument('--hosted', action='store_true', help='require the manual workflow job identity')
     args = parser.parse_args()
     sections = args.sections.split(',')
     if len(set(sections)) != len(sections) or not set(sections) <= {'micro', 'matrix', 'stress', 'replay'}:
@@ -155,15 +150,26 @@ def main():
                     rid=rid, head=head, dirty=dirty, command=sys.argv, python=platform.python_version(),
                     storage=args.storage, definitions=definitions(), sdk=command('dotnet', '--version'),
                     load_before=load(), isolation='one fresh process per lane per round, serial',
-                    seeds=dict(micro=144024, mixed=144001, queries=991144, replay_queries=20261227),
+                    seeds=SEEDS,
                     crc='portable unless explicit h lane', providers=dependencies(),
                     project_target='net10.0', tiered_compilation=0)
     definition = json.dumps(metadata['definitions'], sort_keys=True, separators=(',', ':')).encode()
     metadata['definition_sha256'] = hashlib.sha256(definition).hexdigest()
+    if args.hosted:
+        env = os.environ
+        metadata['hosted'] = assignment(metadata, env['GITHUB_RUN_ID'], env['FIRST_SERIAL'],
+                                        int(env['LANE']), env['GITHUB_RUN_ATTEMPT'], env['GITHUB_SHA'])
     out.mkdir(parents=True)
     manifest = out / 'manifest.json'
     manifest.write_text(json.dumps(metadata, indent=2) + '\n')
     print(run_id, args.mode, flush=True)
+    with capture(out, metadata) as progress:
+        measure(args, out, metadata, progress)
+
+
+def measure(args, out, metadata, progress):
+    manifest = out / 'manifest.json'
+    rid, sections = metadata['rid'], metadata['sections']
     lab_output = BUILDS / 'bin/ChunkShift.Repository.CompressionLab/release'
     replay = 'replay' in sections
     with tempfile.TemporaryDirectory(dir=out) as folder:
@@ -172,47 +178,61 @@ def main():
             cmd, worker = build(args.engine, rid, replay, temp, log)
         metadata.update(build=cmd, worker=worker, binary_sha256=binaries(worker))
         if replay:
-            metadata['binary_corpus'] = {name: sha(lab_output / (name + '.dll')) for name in
-                ('ChunkShift', 'ChunkShift.Repository', 'ChunkShift.Repository.CompressionLab',
-                 'ZstdSharp', 'Blake3')}
+            def corpus_binaries():
+                return {name: sha(lab_output / (name + '.dll')) for name in
+                        ('ChunkShift', 'ChunkShift.Repository', 'ChunkShift.Repository.CompressionLab',
+                         'ZstdSharp', 'Blake3')}
+            metadata['binary_corpus'] = corpus_binaries()
+        # A failed worker still needs the build identity and exact input pins.
+        manifest.write_text(json.dumps(metadata, indent=2) + '\n')
         with gzip.open(out / 'raw.jsonl.gz', 'wt', encoding='utf-8', compresslevel=6) as lines:
             def execute(spec, *params):
+                progress['stage'] = 'worker'
                 start, t = utc(), time.monotonic()
                 raw = subprocess.check_output([*worker, args.mode, *map(str, params)], cwd=REPO,
                                               env={**os.environ, 'DOTNET_TieredCompilation': '0'})
+                progress['stage'] = 'validate'
                 record = json.loads(raw)
-                if (record['Host']['Architecture'].lower() != architecture or
-                        record['Host']['Engine'] != args.engine):
-                    raise ValueError('Worker platform mismatch')
                 row = dict(spec=spec, start=start, seconds=time.monotonic() - t, data=record)
                 lines.write(json.dumps(row, separators=(',', ':')) + '\n')
                 lines.flush()
+                check_worker(metadata, record['Host'])
                 print(*spec, f"{row['seconds']:.3f}s", flush=True)
                 return record
 
             inputs = {}
             for spec in schedule(sections, args.mode):
+                progress['cell'] = spec
                 kind, index, *cell = spec
                 if kind == 'prepare':
                     info = execute(spec, 'prepare', temp, args.sections, lab_output)
                     inputs = validate_inputs(info['Workloads'], sections, args.mode)
                 elif kind == 'micro':
                     info = execute(spec, 'micro', 'reverse' if index % 2 else 'forward')
-                    list(micro(info['Micro'], args.mode, info['Host']['Frequency']))
+                    list(micro(info['Micro'], args.mode, info['Host']['Frequency'], index % 2 == 1))
                 else:
                     with tempfile.TemporaryDirectory(dir=temp) as work:
                         info = execute(spec, 'path', temp, *cell, 'reverse' if index % 2 else 'forward', work)
                         name, suite, target, lane = cell
                         probes = 64 if args.mode == 'smoke' or kind == 'size' else 1024
-                        path_data(info['Path'], inputs[name, suite], lane, target, args.mode, info['Host'], probes)
+                        path_data(info['Path'], inputs[name, suite], lane, target, args.mode, info['Host'], probes,
+                                  index % 2 == 1)
 
-        metadata['changed'] = (state() != (head, dirty) or definitions() != metadata['definitions']
+                progress['completed'] += 1
+                progress['cell'] = None
+
+        progress['stage'] = 'source'
+        metadata['changed'] = (state() != (metadata['head'], metadata['dirty'])
+                               or definitions() != metadata['definitions']
+                               or (replay and corpus_binaries() != metadata['binary_corpus'])
                                or binaries(worker) != metadata['binary_sha256'])
     if metadata['changed'] and args.mode == 'full':
         raise RuntimeError('Source state changed during measurement')
     metadata.update(finished=utc(), load_after=load(), raw_sha256=sha(out / 'raw.jsonl.gz'))
     manifest.write_text(json.dumps(metadata, indent=2) + '\n')
+    progress['stage'] = 'audit'
     audit(out)
+    progress['stage'] = 'audited'
     print(f'Audit PASS. Manifest {sha(manifest)}', flush=True)
 
 
