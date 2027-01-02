@@ -186,9 +186,12 @@ storage and restore benefit under [R0](REPOSITORY-R0-PREFLIGHT-20261124.md#pre-r
 | 14. Stable Core and CSM | Covered | [Compatibility](PACK-V1-CANDIDATE.md#6-example-and-compatibility) and [fixture checks](#independent-replay). No Core storage API or new persisted logical identifier. |
 
 The [pre-freeze comparison](../research/results/REPO-PACK-001-PREFREEZE-EVIDENCE-20261227-001.md)
-tested checkpoint and variable-length alternatives. Its `PrefixSumCompact24`
-is a different representation from Fixed24 with explicit UInt64 physical
-offsets. The [full-key controls](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#full-key-lookup-alternatives-for-145)
+tested checkpoint and variable-length alternatives. Its
+[PrefixSumCompact24 control](../../tools/repository-pack-lab/DirectoryEncodingBench.cs#L207)
+uses the same 24-byte row layout as [Fixed24](PACK-V1-CANDIDATE.md#L75),
+including an explicit UInt64 physical offset. That directory experiment
+did not cover the complete Pack v1 wire contract.
+The [full-key controls](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#full-key-lookup-alternatives-for-145)
 compare direct and two-level layouts. These results do not qualify a
 compressed offset implementation on ARM64. Further integer compression
 requires its own bounded-access, corruption and platform evidence.
