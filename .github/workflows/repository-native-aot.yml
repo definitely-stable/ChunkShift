@@ -4,7 +4,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'src/**'
+      - 'src/*'
+      - 'src/ChunkShift/**'
+      - 'src/ChunkShift.Repository/**'
       - 'tools/repository-native-aot-probe/**'
       - 'tools/repository-pack-lab/**'
       - 'tools/csm-fixtures/blake3_reference.py'
