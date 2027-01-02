@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       first_serial:
-        description: First of six unused consecutive REPO-PACK-001 serials (1 to 994)
+        description: First of seven unused consecutive REPO-PACK-001 serials (1 to 993)
         required: true
         type: number
 
@@ -31,21 +31,38 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.14'
+      - name: Reserve the differential RunId
+        id: record
+        shell: bash
+        env:
+          FIRST_SERIAL: ${{ inputs.first_serial }}
+        run: |
+          set -euo pipefail
+          lab=tools/repository-pack-lab
+          python -B -m unittest discover -s "$lab" -p test_v1_differential_record.py
+          python -B "$lab/v1_differential_record.py" begin "$RUNNER_TEMP/pack-differential" "$FIRST_SERIAL"
       - name: Run seeded cases against the repository reader
+        id: campaign
         shell: bash
         run: |
           set -euo pipefail
           lab=tools/repository-pack-lab
           dll="$lab/bin/Release/net10.0/ChunkShift.Repository.PackLab.dll"
           directory="$RUNNER_TEMP/pack-differential"
-          mkdir "$directory"
           git rev-parse HEAD > "$directory/head.txt"
           git status --porcelain > "$directory/status.txt"
           dotnet --info > "$directory/dotnet.txt"
           dotnet build "$lab/ChunkShift.Repository.PackLab.csproj" -c Release
-          python -B "$lab/v1_vectors.py" --verify
+          python -B "$lab/v1_vectors.py" --verify | tee "$directory/vectors.log"
           python -B "$lab/v1_windows.py" "$dll" | tee "$directory/windows.json"
           python -B "$lab/v1_differential.py" --seed 144 --cases 65536 --verifier dotnet "$dll" v1-verify-lines 2>&1 | tee "$directory/run.log"
+      - name: Seal the differential receipt
+        if: always() && steps.record.outcome == 'success'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.campaign.outcome }}
+        run: |
+          python -B tools/repository-pack-lab/v1_differential_record.py finish "$RUNNER_TEMP/pack-differential" "$OUTCOME"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -88,10 +105,8 @@ jobs:
           IMAGE: ${{ matrix.os }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:FIRST_SERIAL -notmatch '^[1-9][0-9]{0,2}$' -or [int]$env:FIRST_SERIAL -gt 994) {
-            throw 'Select six unused consecutive serials between 1 and 999.'
-          }
-          $serial = [int]$env:FIRST_SERIAL + [int]$env:LANE
+          $serial = python -B tools/repository-pack-lab/v1_differential_record.py serial $env:FIRST_SERIAL $env:LANE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $out = Join-Path $env:RUNNER_TEMP 'pack-results'
           python -B tools/repository-pack-v1-bench/run.py --mode full --engine $env:ENGINE --sections micro,matrix,stress,replay --serial $serial --out $out --storage "GitHub hosted $env:IMAGE"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

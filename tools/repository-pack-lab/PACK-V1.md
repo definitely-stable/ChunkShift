@@ -192,6 +192,44 @@ python3.14 -B "$lab/v1_differential.py" --seed 144 --start 123 --cases 1 \
 The golden vectors run on every invocation. Finite seeded checks do not
 establish exhaustive validity or a format freeze.
 
+### Manual long campaign and receipt
+
+Reserve **seven unused consecutive REPO-PACK-001 serials** before
+dispatching [the manual workflow](../../.github/workflows/repository-pack-v1.yml).
+Supply `first_serial` from 1 through 993. The six platform and engine lanes
+keep offsets 0 through 5. The Linux x64 differential job uses offset 6.
+Each RunId uses its own UTC start date and the measured commit. Check prior
+reservations and concurrent dispatches before choosing a range. The workflow
+checks bounds and rejects GitHub reruns. It cannot reserve serials across
+independent dispatches. Keep failures and dispatch with **seven fresh
+serials** for a retry, even after cancellation.
+
+The `pack-v1-differential` artifact keeps `start.json` with the RunId,
+dispatch, clean head, runtime and hardware. The definition SHA-256 covers
+the recursive Git tree listing of the workflow, build inputs, lab, reference
+and product sources selected in [the recorder](v1_differential_record.py).
+Keep the exact [job commands](../../.github/workflows/repository-pack-v1.yml)
+and `dotnet.txt` with the record. The final `receipt.json` binds all seven
+input files by SHA-256. A passing receipt requires the successful job step,
+unchanged source, 44 verified vectors, 315 explicit and 455 single-segment
+window profiles, and all 65,580 Python/.NET comparisons (seed 144, 65,536
+generated plus 44 vectors). A failed receipt or interruption before sealing
+cannot qualify a campaign.
+
+Extract the artifact **outside** a clean checkout of the measured commit.
+Keep the receipt digest from the trusted job log with the artifact receipt.
+From that checkout's root, substitute the actual path and digest.
+
+```bash
+python3.14 -B tools/repository-pack-lab/v1_differential_record.py verify \
+    /path/to/pack-v1-differential "$RECEIPT_SHA256"
+```
+
+This checks provenance, recorded corpus digests and coverage. Regenerating
+the images requires a new run. Retain the raw data and independent digest
+according to the [research policy](../../docs/research/README.md#raw-evidence-retention)
+before CI artifacts expire.
+
 ## Local installation and real process loss
 
 After the Release build above, run on Linux x64, Linux ARM64 or Windows x64.
