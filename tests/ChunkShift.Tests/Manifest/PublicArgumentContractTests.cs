@@ -178,6 +178,8 @@ public sealed class PublicArgumentContractTests
 
         await Assert.ThrowsAsync<NotSupportedException>(
             async () => await reader.ReadAsync(new ChunkInfo[4]));
+        Assert.False(reader.IsCompleted);
+        Assert.Null(reader.VerificationResult);
 
         // The failed read leaves the reader unusable, reported at the call site.
         Assert.Throws<InvalidOperationException>(() =>
