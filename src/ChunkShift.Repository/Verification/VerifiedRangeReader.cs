@@ -13,6 +13,29 @@ internal sealed record RangeResult(int OutputBytes, int UniqueFrames, int Packs,
     internal long VerifiedRepositoryBytes { get; init; }
     internal long SegmentBytesOpened { get; init; }
     internal int ReorderBytes { get; init; }
+    internal TimeSpan LongestWaitForKey { get; init; }
+}
+
+// The same event advances both the watchdog and the timing sample.
+// Each elapsed value is relative to entry into this window. A retry or
+// a second placement of the same key cannot hide a wait for a new key.
+internal struct VerificationProgress
+{
+    private HashSet<ChunkObjectKey>? _seen;
+    private TimeSpan _last;
+    internal readonly int Count => _seen?.Count ?? 0;
+    internal TimeSpan First { get; private set; }
+    internal TimeSpan LongestWait { get; private set; }
+
+    internal bool Add(ChunkObjectKey key, TimeSpan elapsed)
+    {
+        if (!(_seen ??= []).Add(key)) return false;
+        if (_seen.Count == 1) First = elapsed;
+        var wait = elapsed - _last;
+        if (wait > LongestWait) LongestWait = wait;
+        _last = elapsed;
+        return true;
+    }
 }
 
 /// <summary>
@@ -194,9 +217,8 @@ internal sealed partial class VerifiedRangeReader : IDisposable
             int supplied = 0;
             var buffer = stream == null ? null : new byte[window.OutputBytes];
             var rejected = new HashSet<Hash256>();
-            var progress = new HashSet<ChunkObjectKey>();
+            VerificationProgress progress = default;
             var gate = new Lock();
-            TimeSpan first = default;
             int packs = 0, ranges = 0, locations = 0, selected = 0;
             long opened = _indexBytes?.Invoke() ?? 0;
             long verified = 0;
@@ -285,11 +307,8 @@ internal sealed partial class VerifiedRangeReader : IDisposable
                 token.ThrowIfCancellationRequested();
                 lock (gate)
                 {
-                    if (progress.Add(key))
-                    {
-                        if (progress.Count == 1) first = Stopwatch.GetElapsedTime(start);
+                    if (progress.Add(key, Stopwatch.GetElapsedTime(start)))
                         timeout.CancelAfter(_policy.Watchdog);
-                    }
                 }
                 foreach (var use in window.Occurrences[key])
                 {
@@ -383,9 +402,10 @@ internal sealed partial class VerifiedRangeReader : IDisposable
             }
 
             ct.ThrowIfCancellationRequested();
-            return new(window.OutputBytes, progress.Count, packs, ranges, transfers, authenticated, first,
+            return new(window.OutputBytes, progress.Count, packs, ranges, transfers, authenticated, progress.First,
                 rejected.OrderBy(id => id.ToHexLower(), StringComparer.Ordinal).ToArray())
             {
+                LongestWaitForKey = progress.LongestWait,
                 InputFrames = supplied,
                 CandidateLocations = locations,
                 SelectedFrames = selected,
