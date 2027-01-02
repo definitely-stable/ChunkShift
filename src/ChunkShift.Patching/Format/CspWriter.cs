@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using ChunkShift.Patching.Hashing;
 using ChunkShift.Primitives;
@@ -55,6 +56,12 @@ internal sealed class CspWriter : IDisposable
 {
     internal const int DefaultPayloadBlockBytes = 4 * 1024 * 1024;
 
+    // Start below the 85,000-byte LOH threshold and pool up to 1 MiB (larger
+    // blocks allocate exact size so ArrayPool power-of-two rounding never
+    // turns a 4 MiB + 36 B block into an 8 MiB array under D17).
+    private const int InitialBlockBufferBytes = 64 * 1024;
+    private const int MaxPooledBlockBufferBytes = 1024 * 1024;
+
     // Bounded pieces for the embedded TCSM copy, mirroring the CSM encoder's
     // write granularity. The writer never materializes the whole manifest.
     private const int ManifestCopyBytes = 81_920;
@@ -92,10 +99,12 @@ internal sealed class CspWriter : IDisposable
     private readonly Stream _destination;
     private readonly IncrementalPatchHash _hasher;
     private readonly int _payloadBlockBytes;
+    private readonly int _maxBlockBufferBytes;
     private readonly int _maximumPayloadEntries;
-    private readonly byte[] _blockBuffer;
     private readonly byte[] _sectionScratch;
 
+    private byte[] _blockBuffer = [];
+    private bool _blockBufferPooled;
     private PidxRecord[] _index = new PidxRecord[64];
     private int _indexCount;
     private int _blockEntryCount;
@@ -150,8 +159,8 @@ internal sealed class CspWriter : IDisposable
         _destination = destination;
         _hasher = PatchHashing.CreateIncremental(hashSuite);
         _payloadBlockBytes = payloadBlockBytes;
+        _maxBlockBufferBytes = checked(BlockEntriesOffset + payloadBlockBytes + CspFormat.CrcSize);
         _maximumPayloadEntries = maximumPayloadEntries;
-        _blockBuffer = new byte[checked(BlockEntriesOffset + payloadBlockBytes + CspFormat.CrcSize)];
         _sectionScratch = new byte[SectionScratchBytes];
     }
 
@@ -200,33 +209,42 @@ internal sealed class CspWriter : IDisposable
                 _sectionScratch.AsMemory(0, CspFormat.SectionHeaderSize),
                 cancellationToken).ConfigureAwait(false);
 
-            byte[] copyBuffer = new byte[ManifestCopyBytes];
-            long remaining = length;
+            int copyChunk = (int)Math.Min(ManifestCopyBytes, length);
+            byte[] copyBuffer = ArrayPool<byte>.Shared.Rent(copyChunk);
 
-            while (remaining > 0)
+            try
             {
-                int requested = (int)Math.Min((long)copyBuffer.Length, remaining);
-                int read = await manifest
-                    .ReadAsync(copyBuffer.AsMemory(0, requested), cancellationToken)
-                    .ConfigureAwait(false);
+                long remaining = length;
 
-                if ((uint)read > (uint)requested)
+                while (remaining > 0)
                 {
-                    throw new InvalidOperationException(
-                        "The target manifest stream returned a byte count outside the Stream contract.");
+                    int requested = (int)Math.Min((long)copyChunk, remaining);
+                    int read = await manifest
+                        .ReadAsync(copyBuffer.AsMemory(0, requested), cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if ((uint)read > (uint)requested)
+                    {
+                        throw new InvalidOperationException(
+                            "The target manifest stream returned a byte count outside the Stream contract.");
+                    }
+
+                    if (read == 0)
+                    {
+                        throw new InvalidDataException(
+                            "The target manifest ended before its declared length.");
+                    }
+
+                    await WriteHashedAsync(
+                        copyBuffer.AsMemory(0, read),
+                        cancellationToken).ConfigureAwait(false);
+
+                    remaining -= read;
                 }
-
-                if (read == 0)
-                {
-                    throw new InvalidDataException(
-                        "The target manifest ended before its declared length.");
-                }
-
-                await WriteHashedAsync(
-                    copyBuffer.AsMemory(0, read),
-                    cancellationToken).ConfigureAwait(false);
-
-                remaining -= read;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(copyBuffer);
             }
 
             _tcsWritten = true;
@@ -413,6 +431,13 @@ internal sealed class CspWriter : IDisposable
         }
 
         _disposed = true;
+        if (_blockBufferPooled && _blockBuffer.Length != 0)
+        {
+            ArrayPool<byte>.Shared.Return(_blockBuffer);
+        }
+
+        _blockBuffer = [];
+        _blockBufferPooled = false;
         _hasher.Dispose();
     }
 
@@ -580,12 +605,49 @@ internal sealed class CspWriter : IDisposable
     private void AppendEntryToBlock(CspPayloadEntry entry, ReadOnlySpan<byte> storedBytes)
     {
         int metadataSize = GetEntryMetadataSize(entry);
-        Span<byte> destination = _blockBuffer.AsSpan(
-            checked(BlockEntriesOffset + (int)_blockEntryBytes),
-            checked(metadataSize + storedBytes.Length));
+        int entryOffset = checked(BlockEntriesOffset + (int)_blockEntryBytes);
+        int entryLength = checked(metadataSize + storedBytes.Length);
+        EnsureBlockBuffer(checked(entryOffset + entryLength + CspFormat.CrcSize));
+
+        Span<byte> destination = _blockBuffer.AsSpan(entryOffset, entryLength);
 
         WriteEntryMetadata(destination, entry, checked((uint)storedBytes.Length));
         storedBytes.CopyTo(destination[metadataSize..]);
+    }
+
+    private void EnsureBlockBuffer(int required)
+    {
+        if (_blockBuffer.Length >= required)
+        {
+            return;
+        }
+
+        int initial = Math.Min(InitialBlockBufferBytes, _maxBlockBufferBytes);
+        int targetSize = _blockBuffer.Length == 0
+            ? Math.Min(_maxBlockBufferBytes, Math.Max(required, initial))
+            : (int)Math.Min(
+                (long)_maxBlockBufferBytes,
+                Math.Max((long)required, (long)_blockBuffer.Length * 2));
+
+        bool nextPooled = targetSize <= MaxPooledBlockBufferBytes;
+        byte[] next = nextPooled
+            ? ArrayPool<byte>.Shared.Rent(targetSize)
+            : new byte[targetSize];
+
+        if (_blockEntryBytes > 0)
+        {
+            _blockBuffer
+                .AsSpan(BlockEntriesOffset, checked((int)_blockEntryBytes))
+                .CopyTo(next.AsSpan(BlockEntriesOffset));
+        }
+
+        if (_blockBufferPooled && _blockBuffer.Length != 0)
+        {
+            ArrayPool<byte>.Shared.Return(_blockBuffer);
+        }
+
+        _blockBuffer = next;
+        _blockBufferPooled = nextPooled;
     }
 
     private void AppendIndexRecord(
@@ -778,51 +840,59 @@ internal sealed class CspWriter : IDisposable
             + (ulong)CspFormat.CrcSize);
 
         int batchEntries = Math.Min(_indexCount, PidxBatchEntries);
-        byte[] buffer = new byte[
+        int bufferSize =
             PidxEntriesOffset
             + (batchEntries * CspFormat.PidxEntrySize)
-            + CspFormat.CrcSize];
+            + CspFormat.CrcSize;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
 
-        _pidxSectionOffset = Offset;
-        WriteSectionHeader(
-            buffer.AsSpan(0, CspFormat.SectionHeaderSize),
-            CspFormat.PayloadIndex,
-            CspFormat.RequiredSectionFlag,
-            payloadLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            buffer.AsSpan(CspFormat.SectionHeaderSize, sizeof(uint)),
-            CspFormat.IndexVersion);
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            buffer.AsSpan(CspFormat.SectionHeaderSize + sizeof(uint), sizeof(uint)),
-            checked((uint)_indexCount));
-
-        uint crc = Crc32C.Start();
-        crc = Crc32C.Append(crc, buffer.AsSpan(0, PidxEntriesOffset));
-        await WriteHashedAsync(
-            buffer.AsMemory(0, PidxEntriesOffset),
-            cancellationToken).ConfigureAwait(false);
-
-        for (int start = 0; start < _indexCount; start += PidxBatchEntries)
+        try
         {
-            int count = Math.Min(PidxBatchEntries, _indexCount - start);
-            int batchLength = checked(count * CspFormat.PidxEntrySize);
+            _pidxSectionOffset = Offset;
+            WriteSectionHeader(
+                buffer.AsSpan(0, CspFormat.SectionHeaderSize),
+                CspFormat.PayloadIndex,
+                CspFormat.RequiredSectionFlag,
+                payloadLength);
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                buffer.AsSpan(CspFormat.SectionHeaderSize, sizeof(uint)),
+                CspFormat.IndexVersion);
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                buffer.AsSpan(CspFormat.SectionHeaderSize + sizeof(uint), sizeof(uint)),
+                checked((uint)_indexCount));
 
-            FillIndexBatch(buffer, start, count);
-            crc = Crc32C.Append(
-                crc,
-                buffer.AsSpan(PidxEntriesOffset, batchLength));
-
+            uint crc = Crc32C.Start();
+            crc = Crc32C.Append(crc, buffer.AsSpan(0, PidxEntriesOffset));
             await WriteHashedAsync(
-                buffer.AsMemory(PidxEntriesOffset, batchLength),
+                buffer.AsMemory(0, PidxEntriesOffset),
+                cancellationToken).ConfigureAwait(false);
+
+            for (int start = 0; start < _indexCount; start += PidxBatchEntries)
+            {
+                int count = Math.Min(PidxBatchEntries, _indexCount - start);
+                int batchLength = checked(count * CspFormat.PidxEntrySize);
+
+                FillIndexBatch(buffer, start, count);
+                crc = Crc32C.Append(
+                    crc,
+                    buffer.AsSpan(PidxEntriesOffset, batchLength));
+
+                await WriteHashedAsync(
+                    buffer.AsMemory(PidxEntriesOffset, batchLength),
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                buffer,
+                Crc32C.Finalize(crc));
+            await WriteHashedAsync(
+                buffer.AsMemory(0, CspFormat.CrcSize),
                 cancellationToken).ConfigureAwait(false);
         }
-
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            buffer,
-            Crc32C.Finalize(crc));
-        await WriteHashedAsync(
-            buffer.AsMemory(0, CspFormat.CrcSize),
-            cancellationToken).ConfigureAwait(false);
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     private void FillIndexBatch(byte[] buffer, int start, int count)

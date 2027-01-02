@@ -1079,6 +1079,20 @@
       "note": "Zero src/ changes; 23/23 scenarios SHA-256 verified and 14/14 independent decode.py checks passed across Godot PCK v2, UnityFS v7 (Uncompressed/LZ4-shifted/LZ4-aligned/LZMA-solid), Unreal PAK v8, 3.0 GiB >int.MaxValue isolated net10.0/net11.0 runs (+51.2-52.9 MiB Apply RSS over idle), SQLite+FTS5 (1%/10%/VACUUM), GGUF v3, ONNX, and Desktop App Folder control."
     },
     {
+      "id": "PATCH-CREATE-001",
+      "issues": [
+        220,
+        225,
+        181
+      ],
+      "area": "patching-create",
+      "status": "ADOPT",
+      "question": "Create I/O & LOH optimization (CspPatchBuilder/CspWriter/CliApp), CDict loop-inversion gate, and multi-base v1..v5 -> v6 CI fan-out memoization",
+      "evidence": "docs/benchmarks/PATCH-CREATE-R2-EVIDENCE-2027-01.md",
+      "machineLedger": "benchmarks/experiments/patch-create-r2-20270101.json",
+      "decision": "Part 1 I/O, single-pass targetManifest and lazy/pooled LOH buffers ADOPT (-62.9% to -86.8% steady allocs, 3.29x-4.00x fewer base seeks, 2->1 targetManifest seeks, 100% byte-identical CSP SHA-256); Part 2 batched CDict DEFER (1.28x-1.48x wall vs +16.4 MiB net10.0 / +29.2 MiB net11.0 VmHWM); Part 3 #220 persisted sidecar stays DEFER while #225 ephemeral keyed CI fan-out memoization is EVIDENCE_READY (-29.6%..-44.7% wall / -30.7%..-45.1% CPU, 5/5 byte-identical + 4/4 negative controls pass)."
+    },
+    {
       "id": "REPO-INGEST-001",
       "issues": [
         133,

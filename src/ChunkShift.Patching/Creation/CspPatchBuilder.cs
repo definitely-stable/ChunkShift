@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using ChunkShift.Patching.Encoding;
 using ChunkShift.Patching.Format;
@@ -17,9 +18,9 @@ namespace ChunkShift.Patching.Creation;
 /// set by <c>MaximumMaterializedManifestRecords</c>, the emitted-identity set by
 /// <c>MaximumPayloadEntries</c>, and the per-chunk work by one target chunk and
 /// one dictionary of at most <see cref="CspDictionary.MaximumBytes"/> per
-/// candidate. The target manifest is verified, embedded byte-for-byte as
-/// <c>TCSM</c> and re-read in lockstep with the target content, so the patch is
-/// written forward-only.
+/// candidate. The target manifest is verified once (collecting its records up to
+/// a bounded cap, falling back to streaming re-read only above that cap) and
+/// embedded byte-for-byte as <c>TCSM</c>, so the patch is written forward-only.
 /// </para>
 /// <para>
 /// How the payload pass runs is a <see cref="CspCreateExecution"/>
@@ -41,6 +42,11 @@ internal static partial class CspPatchBuilder
 
     // CSP-V1-CANDIDATE section 8, MaximumMaterializedManifestRecords.
     private const int MaximumBaseRecords = 4_194_304;
+
+    // Bounded target record cache (~3.6 MiB max under D17) to avoid a second
+    // full ManifestReader parse on ordinary files while keeping gigantic
+    // manifests strictly streaming.
+    private const int MaximumMaterializedTargetRecords = 65_536;
 
     private const string ByteCountMessage =
         "A stream returned a byte count outside the Stream contract.";
@@ -133,10 +139,25 @@ internal static partial class CspPatchBuilder
         }
 
         long targetStart = targetManifest.Position;
+        List<ChunkInfo>? targetRecords = [];
         ManifestInfo target = await ReadManifestAsync(
             targetManifest,
             "target",
-            onRecord: null,
+            chunk =>
+            {
+                if (targetRecords is null)
+                {
+                    return;
+                }
+
+                if (targetRecords.Count >= MaximumMaterializedTargetRecords)
+                {
+                    targetRecords = null;
+                    return;
+                }
+
+                targetRecords.Add(chunk);
+            },
             cancellationToken).ConfigureAwait(false);
 
         if (baseInfo is not null && baseInfo.HashSuite != target.HashSuite)
@@ -179,7 +200,10 @@ internal static partial class CspPatchBuilder
                 cancellationToken).ConfigureAwait(false);
         }
 
-        targetManifest.Position = targetStart;
+        if (targetRecords is null)
+        {
+            targetManifest.Position = targetStart;
+        }
 
         if (execution.WorkerCount == 0)
         {
@@ -189,6 +213,7 @@ internal static partial class CspPatchBuilder
                 baseIds,
                 baseContent,
                 targetManifest,
+                targetRecords,
                 targetContent,
                 target.HashSuite,
                 policy,
@@ -203,6 +228,7 @@ internal static partial class CspPatchBuilder
                 baseIds,
                 baseContent,
                 targetManifest,
+                targetRecords,
                 targetContent,
                 target.HashSuite,
                 policy,
@@ -282,6 +308,7 @@ internal static partial class CspPatchBuilder
         HashSet<ChunkId> baseIds,
         Stream? baseContent,
         Stream targetManifest,
+        List<ChunkInfo>? targetRecords,
         Stream targetContent,
         HashSuiteId hashSuite,
         CspEncoderPolicy policy,
@@ -292,8 +319,7 @@ internal static partial class CspPatchBuilder
         // are never compared with the raw bytes.
         using CspPayloadEncoder? encoder = CreateEncoder(policy);
         using CspPayloadEncoder? cheapEncoder = CreateCheapEncoder(policy);
-
-        var entryBuffers = new EntryBuffers();
+        using var entryBuffers = new EntryBuffers();
         CreateBufferPool? pool = null;
         BaseCandidateCache? cache = null;
         BaseChunkSource? source = null;
@@ -307,7 +333,7 @@ internal static partial class CspPatchBuilder
             }
             else
             {
-                source = new StreamBaseChunkSource(baseRecords, baseContent, gate: null);
+                source = CreateDirectBaseChunkSource(baseRecords, baseContent, concurrent: false, out _);
             }
         }
 
@@ -316,6 +342,7 @@ internal static partial class CspPatchBuilder
             await ReadTargetEntriesAsync(
                 baseIds,
                 targetManifest,
+                targetRecords,
                 targetContent,
                 hashSuite,
                 new TargetChunkBuffer(pool: null),
@@ -402,6 +429,7 @@ internal static partial class CspPatchBuilder
     private static async Task ReadTargetEntriesAsync(
         HashSet<ChunkId> baseIds,
         Stream targetManifest,
+        List<ChunkInfo>? targetRecords,
         Stream targetContent,
         HashSuiteId hashSuite,
         TargetChunkBuffer buffer,
@@ -411,58 +439,48 @@ internal static partial class CspPatchBuilder
     {
         var emitted = new HashSet<ChunkId>();
 
-        await using ManifestReader reader = await ManifestReader
-            .OpenAsync(targetManifest, cancellationToken)
-            .ConfigureAwait(false);
-
-        var batch = new ChunkInfo[ManifestBatchEntries];
-        int count;
-
-        while ((count = await reader
-            .ReadAsync(batch, cancellationToken)
-            .ConfigureAwait(false)) != 0)
+        if (targetRecords is not null)
         {
-            for (int index = 0; index < count; index++)
+            for (int index = 0; index < targetRecords.Count; index++)
             {
-                ChunkInfo chunk = batch[index];
-
-                if (progress is not null)
-                {
-                    progress.Index = chunk.Index;
-                }
-
-                Memory<byte> bytes = buffer.Get(chunk.Length);
-                await ReadExactlyAsync(
+                await ProcessTargetRecordAsync(
+                    targetRecords[index],
+                    baseIds,
+                    emitted,
                     targetContent,
-                    bytes,
-                    "The target content ended before the target manifest's declared length.",
+                    hashSuite,
+                    buffer,
+                    progress,
+                    onEntry,
                     cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            await using ManifestReader reader = await ManifestReader
+                .OpenAsync(targetManifest, cancellationToken)
+                .ConfigureAwait(false);
 
-                // Every record is checked, including those the base or an
-                // earlier entry supplies: the patch must describe the caller's
-                // content, not only the chunks it happens to store.
-                if (PatchHashing.Hash(hashSuite, bytes.Span) != chunk.Id.Value)
+            var batch = new ChunkInfo[ManifestBatchEntries];
+            int count;
+
+            while ((count = await reader
+                .ReadAsync(batch, cancellationToken)
+                .ConfigureAwait(false)) != 0)
+            {
+                for (int index = 0; index < count; index++)
                 {
-                    throw new InvalidDataException(
-                        "The target content does not match the target manifest: " +
-                        $"record {chunk.Index} does not hash to its ChunkId.");
+                    await ProcessTargetRecordAsync(
+                        batch[index],
+                        baseIds,
+                        emitted,
+                        targetContent,
+                        hashSuite,
+                        buffer,
+                        progress,
+                        onEntry,
+                        cancellationToken).ConfigureAwait(false);
                 }
-
-                if (baseIds.Contains(chunk.Id) || !emitted.Add(chunk.Id))
-                {
-                    Advance(progress, chunk);
-                    continue;
-                }
-
-                if (emitted.Count > CspFormat.DefaultMaximumPayloadEntries)
-                {
-                    throw new NotSupportedException(
-                        "The patch needs more than 1,048,576 payload entries " +
-                        "(CSP-V1-CANDIDATE section 8, MaximumPayloadEntries).");
-                }
-
-                await onEntry(chunk, bytes, buffer).ConfigureAwait(false);
-                Advance(progress, chunk);
             }
         }
 
@@ -486,6 +504,56 @@ internal static partial class CspPatchBuilder
             throw new InvalidDataException(
                 "The target content is longer than the target manifest describes.");
         }
+    }
+
+    private static async ValueTask ProcessTargetRecordAsync(
+        ChunkInfo chunk,
+        HashSet<ChunkId> baseIds,
+        HashSet<ChunkId> emitted,
+        Stream targetContent,
+        HashSuiteId hashSuite,
+        TargetChunkBuffer buffer,
+        TargetProgress? progress,
+        Func<ChunkInfo, ReadOnlyMemory<byte>, TargetChunkBuffer, ValueTask> onEntry,
+        CancellationToken cancellationToken)
+    {
+        if (progress is not null)
+        {
+            progress.Index = chunk.Index;
+        }
+
+        Memory<byte> bytes = buffer.Get(chunk.Length);
+        await ReadExactlyAsync(
+            targetContent,
+            bytes,
+            "The target content ended before the target manifest's declared length.",
+            cancellationToken).ConfigureAwait(false);
+
+        // Every record is checked, including those the base or an
+        // earlier entry supplies: the patch must describe the caller's
+        // content, not only the chunks it happens to store.
+        if (PatchHashing.Hash(hashSuite, bytes.Span) != chunk.Id.Value)
+        {
+            throw new InvalidDataException(
+                "The target content does not match the target manifest: " +
+                $"record {chunk.Index} does not hash to its ChunkId.");
+        }
+
+        if (baseIds.Contains(chunk.Id) || !emitted.Add(chunk.Id))
+        {
+            Advance(progress, chunk);
+            return;
+        }
+
+        if (emitted.Count > CspFormat.DefaultMaximumPayloadEntries)
+        {
+            throw new NotSupportedException(
+                "The patch needs more than 1,048,576 payload entries " +
+                "(CSP-V1-CANDIDATE section 8, MaximumPayloadEntries).");
+        }
+
+        await onEntry(chunk, bytes, buffer).ConfigureAwait(false);
+        Advance(progress, chunk);
     }
 
     // Once a record is handled, a later failure (the next manifest batch, the
@@ -621,7 +689,6 @@ internal static partial class CspPatchBuilder
             return best;
         }
 
-        buffers.EnsureDictionaries();
         bool haveDictionary = false;
         int bestStart = 0;
         int bestCount = 0;
@@ -633,7 +700,7 @@ internal static partial class CspPatchBuilder
                 continue;
             }
 
-            Memory<byte> dictionary = buffers.Candidate.AsMemory(0, length);
+            Memory<byte> dictionary = buffers.GetCandidateMemory(length);
             await baseChunks
                 .ReadAsync(start, count, dictionary, cancellationToken)
                 .ConfigureAwait(false);
@@ -726,7 +793,6 @@ internal static partial class CspPatchBuilder
             return best;
         }
 
-        buffers.EnsureDictionaries();
         bool haveDictionary = false;
         int bestStart = 0;
         int bestCount = 0;
@@ -738,7 +804,7 @@ internal static partial class CspPatchBuilder
                 continue;
             }
 
-            Memory<byte> dictionary = buffers.Candidate.AsMemory(0, length);
+            Memory<byte> dictionary = buffers.GetCandidateMemory(length);
             long readStart = Stopwatch.GetTimestamp();
             await baseChunks
                 .ReadAsync(start, count, dictionary, cancellationToken)
@@ -852,7 +918,6 @@ internal static partial class CspPatchBuilder
 
         if (policy.DictionaryChunks != 0 && baseChunks is not null)
         {
-            buffers.EnsureDictionaries();
             int ordinal = 0;
 
             foreach (int start in GetCandidateStarts(baseRecords, targetChunk.Offset, policy, researchStarts))
@@ -864,7 +929,7 @@ internal static partial class CspPatchBuilder
                     continue;
                 }
 
-                Memory<byte> dictionary = buffers.Candidate.AsMemory(0, length);
+                Memory<byte> dictionary = buffers.GetCandidateMemory(length);
                 await baseChunks
                     .ReadAsync(start, count, dictionary, cancellationToken)
                     .ConfigureAwait(false);
@@ -977,7 +1042,6 @@ internal static partial class CspPatchBuilder
 
         if (policy.DictionaryChunks != 0 && baseChunks is not null)
         {
-            buffers.EnsureRankedDictionaries();
             bool researchUnion = researchSelector is not null;
             int ordinal = 0;
             List<RankedStart> starts = FindRankedStarts(
@@ -997,7 +1061,7 @@ internal static partial class CspPatchBuilder
                     continue;
                 }
 
-                Memory<byte> dictionary = buffers.Candidate.AsMemory(0, length);
+                Memory<byte> dictionary = buffers.GetCandidateMemory(length);
                 await baseChunks
                     .ReadAsync(start, count, dictionary, cancellationToken)
                     .ConfigureAwait(false);
@@ -1507,10 +1571,13 @@ internal static partial class CspPatchBuilder
     /// Buffers <see cref="ChooseEntryAsync"/> reuses across candidates and
     /// chunks: the dictionary being tried, the best dictionary so far (each at
     /// most <see cref="CspDictionary.MaximumBytes"/>) and a copy of the best
-    /// frame so far.
+    /// frame so far. Buffers grow lazily on demand and return to
+    /// <see cref="ArrayPool{T}.Shared"/> on disposal.
     /// </summary>
-    private sealed class EntryBuffers
+    private sealed class EntryBuffers : IDisposable
     {
+        private const int InitialBufferBytes = 64 * 1024;
+
         private byte[] _frame = [];
 
         internal byte[] Candidate { get; private set; } = [];
@@ -1522,28 +1589,26 @@ internal static partial class CspPatchBuilder
         internal byte[] Rank2 { get; private set; } = [];
 
         /// <summary>
-        /// Allocates the exhaustive chooser's scratch and selected dictionary.
+        /// Ensures <see cref="Candidate"/> can hold <paramref name="length"/>
+        /// dictionary bytes, growing lazily up to <see cref="CspDictionary.MaximumBytes"/>.
         /// </summary>
-        internal void EnsureDictionaries()
+        internal Memory<byte> GetCandidateMemory(int length)
         {
-            if (Candidate.Length == 0)
+            if (Candidate.Length < length)
             {
-                Candidate = new byte[CspDictionary.MaximumBytes];
-                Best = new byte[CspDictionary.MaximumBytes];
-            }
-        }
+                int nextSize = Math.Min(
+                    CspDictionary.MaximumBytes,
+                    Math.Max(length, Candidate.Length == 0 ? InitialBufferBytes : Candidate.Length * 2));
+                byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
+                if (Candidate.Length != 0)
+                {
+                    ArrayPool<byte>.Shared.Return(Candidate);
+                }
 
-        /// <summary>
-        /// Allocates exactly one scratch plus two retained dictionaries for H4/H7.
-        /// </summary>
-        internal void EnsureRankedDictionaries()
-        {
-            if (Candidate.Length == 0)
-            {
-                Candidate = new byte[CspDictionary.MaximumBytes];
-                Rank1 = new byte[CspDictionary.MaximumBytes];
-                Rank2 = new byte[CspDictionary.MaximumBytes];
+                Candidate = next;
             }
+
+            return Candidate.AsMemory(0, length);
         }
 
         internal void KeepCandidateAsBest() => (Candidate, Best) = (Best, Candidate);
@@ -1558,11 +1623,46 @@ internal static partial class CspPatchBuilder
         {
             if (_frame.Length < frame.Length)
             {
-                _frame = new byte[Math.Max(frame.Length, _frame.Length * 2)];
+                int nextSize = Math.Max(frame.Length, _frame.Length == 0 ? InitialBufferBytes : _frame.Length * 2);
+                byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
+                if (_frame.Length != 0)
+                {
+                    ArrayPool<byte>.Shared.Return(_frame);
+                }
+
+                _frame = next;
             }
 
             frame.CopyTo(_frame);
             return _frame.AsMemory(0, frame.Length);
+        }
+
+        public void Dispose()
+        {
+            ReturnAndClear(ref _frame);
+            Candidate = ReturnSlot(Candidate);
+            Best = ReturnSlot(Best);
+            Rank1 = ReturnSlot(Rank1);
+            Rank2 = ReturnSlot(Rank2);
+        }
+
+        private static void ReturnAndClear(ref byte[] buffer)
+        {
+            if (buffer.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                buffer = [];
+            }
+        }
+
+        private static byte[] ReturnSlot(byte[] buffer)
+        {
+            if (buffer.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            return [];
         }
     }
 
