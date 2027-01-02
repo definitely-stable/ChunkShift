@@ -805,6 +805,7 @@
       "bandwidthEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-006.md",
       "lifecycleEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-007.md",
       "replicationEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20261231-008.md",
+      "memoryBackedEvidence": "docs/research/results/REPO-INDEX-002-EVIDENCE-20270102-001.md",
       "decision": "ADOPT direct A, bounded ordering, grouped dense reads, verified buffer reuse, exact caching of fitting generations and optional stable size targets in the private candidate. DEFER general E2 storage and a universal transfer schedule. With a pooled connection set, pinned directory and shared 100 MiB/s link, only dense E2 2x8 cleared the paired same-concurrency screen. E2 4x4 led 2x8 on both mixtures. A4 led the gapped case. E2 reproduced the canonical bytes and reduced serial whole-snapshot transfers, but needs 3.82x the new immutable bytes on the localized update and supports one homogeneous L1."
     },
     {

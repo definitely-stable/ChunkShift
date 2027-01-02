@@ -1,0 +1,116 @@
+{
+  "experiment": "REPO-INDEX-002",
+  "issues": [
+    145
+  ],
+  "startedUtc": "2027-01-02T00:08:39.986135+00:00",
+  "runId": "REPO-INDEX-002/RUN-20270102-011-b0650bb-linux-x64",
+  "commit": "b0650bb0a6442ec3ee7d8c1135a4a720939c9ffc",
+  "dirty": false,
+  "definitionSha256": "b67ed0d4011813c22b8a38c81edb5e3c65bf765a10501a4120d584ab6f62aab0",
+  "sourceSha256": {
+    "../../docs/architecture/GLOBAL-INDEX-V1-CANDIDATE.md": "f52d09697ffa101102c6f4261582c9e15d2c06e31fd66ed053746a12c8db1541",
+    "../../src/ChunkShift.Repository/Indexes/GlobalIndex.cs": "8c8f772e6046f9600085f44eeb40ad1ae4f73536c935856de7ba3ab20923f50c",
+    "../../src/ChunkShift.Repository/Indexes/IndexCatalog.cs": "900dd873c4bd62851052bd1fb533d9d71cf64fe09540cc495daa305ea5ecdb10",
+    "../../src/ChunkShift.Repository/Indexes/IndexLimits.cs": "fc50f6dbe28ae2a0f038eae407633367b63da68337147f1bc9db503c4c0751d6",
+    "../../src/ChunkShift.Repository/Indexes/IndexRebuilder.cs": "1f028360ada2167c4e664bb1435a619cc3d73d4ebc4f2e1d1b85523eb046d43e",
+    "../../src/ChunkShift.Repository/Indexes/IndexSegment.cs": "e499da6f6f31f7834c264682e950d39f014243eb5e84261e4de157dabacdee70",
+    "../../src/ChunkShift.Repository/Indexes/IndexStore.cs": "5e471cf5a01a964f2e902ab5c543766af513b26ac3a664d0b6a52f5b8488ad7f",
+    "../../src/ChunkShift.Repository/Indexes/IndexWire.cs": "dde2828f3afc98e66b2e1ba76284ededd4ff1126b3a38a905a8173f1c890cc14",
+    "../../src/ChunkShift.Repository/Indexes/LocationSort.cs": "7c77c68083cb4fdda53639f48e39e324a4d0a2dcee54d8b88039e3ebe49129e9",
+    "../../src/ChunkShift.Repository/Indexes/SegmentOutput.cs": "9c53c9872da986a46d657b5430e5ab9cca06f619847b6d4c53768415a4b8287d",
+    "../../src/ChunkShift.Repository/Packs/PackDecoder.cs": "ecd1da756d9781f1f47d4b31001ff5f405aff16c9add2439cf912dedba93d6cf",
+    "../../src/ChunkShift.Repository/Packs/PackEncoder.cs": "f4e40ea607faf97a7d2511e757f43e256fb73a7f853daa76fc97625a302f187d",
+    "../../src/ChunkShift.Repository/Packs/PackFile.cs": "449276857ee9e590eb9f6d841335ae6d1f3bf762baf6cb946ba79948187abedb",
+    "../../src/ChunkShift.Repository/Packs/PackIndex.cs": "74a416eeb3829418718f36c69ba6863a92fbf2151f40fad779bdbfa6c9e4911f",
+    "../../src/ChunkShift.Repository/Packs/PackIngest.cs": "f2458c072072fede2dc7d875eb9eaa2ca9e34f269a82c3ade1533492bee811ab",
+    "../../src/ChunkShift.Repository/Packs/PackLayout.cs": "13361c3d1de56d05f393a3bbc0e951dc3d1c238a461584d0242781fdd4b07288",
+    "../../src/ChunkShift.Repository/Packs/PackReader.cs": "a5f0ca3d8bf10f54288557944dd3943f34f810a7ed9a2ed4d4a9a2754716b6aa",
+    "../../src/ChunkShift.Repository/Packs/PackRebuilder.cs": "f81c0976f29a4b4dc5f754a9e78bebf959fa9e22160a3cfe5829248185d0bc9a",
+    "../../src/ChunkShift.Repository/Packs/PackVerification.cs": "b0bce72dd66a9f4a2affd0822d843ea23e0842e23b1f0bd7e3b4984db38fa57a",
+    "../../src/ChunkShift.Repository/Packs/PackWire.cs": "8e814284b1b270beffbab0bd9666459d9affa5dc6f16c1f61ccb5e42b148dfcf",
+    "../../src/ChunkShift.Repository/Packs/PackWriter.cs": "0535cb6aa4a6fcf3e67396676017b5414f7ab76624d96b0511bbaefac1080cc2",
+    "../../src/ChunkShift.Repository/Packs/ZstdWindowGuard.cs": "0ce5bfef3c701fccb31004029709e64b477899fe54ce695b038e63a943737a5d",
+    "../csm-fixtures/blake3_reference.py": "e26c410593fd1b690df999a1c257965e0da19ca752c3ed213de73e28d0f73fa6",
+    "Program.cs": "7316860f5d267c47a7523be7583d466d38eaceaeefdf0b5da13629383e77a549",
+    "V1-FIRST-READ.md": "35ca6543c446cf2edcaec924feca9c11c812323a50b95f8ca062272119b72f34",
+    "V1-SEGMENTS.md": "039b1caeefcd0abdbeeabf05219fa9853fdf807c2ec3af12cdbe1ec51c0a1f03",
+    "V1FirstRead.cs": "6f5c11ba0d9b453239381b00c4107eb31ed3d5346768c86de41f29d23146af6d",
+    "V1Scale.cs": "83791d127b1e5b3938aa60df3a46e7313c26bd336e4dcb2ef29741494d00fd1d",
+    "V1SegmentQueries.cs": "8674a48fda88d147a2465695577ace550174a0104bfe0df37707ae27b8aaf096",
+    "V1SegmentReuse.cs": "83b63d196a73a1125f2894dca4ea6721bc16c2ff67617ccad903266c6ca148c2",
+    "V1SegmentScale.cs": "409ef3a3640aafcfe5217486dcdef6fcb70e74d85ff4354f515a01c8560d2043",
+    "V1Segments.cs": "75f5a0cfd4c4d6f53cb16ad023e12a8ea2686fa503246a5ed260efe07a9b05b8",
+    "v1_first.py": "f38c87879a56235752060d4365f61913f13e3bc7fb42c845201d33e1d8f9275e",
+    "v1_first_oracle.py": "95eaf65feb0eced3cbc403e28297cafc9122d3a91b779e548449967acd657c5f",
+    "v1_pack_verifier.py": "e6c5141ab8aeb586c37affb499eb3b39555d3b45bb44a09941995133d6f5348c",
+    "v1_scale.py": "fd59bb5775d18da2c6a0b0b1e40e4d8e44c48a4fda60810761228209c1ffb581",
+    "v1_segment_oracle.py": "75162e9de4c96a49a948e2e11859c267d26f474582f8065684a045ab8e77e97b",
+    "v1_segment_reuse.py": "c659200b58b5e4cc0f30c5746bea61eb6b32bf24734e8bafff5b6e9215995ce5",
+    "v1_segments.py": "d408288a11809fe6f0ad96d60dc0d90f09858fab6df71803907bbb81adb79fa7",
+    "v1_vectors.py": "64dbdc7e51ec31a6b65b9539a635a318910c9ba637ddc5e64001dcf6399cb6ff",
+    "v1_zstd_window.py": "d06c25f7aad11665ff3e1aa4f4a40c7c13c15b6a979175a69354a3a747fad8de"
+  },
+  "binariesSha256": {
+    "Blake3.dll": "68ae80c76d20ca7e7cd147483ef5d795a4d7b003f6fc04fc9b7aed198b98120c",
+    "ChunkShift.Repository.PackLab.dll": "405a245ecf59c00ff7abeb302abebfd60b04e9843de044dd2c88ef54ee095c13",
+    "ChunkShift.Repository.dll": "9a0a25696a7d71c2694b57d7e454b2bb5724edc05561292705a483d3ff7e0032",
+    "ChunkShift.dll": "fc6e9168bffd50f38b0b02047873a1e4edd340b9e2ef77bb1fb274c24298afa3",
+    "ZstdSharp.dll": "f996b0635b99fc314354ec7f7e4a3005482a94552ae758efbec86363843a4d4d"
+  },
+  "sdk": "11.0.101",
+  "runtimes": [
+    "Microsoft.AspNetCore.App 10.0.16 [/workspace/.chunkshift-dotnet11/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.AspNetCore.App 11.0.1 [/workspace/.chunkshift-dotnet11/shared/Microsoft.AspNetCore.App]",
+    "Microsoft.NETCore.App 8.0.34 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 10.0.16 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]",
+    "Microsoft.NETCore.App 11.0.1 [/workspace/.chunkshift-dotnet11/shared/Microsoft.NETCore.App]"
+  ],
+  "packages": [
+    "Blake3/3.1.0",
+    "ChunkShift.Repository.PackLab/1.0.0",
+    "ChunkShift.Repository/1.0.0",
+    "ChunkShift/0.1.1",
+    "ZstdSharp.Port/0.9.1"
+  ],
+  "python": "3.14.10",
+  "libzstd": "1.5.7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "limits": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368"
+  },
+  "engine": "Release JIT, DOTNET_TieredCompilation=0",
+  "argv": [
+    "check.py",
+    "<tmpfs>",
+    "<out>",
+    "preflight"
+  ],
+  "raw": "preflight.json",
+  "diagnosticPins": {
+    "README.md": "c7c488712f575729e9dfd90fc2b522ece006ea4fe9d411a51de39eb07498acbb",
+    "check.py": "29132c7c586aedf5f65117af5492204facdc4c10edfe46c8c1415cabb1711a57"
+  },
+  "sequence": "011",
+  "originalResults": "9b1621cb5433a03cda6bb67fa53cceed9c7f0b98b68cf6581bd65f7e8078c644",
+  "cpuSet": [
+    3,
+    4
+  ],
+  "heap": "30000000",
+  "verified": [
+    {
+      "catalog": "2660790c3ddabd5a32bfd861e2c113d12e03c0592af277b9675f6ac846909990",
+      "segments": 200,
+      "byteSum": 6201919200
+    },
+    {
+      "catalog": "da04e81550d167fca583853c19f9420477771c1f926d57bec250d60c0c8a74cb",
+      "segments": 6000,
+      "byteSum": 6202916800
+    }
+  ],
+  "finishedUtc": "2027-01-02T00:09:03.667378+00:00"
+}
