@@ -199,7 +199,7 @@ internal static class CliApp
         string[] args,
         CancellationToken cancellationToken)
     {
-        if (args.Length < 2)
+        if (args.Length < 2 || args[0].StartsWith('-') || args[1].StartsWith('-'))
         {
             return UsageError(
                 "create requires <content> and <manifest>.");
@@ -338,7 +338,7 @@ internal static class CliApp
         string[] args,
         CancellationToken cancellationToken)
     {
-        if (args.Length != 1)
+        if (args.Length != 1 || args[0].StartsWith('-'))
         {
             return UsageError(
                 "inspect requires exactly <manifest>.");
@@ -389,7 +389,7 @@ internal static class CliApp
                             "plan: --base may be given only once.");
                     }
 
-                    if (index + 1 == args.Length)
+                    if (index + 1 == args.Length || args[index + 1].StartsWith('-'))
                     {
                         return UsageError(
                             "plan: --base requires <base.csm>.");
@@ -404,7 +404,7 @@ internal static class CliApp
                             "plan: --target may be given only once.");
                     }
 
-                    if (index + 1 == args.Length)
+                    if (index + 1 == args.Length || args[index + 1].StartsWith('-'))
                     {
                         return UsageError(
                             "plan: --target requires <target.csm>.");
@@ -460,7 +460,7 @@ internal static class CliApp
 
                 integrityOnly = true;
             }
-            else if (args[index].StartsWith("--", StringComparison.Ordinal))
+            else if (args[index].StartsWith('-'))
             {
                 return UsageError($"Unknown verify option '{args[index]}'.");
             }

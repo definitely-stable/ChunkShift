@@ -107,6 +107,83 @@ public sealed class CliB1RProcessTests
             groupedDoc.RootElement.GetProperty("error").GetProperty("code").GetString());
     }
 
+    [Theory]
+    [InlineData("grouped-inspect")]
+    [InlineData("flat-inspect")]
+    [InlineData("flat-verify-single-dash")]
+    [InlineData("flat-verify-double-dash")]
+    [InlineData("flat-plan-base")]
+    [InlineData("flat-plan-target")]
+    [InlineData("flat-create-content")]
+    [InlineData("flat-create-output")]
+    public async Task DashPrefixedPath_RequiresExplicitRelativeSpelling(string scenario)
+    {
+        using var work = new CliWorkspace();
+        string content = await work.WriteContentAsync("--content", length: 32 * 1024);
+        string manifest = work.PathFor("base.csm");
+        Assert.Equal(0, (await CliProcess.RunAsync(work.Root,
+            "manifest", "create", content, "-o", manifest)).ExitCode);
+        File.Copy(manifest, work.PathFor("--manifest"));
+        File.Copy(manifest, work.PathFor("-manifest"));
+        File.WriteAllBytes(work.PathFor("--out"), [1, 2, 3]);
+        string output = work.PathFor("output.csm");
+
+        // All option-looking paths actually exist. Malformed commands must
+        // not succeed merely because a file happens to be named like a flag.
+        (string Operation, string[] Malformed, string[] Escaped) testCase = scenario switch
+        {
+            "grouped-inspect" => ("manifest.inspect", ["manifest", "inspect", "--manifest"],
+                ["manifest", "inspect", "./--manifest"]),
+            "flat-inspect" => ("manifest.inspect", ["inspect", "--manifest"], ["inspect", "./--manifest"]),
+            "flat-verify-single-dash" => ("manifest.verify", ["verify", "-manifest"], ["verify", "./-manifest"]),
+            "flat-verify-double-dash" => ("manifest.verify", ["verify", "--manifest"], ["verify", "./--manifest"]),
+            "flat-plan-base" => ("patch.plan", ["plan", "--base", "--manifest", "--target", manifest],
+                ["plan", "--base", "./--manifest", "--target", manifest]),
+            "flat-plan-target" => ("patch.plan", ["plan", "--base", manifest, "--target", "--manifest"],
+                ["plan", "--base", manifest, "--target", "./--manifest"]),
+            "flat-create-content" => ("manifest.create", ["create", "--content", output],
+                ["create", "./--content", output]),
+            "flat-create-output" => ("manifest.create", ["create", content, "--out", "--overwrite"],
+                ["create", content, "./--out", "--overwrite"]),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+
+        var (operation, malformed, escaped) = testCase;
+        var before = Directory.GetFiles(work.Root).ToDictionary(path => path, File.ReadAllBytes);
+        CliResult invalid = await CliProcess.RunAsync(work.Root, [.. malformed, "--json"]);
+        Assert.Equal(2, invalid.ExitCode);
+        Assert.Empty(invalid.Stdout);
+        using (JsonDocument doc = JsonDocument.Parse(invalid.Stderr))
+        {
+            JsonElement root = doc.RootElement;
+            Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(operation, root.GetProperty("operation").GetString());
+            Assert.Equal("usage", root.GetProperty("error").GetProperty("code").GetString());
+            Assert.False(root.TryGetProperty("publication", out _));
+        }
+        Assert.Equal(before.Keys.Order(), Directory.GetFiles(work.Root).Order());
+        foreach ((string path, byte[] bytes) in before)
+        {
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+        }
+
+        CliResult valid = await CliProcess.RunAsync(work.Root, [.. escaped, "--json"]);
+        Assert.True(valid.ExitCode == 0, valid.Stderr);
+        Assert.Empty(valid.Stderr);
+        using (JsonDocument doc = JsonDocument.Parse(valid.Stdout))
+        {
+            Assert.Equal(operation, doc.RootElement.GetProperty("operation").GetString());
+        }
+        if (operation == "manifest.create")
+        {
+            string created = scenario == "flat-create-output" ? work.PathFor("--out") : output;
+            Assert.Equal(0, (await CliProcess.RunAsync(work.Root,
+                "manifest", "verify", created, "--content", content)).ExitCode);
+        }
+        Assert.Empty(Directory.GetFiles(work.Root, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(work.Root, "*.cli-stage"));
+    }
+
     [Fact]
     public async Task HumanUsageError_EmitsOnlyStderrAndExplicitHelpUsesStdout()
     {
