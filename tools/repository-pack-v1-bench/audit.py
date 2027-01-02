@@ -1,6 +1,7 @@
 """Audit completeness, invariants, provenance and paired samples from run.py."""
 import argparse
 from collections import defaultdict
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
@@ -16,6 +17,8 @@ BINARIES = ('managed-binary-holdout', 'real-dotnet-bins')
 REPLAY = tuple(name for name in LOCK if name not in STRESS + ('mixed',)) + ('real-dotnet-bins',)
 MIB = 1024 ** 2
 GIB = 1024 ** 3
+HOSTED = {'GitHub hosted ubuntu-24.04': 'linux-x64', 'GitHub hosted ubuntu-24.04-arm': 'linux-arm64',
+          'GitHub hosted windows-2025': 'win-x64'}
 
 
 def require(condition, reason):
@@ -121,6 +124,18 @@ def measure(row, hz, prefix):
             prefix + '_alloc': row['Allocated']}
 
 
+def check_ranges(counts, stride, probes, touched, total):
+    # PathReads charges a header, suffix and complete index once per touched pack.
+    # The worker retains the count but not the identities of the touched subset.
+    require(type(touched) is int and 1 <= touched <= min(probes, len(counts)) and type(total) is int,
+            'Invalid range counts')
+    rows, remainder = divmod(total - 168 * touched, stride)
+    ordered = sorted(counts)
+    require(remainder == 0 and sum(ordered[:touched]) <= rows <= sum(ordered[-touched:]) and
+            (touched != 1 or rows in counts) and (touched != len(counts) - 1 or sum(counts) - rows in counts),
+            'Impossible open range bytes')
+
+
 def path_data(result, item, lane, target, mode, host, probes):
     hz = host['Frequency']
     lane = lane.removesuffix('size')
@@ -129,15 +144,16 @@ def path_data(result, item, lane, target, mode, host, probes):
     n = item['Count']
     counts = write['Counts']
     p = len(counts)
-    index = (68 if lane == 'p0' else 60) * n
+    stride = 68 if lane == 'p0' else 60
+    index = stride * n
     stored, physical = write['StoredBytes'], write['PhysicalBytes']
-    require(sum(counts) == n and min(counts) >= 1 and max(counts) <= 65536 and
+    require(counts and all(type(c) is int and 1 <= c <= 65536 for c in counts) and sum(counts) == n and
             physical == 168 * p + stored + index and physical <= p * target * MIB and
             result['SourceSha256'] == item['PayloadSha256'], 'Pack size or digest')
     if item['Name'] == 'dense' and mode == 'full':
         require(counts == [65536, 1], 'Frame ceiling')
     if lane in ('p0', 'raw', 'rawh'):
-        require(stored == raw and write['ZstdFrames'] == 0, 'Raw lane')
+        require(stored == raw and write['ZstdFrames'] == write['EncodeAttempts'] == 0, 'Raw lane')
     if lane.startswith('z') and item['Name'] == 'mixed':
         require(0 < write['ZstdFrames'] < n, 'Mixed workload must exercise both frame encodings')
     # ZSTD_compressBound(256 KiB) = 263168 B. Geometric growth can
@@ -146,7 +162,9 @@ def path_data(result, item, lane, target, mode, host, probes):
             write['ScratchPeak'] <= 3 * 263168 and len(write['FinalizeTicks']) == p and
             min(write['FinalizeTicks']) > 0 and sum(write['FinalizeTicks']) <= write['Total']['Elapsed'],
             'Writer memory or finalize count')
-    require(0 <= write['ZstdFrames'] <= write['EncodeAttempts'] <= n and 0 < stored <= raw, 'Codec counts')
+    frames = write['ZstdFrames']
+    require(0 <= frames <= write['EncodeAttempts'] <= n and 0 < stored <= raw and
+            (raw - stored >= frames if frames else stored == raw), 'Codec counts')
     stats = dict(packs=p, max_count=max(counts), physical=physical, index=index,
                  zstd=write['ZstdFrames'], stored=stored, write_amp=physical / raw,
                  write_peak=write['PeakWorkingSet'],
@@ -171,14 +189,27 @@ def path_data(result, item, lane, target, mode, host, probes):
     pair = target == 32 and item['Name'] in BINARIES + ('mixed',) and lane != 'p0'
     require(sorted(r['Method'] for r in result['Reads']) == (['file', 'mmap'] if pair else ['file']),
             'I/O control inventory')
+    projections = set()
     for read in result['Reads']:
         times = sorted(read['RandomTicks'])
         require(read['RestoreSha256'] == item['PayloadSha256'] and len(times) == probes and min(times) > 0,
                 'Restore or probe count')
-        require(read['RestoreDecoded'] == raw and read['RestoreDecodes'] == write['ZstdFrames'] and
-                0 <= read['ZstdOutput'] <= read['Decoded'] == read['Requested'] and
-                0 < read['Fetched'] <= read['Requested'] and 0 <= read['Decodes'] <= probes and
-                0 < read['PacksTouched'] <= p, 'Read amplification')
+        check_ranges(counts, stride, probes, read['PacksTouched'], read['OpenRangeBytes'])
+        requested, fetched = read['Requested'], read['Fetched']
+        decodes, output = read['Decodes'], read['ZstdOutput']
+        require(read['RestoreDecoded'] == raw and read['RestoreDecodes'] == frames and
+                0 <= output <= read['Decoded'] == requested and 0 < fetched <= requested and
+                0 <= decodes <= probes, 'Read amplification')
+        # Each compressed probe fetches at least one byte and saves at least one.
+        # Raw fallback is possible even in an enabled compression lane.
+        if decodes:
+            require(frames > 0 and decodes <= requested - fetched <= output - decodes and
+                    (decodes < probes or output == requested), 'Probe codec accounting')
+        else:
+            require(output == 0 and fetched == requested, 'Raw probe accounting')
+        require(frames < n or decodes == probes, 'Missing probe decodes')
+        projections.add((requested, fetched, decodes, output, read['PacksTouched'], read['OpenRangeBytes']))
+        require(len(projections) == 1, 'File and mapped read accounting differ')
         cache, warm = read['Cache'], read['WarmCache']
         require(0 <= cache['Resident'] <= cache['Pages'] and 0 <= warm['Resident'] <= warm['Pages'] and
                 (warm['Outcome'] != 'fully-resident' or warm['Resident'] == warm['Pages'] > 0) and
@@ -339,17 +370,55 @@ def check_manifest(meta):
     require(meta['experiment'] == 'REPO-PACK-001' and meta['engine'] in ('jit', 'aot') and
             meta['raw_file'] == 'raw.jsonl.gz' and re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', meta['head']),
             'Run identity')
-    day = meta['started'][:10].replace('-', '')
-    prefix = f"REPO-PACK-001/RUN-{day}-"
-    suffix = f"-{meta['head'][:7]}-{meta['rid']}"
-    require(re.fullmatch(re.escape(prefix) + r'(?!000)[0-9]{3}' + re.escape(suffix), meta['run_id']),
-            'RunId drift')
+    check_launch(meta)
     definition = json.dumps(meta['definitions'], sort_keys=True, separators=(',', ':')).encode()
     require(meta['definitions'] and hashlib.sha256(definition).hexdigest() == meta['definition_sha256'],
             'Experiment fingerprint')
     require(mode in ('smoke', 'full') and (mode == 'smoke' or (not meta['dirty'] and not meta['changed'])),
             'Invalid source state')
     return mode, sections
+
+
+def check_launch(meta):
+    # Mirror run.py defaults and argparse semantics, including zero-padded
+    # serials, --option=value, and local smoke or section-only invocations.
+    command = meta['command']
+    require(isinstance(command, list) and command and all(isinstance(s, str) for s in command), 'Invalid argv')
+    parser = argparse.ArgumentParser(add_help=False, exit_on_error=False)
+    parser.add_argument('--mode')
+    parser.add_argument('--engine')
+    parser.add_argument('--sections', default='micro,matrix,stress,replay')
+    parser.add_argument('--serial', type=int)
+    parser.add_argument('--storage', default='unspecified')
+    parser.add_argument('--out')
+    parser.add_argument('--hosted', action='store_true')
+    try:
+        args = parser.parse_args(command[1:])
+    except argparse.ArgumentError as error:
+        raise ValueError('Invalid argv') from error
+    require(args.out and args.serial and 1 <= args.serial <= 999 and args.mode == meta['mode'] and
+            args.engine == meta['engine'] and args.sections.split(',') == meta['sections'] and
+            args.storage == meta['storage'], 'Launch drift')
+    start = datetime.fromisoformat(meta['started'])
+    expected = f"REPO-PACK-001/RUN-{start:%Y%m%d}-{args.serial:03}-{meta['head'][:7]}-{meta['rid']}"
+    require(start.tzinfo == timezone.utc and meta['run_id'] == expected, 'RunId drift')
+    host = meta['host']
+    arch = {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(host['machine'].lower())
+    system = {'Linux': 'linux', 'Windows': 'win'}.get(host['platform'].partition('-')[0])
+    require(system and arch and meta['rid'] == f'{system}-{arch}', 'Host RID drift')
+    if args.hosted or args.storage in HOSTED:
+        require(HOSTED.get(args.storage) == meta['rid'], 'Hosted image drift')
+
+
+def check_worker(meta, worker):
+    system, arch = meta['rid'].split('-')
+    windows = worker['Os'].startswith(('Microsoft Windows', 'Windows'))
+    require(worker['Os'] and windows == (system == 'win') and worker['Engine'] == meta['engine'] and
+            worker['Architecture'].lower() == arch, 'Worker platform drift')
+    hardware, fallback = ('sse42-x64', 'sse42') if arch == 'x64' else ('arm64-crc', 'arm-crc')
+    require(worker['Crc'] in (hardware, fallback, 'portable'), 'Invalid CRC backend')
+    if meta['mode'] == 'full' and meta['storage'] in HOSTED:
+        require(worker['Crc'] == hardware, 'Hosted hardware CRC unavailable')
 
 
 def audit(folder, output=None):
@@ -371,8 +440,8 @@ def audit(folder, output=None):
             observed.pop('TimestampCost')
             if host is None:
                 host = observed
-            require(host == observed and host['Engine'] == meta['engine'] and
-                    host['Architecture'].lower() == meta['rid'].split('-')[-1], 'Platform drift')
+                check_worker(meta, host)
+            require(host == observed, 'Platform drift')
             kind, _, *cell = spec
             if kind == 'prepare':
                 inputs = validate_inputs(data['Workloads'], sections, mode)

@@ -7,17 +7,65 @@ import audit
 
 
 class ScheduleTests(unittest.TestCase):
+    def setUp(self):
+        self.manifest = dict(
+            mode='full', sections=['micro'], experiment='REPO-PACK-001', engine='jit',
+            started='2026-12-30T00:00:00Z', head='f' * 40, raw_file='raw.jsonl.gz',
+            rid='linux-x64', run_id='REPO-PACK-001/RUN-20261230-001-fffffff-linux-x64',
+            host=dict(machine='x86_64', platform='Linux-6.18-x86_64'), storage='unspecified',
+            command=['run.py', '--mode=full', '--serial', '001', '--engine=jit',
+                     '--sections=micro', '--out', '/tmp/pack'],
+            definitions={'test': 'abc'}, dirty=False, changed=False,
+            definition_sha256=hashlib.sha256(b'{"test":"abc"}').hexdigest())
+
     def test_manifest_binds_run_and_clean_source(self):
-        manifest = dict(mode='full', sections=['micro'], experiment='REPO-PACK-001', engine='jit',
-                        started='2026-12-30T00:00:00Z', head='f' * 40, raw_file='raw.jsonl.gz',
-                        rid='linux-x64', run_id='REPO-PACK-001/RUN-20261230-001-fffffff-linux-x64',
-                        definitions={'test': 'abc'}, dirty=False, changed=False,
-                        definition_sha256=hashlib.sha256(b'{"test":"abc"}').hexdigest())
+        manifest = self.manifest
         self.assertEqual(audit.check_manifest(manifest), ('full', ['micro']))
         for change in (dict(head='0' * 40), dict(started='2027-01-01'), dict(sections=[]), dict(dirty=True),
                        dict(changed=True), dict(definitions={'test': 'xyz'})):
             with self.assertRaises(ValueError):
                 audit.check_manifest(manifest | change)
+
+    def test_launch_matches_run_id_and_schedule(self):
+        manifest = self.manifest
+        args = manifest['command']
+        default = ['run.py', '--engine', 'jit', '--serial=1', '--out=/tmp/pack']
+        sections = ['micro', 'matrix', 'stress', 'replay']
+        smoke = dict(manifest, mode='smoke', dirty=True, sections=sections, command=[*default, '--mode=smoke'])
+        self.assertEqual(audit.check_manifest(smoke), ('smoke', sections))
+        for change in (dict(command=args[:2] + args[4:]), dict(command=[*args, '--serial=2']),
+                       dict(command=[*args, '--serial', 'bad']), dict(command=[*args, '--mode', 'smoke']),
+                       dict(run_id=manifest['run_id'].replace('-001-', '-077-')), dict(sections=['matrix']),
+                       dict(started='2026-12-30T12:00:00+05:00'), dict(command=[*args, '--serial=000']),
+                       dict(command=[*args, '--engine', 'aot']), dict(storage='GitHub hosted ubuntu-24.04'),
+                       dict(command=[*args, '--hosted']), dict(host=dict(manifest['host'], machine='aarch64')),
+                       dict(host=dict(manifest['host'], platform='Windows-11'))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                audit.check_manifest(manifest | change)
+
+    def test_worker_host_and_hardware_identity(self):
+        for rid, machine, os, managed, backend, image in (
+                ('linux-x64', 'x86_64', 'Linux', 'Ubuntu 24.04 LTS', 'sse42-x64', 'ubuntu-24.04'),
+                ('linux-arm64', 'aarch64', 'Linux', 'Debian GNU/Linux', 'arm64-crc', 'ubuntu-24.04-arm'),
+                ('win-x64', 'AMD64', 'Windows', 'Microsoft Windows 10.0', 'sse42-x64', 'windows-2025')):
+            with self.subTest(rid=rid):
+                local = dict(self.manifest, rid=rid, run_id=self.manifest['run_id'].replace('linux-x64', rid),
+                             host=dict(machine=machine, platform=os + '-test'))
+                worker = dict(Os=managed, Architecture=rid.split('-')[1].upper(), Crc=backend, Engine='jit')
+                storage = 'GitHub hosted ' + image
+                hosted = dict(local, storage=storage, command=[*local['command'], '--storage', storage, '--hosted'])
+                audit.check_manifest(hosted)
+                audit.check_worker(hosted, worker)
+                audit.check_worker(local, dict(worker, Crc='portable'))
+                other = 'GitHub hosted ' + ('ubuntu-24.04' if os == 'Windows' else 'windows-2025')
+                with self.assertRaises(ValueError):
+                    audit.check_manifest(dict(local, storage=other, command=[*local['command'], '--storage', other]))
+                for change in (dict(Crc='portable'), dict(Crc='other'), dict(Engine='aot'),
+                               dict(Architecture='X86'), dict(Os='Ubuntu' if os == 'Windows' else 'Microsoft Windows')):
+                    with self.subTest(change=change), self.assertRaises(ValueError):
+                        audit.check_worker(hosted, worker | change)
+                with self.assertRaises(ValueError):
+                    audit.check_worker(local, dict(worker, Crc='sse42-x64' if backend == 'arm64-crc' else 'arm64-crc'))
 
     def test_inventory_and_counterbalance(self):
         sections = ('micro', 'matrix', 'stress', 'replay')
@@ -114,10 +162,37 @@ class PhysicalTests(unittest.TestCase):
         self.assertEqual(sample['file_remote_bytes'], 228 + 51200)
         self.assertEqual(sample['file_p95_us'], .09)
 
+    def test_range_bounds_cover_the_touched_subset(self):
+        counts = [11, 3, 5]
+        for stride in (60, 68):
+            def valid(frames, packs=2):
+                audit.check_ranges(counts, stride, 2, packs, 168 * packs + stride * frames)
+            valid(8)
+            valid(16)
+            valid(3, 1)
+            for frames, touched in ((7, 2), (17, 2), (19, 3), (0, 0), (12, 1), (6, 1), (10, 2)):
+                with self.subTest(frames=frames, touched=touched), self.assertRaises(ValueError):
+                    valid(frames, touched)
+            with self.assertRaises(ValueError):
+                audit.check_ranges(counts, stride, 2, 2, 336 + 8 * stride + 1)
+
+    def test_raw_fallback_fetches_exact_bytes(self):
+        self.write.update(PhysicalBytes=328, StoredBytes=100, ZstdFrames=0)
+        self.read.update(RestoreDecodes=0, FrameReadBytes=100, Fetched=102400, Decodes=0, ZstdOutput=0)
+        self.read['Memory'].update(LargestFrameBuffers=100, LargestVerificationScratch=100)
+        self.assertEqual(self.verify()['file_fetch_amp'], 1)
+        for key, value in (('Fetched', 102399), ('Decodes', 1), ('ZstdOutput', 1)):
+            before, self.read[key] = self.read[key], value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.verify()
+            self.read[key] = before
+
     def test_no_dropped_rows_or_fake_cold_reads(self):
         for row, key, value in ((self.write, 'PhysicalBytes', 286), (self.write, 'ScratchPeak', 0),
                                 (self.read, 'RestoreDecodes', 0), (self.read, 'Decoded', 200000),
                                 (self.read, 'TailReadBytes', 96), (self.read, 'RandomTicks', [10] * 1023),
+                                (self.read, 'OpenRangeBytes', 0), (self.read, 'OpenRangeBytes', 288),
+                                (self.read, 'Decodes', 0), (self.read, 'Fetched', 102400),
                                 (self.read['Cache'], 'Resident', 1), (self.read['WarmCache'], 'Resident', 0),
                                 (self.read['Memory'], 'IndexTotal', 228)):
             with self.subTest(key=key):
