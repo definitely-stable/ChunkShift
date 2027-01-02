@@ -1,0 +1,110 @@
+{
+  "rejected": [
+    "pack",
+    "wire",
+    "body",
+    "output",
+    "pin",
+    "status",
+    "early",
+    "verified",
+    "retry",
+    "extra",
+    "watchdog",
+    "timer",
+    "signal",
+    "late",
+    "order",
+    "classifier",
+    "slots",
+    "delay",
+    "cancel",
+    "success",
+    "leak",
+    "unchanged"
+  ],
+  "rows": [
+    {
+      "case": "baseline",
+      "code": 0,
+      "firstVerified": 2475257,
+      "fromThrottle": null,
+      "noVisibleProgress": 2696301,
+      "terminal": "ok",
+      "terminalAt": 2761231,
+      "untilRetry": null
+    },
+    {
+      "case": "recover",
+      "code": 429,
+      "firstVerified": 739379,
+      "fromThrottle": 652492,
+      "noVisibleProgress": 739763,
+      "terminal": "ok",
+      "terminalAt": 740130,
+      "untilRetry": 639517
+    },
+    {
+      "case": "watchdog",
+      "code": 429,
+      "firstVerified": null,
+      "fromThrottle": 40088116,
+      "noVisibleProgress": 40126034,
+      "terminal": "timeout",
+      "terminalAt": 40126034,
+      "untilRetry": 607485
+    },
+    {
+      "case": "cancel",
+      "code": 429,
+      "firstVerified": null,
+      "fromThrottle": 592162,
+      "noVisibleProgress": 631589,
+      "terminal": "caller",
+      "terminalAt": 631589,
+      "untilRetry": 585626
+    },
+    {
+      "case": "recover",
+      "code": 503,
+      "firstVerified": 925048,
+      "fromThrottle": 667894,
+      "noVisibleProgress": 925503,
+      "terminal": "ok",
+      "terminalAt": 925884,
+      "untilRetry": 657450
+    },
+    {
+      "case": "watchdog",
+      "code": 503,
+      "firstVerified": null,
+      "fromThrottle": 39985197,
+      "noVisibleProgress": 40064979,
+      "terminal": "timeout",
+      "terminalAt": 40064979,
+      "untilRetry": 528002
+    },
+    {
+      "case": "cancel",
+      "code": 503,
+      "firstVerified": null,
+      "fromThrottle": 938648,
+      "noVisibleProgress": 1071889,
+      "terminal": "caller",
+      "terminalAt": 1071889,
+      "untilRetry": 855917
+    },
+    {
+      "case": "corrupt",
+      "code": 0,
+      "firstVerified": null,
+      "fromThrottle": null,
+      "noVisibleProgress": 119981,
+      "terminal": "integrity",
+      "terminalAt": 119981,
+      "untilRetry": null
+    }
+  ],
+  "ticksPerSecond": 10000000,
+  "traceSha256": "35c69163b1b579c72947017216a27f1de32925e46e785418a6a1f10e6690a241"
+}

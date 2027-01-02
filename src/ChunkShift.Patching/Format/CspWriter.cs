@@ -244,7 +244,7 @@ internal sealed class CspWriter : IDisposable
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(copyBuffer);
+                ArrayPool<byte>.Shared.Return(copyBuffer, clearArray: true);
             }
 
             _tcsWritten = true;
@@ -433,7 +433,7 @@ internal sealed class CspWriter : IDisposable
         _disposed = true;
         if (_blockBufferPooled && _blockBuffer.Length != 0)
         {
-            ArrayPool<byte>.Shared.Return(_blockBuffer);
+            ArrayPool<byte>.Shared.Return(_blockBuffer, clearArray: true);
         }
 
         _blockBuffer = [];
@@ -643,7 +643,7 @@ internal sealed class CspWriter : IDisposable
 
         if (_blockBufferPooled && _blockBuffer.Length != 0)
         {
-            ArrayPool<byte>.Shared.Return(_blockBuffer);
+            ArrayPool<byte>.Shared.Return(_blockBuffer, clearArray: true);
         }
 
         _blockBuffer = next;
@@ -891,7 +891,7 @@ internal sealed class CspWriter : IDisposable
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
     }
 
