@@ -1023,6 +1023,16 @@
       "decision": "Adopt the single-key diagnostic and offline replay. Defer latency or policy changes."
     },
     {
+      "id": "REPO-REMOTE-013",
+      "issues": [148, 13],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can optional gaps save calls without consuming transfer capacity required by another pack?",
+      "protocol": "tools/repository-gap-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-013-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT mandatory coverage before optional gaps. DEFER endpoint defaults."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,

@@ -1,0 +1,26 @@
+REPO-REMOTE-013/RUN-20270101-001-131f20b-linux-x64
+131f20b213cc2d2d865b7553d010fa69fa241948
+e0c2da34ac205ce449cb969d452fd646375ae155
+23814595d04b53aa8714ceac900d148f8080d7022e0746878c1b8edad7b2581e  tools/repository-gap-lab/Program.cs
+22823f83bb60656dee1f2a86a3a90f926ae5d904b5245fe354d121ec0fb8deb2  tools/repository-gap-lab/check.py
+a84fd1d115f744c35fedabe5cd0a42197575a6023b3f4b8bd9bb08a8179d05aa  tools/repository-gap-lab/README.md
+3ccdf91269ef77ef062567c0985d0050fe6ab841527c6c0109d61f7609a2f662  tools/repository-gap-lab/bin/Release/net10.0/ChunkShift.dll
+61139527b1dbd8bdc060f74d892e0a0e6f012bee88efc3a9fdeba4fac939f728  tools/repository-gap-lab/bin/Release/net10.0/ChunkShift.Repository.dll
+c0cc2da8b72647963ed8d162df8e09edfe6b3a4fa4f7e64887fadb2e610f9cdb  tools/repository-gap-lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll
+11.0.101
+Python 3.14.10
+Linux 6.18.64 x86_64 GNU/Linux
+model name	: AMD EPYC 9V74 80-Core Processor
+400000 100000
+pid 784172's current affinity list: 2
+2027-01-01T23:00:48,374271573+00:00
+2027-01-01T23:00:49,665103223+00:00
+Trace SHA-256
+dcb5f1537bd9385be7bfd2b02182148d2f92cfecd704ab6d7a49aa83b3835d7c  trace.json
+{
+  "elapsedNs": 1194457948,
+  "peakKiB": 148460,
+  "cpu": 1.14878,
+  "code": 0
+}
+7 trials, both physical pins, all ranges and logical bytes verified, 12 mutations rejected
