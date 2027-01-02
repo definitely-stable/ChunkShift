@@ -548,7 +548,9 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Restore
         run: dotnet restore ChunkShift.slnx
@@ -568,11 +570,16 @@ jobs:
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.${PACKAGE_VERSION}.nupkg"
           python3 tools/package/check_dependencies.py "artifacts/packages/ChunkShift.Patching.${PACKAGE_VERSION}.nupkg"
 
-      - name: Consume produced package (net10.0 and net11.0)
+      - name: Consume produced Core package (net8.0, net10.0 and net11.0)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts/package-smoke
+          dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
+            -p:ChunkShiftTargetFramework=net8.0 \
+            -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
+            -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
+            -- --evidence artifacts/package-smoke/jit-net8-linux-x64.txt
           dotnet run --project tests/ChunkShift.PackageSmoke/ChunkShift.PackageSmoke.csproj -c Release \
             -p:ChunkShiftTargetFramework=net10.0 \
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
@@ -583,6 +590,7 @@ jobs:
             -p:ChunkShiftPackageVersion="${PACKAGE_VERSION}" \
             -p:RestoreAdditionalProjectSources="${GITHUB_WORKSPACE}/artifacts/packages" \
             -- --evidence artifacts/package-smoke/jit-net11-linux-x64.txt
+          diff -u artifacts/package-smoke/jit-linux-x64.txt artifacts/package-smoke/jit-net8-linux-x64.txt
           diff -u artifacts/package-smoke/jit-linux-x64.txt artifacts/package-smoke/jit-net11-linux-x64.txt
 
       - name: Consume produced Patching package (net10.0 and net11.0)
