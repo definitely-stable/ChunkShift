@@ -46,7 +46,7 @@ class Interruption(unittest.TestCase):
         self.assertLessEqual(record['started'], record['finished'])
         self.assertEqual(record['run_id'], campaign.read(self.out / 'manifest.json')['run_id'])
         with self.assertRaisesRegex(ValueError, 'Incomplete measurement'):
-            campaign.verify_measure(self.out, lane.sha(self.out / 'receipt.json'), {}, 0, '1')
+            campaign.verify_measure(self.out, lane.sha(self.out / 'receipt.json'), {}, 0, '1', {})
         return record
 
     def test_build_failure(self):
@@ -100,10 +100,11 @@ class Selection(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(campaign, 'state', return_value=(self.head, False)))
+        self.enterContext(patch.object(campaign, "reference", return_value={}))
         self.picks = dict(dispatch='101', first_serial='1', head=self.head,
                           selected=[dict(attempt='2' if i == 1 else '1', sha256='d' * 64) for i in range(7)])
         self.measure = self.enterContext(patch.object(campaign, 'verify_measure'))
-        self.measure.side_effect = lambda folder, digest, selection, i, attempt: (str(i), 'same', 'inputs')
+        self.measure.side_effect = lambda folder, digest, selection, i, attempt, fixed: (str(i), 'same', 'inputs')
         self.oracle = self.enterContext(patch.object(campaign.differential, 'verify'))
         start = self.root / 'pack-v1-differential-attempt-1'
         start.mkdir()
@@ -165,15 +166,25 @@ class MeasurementReceipt(unittest.TestCase):
                          rid='linux-x64', engine='jit', raw_file=self.raw.name, head=self.o['head'],
                          hosted=self.job, command=['run.py', '--hosted'], definitions=run.definitions(),
                          providers=run.dependencies(), tiered_compilation=0, project_target='net10.0',
-                         sdk='11.0.101', python='3.14.10', binary_sha256={'worker': '0' * 64},
+                         sdk='11.0.101', python='3.14.10', seeds=run.SEEDS, binary_sha256={run.APP+'.dll': '0' * 64},
+                         build=['dotnet', 'build', '/test/tools/repository-pack-v1-bench', '-c', 'Release', '-m:1',
+                                '--disable-build-servers', '-p:TreatWarningsAsErrors=true', '--artifacts-path',
+                                '/test/tools/repository-pack-v1-bench/obj/isolated'],
+                         worker=['dotnet', '/test/tools/repository-pack-v1-bench/obj/isolated/bin/'
+                                 + run.APP + '/release/' + run.APP + '.dll'],
                          binary_corpus={k: 'a' * 64 for k in ('ChunkShift', 'ChunkShift.Repository',
                             'ChunkShift.Repository.CompressionLab', 'Blake3', 'ZstdSharp')})
+        self.meta['binary_sha256'].update({run.APP + suffix: 'b' * 64
+                                           for suffix in ('.deps.json', '.runtimeconfig.json')})
+        self.meta['binary_sha256'].update({k + '.dll': 'a' * 64 for k in
+                                           ('ChunkShift', 'ChunkShift.Repository', 'Blake3', 'ZstdSharp')})
         # Test the envelope apart from the independent historical raw replay.
         write(self.out / 'manifest.json', self.meta)
         (self.out / 'build.log').write_text('build')
         with gzip.open(self.raw, 'wt') as rows:
-            rows.write(json.dumps(dict(data=dict(Workloads=dict(Inputs=[
-                dict(Name='real-dotnet-bins', Suite=s) for s in ('sha256', 'blake3')])))))
+            rows.write(json.dumps(dict(spec=['prepare', 0], data=dict(Workloads=dict(Inputs=[
+                dict(Name='real-dotnet-bins', Suite=s, Count=2, Bytes=99, PayloadSha256='a'*64,
+                     MapSha256='b'*64, SequenceSha256='c'*64) for s in ('sha256', 'blake3')])))))
         (self.out / 'summary.json').write_bytes(b'summary\r\n')
 
         def regenerate(folder, output):
@@ -188,15 +199,56 @@ class MeasurementReceipt(unittest.TestCase):
         self.record = campaign.read(self.receipt)
 
     def verify(self):
-        return campaign.verify_measure(self.out, lane.sha(self.receipt), self.o, 0, '1')
+        return campaign.verify_measure(self.out, lane.sha(self.receipt), self.o, 0, '1', {})
+
+    def test_windows_and_arm64_builds(self):
+        for rid in ('win-x64', 'linux-arm64'):
+            windows = rid == 'win-x64'
+            path = campaign.PureWindowsPath if windows else campaign.PurePosixPath
+            project = path('D:/work trees' if windows else '/work') / 'tools' / 'repository-pack-v1-bench'
+            artifacts = project / 'obj' / 'isolated'
+            cmd = self.meta['build'].copy()
+            cmd[2], cmd[9] = str(project), str(artifacts)
+            dll = str(artifacts / 'bin' / run.APP / 'release' / (run.APP + '.dll'))
+            jit = dict(self.meta, build=cmd, worker=['dotnet', dll], rid=rid)
+            campaign.worker_identity(jit)
+            changed = dict(jit['binary_corpus'], ChunkShift='b'*64)
+            with self.assertRaisesRegex(ValueError, 'assemblies differ'):
+                campaign.worker_identity(dict(jit, binary_corpus=changed))
+            cmd[1] = 'publish'
+            dest = project.parent / 'temp' / 'native'
+            cmd += ['-r', rid, '--self-contained', 'true', '-p:PublishAot=true', '-p:PublishTrimmed=true',
+                    '-p:ILLinkTreatWarningsAsErrors=true', '-p:IlcTreatWarningsAsErrors=true', '-o', str(dest)]
+            name = run.APP + ('.exe' if windows else '')
+            meta = dict(self.meta, build=cmd, rid=rid, engine='aot', binary_sha256={name: 'b'*64},
+                        worker=[str(dest / name)])
+            campaign.worker_identity(meta)
+            for change in (dict(worker=['dotnet', dll]), dict(binary_sha256={'other': '1'*64}),
+                           dict(build=cmd[:10]), dict(build=cmd + ['-p:PublishAot=false']),
+                           dict(rid='linux-x64'), dict(engine='jit')):
+                with self.subTest(rid=rid, change=change), self.assertRaises(ValueError):
+                    campaign.worker_identity(meta | change)
+
+    def test_inputs_cannot_skip_schedule(self):
+        with self.assertRaisesRegex(ValueError, 'schedule drift'):
+            campaign.verify_measure(self.out, lane.sha(self.receipt), self.o, 0, '1',
+                                    {('path', 'mixed'): ('f' * 64, 10)})
+
+    def test_required_digests(self):
+        from audit import check_digests
+        for field in ('MapSha256', 'ImageSha256', 'SequenceSha256', 'ProbeSha256', 'DescriptorSha256'):
+            check_digests({field: 'a' * 64}, field)
+            for missing in ({}, {field: '0' * 63}, {field: 'z' * 64}):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    check_digests(missing, field)
 
     def test_digest_and_inputs(self):
         run_id, binaries, inputs = self.verify()
         self.assertEqual(run_id, self.meta['run_id'])
         self.assertEqual(len(binaries), 5)
-        self.assertEqual(set(inputs), {'sha256', 'blake3'})
+        self.assertEqual({k[-1] for k in inputs}, {'sha256', 'blake3'})
         with self.assertRaisesRegex(ValueError, 'receipt digest'):
-            campaign.verify_measure(self.out, '0' * 64, self.o, 0, '1')
+            campaign.verify_measure(self.out, '0' * 64, self.o, 0, '1', {})
         self.raw.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'Measurement files'):
             self.verify()
@@ -211,7 +263,8 @@ class MeasurementReceipt(unittest.TestCase):
 
     def test_recomputed_summary_and_provenance(self):
         for key, value in (('providers', {}), ('definitions', {}), ('binary_corpus', {}), ('command', ['run.py']),
-                           ('mode', 'smoke'), ('tiered_compilation', 1), ('sdk', '10.0.101'), ('python', '3.12.1')):
+                           ('mode', 'smoke'), ('worker', ['dotnet', 'other.dll']), ('binary_sha256', {'other': '1'*64}),
+                           ('seeds', {}), ('build', ['dotnet', 'build']), ('tiered_compilation', 1), ('sdk', '10.0.101'), ('python', '3.12.1')):
             write(self.out / 'manifest.json', {**self.meta, key: value})
             write(self.receipt, dict(self.record, files=lane.digests(self.out)))
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -224,6 +277,41 @@ class MeasurementReceipt(unittest.TestCase):
 
 
 class HistoricalControls(unittest.TestCase):
+    def test_partial_or_relabelled_rounds(self):
+        data = run.REPO / 'docs/research/results/data/REPO-PACK-001-20261230-002/jit'
+        # Use a private prefix through the first order-sensitive pair. The
+        # exact failure must precede the general rejection for a truncated lane.
+        lines = []
+        with gzip.open(data / 'raw.jsonl.gz', 'rt') as raw:
+            for line in raw:
+                row = json.loads(line)
+                lines.append(line)
+                if row['spec'][0] == 'micro':
+                    micro = len(lines) - 1
+                if row['spec'][0] == 'path' and len(row['data']['Path']['Reads']) == 2:
+                    break
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = folder / 'raw.jsonl.gz'
+        meta = campaign.read(data / 'manifest.json')
+
+        def reject(index, edit, reason):
+            row = json.loads(lines[index])
+            edit(row)
+            with gzip.open(path, 'wt', compresslevel=1) as dest:
+                dest.writelines(lines[:index])
+                dest.write(json.dumps(row) + '\n')
+            write(folder / 'manifest.json', dict(meta, raw_sha256=lane.sha(path)))
+            with self.assertRaisesRegex(ValueError, reason):
+                campaign.audit(folder)
+
+        reject(0, lambda item: item.update(seconds=0), 'Worker time')
+        reject(0, lambda item: item.update(seconds=float('inf')), 'Worker time')
+        reject(1, lambda item: item.update(start=json.loads(lines[0])['start']), 'Worker time')
+        reject(2, lambda item: item.update(data=json.loads(lines[1])['data']), 'Repeated worker')
+        reject(micro, lambda item: item['data']['Micro'].reverse(), 'Micro order')
+        reject(len(lines)-1, lambda item: item['data']['Path']['Reads'].reverse(), 'I/O control order')
+        reject(len(lines)-1, lambda item: item['data']['Path']['Transfers'].reverse(), 'Transfer order')
+
     def test_unmodified_lanes(self):
         data = run.REPO / 'docs/research/results/data/REPO-PACK-001-20261230-002'
         for engine, digest in [('jit', '87b8ec6fecea89a7c58d12923592fd56d365b1936341521b236b26ee65c641f3'),
@@ -233,6 +321,8 @@ class HistoricalControls(unittest.TestCase):
                 summary = campaign.audit(data / engine, Path(temp) / 'summary.json')
             self.assertEqual(summary['host']['Engine'], engine)
             self.assertEqual(summary['rounds'], 6)
+            campaign.worker_identity(campaign.read(data / engine / 'manifest.json'))
+            self.assertEqual(campaign.witnesses(data / engine / 'raw.jsonl.gz')[0], campaign.reference())
 
 
 if __name__ == '__main__':

@@ -81,7 +81,7 @@ class ScheduleTests(unittest.TestCase):
     def test_corpus_lock_and_coverage(self):
         preset = audit.LOCK['mixed']
         inputs = [dict(Name='mixed', Suite=suite, PayloadSha256=preset['payload_sha256'],
-                       Count=preset['chunks'], Bytes=preset['length'], SequenceSha256=preset[suite])
+                       Count=preset['chunks'], Bytes=preset['length'], SequenceSha256=preset[suite], MapSha256='a'*64)
                   for suite in audit.SUITES]
         audit.validate_inputs({'Inputs': inputs}, ['matrix'], 'full')
         for bad in (inputs[:1], inputs + inputs[:1], [dict(inputs[0], Count=2408), inputs[1]],
@@ -112,7 +112,7 @@ class ReplayTests(unittest.TestCase):
                 files[name, suite, lane] = dict(packs=1, physical=size)
             for lane, g in (('Z1-L3', 2), ('G-C4-L3', 1)):
                 cases.append(dict(Name=name, Suite=suite, Variant=lane, Count=2, Groups=g, Raw=2000, Stored=1000,
-                                  Physical=1336 + 32 * g))
+                                  Physical=1336 + 32 * g, ImageSha256='b'*64))
         single, grouped, *_ = audit.replay(cases, files, sources, 'smoke')
         self.assertEqual(single['bytes68'] - single['bytes60'], 16)
         self.assertEqual(single['bytes60'], 1288)

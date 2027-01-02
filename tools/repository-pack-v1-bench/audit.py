@@ -26,6 +26,11 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def check_digests(row, *fields):
+    for field in fields:
+        require(re.fullmatch('[a-f0-9]{64}', row.get(field, '')), f'Missing or malformed {field}')
+
+
 def schedule(sections, mode):
     smoke = mode == 'smoke'
     if any(s != 'micro' for s in sections):
@@ -67,6 +72,7 @@ def validate_inputs(prepared, sections, mode):
     sources = {}
     for item in prepared['Inputs']:
         name, suite = item['Name'], item['Suite']
+        check_digests(item, 'PayloadSha256', 'SequenceSha256', 'MapSha256')
         if name != 'real-dotnet-bins' and mode == 'full':
             lock = LOCK[name]
             require((item['PayloadSha256'], item['Count'], item['Bytes'], item['SequenceSha256']) ==
@@ -88,25 +94,27 @@ def batch_ns(row, hz):
     return total * 1e9 / hz / row['Repeats'] / row['Operations']
 
 
-def micro(rows, mode, hz):
-    layouts = ('Fixed24', 'Fixed32', 'Direct', 'SoaDirect', 'SoaTwoLevel', 'Materialized')
+def micro(rows, mode, hz, reverse=False):
+    layouts = ('Fixed32', 'Fixed24', 'Direct', 'SoaDirect', 'SoaTwoLevel', 'Materialized')
     counts = [177, 512] if mode == 'smoke' else [20, 177, 256, 512, 1024, 4096, 16384, 65536]
-    expected = set()
-    for n in counts:
-        for name in layouts:
-            for op in ('scan', 'scan-keys', 'ordinal', 'lookup', 'decode'):
-                if op != 'decode' or name in layouts[:2]:
-                    expected.add((op, name, n, 0))
-        for crc in ('portable', 'accelerated'):
-            expected.add(('metadata-crc', crc, n, 64 + 60 * n))
+    crcs = ('accelerated', 'portable') if reverse else ('portable', 'accelerated')
+    expected = []
+    step = -1 if reverse else 1
+    for n in counts[::step]:
+        for name in layouts[::step]:
+            if name in layouts[:2]:
+                expected.append(('decode', name, n, 0))
+            for op in ('scan', 'scan-keys', 'ordinal', 'lookup'):
+                expected.append((op, name, n, 0))
+            if name == 'Fixed24':
+                expected.extend(('metadata-crc', crc, n, 64 + 60 * n) for crc in crcs)
     for size in (96, 16384, 65536, 262144):
-        for crc in ('portable', 'accelerated'):
-            expected.add(('tail-crc' if size == 96 else 'frame-crc', crc, 0, size))
+        expected.extend(('tail-crc' if size == 96 else 'frame-crc', crc, 0, size) for crc in crcs)
     digests = {}
-    for row in rows:
+    for row, key in zip(rows, expected, strict=True):
         op, variant, n = row['Operation'], row['Variant'], row['Frames']
         domain = row['Bytes'] if op.endswith('-crc') else 0
-        expected.remove((op, variant, n, domain))
+        require((op, variant, n, domain) == key, 'Micro order')
         if variant in layouts:
             width = dict(Fixed24=60, Fixed32=68, Direct=64, SoaDirect=64, SoaTwoLevel=60, Materialized=68)
             extra = 4 if op == 'scan-keys' and variant not in ('Direct', 'SoaDirect') else 0
@@ -115,7 +123,6 @@ def micro(rows, mode, hz):
         require(residue == 0 and digests.setdefault((op, n, domain), digest) == digest, 'Control mismatch')
         yield (op, n, domain, variant), dict(ns=batch_ns(row, hz), alloc=row['Allocated'],
                                              batch_ms=row['Elapsed'] * 1000 / hz)
-    require(not expected, 'Missing micro samples')
 
 
 def measure(row, hz, prefix):
@@ -136,7 +143,7 @@ def check_ranges(counts, stride, probes, touched, total):
             'Impossible open range bytes')
 
 
-def path_data(result, item, lane, target, mode, host, probes):
+def path_data(result, item, lane, target, mode, host, probes, reverse=False):
     hz = host['Frequency']
     lane = lane.removesuffix('size')
     write = result['Write']
@@ -187,8 +194,8 @@ def path_data(result, item, lane, target, mode, host, probes):
     stats.update(write_gibs=raw / GIB / stats['write_s'], verify_gibs=physical / GIB / stats['verify_s'],
                  rebuild_gibs=physical / GIB / stats['rebuild_s'])
     pair = target == 32 and item['Name'] in BINARIES + ('mixed',) and lane != 'p0'
-    require(sorted(r['Method'] for r in result['Reads']) == (['file', 'mmap'] if pair else ['file']),
-            'I/O control inventory')
+    reads = ['mmap', 'file'] if reverse else ['file', 'mmap']
+    require([r['Method'] for r in result['Reads']] == (reads if pair else ['file']), 'I/O control order')
     projections = set()
     for read in result['Reads']:
         times = sorted(read['RandomTicks'])
@@ -272,7 +279,8 @@ def path_data(result, item, lane, target, mode, host, probes):
                 io[stage.lower() + '_cpu_us'] = total['Cpu100ns'] / 10 / opens
                 io[stage.lower() + '_capped'] = int(batch['Capped'])
         stats.update({prefix + key: value for key, value in io.items()})
-    require(sorted(t['Copy'] for t in result['Transfers']) == ([False, True] if pair else []), 'Transfer lanes')
+    require([t['Copy'] for t in result['Transfers']] == ([not reverse, reverse] if pair else []),
+            'Transfer order')
     for move in result['Transfers']:
         require(move['Frames'] == n and (not move['Copy'] or move['PhysicalBytes'] == physical), 'Transfer')
         require(move['SourceDecodes'] == write['ZstdFrames'], 'Source verification')
@@ -297,6 +305,7 @@ def replay(cases, files, inputs, mode):
     expected = {(name, suite, lane) for name in names for suite in SUITES for lane in lanes}
     for row in cases:
         name, suite, lane = row['Name'], row['Suite'], row['Variant']
+        check_digests(row, 'ImageSha256')
         expected.remove((name, suite, lane))
         n, g, raw, stored = row['Count'], row['Groups'], row['Raw'], row['Stored']
         source = inputs[name, suite]
@@ -431,30 +440,44 @@ def audit(folder, output=None):
     inputs, files, schedules, shapes = {}, {}, {}, {}
     batches, paths, profiles = defaultdict(list), defaultdict(list), {}
     host = None
+    previous, finished = (datetime.fromisoformat(meta[k]) for k in ('started', 'finished'))
+    require(finished.tzinfo == timezone.utc and previous < finished, 'Measurement time')
+    seen = set()
     with gzip.open(path, 'rt', encoding='utf-8') as records:
         for line, spec in zip(records, schedule(sections, mode), strict=True):
             row = json.loads(line)
             require(row['spec'] == spec, 'Schedule mismatch')
+            started = datetime.fromisoformat(row['start'])
+            elapsed = row['seconds']
+            require(started.tzinfo == timezone.utc and previous < started <= finished and
+                    type(elapsed) in (float, int) and math.isfinite(elapsed) and elapsed > 0, 'Worker time')
+            previous = started
             data = row['data']
+            fingerprint = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).digest()
+            require(fingerprint not in seen, 'Repeated worker response')
+            seen.add(fingerprint)
             observed = data['Host'].copy()
             observed.pop('TimestampCost')
             if host is None:
                 host = observed
                 check_worker(meta, host)
             require(host == observed, 'Platform drift')
-            kind, _, *cell = spec
+            kind, index, *cell = spec
+            reverse = index % 2 == 1
             if kind == 'prepare':
                 inputs = validate_inputs(data['Workloads'], sections, mode)
                 cases = data['Workloads']['Replays']
             elif kind == 'micro':
-                for key, values in micro(data['Micro'], mode, host['Frequency']):
+                for key, values in micro(data['Micro'], mode, host['Frequency'], reverse):
                     batches[key].append(values)
             else:
                 name, suite, target, lane = cell
                 result = data['Path']
+                check_digests(result['Write'], 'DescriptorSha256')
                 values = path_data(result, inputs[name, suite], lane, target, mode, data['Host'],
-                                   64 if mode == 'smoke' or kind == 'size' else 1024)
+                                   64 if mode == 'smoke' or kind == 'size' else 1024, reverse)
                 for read in result['Reads']:
+                    check_digests(read, 'ProbeSha256')
                     check = read['ProbeSha256'], read['Requested']
                     require(schedules.setdefault((name, kind), check) == check, 'Mismatched probe stream')
                 if 'file_profile_ordinal' in values:

@@ -106,8 +106,15 @@ python3.14 -B tools/repository-pack-v1-bench/campaign.py "$artifacts" "$selectio
 
 [Replay](campaign.py) checks the selected receipts and their raw files,
 runs the schedule and accounting audit for each engine, reproduces every
-summary and checks the differential receipt. The locked inputs must match
-on every runner. Fresh assembly inputs must agree within each identical
+summary and checks the differential receipt. The build mode, worker filename, executable hash entry, runtime and seeds
+must match the declared job. The locked inputs, logical map hashes and
+probe digests must match [the existing 005 schedule](../../docs/research/results/data/REPO-PACK-001-20261230-002/README.md)
+on every runner. Only the logical witnesses are compared across encoders. Replay also
+requires increasing worker timestamps, positive durations, distinct
+worker responses and the protocol's forward and reverse order within
+a round. These checks detect accidental reuse. They cannot establish
+independent timing on an untrusted runner.
+Fresh assembly inputs and probe results must agree within each identical
 set of binary hashes. Different assemblies stay in separate groups.
 A successful replay establishes consistency with those trusted digests.
 It cannot attest to an endpoint, reproduce a measurement, prove that a

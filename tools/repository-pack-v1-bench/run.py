@@ -21,6 +21,7 @@ REPO = HERE.parents[1]
 PROTOCOL = REPO / 'docs/research/REPO-PACK-001-FIXED24-PROTOCOL.md'
 LAB = HERE.parent / 'repository-compression-lab'
 APP = 'ChunkShift.Repository.PackV1Bench'
+SEEDS = dict(micro=144024, mixed=144001, queries=991144, replay_queries=20261227)
 BUILDS = HERE / 'obj/isolated'
 
 
@@ -149,7 +150,7 @@ def main():
                     rid=rid, head=head, dirty=dirty, command=sys.argv, python=platform.python_version(),
                     storage=args.storage, definitions=definitions(), sdk=command('dotnet', '--version'),
                     load_before=load(), isolation='one fresh process per lane per round, serial',
-                    seeds=dict(micro=144024, mixed=144001, queries=991144, replay_queries=20261227),
+                    seeds=SEEDS,
                     crc='portable unless explicit h lane', providers=dependencies(),
                     project_target='net10.0', tiered_compilation=0)
     definition = json.dumps(metadata['definitions'], sort_keys=True, separators=(',', ':')).encode()
@@ -208,13 +209,14 @@ def measure(args, out, metadata, progress):
                     inputs = validate_inputs(info['Workloads'], sections, args.mode)
                 elif kind == 'micro':
                     info = execute(spec, 'micro', 'reverse' if index % 2 else 'forward')
-                    list(micro(info['Micro'], args.mode, info['Host']['Frequency']))
+                    list(micro(info['Micro'], args.mode, info['Host']['Frequency'], index % 2 == 1))
                 else:
                     with tempfile.TemporaryDirectory(dir=temp) as work:
                         info = execute(spec, 'path', temp, *cell, 'reverse' if index % 2 else 'forward', work)
                         name, suite, target, lane = cell
                         probes = 64 if args.mode == 'smoke' or kind == 'size' else 1024
-                        path_data(info['Path'], inputs[name, suite], lane, target, args.mode, info['Host'], probes)
+                        path_data(info['Path'], inputs[name, suite], lane, target, args.mode, info['Host'], probes,
+                                  index % 2 == 1)
 
                 progress['completed'] += 1
                 progress['cell'] = None
