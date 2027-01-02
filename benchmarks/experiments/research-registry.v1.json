@@ -989,7 +989,7 @@
       "status": "ADOPT",
       "question": "Can a static server or caching proxy serve exact cold and warm multipart restores?",
       "protocol": "tools/repository-static-lab/README.md",
-      "evidence": "docs/research/results/REPO-REMOTE-009-EVIDENCE-20270101-001.md",
+      "evidence": "docs/research/results/REPO-REMOTE-009-EVIDENCE-20270102-002.md",
       "decision": "Adopt the local interoperability test. Reject assuming multipart support on a cold proxy and defer default policy."
     },
     {
@@ -1031,6 +1031,16 @@
       "protocol": "tools/repository-gap-lab/README.md",
       "evidence": "docs/research/results/REPO-REMOTE-013-EVIDENCE-20270101-001.md",
       "decision": "ADOPT mandatory coverage before optional gaps. DEFER endpoint defaults."
+    },
+    {
+      "id": "REPO-REMOTE-014",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "DEFER",
+      "question": "How do singles, joined and multipart requests deliver the same 29 chunks under one bandwidth ceiling and a per-GET delay?",
+      "protocol": "tools/repository-static-lab/SHAPED.md",
+      "evidence": "docs/research/results/REPO-REMOTE-014-EVIDENCE-20270102-001.md",
+      "decision": "Defer endpoint defaults. A shared, delayed local link showed different winners for first verification and complete file restoration."
     },
     {
       "id": "TRUST-SIG-001",

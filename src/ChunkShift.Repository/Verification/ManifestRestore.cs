@@ -4,7 +4,12 @@ namespace ChunkShift.Repository;
 
 internal readonly record struct RestoreSummary(long OutputBytes, long Windows, long Occurrences,
     long WindowKeys, long InputHits, long Packs, long Ranges, long Fetched, long Authenticated,
-    long Rejections, int MaximumWindowBytes);
+    long Rejections, int MaximumWindowBytes)
+{
+    // Per-window clocks exclude metadata admission and the final file check.
+    internal TimeSpan FirstVerified { get; init; }
+    internal TimeSpan LongestWaitForKey { get; init; }
+}
 
 // One pinned manifest session, one bounded window in flight. A stream can
 // expose an already verified prefix. File assembly targets private staging.
@@ -93,7 +98,12 @@ internal static class ManifestRestore
                     summary.Ranges + result.Ranges, summary.Fetched + result.TransferBytes,
                     summary.Authenticated + result.AuthenticatedBytes,
                     summary.Rejections + result.RejectedPacks.Length,
-                    Math.Max(summary.MaximumWindowBytes, result.OutputBytes));
+                    Math.Max(summary.MaximumWindowBytes, result.OutputBytes))
+                {
+                    FirstVerified = summary.Windows == 0 ? result.FirstVerified : summary.FirstVerified,
+                    LongestWaitForKey = result.LongestWaitForKey > summary.LongestWaitForKey
+                        ? result.LongestWaitForKey : summary.LongestWaitForKey
+                };
             }
             observe?.Invoke(result);
         }
