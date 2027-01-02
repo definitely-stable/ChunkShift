@@ -1,0 +1,1453 @@
+{
+  "schema": "chunkshift.patch-create-r2-evidence.v1",
+  "experimentId": "PATCH-CREATE-001",
+  "date": "2027-01-01",
+  "baselineCommit": "b963f62",
+  "branch": "perf/patching-create-io-and-meta-220",
+  "environment": {
+    "os": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "arch": "x86_64",
+    "dotnetSdks": [
+      "10.0.204 [/home/antigravity/.dotnet/sdk]",
+      "11.0.101 [/home/antigravity/.dotnet/sdk]"
+    ],
+    "python": "3.14.10"
+  },
+  "verdicts": {
+    "part1BuilderIoAndLoh": "ADOPT",
+    "part2CDictLoopInversion": "DEFER",
+    "part3PatchMeta220Sidecar": "DEFER",
+    "part3PatchExec225InSessionMemoization": "EVIDENCE_READY_FOR_HOST_CI_CACHE"
+  },
+  "part1BuilderOptimizations": {
+    "net10.0": {
+      "baselineIdleVmHwmMiB": 23.02,
+      "candidateIdleVmHwmMiB": 23.02,
+      "workloads": {
+        "zero4m": {
+          "byteIdentical": true,
+          "patchSha256": "bd4b514b18297b75945cdc988c48601ff81007fe83a569b30f2f0384592a18d4",
+          "patchBytes": 2598,
+          "payloadEntries": 0,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 41.016,
+            "cpuMsMedian": 13.816,
+            "allocBytesSteady": 5524224,
+            "allocBytesCold": 5608696,
+            "vmHwmMiB": 46.36,
+            "baseReads": 0,
+            "baseSeeks": 0,
+            "baseBytesRead": 0,
+            "baseReadAmplification": 0,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 7014
+          },
+          "candidate": {
+            "wallMsMedian": 9.05,
+            "cpuMsMedian": 15.248,
+            "allocBytesSteady": 1087160,
+            "allocBytesCold": 1159968,
+            "vmHwmMiB": 45.88,
+            "baseReads": 0,
+            "baseSeeks": 0,
+            "baseBytesRead": 0,
+            "baseReadAmplification": 0,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 4676
+          },
+          "speedupWall": 4.532,
+          "steadyAllocReductionPct": 80.32,
+          "baseSeekReductionFactor": 1.0
+        },
+        "small512k": {
+          "byteIdentical": true,
+          "patchSha256": "a78e6b94761e9ee4b4ff3e2780663fb4ad8a6faf7e5028e881d45ea44d1d1d2e",
+          "patchBytes": 1611,
+          "payloadEntries": 3,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 444.396,
+            "cpuMsMedian": 804.493,
+            "allocBytesSteady": 10441872,
+            "allocBytesCold": 10520232,
+            "vmHwmMiB": 94.41,
+            "baseReads": 46,
+            "baseSeeks": 46,
+            "baseBytesRead": 4259109,
+            "baseReadAmplification": 8.124,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 1830
+          },
+          "candidate": {
+            "wallMsMedian": 395.425,
+            "cpuMsMedian": 775.455,
+            "allocBytesSteady": 1383448,
+            "allocBytesCold": 4285216,
+            "vmHwmMiB": 80.45,
+            "baseReads": 14,
+            "baseSeeks": 14,
+            "baseBytesRead": 4259109,
+            "baseReadAmplification": 8.124,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 1220
+          },
+          "speedupWall": 1.124,
+          "steadyAllocReductionPct": 86.75,
+          "baseSeekReductionFactor": 3.29
+        },
+        "sqlite16m": {
+          "byteIdentical": true,
+          "patchSha256": "e20203b2e6efa1ee48d65732e0231ef757c20dbfd766006ebf2d5c7526eb8839",
+          "patchBytes": 236379,
+          "payloadEntries": 39,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 12124.749,
+            "cpuMsMedian": 24074.545,
+            "allocBytesSteady": 13707808,
+            "allocBytesCold": 13732008,
+            "vmHwmMiB": 94.45,
+            "baseReads": 880,
+            "baseSeeks": 880,
+            "baseBytesRead": 75952380,
+            "baseReadAmplification": 3.867,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 26670
+          },
+          "candidate": {
+            "wallMsMedian": 12540.43,
+            "cpuMsMedian": 24828.838,
+            "allocBytesSteady": 5082432,
+            "allocBytesCold": 10603272,
+            "vmHwmMiB": 93.53,
+            "baseReads": 223,
+            "baseSeeks": 223,
+            "baseBytesRead": 75952380,
+            "baseReadAmplification": 3.867,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 17780
+          },
+          "speedupWall": 0.967,
+          "steadyAllocReductionPct": 62.92,
+          "baseSeekReductionFactor": 3.95
+        },
+        "pak16m": {
+          "byteIdentical": true,
+          "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d",
+          "patchBytes": 22738,
+          "payloadEntries": 31,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 8518.878,
+            "cpuMsMedian": 16658.311,
+            "allocBytesSteady": 12551616,
+            "allocBytesCold": 12700968,
+            "vmHwmMiB": 102.75,
+            "baseReads": 768,
+            "baseSeeks": 768,
+            "baseBytesRead": 61319464,
+            "baseReadAmplification": 3.655,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 24294
+          },
+          "candidate": {
+            "wallMsMedian": 8895.56,
+            "cpuMsMedian": 17145.689,
+            "allocBytesSteady": 3338752,
+            "allocBytesCold": 5984656,
+            "vmHwmMiB": 90.15,
+            "baseReads": 192,
+            "baseSeeks": 192,
+            "baseBytesRead": 61319464,
+            "baseReadAmplification": 3.655,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 16196
+          },
+          "speedupWall": 0.958,
+          "steadyAllocReductionPct": 73.4,
+          "baseSeekReductionFactor": 4.0
+        }
+      }
+    },
+    "net11.0": {
+      "baselineIdleVmHwmMiB": 21.89,
+      "candidateIdleVmHwmMiB": 21.89,
+      "workloads": {
+        "zero4m": {
+          "byteIdentical": true,
+          "patchSha256": "bd4b514b18297b75945cdc988c48601ff81007fe83a569b30f2f0384592a18d4",
+          "patchBytes": 2598,
+          "payloadEntries": 0,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 12.626,
+            "cpuMsMedian": 16.562,
+            "allocBytesSteady": 5522240,
+            "allocBytesCold": 5617392,
+            "vmHwmMiB": 46.84,
+            "baseReads": 0,
+            "baseSeeks": 0,
+            "baseBytesRead": 0,
+            "baseReadAmplification": 0,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 7014
+          },
+          "candidate": {
+            "wallMsMedian": 40.647,
+            "cpuMsMedian": 19.3,
+            "allocBytesSteady": 1081640,
+            "allocBytesCold": 1155280,
+            "vmHwmMiB": 45.46,
+            "baseReads": 0,
+            "baseSeeks": 0,
+            "baseBytesRead": 0,
+            "baseReadAmplification": 0,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 4676
+          },
+          "speedupWall": 0.311,
+          "steadyAllocReductionPct": 80.41,
+          "baseSeekReductionFactor": 1.0
+        },
+        "small512k": {
+          "byteIdentical": true,
+          "patchSha256": "a78e6b94761e9ee4b4ff3e2780663fb4ad8a6faf7e5028e881d45ea44d1d1d2e",
+          "patchBytes": 1611,
+          "payloadEntries": 3,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 320.283,
+            "cpuMsMedian": 537.042,
+            "allocBytesSteady": 10452232,
+            "allocBytesCold": 10519440,
+            "vmHwmMiB": 126.95,
+            "baseReads": 46,
+            "baseSeeks": 46,
+            "baseBytesRead": 4259109,
+            "baseReadAmplification": 8.124,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 1830
+          },
+          "candidate": {
+            "wallMsMedian": 281.735,
+            "cpuMsMedian": 505.513,
+            "allocBytesSteady": 1645416,
+            "allocBytesCold": 4278472,
+            "vmHwmMiB": 119.18,
+            "baseReads": 14,
+            "baseSeeks": 14,
+            "baseBytesRead": 4259109,
+            "baseReadAmplification": 8.124,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 1220
+          },
+          "speedupWall": 1.137,
+          "steadyAllocReductionPct": 84.26,
+          "baseSeekReductionFactor": 3.29
+        },
+        "sqlite16m": {
+          "byteIdentical": true,
+          "patchSha256": "e13476c65ac04956c08faf3c2bcf0f97b7ed9b5d16526b6a5a0e9e5a270c119d",
+          "patchBytes": 236385,
+          "payloadEntries": 39,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 12416.021,
+            "cpuMsMedian": 24330.445,
+            "allocBytesSteady": 13714136,
+            "allocBytesCold": 13807008,
+            "vmHwmMiB": 132.94,
+            "baseReads": 880,
+            "baseSeeks": 880,
+            "baseBytesRead": 75952380,
+            "baseReadAmplification": 3.867,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 26670
+          },
+          "candidate": {
+            "wallMsMedian": 12085.174,
+            "cpuMsMedian": 23803.023,
+            "allocBytesSteady": 4986440,
+            "allocBytesCold": 10844008,
+            "vmHwmMiB": 133.71,
+            "baseReads": 223,
+            "baseSeeks": 223,
+            "baseBytesRead": 75952380,
+            "baseReadAmplification": 3.867,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 17780
+          },
+          "speedupWall": 1.027,
+          "steadyAllocReductionPct": 63.64,
+          "baseSeekReductionFactor": 3.95
+        },
+        "pak16m": {
+          "byteIdentical": true,
+          "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d",
+          "patchBytes": 22738,
+          "payloadEntries": 31,
+          "decodePy": "valid",
+          "baseline": {
+            "wallMsMedian": 7326.1,
+            "cpuMsMedian": 14504.587,
+            "allocBytesSteady": 12610416,
+            "allocBytesCold": 12699216,
+            "vmHwmMiB": 129.87,
+            "baseReads": 768,
+            "baseSeeks": 768,
+            "baseBytesRead": 61319464,
+            "baseReadAmplification": 3.655,
+            "targetManifestSeeks": 2,
+            "targetManifestBytesRead": 24294
+          },
+          "candidate": {
+            "wallMsMedian": 6908.909,
+            "cpuMsMedian": 13765.4,
+            "allocBytesSteady": 3996568,
+            "allocBytesCold": 5965400,
+            "vmHwmMiB": 131.52,
+            "baseReads": 192,
+            "baseSeeks": 192,
+            "baseBytesRead": 61319464,
+            "baseReadAmplification": 3.655,
+            "targetManifestSeeks": 1,
+            "targetManifestBytesRead": 16196
+          },
+          "speedupWall": 1.06,
+          "steadyAllocReductionPct": 68.31,
+          "baseSeekReductionFactor": 4.0
+        }
+      }
+    }
+  },
+  "part2CDictLoopInversionGate": {
+    "verdict": "DEFER",
+    "reason": "Passes envelope/decode.py parity (gate a) and physical size ratio <= 1.005x (gate c: 1.00000x-1.00042x), but fails/marginalizes on RSS vs speedup trade-off under D17 <= 96 MiB (gate d): net10.0 cdict-default (W2) hits 94.63 MiB VmHWM (+16.4 MiB over shipped 78.20 MiB, leaving only 1.37 MiB headroom) for a modest 1.28x-1.48x wall speedup; cdict-attach lowers RSS to 85.87 MiB but drops wall speedup to 1.16x-1.24x; W1 drops RSS to 74.50 MiB but regresses wall to 0.69x; and net11.0 ZstandardDictionary.Create lacks H20C20 caps, spiking VmHWM +29.2 MiB (117.38 -> 146.55 MiB) on sqlite16m.",
+    "gates": {
+      "envelopeAndDecodePyParity": "PASS",
+      "sizeRatioLe1005": "PASS",
+      "net10D17RssLe96MiBWithSafeHeadroom": "FAIL_MARGINAL",
+      "net11RssNoSpike": "FAIL",
+      "wallSpeedupVsComplexity": "MODEST_1_28x_TO_1_48x"
+    },
+    "net10.0": {
+      "idleVmHwmMiB": 25.8,
+      "workloads": {
+        "sqlite16m": {
+          "shipped": {
+            "wallMs": 15111.3,
+            "cpuMs": 30554.7,
+            "patchBytes": 531349,
+            "speedupVsShipped": 1.0,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 78.2,
+            "vmHwmOverIdleMiB": 52.41,
+            "decodePy": "valid"
+          },
+          "cdict-default": {
+            "wallMs": 11828.2,
+            "cpuMs": 22749.3,
+            "patchBytes": 531570,
+            "speedupVsShipped": 1.278,
+            "sizeRatioVsShipped": 1.00042,
+            "vmHwmMiB": 94.63,
+            "vmHwmOverIdleMiB": 68.84,
+            "decodePy": "valid"
+          },
+          "cdict-attach": {
+            "wallMs": 13004.4,
+            "cpuMs": 25195.0,
+            "patchBytes": 531354,
+            "speedupVsShipped": 1.162,
+            "sizeRatioVsShipped": 1.00001,
+            "vmHwmMiB": 85.87,
+            "vmHwmOverIdleMiB": 60.07,
+            "decodePy": "valid"
+          },
+          "cdict-copy": {
+            "wallMs": 12526.9,
+            "cpuMs": 23431.7,
+            "patchBytes": 531570,
+            "speedupVsShipped": 1.206,
+            "sizeRatioVsShipped": 1.00042,
+            "vmHwmMiB": 94.63,
+            "vmHwmOverIdleMiB": 68.84,
+            "decodePy": "valid"
+          },
+          "cdict-src0": {
+            "wallMs": 11962.3,
+            "cpuMs": 23063.5,
+            "patchBytes": 531570,
+            "speedupVsShipped": 1.263,
+            "sizeRatioVsShipped": 1.00042,
+            "vmHwmMiB": 93.79,
+            "vmHwmOverIdleMiB": 68.0,
+            "decodePy": "valid"
+          },
+          "cdict-default-w1": {
+            "wallMs": 21756.6,
+            "cpuMs": 22239.5,
+            "patchBytes": 531570,
+            "speedupVsShipped": 0.695,
+            "sizeRatioVsShipped": 1.00042,
+            "vmHwmMiB": 74.5,
+            "vmHwmOverIdleMiB": 48.7,
+            "decodePy": "valid"
+          }
+        },
+        "pak16m": {
+          "shipped": {
+            "wallMs": 8042.8,
+            "cpuMs": 16494.5,
+            "patchBytes": 32924,
+            "speedupVsShipped": 1.0,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 75.24,
+            "vmHwmOverIdleMiB": 49.44,
+            "decodePy": "valid"
+          },
+          "cdict-default": {
+            "wallMs": 5444.2,
+            "cpuMs": 10179.6,
+            "patchBytes": 32924,
+            "speedupVsShipped": 1.477,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 92.86,
+            "vmHwmOverIdleMiB": 67.06,
+            "decodePy": "valid"
+          },
+          "cdict-attach": {
+            "wallMs": 6484.0,
+            "cpuMs": 11400.1,
+            "patchBytes": 32924,
+            "speedupVsShipped": 1.24,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 83.55,
+            "vmHwmOverIdleMiB": 57.76,
+            "decodePy": "valid"
+          }
+        }
+      }
+    },
+    "net11.0": {
+      "idleVmHwmMiB": 24.66,
+      "workloads": {
+        "sqlite16m": {
+          "shipped": {
+            "tfm": "net11.0",
+            "mode": "shipped",
+            "wallMs": 13936.17,
+            "cpuMs": 27496.62,
+            "patchBytes": 531341,
+            "patchSha256": "6cb57ab91ba30904a48c97d8a85cacd934d04e336bb92fdd0f16b7567ab2dc5c",
+            "allocBytes": 10117864,
+            "vmHwmBytes": 123076608,
+            "speedupVsShipped": 1.0,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 117.38,
+            "vmHwmOverIdleMiB": 92.71,
+            "decodePy": "valid"
+          },
+          "cdict-default": {
+            "tfm": "net11.0",
+            "mode": "cdict-default",
+            "wallMs": 10148.17,
+            "cpuMs": 19078.07,
+            "patchBytes": 531349,
+            "patchSha256": "206badb8f8e5858f4e69fcd1385d71a58acec6bec6f678439bd15bdc09731217",
+            "allocBytes": 68382424,
+            "vmHwmBytes": 153669632,
+            "speedupVsShipped": 1.373,
+            "sizeRatioVsShipped": 1.00002,
+            "vmHwmMiB": 146.55,
+            "vmHwmOverIdleMiB": 121.89,
+            "decodePy": "valid"
+          },
+          "cdict-default-w1": {
+            "tfm": "net11.0",
+            "mode": "cdict-default-w1",
+            "wallMs": 18886.64,
+            "cpuMs": 19031.89,
+            "patchBytes": 531349,
+            "patchSha256": "206badb8f8e5858f4e69fcd1385d71a58acec6bec6f678439bd15bdc09731217",
+            "allocBytes": 66773832,
+            "vmHwmBytes": 112648192,
+            "speedupVsShipped": 0.738,
+            "sizeRatioVsShipped": 1.00002,
+            "vmHwmMiB": 107.43,
+            "vmHwmOverIdleMiB": 82.77,
+            "decodePy": "valid"
+          }
+        },
+        "pak16m": {
+          "shipped": {
+            "tfm": "net11.0",
+            "mode": "shipped",
+            "wallMs": 7005.58,
+            "cpuMs": 14113.25,
+            "patchBytes": 32924,
+            "patchSha256": "9c6190854710dff869a45710fe5b81daa0338e511cbcc15ffca5572f312583a7",
+            "allocBytes": 6254848,
+            "vmHwmBytes": 122245120,
+            "speedupVsShipped": 1.0,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 116.58,
+            "vmHwmOverIdleMiB": 91.92,
+            "decodePy": "valid"
+          },
+          "cdict-default": {
+            "tfm": "net11.0",
+            "mode": "cdict-default",
+            "wallMs": 4858.37,
+            "cpuMs": 8098.69,
+            "patchBytes": 32924,
+            "patchSha256": "9c6190854710dff869a45710fe5b81daa0338e511cbcc15ffca5572f312583a7",
+            "allocBytes": 34219040,
+            "vmHwmBytes": 105185280,
+            "speedupVsShipped": 1.442,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 100.31,
+            "vmHwmOverIdleMiB": 75.65,
+            "decodePy": "valid"
+          },
+          "cdict-default-w1": {
+            "tfm": "net11.0",
+            "mode": "cdict-default-w1",
+            "wallMs": 7368.96,
+            "cpuMs": 7534.45,
+            "patchBytes": 32924,
+            "patchSha256": "9c6190854710dff869a45710fe5b81daa0338e511cbcc15ffca5572f312583a7",
+            "allocBytes": 32842080,
+            "vmHwmBytes": 79572992,
+            "speedupVsShipped": 0.951,
+            "sizeRatioVsShipped": 1.0,
+            "vmHwmMiB": 75.89,
+            "vmHwmOverIdleMiB": 51.22,
+            "decodePy": "valid"
+          }
+        }
+      }
+    }
+  },
+  "part3MultiBaseFanOut": {
+    "net10.0": {
+      "idleVmHwmMiB": 23.05,
+      "families": {
+        "sqlite16m": {
+          "arms": {
+            "arm0": {
+              "tfm": "net10.0",
+              "arm": "arm0",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 92897.49,
+              "totalCpuMs": 184964.58,
+              "allocBytes": 34726000,
+              "vmHwmBytes": 184057856,
+              "totalPatchBytes": 2820450,
+              "totalInputBytes": 115736576,
+              "plainHits": 0,
+              "plainMisses": 0,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 0,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 0,
+              "cacheTotalBytes": 0,
+              "cacheMetadataOverheadPctOfInput": 0,
+              "cacheTotalOverheadPctOfInput": 0,
+              "cacheMetadataOverheadPctOfPatches": 0,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22790.35,
+                  "patchBytes": 810238,
+                  "patchSha256": "f74caef9878a9ac7a627fdacdc1f190ec13ef7300036a46613afa59254813735"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 20821.48,
+                  "patchBytes": 751796,
+                  "patchSha256": "d6e175f6adfd32a4c3d82b5e9141410ba704774366e82bc423093cbfd4682b86"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 19432.73,
+                  "patchBytes": 558871,
+                  "patchSha256": "ae08d9493176533e1d9e0a1c868f987d78700e42485de9c097caaf35ebc0c32d"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 16664.77,
+                  "patchBytes": 463166,
+                  "patchSha256": "b151b093d35bef9196f5aca5f401a1f11a5fe9c63a0c717e64a7b79bd834f0f0"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 13170.11,
+                  "patchBytes": 236379,
+                  "patchSha256": "e20203b2e6efa1ee48d65732e0231ef757c20dbfd766006ebf2d5c7526eb8839"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 175.53,
+              "allDecodePyValid": true
+            },
+            "arm1": {
+              "tfm": "net10.0",
+              "arm": "arm1",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 83948.8,
+              "totalCpuMs": 166875.12,
+              "allocBytes": 132334024,
+              "vmHwmBytes": 175775744,
+              "totalPatchBytes": 2820450,
+              "totalInputBytes": 115736576,
+              "plainHits": 211,
+              "plainMisses": 77,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 77,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 5236,
+              "cacheTotalBytes": 1549842,
+              "cacheMetadataOverheadPctOfInput": 0.0045,
+              "cacheTotalOverheadPctOfInput": 1.3391,
+              "cacheMetadataOverheadPctOfPatches": 0.1856,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22139.8,
+                  "patchBytes": 810238,
+                  "patchSha256": "f74caef9878a9ac7a627fdacdc1f190ec13ef7300036a46613afa59254813735"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 18078.27,
+                  "patchBytes": 751796,
+                  "patchSha256": "d6e175f6adfd32a4c3d82b5e9141410ba704774366e82bc423093cbfd4682b86"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 17402.47,
+                  "patchBytes": 558871,
+                  "patchSha256": "ae08d9493176533e1d9e0a1c868f987d78700e42485de9c097caaf35ebc0c32d"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 15188.12,
+                  "patchBytes": 463166,
+                  "patchSha256": "b151b093d35bef9196f5aca5f401a1f11a5fe9c63a0c717e64a7b79bd834f0f0"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 11120.06,
+                  "patchBytes": 236379,
+                  "patchSha256": "e20203b2e6efa1ee48d65732e0231ef757c20dbfd766006ebf2d5c7526eb8839"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 167.63,
+              "allDecodePyValid": true
+            },
+            "arm2": {
+              "tfm": "net10.0",
+              "arm": "arm2",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 65396.33,
+              "totalCpuMs": 128134.6,
+              "allocBytes": 145725400,
+              "vmHwmBytes": 316600320,
+              "totalPatchBytes": 2820450,
+              "totalInputBytes": 115736576,
+              "plainHits": 211,
+              "plainMisses": 77,
+              "dictHits": 418,
+              "dictMisses": 1141,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 77,
+              "cacheDictEntries": 1141,
+              "cacheMetadataOnlyBytes": 82824,
+              "cacheTotalBytes": 15339594,
+              "cacheMetadataOverheadPctOfInput": 0.0716,
+              "cacheTotalOverheadPctOfInput": 13.2539,
+              "cacheMetadataOverheadPctOfPatches": 2.9366,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22655.79,
+                  "patchBytes": 810238,
+                  "patchSha256": "f74caef9878a9ac7a627fdacdc1f190ec13ef7300036a46613afa59254813735"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 12855.97,
+                  "patchBytes": 751796,
+                  "patchSha256": "d6e175f6adfd32a4c3d82b5e9141410ba704774366e82bc423093cbfd4682b86"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 12899.72,
+                  "patchBytes": 558871,
+                  "patchSha256": "ae08d9493176533e1d9e0a1c868f987d78700e42485de9c097caaf35ebc0c32d"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 8294.54,
+                  "patchBytes": 463166,
+                  "patchSha256": "b151b093d35bef9196f5aca5f401a1f11a5fe9c63a0c717e64a7b79bd834f0f0"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 8672.09,
+                  "patchBytes": 236379,
+                  "patchSha256": "e20203b2e6efa1ee48d65732e0231ef757c20dbfd766006ebf2d5c7526eb8839"
+                }
+              ],
+              "negativeControls": {
+                "corruptFrame": {
+                  "corruptedEntries": 1218,
+                  "corruptFallbacks": 262,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "corruptDigest": {
+                  "corruptedEntries": 1218,
+                  "corruptFallbacks": 262,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "staleKey": {
+                  "mutatedDictKeys": 1141,
+                  "dictHits": 0,
+                  "dictMisses": 223,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "policyBackendMismatch": {
+                  "hits": 0,
+                  "misses": 262,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                }
+              },
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 301.93,
+              "allDecodePyValid": true
+            }
+          },
+          "gates": {
+            "arm1WallReductionPct": 9.63,
+            "arm1CpuReductionPct": 9.78,
+            "arm2WallReductionPct": 29.6,
+            "arm2CpuReductionPct": 30.72,
+            "arm2Passes30PctWallGate": false,
+            "arm2Passes30PctCpuGate": true,
+            "arm2MetadataOverheadPctOfInput": 0.0716,
+            "arm2TotalCacheOverheadPctOfInput": 13.2539,
+            "arm2MetadataOverheadPctOfPatches": 2.9366,
+            "arm2Passes2PctMetadataGate": false
+          }
+        },
+        "pak16m": {
+          "arms": {
+            "arm0": {
+              "tfm": "net10.0",
+              "arm": "arm0",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 79268.63,
+              "totalCpuMs": 156720.64,
+              "allocBytes": 24312784,
+              "vmHwmBytes": 151674880,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 0,
+              "plainMisses": 0,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 0,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 0,
+              "cacheTotalBytes": 0,
+              "cacheMetadataOverheadPctOfInput": 0,
+              "cacheTotalOverheadPctOfInput": 0,
+              "cacheMetadataOverheadPctOfPatches": 0,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22377.42,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 19111.32,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 15963.99,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 12803.01,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 9007.07,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 144.65,
+              "allDecodePyValid": true
+            },
+            "arm1": {
+              "tfm": "net10.0",
+              "arm": "arm1",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 71650.2,
+              "totalCpuMs": 141013.91,
+              "allocBytes": 100911608,
+              "vmHwmBytes": 186961920,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 204,
+              "plainMisses": 79,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 79,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 5372,
+              "cacheTotalBytes": 2202548,
+              "cacheMetadataOverheadPctOfInput": 0.0053,
+              "cacheTotalOverheadPctOfInput": 2.188,
+              "cacheMetadataOverheadPctOfPatches": 2.5089,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 23259.88,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 16538.02,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 13378.33,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 11245.44,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 7220.77,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 178.3,
+              "allDecodePyValid": true
+            },
+            "arm2": {
+              "tfm": "net10.0",
+              "arm": "arm2",
+              "backendVersion": "net10.0-zstdsharp-10600",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 44354.97,
+              "totalCpuMs": 87485.27,
+              "allocBytes": 115257056,
+              "vmHwmBytes": 322895872,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 204,
+              "plainMisses": 79,
+              "dictHits": 769,
+              "dictMisses": 1058,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 79,
+              "cacheDictEntries": 1058,
+              "cacheMetadataOnlyBytes": 77316,
+              "cacheTotalBytes": 14265029,
+              "cacheMetadataOverheadPctOfInput": 0.0768,
+              "cacheTotalOverheadPctOfInput": 14.171,
+              "cacheMetadataOverheadPctOfPatches": 36.1097,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22738.53,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 7086.15,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 5314.72,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 4728.77,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 4479.64,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": {
+                "corruptFrame": {
+                  "corruptedEntries": 1137,
+                  "corruptFallbacks": 223,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "corruptDigest": {
+                  "corruptedEntries": 1137,
+                  "corruptFallbacks": 223,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "staleKey": {
+                  "mutatedDictKeys": 1058,
+                  "dictHits": 0,
+                  "dictMisses": 192,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "policyBackendMismatch": {
+                  "hits": 0,
+                  "misses": 223,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                }
+              },
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 307.94,
+              "allDecodePyValid": true
+            }
+          },
+          "gates": {
+            "arm1WallReductionPct": 9.61,
+            "arm1CpuReductionPct": 10.02,
+            "arm2WallReductionPct": 44.04,
+            "arm2CpuReductionPct": 44.18,
+            "arm2Passes30PctWallGate": true,
+            "arm2Passes30PctCpuGate": true,
+            "arm2MetadataOverheadPctOfInput": 0.0768,
+            "arm2TotalCacheOverheadPctOfInput": 14.171,
+            "arm2MetadataOverheadPctOfPatches": 36.1097,
+            "arm2Passes2PctMetadataGate": false
+          }
+        }
+      }
+    },
+    "net11.0": {
+      "idleVmHwmMiB": 21.94,
+      "families": {
+        "sqlite16m": {
+          "arms": {
+            "arm0": {
+              "tfm": "net11.0",
+              "arm": "arm0",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 86926.78,
+              "totalCpuMs": 171316.49,
+              "allocBytes": 34289432,
+              "vmHwmBytes": 154689536,
+              "totalPatchBytes": 2820812,
+              "totalInputBytes": 115736576,
+              "plainHits": 0,
+              "plainMisses": 0,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 0,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 0,
+              "cacheTotalBytes": 0,
+              "cacheMetadataOverheadPctOfInput": 0,
+              "cacheTotalOverheadPctOfInput": 0,
+              "cacheMetadataOverheadPctOfPatches": 0,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 20678.43,
+                  "patchBytes": 810235,
+                  "patchSha256": "fc68d15bcd54ff6ea81b9315d70a008a08be8993e0d82b51d654115f8ecbc1c9"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 19847.98,
+                  "patchBytes": 751796,
+                  "patchSha256": "068b6aefc5e22086b2043f3d3ebdbb64a0614bb22ff24a2fd4d87b038fbeb92f"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 18227.44,
+                  "patchBytes": 559231,
+                  "patchSha256": "67261336d0e59ed485effad18e33cb573b076a32707b6a0df3a2b92df946e632"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 16141.58,
+                  "patchBytes": 463165,
+                  "patchSha256": "3444f3d594599049ae387e94fbfb9005668dd7ed24b31c837b6ecacc0cf8ad30"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 12014.85,
+                  "patchBytes": 236385,
+                  "patchSha256": "e13476c65ac04956c08faf3c2bcf0f97b7ed9b5d16526b6a5a0e9e5a270c119d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 147.52,
+              "allDecodePyValid": true
+            },
+            "arm1": {
+              "tfm": "net11.0",
+              "arm": "arm1",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 81232.48,
+              "totalCpuMs": 159379.21,
+              "allocBytes": 134894800,
+              "vmHwmBytes": 185090048,
+              "totalPatchBytes": 2820812,
+              "totalInputBytes": 115736576,
+              "plainHits": 211,
+              "plainMisses": 77,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 77,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 5236,
+              "cacheTotalBytes": 1549842,
+              "cacheMetadataOverheadPctOfInput": 0.0045,
+              "cacheTotalOverheadPctOfInput": 1.3391,
+              "cacheMetadataOverheadPctOfPatches": 0.1856,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 21267.66,
+                  "patchBytes": 810235,
+                  "patchSha256": "fc68d15bcd54ff6ea81b9315d70a008a08be8993e0d82b51d654115f8ecbc1c9"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 17776.12,
+                  "patchBytes": 751796,
+                  "patchSha256": "068b6aefc5e22086b2043f3d3ebdbb64a0614bb22ff24a2fd4d87b038fbeb92f"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 16637.43,
+                  "patchBytes": 559231,
+                  "patchSha256": "67261336d0e59ed485effad18e33cb573b076a32707b6a0df3a2b92df946e632"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 14743.32,
+                  "patchBytes": 463165,
+                  "patchSha256": "3444f3d594599049ae387e94fbfb9005668dd7ed24b31c837b6ecacc0cf8ad30"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 10791.93,
+                  "patchBytes": 236385,
+                  "patchSha256": "e13476c65ac04956c08faf3c2bcf0f97b7ed9b5d16526b6a5a0e9e5a270c119d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 176.52,
+              "allDecodePyValid": true
+            },
+            "arm2": {
+              "tfm": "net11.0",
+              "arm": "arm2",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 59910.22,
+              "totalCpuMs": 117675.2,
+              "allocBytes": 146680976,
+              "vmHwmBytes": 310951936,
+              "totalPatchBytes": 2820812,
+              "totalInputBytes": 115736576,
+              "plainHits": 211,
+              "plainMisses": 77,
+              "dictHits": 418,
+              "dictMisses": 1141,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 77,
+              "cacheDictEntries": 1141,
+              "cacheMetadataOnlyBytes": 82824,
+              "cacheTotalBytes": 15339352,
+              "cacheMetadataOverheadPctOfInput": 0.0716,
+              "cacheTotalOverheadPctOfInput": 13.2537,
+              "cacheMetadataOverheadPctOfPatches": 2.9362,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 19866.42,
+                  "patchBytes": 810235,
+                  "patchSha256": "fc68d15bcd54ff6ea81b9315d70a008a08be8993e0d82b51d654115f8ecbc1c9"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 11723.27,
+                  "patchBytes": 751796,
+                  "patchSha256": "068b6aefc5e22086b2043f3d3ebdbb64a0614bb22ff24a2fd4d87b038fbeb92f"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 11584.69,
+                  "patchBytes": 559231,
+                  "patchSha256": "67261336d0e59ed485effad18e33cb573b076a32707b6a0df3a2b92df946e632"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 7909.31,
+                  "patchBytes": 463165,
+                  "patchSha256": "3444f3d594599049ae387e94fbfb9005668dd7ed24b31c837b6ecacc0cf8ad30"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 8810.6,
+                  "patchBytes": 236385,
+                  "patchSha256": "e13476c65ac04956c08faf3c2bcf0f97b7ed9b5d16526b6a5a0e9e5a270c119d"
+                }
+              ],
+              "negativeControls": {
+                "corruptFrame": {
+                  "corruptedEntries": 1218,
+                  "corruptFallbacks": 262,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "corruptDigest": {
+                  "corruptedEntries": 1218,
+                  "corruptFallbacks": 262,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "staleKey": {
+                  "mutatedDictKeys": 1141,
+                  "dictHits": 0,
+                  "dictMisses": 223,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "policyBackendMismatch": {
+                  "hits": 0,
+                  "misses": 262,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                }
+              },
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 296.55,
+              "allDecodePyValid": true
+            }
+          },
+          "gates": {
+            "arm1WallReductionPct": 6.55,
+            "arm1CpuReductionPct": 6.97,
+            "arm2WallReductionPct": 31.08,
+            "arm2CpuReductionPct": 31.31,
+            "arm2Passes30PctWallGate": true,
+            "arm2Passes30PctCpuGate": true,
+            "arm2MetadataOverheadPctOfInput": 0.0716,
+            "arm2TotalCacheOverheadPctOfInput": 13.2537,
+            "arm2MetadataOverheadPctOfPatches": 2.9362,
+            "arm2Passes2PctMetadataGate": false
+          }
+        },
+        "pak16m": {
+          "arms": {
+            "arm0": {
+              "tfm": "net11.0",
+              "arm": "arm0",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 75464.02,
+              "totalCpuMs": 149268.59,
+              "allocBytes": 23911048,
+              "vmHwmBytes": 146440192,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 0,
+              "plainMisses": 0,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 0,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 0,
+              "cacheTotalBytes": 0,
+              "cacheMetadataOverheadPctOfInput": 0,
+              "cacheTotalOverheadPctOfInput": 0,
+              "cacheMetadataOverheadPctOfPatches": 0,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 22050.27,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 18984.59,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 15242.06,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 11766.5,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 7415.76,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 139.66,
+              "allDecodePyValid": true
+            },
+            "arm1": {
+              "tfm": "net11.0",
+              "arm": "arm1",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 68550.92,
+              "totalCpuMs": 135112.85,
+              "allocBytes": 99469136,
+              "vmHwmBytes": 173957120,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 204,
+              "plainMisses": 79,
+              "dictHits": 0,
+              "dictMisses": 0,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 79,
+              "cacheDictEntries": 0,
+              "cacheMetadataOnlyBytes": 5372,
+              "cacheTotalBytes": 2202548,
+              "cacheMetadataOverheadPctOfInput": 0.0053,
+              "cacheTotalOverheadPctOfInput": 2.188,
+              "cacheMetadataOverheadPctOfPatches": 2.5089,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 21157.68,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 17289.44,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 13735.88,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 9959.24,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 6403.29,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": null,
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 165.9,
+              "allDecodePyValid": true
+            },
+            "arm2": {
+              "tfm": "net11.0",
+              "arm": "arm2",
+              "backendVersion": "net11.0-inbox-zstd-11.0.1",
+              "policyFingerprint": "csp-v1:L19:K4:C8:R262144:Prefix:H20C20",
+              "baseCount": 5,
+              "totalWallMs": 41729.32,
+              "totalCpuMs": 82007.25,
+              "allocBytes": 112383024,
+              "vmHwmBytes": 322048000,
+              "totalPatchBytes": 214114,
+              "totalInputBytes": 100663296,
+              "plainHits": 204,
+              "plainMisses": 79,
+              "dictHits": 769,
+              "dictMisses": 1058,
+              "corruptFallbacks": 0,
+              "cachePlainEntries": 79,
+              "cacheDictEntries": 1058,
+              "cacheMetadataOnlyBytes": 77316,
+              "cacheTotalBytes": 14264978,
+              "cacheMetadataOverheadPctOfInput": 0.0768,
+              "cacheTotalOverheadPctOfInput": 14.171,
+              "cacheMetadataOverheadPctOfPatches": 36.1097,
+              "perBase": [
+                {
+                  "baseIndex": 1,
+                  "wallMs": 21099.49,
+                  "patchBytes": 62376,
+                  "patchSha256": "12239251eb14ae93decc003f0c8ffaac2a201c2e8f87d7f81da7ae65701fa73a"
+                },
+                {
+                  "baseIndex": 2,
+                  "wallMs": 6623.96,
+                  "patchBytes": 52626,
+                  "patchSha256": "106184f65fc17380a32c810451cdb4df01ec096c27cad8d539fcad1c6908aa75"
+                },
+                {
+                  "baseIndex": 3,
+                  "wallMs": 5277.48,
+                  "patchBytes": 43147,
+                  "patchSha256": "73412ca09f127bae1a07f50cd9ea849519722a6858a66383f3e1043654ec60fe"
+                },
+                {
+                  "baseIndex": 4,
+                  "wallMs": 4409.5,
+                  "patchBytes": 33227,
+                  "patchSha256": "27de3496747546aefe05c1196d99a8479fb1de527b9f4a6184a6be896dbdb027"
+                },
+                {
+                  "baseIndex": 5,
+                  "wallMs": 4313.55,
+                  "patchBytes": 22738,
+                  "patchSha256": "67eea40de27f2b4f24681634b167767652c0dcbf56f6288c78272b6f7481654d"
+                }
+              ],
+              "negativeControls": {
+                "corruptFrame": {
+                  "corruptedEntries": 1137,
+                  "corruptFallbacks": 223,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "corruptDigest": {
+                  "corruptedEntries": 1137,
+                  "corruptFallbacks": 223,
+                  "hits": 0,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "staleKey": {
+                  "mutatedDictKeys": 1058,
+                  "dictHits": 0,
+                  "dictMisses": 192,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                },
+                "policyBackendMismatch": {
+                  "hits": 0,
+                  "misses": 223,
+                  "byteIdentical": true,
+                  "decodePy": "valid"
+                }
+              },
+              "allByteIdenticalToArm0": true,
+              "vmHwmMiB": 307.13,
+              "allDecodePyValid": true
+            }
+          },
+          "gates": {
+            "arm1WallReductionPct": 9.16,
+            "arm1CpuReductionPct": 9.48,
+            "arm2WallReductionPct": 44.7,
+            "arm2CpuReductionPct": 45.06,
+            "arm2Passes30PctWallGate": true,
+            "arm2Passes30PctCpuGate": true,
+            "arm2MetadataOverheadPctOfInput": 0.0768,
+            "arm2TotalCacheOverheadPctOfInput": 14.171,
+            "arm2MetadataOverheadPctOfPatches": 36.1097,
+            "arm2Passes2PctMetadataGate": false
+          }
+        }
+      }
+    }
+  }
+}

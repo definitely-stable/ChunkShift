@@ -1,0 +1,57 @@
+using System.Runtime.InteropServices;
+
+namespace ChunkShift.Repository.Packs;
+
+// Linux x64 lab only. Compiled into a private copy of Repository. A span
+// never includes await, file I/O, CRC, a lock or another measured span.
+internal static partial class IngestClock
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Timespec
+    {
+        internal long Seconds;
+        internal long Nanoseconds;
+    }
+
+    [LibraryImport("libc", EntryPoint = "clock_gettime")]
+    private static partial int GetTime(int clock, out Timespec value);
+
+    private static long ThreadNanoseconds()
+    {
+        if (GetTime(3, out var value) != 0) throw new IOException("Thread clock unavailable.");
+        return checked(value.Seconds * 1_000_000_000 + value.Nanoseconds);
+    }
+
+    // One serial ingest session. No concurrent mutation of these counters.
+    internal static readonly long[] Calls = new long[3];
+    internal static readonly long[] Bytes = new long[3];
+    internal static readonly long[] Time = new long[3];
+
+    internal static long Calibrate()
+    {
+        const int trials = 16384;
+        long cost = 0;
+        for (int i = 0; i < trials; ++i)
+        {
+            long start = ThreadNanoseconds();
+            cost += ThreadNanoseconds() - start;
+        }
+        Array.Clear(Calls);
+        Array.Clear(Bytes);
+        Array.Clear(Time);
+        return cost / trials;
+    }
+
+    internal static SpanTimer Begin(int lane, int length) => new(lane, length, ThreadNanoseconds());
+
+    internal readonly record struct SpanTimer(int Lane, int Length, long Start) : IDisposable
+    {
+        public void Dispose()
+        {
+            long end = ThreadNanoseconds();
+            Time[Lane] += end - Start;
+            Bytes[Lane] += Length;
+            Calls[Lane]++;
+        }
+    }
+}

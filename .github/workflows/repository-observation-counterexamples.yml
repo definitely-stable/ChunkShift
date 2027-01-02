@@ -40,7 +40,7 @@ jobs:
           if ($s.commit -ne (git rev-parse HEAD).Trim() -or $s.baseline_edges -ne 173 -or $s.baseline_violations -ne 0 -or $s.mutants -ne 8 -or $s.candidates -ne 114 -or $s.minima -ne 8 -or $s.qualification -ne "BOUNDED_COUNTEREXAMPLE_MODEL_ONLY" -or $s.authority -ne "NONE" -or $s.physical_replay) { throw "Model qualification differs" }
       - name: Preserve exact-head deterministic corpus
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: repository-observation-counterexamples-${{ matrix.os }}
           path: ${{ runner.temp }}/observation-counterexamples/

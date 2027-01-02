@@ -16,9 +16,8 @@ public sealed class PatchCreationExecutionTests
 
     public static TheoryData<string> Executions => CreationExecutions.All();
 
-    // Workers finish in an order unrelated to the target: every entry whose
-    // sequence number is even waits, so later entries complete first. The
-    // writer must still see first-occurrence order.
+    // Hold sequence zero until a later item is already in the reorder
+    // window. The writer must still see first-occurrence order.
     [Theory]
     [InlineData("h2-w2")]
     [InlineData("h2-w4")]
@@ -38,14 +37,24 @@ public sealed class PatchCreationExecutionTests
                 baseManifest, baseContent, targetManifest, targetContent, CspEncoderPolicy.Default, CspCreateExecution.Sequential));
 
         var statistics = new CspCreateStatistics();
+        var laterPosted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CspCreateExecution execution = CreationExecutions.Parse(executionName) with
         {
             Statistics = statistics,
-            WorkerDelay = static async (sequence, cancellationToken) =>
+            WorkerDelay = async (sequence, cancellationToken) =>
             {
-                if (sequence % 2 == 0)
+                if (sequence == 0)
                 {
-                    await Task.Delay(20, cancellationToken);
+                    // The timeout can only fail a stalled test. Elapsed time
+                    // never permits the first entry to proceed.
+                    await laterPosted.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+                }
+                else if (statistics.ReorderPeakEntries > 0)
+                {
+                    // A worker posts its result before taking another item.
+                    // This fixture has more entries than workers, so another
+                    // invocation can observe an actual out-of-order post.
+                    laterPosted.TrySetResult();
                 }
             },
         };
@@ -63,7 +72,7 @@ public sealed class PatchCreationExecutionTests
         Assert.Equal(expectedReader.PayloadChunkIds, actualReader.PayloadChunkIds);
         Assert.True(actualReader.Index.Count > 8);
 
-        // The delayed entries made the reorder window hold later entries.
+        Assert.True(laterPosted.Task.IsCompletedSuccessfully);
         Assert.True(statistics.ReorderPeakEntries > 1);
         Assert.True(statistics.ReorderPeakEntries <= execution.WorkerCount * execution.WindowEntriesPerWorker);
         AssertNothingLeaked(statistics);

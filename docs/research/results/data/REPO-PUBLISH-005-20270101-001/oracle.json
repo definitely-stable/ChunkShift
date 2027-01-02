@@ -1,0 +1,780 @@
+{
+  "decision": "ADOPT",
+  "evidenceId": "REPO-PUBLISH-005/EVIDENCE-20270101-002",
+  "observations": {
+    "13-queries": {
+      "record": {
+        "bounds": {
+          "bitmapBytes": 513,
+          "distinct": 4096,
+          "framesPerPack": 1024,
+          "locations": 4097,
+          "maxPackBytes": 65704,
+          "maxSegmentBytes": 254428,
+          "maxSegmentLocations": 4096,
+          "packBytes": 263048,
+          "packs": 5,
+          "scratchBytes": 0,
+          "segmentReadUpperBytes": 765850
+        },
+        "catalogSha256": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+        "checkpoint": "091cb76dfe187098ead17d6aacc3fef6fd7d98a478068bb9cad086bfed8f4978",
+        "cpuSeconds": 0.14253405000000002,
+        "elapsedSeconds": 0.9914591060005478,
+        "generation": "ea5ad532bb02c41a1bc5986cbcb60418dee0994495d326814af55553ef645917",
+        "history": [
+          {
+            "catalog": "7b80842d79bd453d27c4655f339d9c8e85884632127c55a747c7bf2ada15bf61",
+            "generation": "103d86383fa4a45b494f0838eb471571d511cd4af5dd449b04fc1eb3234af504",
+            "index": {
+              "catalogBytes": 208,
+              "deltas": 0,
+              "extras": 0,
+              "indexBytes": 190788,
+              "keys": 3072,
+              "packTableBytes": 228,
+              "packTableRows": 3,
+              "segments": 1
+            },
+            "locations": 3072,
+            "packBytes": 197112,
+            "packs": 3,
+            "root": "d60197efa0f4e9fa9d3f03c16b080030126b2067d5af47f9e6065fbc9789e25e",
+            "sequence": 1,
+            "space": "1180d3a06983055bf5fd5e5b4724c9b3373e7bcc96338c3b5e9c32b8c0bc8270"
+          },
+          {
+            "catalog": "75cd37c86495d0e9559e7241e99340f272cfbbc1e0745b51f2ade4c9effaf0cc",
+            "generation": "694973702c973e7b0ada5c0b9331e78d9a5ed9d96532bbab732f27eca2ab656f",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 1,
+              "extras": 0,
+              "indexBytes": 222704,
+              "keys": 3584,
+              "packTableBytes": 304,
+              "packTableRows": 4,
+              "segments": 2
+            },
+            "locations": 3584,
+            "packBytes": 230048,
+            "packs": 4,
+            "root": "f21591a96cfb25840826047b1038fcd3630d3d49dd0db2ad715d4781738b928a",
+            "sequence": 2,
+            "space": "1180d3a06983055bf5fd5e5b4724c9b3373e7bcc96338c3b5e9c32b8c0bc8270"
+          },
+          {
+            "catalog": "3c8d60e906f98bc0ff30cfa3615b7d3e8ead36417b1b369f938c036928b0c54a",
+            "generation": "adbdb9095682ffa0048c7a5c72be4fd34fa5a4aa2c81342c95563deb2b944af6",
+            "index": {
+              "catalogBytes": 432,
+              "deltas": 2,
+              "extras": 0,
+              "indexBytes": 254682,
+              "keys": 4097,
+              "packTableBytes": 380,
+              "packTableRows": 5,
+              "segments": 3
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 3,
+            "space": "1180d3a06983055bf5fd5e5b4724c9b3373e7bcc96338c3b5e9c32b8c0bc8270"
+          },
+          {
+            "catalog": "3fbd726b78d00ddcf6dbc99028979981a8c3cc46b7fccbd49c745a80e17a5bf1",
+            "generation": "7e919be61dc95c963f295d07049035d2ee92281233dfb1537bba8ed14fc1d04c",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 4,
+            "space": "1180d3a06983055bf5fd5e5b4724c9b3373e7bcc96338c3b5e9c32b8c0bc8270"
+          },
+          {
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "generation": "ea5ad532bb02c41a1bc5986cbcb60418dee0994495d326814af55553ef645917",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 5,
+            "space": "3a4ab3c1d1df519d6512a6b2c995de9e5ea5303a13d00b1859e854c894cbab3a"
+          }
+        ],
+        "locations": 4097,
+        "maxSegmentBytesRead": 254400,
+        "packCpuSeconds": 0.06402270199999999,
+        "peakKiB": 13892,
+        "projection": "559d9ba1e30b4390e52e80fa71f883bf29985e2167ff74c6e399a7da63151d9f",
+        "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+        "rows": 4097,
+        "segmentBytesRead": 763950,
+        "segments": 2,
+        "segmentsDecoded": 7,
+        "sha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3",
+        "sourceReportSha256": "f14a47335968b86cfc428414e3ade41a53cc9fa02cbb6b83a945d9a6a753da4d",
+        "validation": "physical-oracle-v1"
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-008-5698745-linux-x64"
+    },
+    "control": {
+      "record": {
+        "bounds": {
+          "bitmapBytes": 513,
+          "distinct": 4096,
+          "framesPerPack": 1024,
+          "locations": 4097,
+          "maxPackBytes": 65704,
+          "maxSegmentBytes": 254428,
+          "maxSegmentLocations": 4096,
+          "packBytes": 263048,
+          "packs": 5,
+          "scratchBytes": 0,
+          "segmentReadUpperBytes": 765850
+        },
+        "catalogSha256": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+        "checkpoint": null,
+        "cpuSeconds": 0.09261807600000002,
+        "elapsedSeconds": 0.4935088389975135,
+        "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+        "history": [
+          {
+            "catalog": "7b80842d79bd453d27c4655f339d9c8e85884632127c55a747c7bf2ada15bf61",
+            "generation": "e3809f2aa15af19d93276ecba279d1a25f532b537117374b2f020d6096042fb3",
+            "index": {
+              "catalogBytes": 208,
+              "deltas": 0,
+              "extras": 0,
+              "indexBytes": 190788,
+              "keys": 3072,
+              "packTableBytes": 228,
+              "packTableRows": 3,
+              "segments": 1
+            },
+            "locations": 3072,
+            "packBytes": 197112,
+            "packs": 3,
+            "root": "d60197efa0f4e9fa9d3f03c16b080030126b2067d5af47f9e6065fbc9789e25e",
+            "sequence": 1,
+            "space": "d3038f5d887c202e256af34abfd3841ce909bad9191682bdbd9bdc9e5b1cee23"
+          },
+          {
+            "catalog": "75cd37c86495d0e9559e7241e99340f272cfbbc1e0745b51f2ade4c9effaf0cc",
+            "generation": "f2e1996c207971bb227ee319e2578afaf99bcb611b91b39680c8bde502fd53bf",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 1,
+              "extras": 0,
+              "indexBytes": 222704,
+              "keys": 3584,
+              "packTableBytes": 304,
+              "packTableRows": 4,
+              "segments": 2
+            },
+            "locations": 3584,
+            "packBytes": 230048,
+            "packs": 4,
+            "root": "f21591a96cfb25840826047b1038fcd3630d3d49dd0db2ad715d4781738b928a",
+            "sequence": 2,
+            "space": "d3038f5d887c202e256af34abfd3841ce909bad9191682bdbd9bdc9e5b1cee23"
+          },
+          {
+            "catalog": "3c8d60e906f98bc0ff30cfa3615b7d3e8ead36417b1b369f938c036928b0c54a",
+            "generation": "69dddaf24f4ec3f83d1b428364ad337b6238e4fac3e34ec83f56fdc38b3e3575",
+            "index": {
+              "catalogBytes": 432,
+              "deltas": 2,
+              "extras": 0,
+              "indexBytes": 254682,
+              "keys": 4097,
+              "packTableBytes": 380,
+              "packTableRows": 5,
+              "segments": 3
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 3,
+            "space": "d3038f5d887c202e256af34abfd3841ce909bad9191682bdbd9bdc9e5b1cee23"
+          },
+          {
+            "catalog": "3fbd726b78d00ddcf6dbc99028979981a8c3cc46b7fccbd49c745a80e17a5bf1",
+            "generation": "14a1d02f60b7afdc873ecac498b10b9f4163a073822dc39556d3628ef44c063f",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 4,
+            "space": "d3038f5d887c202e256af34abfd3841ce909bad9191682bdbd9bdc9e5b1cee23"
+          },
+          {
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "generation": "cf4c35ceb8bbb2078974c2fc58f0966c67c0a75431676da5a26dafec39c2dfcf",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 5,
+            "space": "d979e840cc5d947ee692e198f569efedded896450f74dd039f7c407d8d7e0ef6"
+          }
+        ],
+        "locations": 4097,
+        "maxSegmentBytesRead": 254400,
+        "packCpuSeconds": 0.046481230999999984,
+        "peakKiB": 13924,
+        "projection": "559d9ba1e30b4390e52e80fa71f883bf29985e2167ff74c6e399a7da63151d9f",
+        "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+        "rows": 4097,
+        "segmentBytesRead": 763950,
+        "segments": 2,
+        "segmentsDecoded": 7,
+        "sha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3",
+        "sourceReportSha256": "4b109731726e9f3eec63512700e8e41f6d1f797f67ba90baafbbc7df03f0e35c",
+        "validation": "physical-oracle-v1"
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-006-5698745-linux-x64"
+    },
+    "controls-final": {
+      "record": {
+        "generation": "94d86ac386adb24afdc46b169ecba622d021fc501e9beb94f45facdade2961f9",
+        "passed": 32,
+        "rejected": [
+          "wrong G4 predecessor",
+          "reused rebuild namespace",
+          "different ref name",
+          "resealed G2 root digest",
+          "changed G2 stable suffix",
+          "payload",
+          "frame crc",
+          "reserved flag",
+          "hash binding",
+          "tail crc",
+          "repeated HashIndex ordinal",
+          "swapped HashIndex ordinals",
+          "pack extension",
+          "catalog parent",
+          "oversized slot",
+          "owner",
+          "ordinal",
+          "offset",
+          "raw",
+          "stored",
+          "crc",
+          "codec",
+          "repeated primary",
+          "PackTable digest",
+          "out-of-range parent",
+          "same zero owner twice",
+          "reversed copies",
+          "repeated coordinate",
+          "reported sha256",
+          "reported projection",
+          "expired split checkpoint",
+          "rebound receipt with different G2"
+        ]
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-011-5698745-linux-x64"
+    },
+    "fast": {
+      "record": {
+        "bounds": {
+          "bitmapBytes": 12501,
+          "distinct": 100000,
+          "framesPerPack": 50000,
+          "locations": 100001,
+          "maxPackBytes": 3200168,
+          "maxSegmentBytes": 1550400,
+          "maxSegmentLocations": 25000,
+          "packBytes": 6400736,
+          "packs": 4,
+          "scratchBytes": 0,
+          "segmentReadUpperBytes": 18606986
+        },
+        "catalogSha256": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+        "checkpoint": null,
+        "cpuSeconds": 3.6194953400000003,
+        "elapsedSeconds": 19.051723171003687,
+        "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+        "history": [
+          {
+            "catalog": "a9ed9e02b2bd847d17cf81d6cbdac4b6005994e684df4272bec6cc0965ef6771",
+            "generation": "99b9fd7ce025d09ccae05157ecee2621c87bdc16cfd867a4fef46012735af89e",
+            "index": {
+              "catalogBytes": 544,
+              "deltas": 0,
+              "extras": 0,
+              "indexBytes": 6074016,
+              "keys": 97952,
+              "packTableBytes": 608,
+              "packTableRows": 8,
+              "segments": 4
+            },
+            "locations": 97952,
+            "packBytes": 6269264,
+            "packs": 2,
+            "root": "28ae512b90ba321a0b94e29fcdd062200b1067fd17d4d94bfbf5072f108b7d1e",
+            "sequence": 1,
+            "space": "880ad223bda6a68ec2551b64b79fb8ec1a846dc242a8875ec467a7493d4fb29c"
+          },
+          {
+            "catalog": "7894c9e7d4c54c0bc39f35b1f292da1615bac917745e12de1418d726e9aca06d",
+            "generation": "802a7da70c4fb5728c5e67c3e7f6b7d4699dd27c991648c1c999af81f4650100",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 1,
+              "extras": 0,
+              "indexBytes": 6137676,
+              "keys": 98976,
+              "packTableBytes": 684,
+              "packTableRows": 9,
+              "segments": 5
+            },
+            "locations": 98976,
+            "packBytes": 6334968,
+            "packs": 3,
+            "root": "915a4394a0639aa55c831232af55e479c2d0657f6b3fca82f7d5e0585096e9d1",
+            "sequence": 2,
+            "space": "880ad223bda6a68ec2551b64b79fb8ec1a846dc242a8875ec467a7493d4fb29c"
+          },
+          {
+            "catalog": "62a14e61390a25ff88d40482c52afd5d400577c69cd2a0d30364413c14fe3f79",
+            "generation": "84b61b36347fb21410097ecd7beb1e0318ed17498ddc36eb2fe4cc47f7802ce5",
+            "index": {
+              "catalogBytes": 768,
+              "deltas": 2,
+              "extras": 0,
+              "indexBytes": 6201398,
+              "keys": 100001,
+              "packTableBytes": 760,
+              "packTableRows": 10,
+              "segments": 6
+            },
+            "locations": 100001,
+            "packBytes": 6400736,
+            "packs": 4,
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "sequence": 3,
+            "space": "880ad223bda6a68ec2551b64b79fb8ec1a846dc242a8875ec467a7493d4fb29c"
+          },
+          {
+            "catalog": "8b7f2ed2a67c42b37ef61577d74f7195d7851d43d413fbbe6b719ddadb371d02",
+            "generation": "e320e55b782d193ac6b6dca7c00eda953a6665dee0581426f23c473130e9b70b",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 6201806,
+              "keys": 100000,
+              "packTableBytes": 1292,
+              "packTableRows": 17,
+              "segments": 5
+            },
+            "locations": 100001,
+            "packBytes": 6400736,
+            "packs": 4,
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "sequence": 4,
+            "space": "880ad223bda6a68ec2551b64b79fb8ec1a846dc242a8875ec467a7493d4fb29c"
+          },
+          {
+            "catalog": "259f927be86e814cb73adcf7ac1818076879b12c8f84e63e94760d7b8637f85f",
+            "generation": "edc4e3f2d11f7bbe83d7289857779c8f794a77993aab1e26988035f972fe66c5",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 6201806,
+              "keys": 100000,
+              "packTableBytes": 1292,
+              "packTableRows": 17,
+              "segments": 5
+            },
+            "locations": 100001,
+            "packBytes": 6400736,
+            "packs": 4,
+            "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+            "sequence": 5,
+            "space": "7269d85b709ca50bada1f81fa2ebc7a7d9ab6bb299e117516d441c223ba71b51"
+          }
+        ],
+        "locations": 100001,
+        "maxSegmentBytesRead": 1550400,
+        "packCpuSeconds": 1.7615723959999998,
+        "peakKiB": 16640,
+        "projection": "6e62d9c0c1fe84603630fd97955ca0f961bc29e5b4155e7ea28a6bbdf8db8915",
+        "root": "2f843e0f539be57226bbfb5ae3134f51e9bd594d6e1469932c750dc1bddfc943",
+        "rows": 100001,
+        "segmentBytesRead": 18605010,
+        "segments": 5,
+        "segmentsDecoded": 16,
+        "sha256": "20ff50e632cc575386b15d7fcd9c3842ef435388ed29ae8c30617158ee907dc5",
+        "sourceReportSha256": "c5ca6f29ac2f5bc0db6a8c1765bf5cef37678c4b2370024de8555a9f5552c15e",
+        "validation": "physical-oracle-v1"
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-009-5698745-linux-x64"
+    },
+    "full": {
+      "record": {
+        "bounds": {
+          "bitmapBytes": 513,
+          "distinct": 4096,
+          "framesPerPack": 1024,
+          "locations": 4097,
+          "maxPackBytes": 65704,
+          "maxSegmentBytes": 254428,
+          "maxSegmentLocations": 4096,
+          "packBytes": 263048,
+          "packs": 5,
+          "scratchBytes": 0,
+          "segmentReadUpperBytes": 765850
+        },
+        "catalogSha256": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+        "checkpoint": null,
+        "cpuSeconds": 0.13991369299999998,
+        "elapsedSeconds": 0.8245585719996598,
+        "generation": "94d86ac386adb24afdc46b169ecba622d021fc501e9beb94f45facdade2961f9",
+        "history": [
+          {
+            "catalog": "7b80842d79bd453d27c4655f339d9c8e85884632127c55a747c7bf2ada15bf61",
+            "generation": "57c6689cb17b8b0876f455f230c8312f9280be1dfe3432e2f3f205baf5b768ad",
+            "index": {
+              "catalogBytes": 208,
+              "deltas": 0,
+              "extras": 0,
+              "indexBytes": 190788,
+              "keys": 3072,
+              "packTableBytes": 228,
+              "packTableRows": 3,
+              "segments": 1
+            },
+            "locations": 3072,
+            "packBytes": 197112,
+            "packs": 3,
+            "root": "d60197efa0f4e9fa9d3f03c16b080030126b2067d5af47f9e6065fbc9789e25e",
+            "sequence": 1,
+            "space": "2c509377c58adf60f3e0c33b98dd2a1dd865d7f30549ef3944eccf415c3f7119"
+          },
+          {
+            "catalog": "75cd37c86495d0e9559e7241e99340f272cfbbc1e0745b51f2ade4c9effaf0cc",
+            "generation": "adce93225b38d0ab31c2f132a2f1bc1521d9c32b9874cbf817aa2bb13e069c72",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 1,
+              "extras": 0,
+              "indexBytes": 222704,
+              "keys": 3584,
+              "packTableBytes": 304,
+              "packTableRows": 4,
+              "segments": 2
+            },
+            "locations": 3584,
+            "packBytes": 230048,
+            "packs": 4,
+            "root": "f21591a96cfb25840826047b1038fcd3630d3d49dd0db2ad715d4781738b928a",
+            "sequence": 2,
+            "space": "2c509377c58adf60f3e0c33b98dd2a1dd865d7f30549ef3944eccf415c3f7119"
+          },
+          {
+            "catalog": "3c8d60e906f98bc0ff30cfa3615b7d3e8ead36417b1b369f938c036928b0c54a",
+            "generation": "0fce2b11f0b309a251791fc9c6396109c45960c486dd4bd253ac1955f577eb0b",
+            "index": {
+              "catalogBytes": 432,
+              "deltas": 2,
+              "extras": 0,
+              "indexBytes": 254682,
+              "keys": 4097,
+              "packTableBytes": 380,
+              "packTableRows": 5,
+              "segments": 3
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 3,
+            "space": "2c509377c58adf60f3e0c33b98dd2a1dd865d7f30549ef3944eccf415c3f7119"
+          },
+          {
+            "catalog": "3fbd726b78d00ddcf6dbc99028979981a8c3cc46b7fccbd49c745a80e17a5bf1",
+            "generation": "6ff4d1289d5d3d243b4123233b21bdd1091e8e2adb181d642a3644a993110f19",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 4,
+            "space": "2c509377c58adf60f3e0c33b98dd2a1dd865d7f30549ef3944eccf415c3f7119"
+          },
+          {
+            "catalog": "93691722d4149457ef0bbf16bddea06074a3b2385f177ce3b13ee8d8e4158310",
+            "generation": "94d86ac386adb24afdc46b169ecba622d021fc501e9beb94f45facdade2961f9",
+            "index": {
+              "catalogBytes": 320,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 254634,
+              "keys": 4096,
+              "packTableBytes": 456,
+              "packTableRows": 6,
+              "segments": 2
+            },
+            "locations": 4097,
+            "packBytes": 263048,
+            "packs": 5,
+            "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+            "sequence": 5,
+            "space": "235efceb8d4ccff1a109d11c7f9ce39a73dc067282c8308c09fd171617683d63"
+          }
+        ],
+        "locations": 4097,
+        "maxSegmentBytesRead": 254400,
+        "packCpuSeconds": 0.05714138899999999,
+        "peakKiB": 13900,
+        "projection": "559d9ba1e30b4390e52e80fa71f883bf29985e2167ff74c6e399a7da63151d9f",
+        "root": "613814e2f2c069a2462fb38c2595fbc212a371ce87ccdb6789be765366e8bd8a",
+        "rows": 4097,
+        "segmentBytesRead": 763950,
+        "segments": 2,
+        "segmentsDecoded": 7,
+        "sha256": "6b0751ba5e64fc9c13ddfb44778fa7d6a1f7d7aa9d6a5e38a1f0a1502c3fb9e3",
+        "sourceReportSha256": "4b367e4ca0bf1568d98f274ce617af5df0654b719e85b21a60b3538cb504eee9",
+        "validation": "physical-oracle-v1"
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-007-5698745-linux-x64"
+    },
+    "pilot1m": {
+      "record": {
+        "bounds": {
+          "bitmapBytes": 125001,
+          "distinct": 1000000,
+          "framesPerPack": 50000,
+          "locations": 1000001,
+          "maxPackBytes": 3200168,
+          "maxSegmentBytes": 15501768,
+          "maxSegmentLocations": 250000,
+          "packBytes": 64003760,
+          "packs": 22,
+          "scratchBytes": 0,
+          "segmentReadUpperBytes": 186030242
+        },
+        "catalogSha256": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+        "checkpoint": null,
+        "cpuSeconds": 35.568433238000004,
+        "elapsedSeconds": 127.10352424499433,
+        "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+        "history": [
+          {
+            "catalog": "25dc40f763f9296c85b193426bc6642e1b30baa1f645c0f003461590dfa98f60",
+            "generation": "6e6b97ec10ba4e0f139eade5f339e659b97c806a0c5ff8fedcbf2eedcd67b49d",
+            "index": {
+              "catalogBytes": 544,
+              "deltas": 0,
+              "extras": 0,
+              "indexBytes": 61879488,
+              "keys": 997952,
+              "packTableBytes": 6080,
+              "packTableRows": 80,
+              "segments": 4
+            },
+            "locations": 997952,
+            "packBytes": 63872288,
+            "packs": 20,
+            "root": "475cf2c18b591a2474e4c7b7ffe7af25ae669c2132a13ec2f23d937be0be2851",
+            "sequence": 1,
+            "space": "2d8b932cfc73eaac5b42be3042092c5252c2bdf49a75d040d166ea270087ed4d"
+          },
+          {
+            "catalog": "be28615a300abc7ad941a576a58556d85626334e37b33661fbdcd90ac54e0c45",
+            "generation": "1332c388b0c3b32e27a805df7d2d2b5a04268a808f286bc937809f8cc68ee214",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 1,
+              "extras": 0,
+              "indexBytes": 61943148,
+              "keys": 998976,
+              "packTableBytes": 6156,
+              "packTableRows": 81,
+              "segments": 5
+            },
+            "locations": 998976,
+            "packBytes": 63937992,
+            "packs": 21,
+            "root": "17e812b44cc2f75d9687a4ee8e2e661146cba3d7eec8c4038d5574b7cbf508d3",
+            "sequence": 2,
+            "space": "2d8b932cfc73eaac5b42be3042092c5252c2bdf49a75d040d166ea270087ed4d"
+          },
+          {
+            "catalog": "d288ba0b9a78948af456c6854c60de46e1a8b20312c7d1999306bedd9d7dba02",
+            "generation": "88007ae6209b605ef5a1c2faca3df0bb84a0ea0ccb15d163879ede1d50cc078a",
+            "index": {
+              "catalogBytes": 768,
+              "deltas": 2,
+              "extras": 0,
+              "indexBytes": 62006870,
+              "keys": 1000001,
+              "packTableBytes": 6232,
+              "packTableRows": 82,
+              "segments": 6
+            },
+            "locations": 1000001,
+            "packBytes": 64003760,
+            "packs": 22,
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "sequence": 3,
+            "space": "2d8b932cfc73eaac5b42be3042092c5252c2bdf49a75d040d166ea270087ed4d"
+          },
+          {
+            "catalog": "1f8a639e1a1b6d1a33d30b2fe3709681651f696f85fa557f51bc0dae424f6696",
+            "generation": "efa8a79d8a824a0b4dea8417b022b0b860aee50c662e91bc6759bcd536704eab",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 62007278,
+              "keys": 1000000,
+              "packTableBytes": 6764,
+              "packTableRows": 89,
+              "segments": 5
+            },
+            "locations": 1000001,
+            "packBytes": 64003760,
+            "packs": 22,
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "sequence": 4,
+            "space": "2d8b932cfc73eaac5b42be3042092c5252c2bdf49a75d040d166ea270087ed4d"
+          },
+          {
+            "catalog": "9117cba8973fdafe501580bd967c394834b5936425d46a8236d9f31e495b8119",
+            "generation": "9a94612efbafb71390cf6b065f41db702176fee1f8114fd02e294151a70deb7c",
+            "index": {
+              "catalogBytes": 656,
+              "deltas": 0,
+              "extras": 1,
+              "indexBytes": 62007278,
+              "keys": 1000000,
+              "packTableBytes": 6764,
+              "packTableRows": 89,
+              "segments": 5
+            },
+            "locations": 1000001,
+            "packBytes": 64003760,
+            "packs": 22,
+            "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+            "sequence": 5,
+            "space": "514a3e9820e999aed303a69dd951e27f5fa9aab34750903d6651bf4daae5f82b"
+          }
+        ],
+        "locations": 1000001,
+        "maxSegmentBytesRead": 15501768,
+        "packCpuSeconds": 16.134433673,
+        "peakKiB": 31928,
+        "projection": "0b0795a062e4afa13bc1363cccfa15b4c5283614f1de30221c6aec5a1678db8c",
+        "root": "d58ce9f143f5f9c7d22a7862f8e3a7ab47ed2ca13474bab4bd8a5e570c4918e6",
+        "rows": 1000001,
+        "segmentBytesRead": 186021426,
+        "segments": 5,
+        "segmentsDecoded": 16,
+        "sha256": "02e21fa3c89fa7d7b61826918a8bd35d3127827b4ef3f3ee47ade5e64e3c2a80",
+        "sourceReportSha256": "d0d6ba48c10c2573d97b602e2a2b71479f6a6aa67d8c3f60e2d74d3511692a53",
+        "validation": "physical-oracle-v1"
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-010-5698745-linux-x64"
+    },
+    "plan-10000000": {
+      "record": {
+        "bitmapBytes": 1250001,
+        "distinct": 10000000,
+        "framesPerPack": 50000,
+        "locations": 10000001,
+        "maxPackBytes": 3200168,
+        "maxSegmentBytes": 31015448,
+        "maxSegmentLocations": 500000,
+        "packBytes": 640034000,
+        "packs": 202,
+        "scratchBytes": 0,
+        "segmentReadUpperBytes": 1861004306
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-012-5698745-linux-x64"
+    },
+    "plan-100000000": {
+      "record": {
+        "bitmapBytes": 12500001,
+        "distinct": 100000000,
+        "framesPerPack": 50000,
+        "locations": 100000001,
+        "maxPackBytes": 3200168,
+        "maxSegmentBytes": 31152248,
+        "maxSegmentLocations": 500000,
+        "packBytes": 6400336400,
+        "packs": 2002,
+        "scratchBytes": 0,
+        "segmentReadUpperBytes": 18692110226
+      },
+      "runId": "REPO-PUBLISH-005/RUN-20270101-013-5698745-linux-x64"
+    }
+  },
+  "source": "56987455b98f48dc36c90fdbcef108e08640c07a",
+  "sourceFiles": {
+    "tools/repository-pack-lab/physical_oracle/README.md": "ffe3e73c61d0232839f6881d4cf744f59116122d75f86c4833468481b672b3d4",
+    "tools/repository-pack-lab/physical_oracle/__init__.py": "acd5b51aeef8905365ebb51dede01c76a7d68952096e55d910fe41f1667be692",
+    "tools/repository-pack-lab/physical_oracle/__main__.py": "46caaab210e8581a09b2063b1318aaf25711c044438a273b19991faf98e45e7a",
+    "tools/repository-pack-lab/physical_oracle/controls.py": "9d16325f5b56852056c01e3830e559c5d3a95c55eb48b7af97957017b61a9fea",
+    "tools/repository-pack-lab/physical_oracle/index.py": "ee56f14a91ff00d64a3f156c0402efd7ce3f5fda4997c14ce4e692a88ec3e1c0",
+    "tools/repository-pack-lab/physical_oracle/packs.py": "681f6b21ca8a2efe65161de7b045b41d1ced75246e612ad7924b384832a388bf",
+    "tools/repository-pack-lab/physical_oracle/test_oracle.py": "74ce2d2f4849f6646ec80757a64e6c568aebe31a1fe9d7d8fd34335c4494a9ca"
+  },
+  "system": "Python 3.14.10, Linux x64, CPU 0, shared host"
+}

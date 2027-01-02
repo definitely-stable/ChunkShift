@@ -1,5 +1,6 @@
 using System.Buffers;
 using ChunkShift.Patching.Encoding;
+using Microsoft.Win32.SafeHandles;
 
 namespace ChunkShift.Patching.Creation;
 
@@ -29,11 +30,94 @@ internal static partial class CspPatchBuilder
             CancellationToken cancellationToken);
     }
 
+    private static bool TryGetRandomAccessHandle(
+        Stream baseContent,
+        out SafeFileHandle? fileHandle)
+    {
+        fileHandle = null;
+
+        if (baseContent.GetType() != typeof(FileStream)
+            || !baseContent.CanSeek
+            || baseContent.CanWrite)
+        {
+            return false;
+        }
+
+        var fileStream = (FileStream)baseContent;
+        SafeFileHandle handle = fileStream.SafeFileHandle;
+        if (handle.IsInvalid || handle.IsClosed)
+        {
+            return false;
+        }
+
+        fileHandle = handle;
+        return true;
+    }
+
+    private static BaseChunkSource CreateDirectBaseChunkSource(
+        List<BaseRecord> records,
+        Stream baseContent,
+        bool concurrent,
+        out SemaphoreSlim? gate)
+    {
+        if (TryGetRandomAccessHandle(baseContent, out SafeFileHandle? handle))
+        {
+            gate = null;
+            return new RandomAccessBaseChunkSource(records, handle!);
+        }
+
+        gate = concurrent ? new SemaphoreSlim(1, 1) : null;
+        return new StreamBaseChunkSource(records, baseContent, gate);
+    }
+
     /// <summary>
-    /// Reads every record of a candidate from the base content with a
-    /// <c>Position</c> assignment and a read, as H0 always has. With a gate, the
-    /// assignment and the read of one record are one critical section, so
-    /// workers never move or read the stream at the same time (H2).
+    /// Reads each contiguous run of candidate base records directly via
+    /// lock-free <see cref="RandomAccess"/> on a read-only
+    /// <see cref="FileStream"/>.
+    /// </summary>
+    private sealed class RandomAccessBaseChunkSource(
+        List<BaseRecord> records,
+        SafeFileHandle handle) : BaseChunkSource
+    {
+        internal override async ValueTask ReadAsync(
+            int start,
+            int count,
+            Memory<byte> destination,
+            CancellationToken cancellationToken)
+        {
+            int index = start;
+            int end = start + count;
+            int destOffset = 0;
+
+            while (index < end)
+            {
+                BaseRecord first = records[index];
+                long runStart = first.Offset;
+                int runLength = first.Length;
+                index++;
+
+                while (index < end && records[index].Offset == runStart + runLength)
+                {
+                    runLength = checked(runLength + records[index].Length);
+                    index++;
+                }
+
+                await ReadExactlyRandomAccessAsync(
+                    handle,
+                    runStart,
+                    destination.Slice(destOffset, runLength),
+                    BaseEndMessage,
+                    cancellationToken).ConfigureAwait(false);
+                destOffset += runLength;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads each contiguous run of candidate base records from the base
+    /// content with one <c>Position</c> assignment and one read. With a gate,
+    /// the assignment and read of a contiguous run are one critical section,
+    /// so workers never move or read the stream at the same time (H2).
     /// </summary>
     private sealed class StreamBaseChunkSource(
         List<BaseRecord> records,
@@ -46,16 +130,28 @@ internal static partial class CspPatchBuilder
             Memory<byte> destination,
             CancellationToken cancellationToken)
         {
-            int offset = 0;
+            int index = start;
+            int end = start + count;
+            int destOffset = 0;
 
-            for (int index = start; index < start + count; index++)
+            while (index < end)
             {
-                BaseRecord record = records[index];
-                Memory<byte> slice = destination.Slice(offset, record.Length);
+                BaseRecord first = records[index];
+                long runStart = first.Offset;
+                int runLength = first.Length;
+                index++;
+
+                while (index < end && records[index].Offset == runStart + runLength)
+                {
+                    runLength = checked(runLength + records[index].Length);
+                    index++;
+                }
+
+                Memory<byte> slice = destination.Slice(destOffset, runLength);
 
                 if (gate is null)
                 {
-                    baseContent.Position = record.Offset;
+                    baseContent.Position = runStart;
                     await ReadExactlyAsync(baseContent, slice, BaseEndMessage, cancellationToken)
                         .ConfigureAwait(false);
                 }
@@ -65,7 +161,7 @@ internal static partial class CspPatchBuilder
 
                     try
                     {
-                        baseContent.Position = record.Offset;
+                        baseContent.Position = runStart;
                         await ReadExactlyAsync(baseContent, slice, BaseEndMessage, cancellationToken)
                             .ConfigureAwait(false);
                     }
@@ -75,8 +171,38 @@ internal static partial class CspPatchBuilder
                     }
                 }
 
-                offset += record.Length;
+                destOffset += runLength;
             }
+        }
+    }
+
+    private static async ValueTask ReadExactlyRandomAccessAsync(
+        SafeFileHandle handle,
+        long fileOffset,
+        Memory<byte> destination,
+        string endMessage,
+        CancellationToken cancellationToken)
+    {
+        int written = 0;
+
+        while (written < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = await RandomAccess
+                .ReadAsync(handle, destination[written..], fileOffset + written, cancellationToken)
+                .ConfigureAwait(false);
+
+            if ((uint)read > (uint)(destination.Length - written))
+            {
+                throw new InvalidOperationException(ByteCountMessage);
+            }
+
+            if (read == 0)
+            {
+                throw new InvalidDataException(endMessage);
+            }
+
+            written += read;
         }
     }
 

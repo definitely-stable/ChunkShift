@@ -1,0 +1,300 @@
+{
+  "EvidenceId": "REPO-REMOTE-001/EVIDENCE-20270101-001",
+  "ExperimentId": "REPO-REMOTE-001",
+  "issue": "https://github.com/definitely-stable/ChunkShift/issues/148",
+  "commit": "cb3b59a5568790e686b817728cef3adf84880855",
+  "base": "48e8cb5d887624530e8687bd12a64a09f3d3d14e",
+  "dirty": false,
+  "protocol": "tools/repository-local-ranges/README.md",
+  "definitionSha256": "8389eaf91d68eb80ee864e792e9d2ad397cdebedc85446e2fb1c0b00f81b84fb",
+  "definitionFilesSha256": {
+    "tools/repository-local-ranges/ChunkShift.Repository.LocalRanges.csproj": "56d8c1f82f3f547e3a8b8d5d524d1b41fe378afea7a7faa7fc9c3419d2cf708b",
+    "tools/repository-local-ranges/Controls.cs": "a0af79d4cc043f29a714feb7beddb810afd92ffd6c8265c480fd840f40973aa3",
+    "tools/repository-local-ranges/Fixture.cs": "1e5c87024906d240f1881d7ae4e854881d5bf95798915a7bebe92752f7d2eaba",
+    "tools/repository-local-ranges/Program.cs": "9d35e16f0db6326a5b44373f683baf3d06272a030048b3dd95a938acf533cbf4",
+    "tools/repository-local-ranges/README.md": "8535f3d9c0673a19889986dc394b6a63a91f72f3e98861355eef434886b9f04a",
+    "tools/repository-local-ranges/Transfer.cs": "21dfb4b887aab694161a4c1a6862163d0354fcd244148459b634462ef8a3fef8",
+    "tools/repository-local-ranges/syscalls.py": "eea8e74878c269c35e26b13d8b311823e76d3ae8bbb53899bcd4a29ce2699175",
+    "tools/repository-local-ranges/verify.py": "8be884514efd997192ba76d9c0fbacea159e4a0cde8fe6ff328b8f9c3591157b"
+  },
+  "definitionCommand": "sha256sum tools/repository-local-ranges/*.{cs,csproj,md,py} | LC_ALL=C sort -k2 | sha256sum",
+  "binariesSha256": {
+    "tools/repository-local-ranges/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll": "ac60b952fb7288b252a67623c81307ab7d0b8f8436ada566fcce754159217efb",
+    "tools/repository-local-ranges/bin/Release/net10.0/ChunkShift.Repository.dll": "75000225610b67a325f3c9474714533c578620f19bada4be2ab3e6ce3d9993e0",
+    "tools/repository-local-ranges/bin/Release/net10.0/ChunkShift.dll": "2610a75c32a520143995080d695c614d4d64c7d23dc917d833fc98c85f1b9dfb"
+  },
+  "host": {
+    "sdk": "11.0.101",
+    "runtime": ".NET 10.0.16",
+    "arch": "X64",
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "kernel": "Linux 6.18.64 x86_64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpuset": "0-4",
+    "taskset": "4",
+    "quotaCpus": 4,
+    "memoryLimitBytes": 34359738368,
+    "filesystem": "overlayfs",
+    "isolation": "shared host, separate process per command, warm files, no fsync",
+    "mode": "Release JIT",
+    "env": {
+      "DOTNET_PROCESSOR_COUNT": "1",
+      "DOTNET_TieredCompilation": "0"
+    },
+    "python": "3.12.14",
+    "strace": "6.13"
+  },
+  "workload": {
+    "provenance": "Generated counter stream, Fixed24 SHA-256 Raw, direct A via full rebuild and bounded FetchWindow",
+    "packSha256": "e8134c8ae3d16d2777c2f0e8e62802e6edc810f660285089652b9618ff83f980",
+    "catalog": "18cc31a30551042237beafe0bafd23ccd91f7c6c658bdde005120ec7a4487093",
+    "packBytes": 425356,
+    "packFrames": 55,
+    "cases": [
+      {
+        "Name": "dense",
+        "Selected": 196608,
+        "Transfer": 196608,
+        "Gap": 0,
+        "Output": 212766,
+        "OutputHash": "ec6f6d56d712f712a7e02b337dc1176d5572c046dc833c43f68527e7cf10774d",
+        "Ranges": [
+          {
+            "Offset": 64,
+            "Length": 196608,
+            "Pieces": [
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192,
+              8192
+            ]
+          }
+        ]
+      },
+      {
+        "Name": "gapped",
+        "Selected": 196608,
+        "Transfer": 225280,
+        "Gap": 28672,
+        "Output": 212766,
+        "OutputHash": "f7ed6a5fcc61efc0aef88bda323b9d16efbe61e1d302617720c73fe2b5b401c3",
+        "Ranges": [
+          {
+            "Offset": 196672,
+            "Length": 225280,
+            "Pieces": [
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192,
+              4096,
+              8192,
+              8192,
+              8192
+            ]
+          }
+        ]
+      },
+      {
+        "Name": "islands",
+        "Selected": 196608,
+        "Transfer": 196608,
+        "Gap": 0,
+        "Output": 212766,
+        "OutputHash": "f7ed6a5fcc61efc0aef88bda323b9d16efbe61e1d302617720c73fe2b5b401c3",
+        "Ranges": [
+          {
+            "Offset": 196672,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 225344,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 254016,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 282688,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 311360,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 340032,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 368704,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          },
+          {
+            "Offset": 397376,
+            "Length": 24576,
+            "Pieces": [
+              8192,
+              8192,
+              8192
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runs": [
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-001-cb3b59a-linux-x64",
+      "mode": "check",
+      "startUtc": "2027-01-01T20:46:40Z",
+      "endUtc": "2027-01-01T20:46:46Z",
+      "raw": "check.json",
+      "loadAverageAtStart": [
+        "6.56",
+        "11.36",
+        "15.37"
+      ],
+      "peakWorkingSetBytes": 61214720,
+      "warmupRounds": 0,
+      "measuredRounds": 0,
+      "planCount": 3,
+      "laneCount": 50,
+      "exactOutputAndPhysicalOracle": "pass",
+      "pythonIndependentOracle": "pass",
+      "additionalControls": 38
+    },
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-002-cb3b59a-linux-x64",
+      "mode": "sample",
+      "startUtc": "2027-01-01T20:46:46Z",
+      "endUtc": "2027-01-01T20:46:49Z",
+      "raw": "sample.json",
+      "loadAverageAtStart": [
+        "7.32",
+        "11.44",
+        "15.38"
+      ],
+      "peakWorkingSetBytes": 62455808,
+      "warmupRounds": 2,
+      "measuredRounds": 21,
+      "planCount": 3,
+      "laneCount": 50,
+      "exactOutputAndPhysicalOracle": "pass",
+      "pythonIndependentOracle": "pass",
+      "additionalControls": 0
+    },
+    {
+      "RunId": "REPO-REMOTE-001/RUN-20270101-003-cb3b59a-linux-x64",
+      "mode": "trace",
+      "startUtc": "2027-01-01T20:46:49Z",
+      "endUtc": "2027-01-01T20:46:51Z",
+      "raw": "trace.json",
+      "loadAverageAtStart": [
+        "7.13",
+        "11.33",
+        "15.32"
+      ],
+      "peakWorkingSetBytes": 55095296,
+      "warmupRounds": 0,
+      "measuredRounds": 0,
+      "planCount": 3,
+      "laneCount": 50,
+      "exactOutputAndPhysicalOracle": "pass",
+      "pythonIndependentOracle": "pass",
+      "additionalControls": 0
+    }
+  ],
+  "exclusions": "No retained-run observations excluded. Earlier build and protocol checks used for development only.",
+  "timing": "Only sample.json is timed. Process CPU and allocations. Nearest-rank p50 and p95. All raw rows retained.",
+  "trace": "Separate strace pass. native.tsv.gz strips unrelated calls, thread IDs, paths and payload previews and retains all lane-specific data calls in per-lane completion order. Group by lane and merge sorted offsets only when adjacent. Every union exactly matches the corresponding input plan or output interval. No metadata or device queue depth claim.",
+  "privateUnfilteredTraceSha256": "c0ce175c7de03026ba0981450b3ffe2042d4aa56fbb2f9eff61e761cda24fda5",
+  "nativeUncompressedSha256": "0b9f6919445540f1cf1feeb6dfeebfb3664ef1ccc8c25c6d21b0a85727c9f8d0",
+  "filesSha256": {
+    "check.json": "71bda29154e14b46a2c0718561f2fe5d6446bf1e64e96868a5f88330d2e637d6",
+    "sample.json": "892c7d6db12bb0d279acc6de7faa2c6e22775c11a525eb3d05a83298ad611d6d",
+    "trace.json": "9d773feb2d3f3ada7795c225954dc45e98c0e007322b02c5311d0a2448cf286f",
+    "syscalls.json": "9cbe5f978c4ea0fc2e23b128f6d2b74d9b98cd82430bd46da05e4ee2a2a0c5f0",
+    "native.tsv.gz": "ba706b5924c24d9a054df5c57a67892c5db59e81198d56b7e3737f36481067ed",
+    "matrix.tsv": "533830bc057106e1479ab0c54603f77bf041248a467f5b6be06cfc434171428e"
+  }
+}
