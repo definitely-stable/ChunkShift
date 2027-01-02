@@ -1,0 +1,294 @@
+# One-off evidence collection. Do not merge this diagnostic workflow into main.
+name: Blake3 ARM64 allocation diagnostic
+
+on:
+  push:
+    branches: [diagnostic/blake3-arm64-d3e78bb]
+    paths: [.github/workflows/blake3-arm64-diagnostic.yml]
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: d3e78bbbb5c1d9b21c49635e33d29050252dcd01
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  NUGET_XMLDOC_MODE: skip
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm exact source baseline and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          test "$(git diff --name-only "$BASE_SHA" HEAD)" = .github/workflows/blake3-arm64-diagnostic.yml
+          test "$(uname -m)" = aarch64
+          mkdir -p "$RUNNER_TEMP/blake3-evidence"
+          git rev-parse HEAD "$BASE_SHA" > "$RUNNER_TEMP/blake3-evidence/revisions.txt"
+          uname -a > "$RUNNER_TEMP/blake3-evidence/uname.txt"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build original tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet --info | tee "$RUNNER_TEMP/blake3-evidence/dotnet-info.txt"
+          dotnet build tests/ChunkShift.Tests -c Release
+          find tests/ChunkShift.Tests/bin/Release -type f \( -name ChunkShift.dll -o -name ChunkShift.Tests.dll -o -name Blake3.dll \) -exec sha256sum {} + > "$RUNNER_TEMP/blake3-evidence/original-assemblies.sha256"
+      - name: Prepare and build an independent diagnostic executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe="$RUNNER_TEMP/blake3-probe"
+          mkdir -p "$probe"
+          # Same project reference, Release, same three TFMs. The temporary
+          # assembly borrows the existing friend assembly name, no edits to Core.
+          cat > "$probe/Probe.csproj" <<XML
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+              <AssemblyName>ChunkShift.Tests</AssemblyName>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <Nullable>enable</Nullable>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup><ProjectReference Include="$GITHUB_WORKSPACE/src/ChunkShift/ChunkShift.csproj" /></ItemGroup>
+          </Project>
+          XML
+          cat > "$probe/Program.cs" <<'CS'
+          using ChunkShift.Hashing;
+          using ChunkShift.Primitives;
+          using System.Runtime;
+          using System.Runtime.InteropServices;
+          using System.Text.Json;
+
+          const int iterations = 256;
+          string mode = args[0];
+          if (mode is not ("aggregate" or "trace" or "counter-control") ||
+              !Hash256.TryParseHexLower(args[1], out Hash256 reference)) return 2;
+          byte[] input = new byte[65537];
+          for (int i = 0; i < input.Length; i++) input[i] = (byte)(i % 251);
+          long[] firstCalls = new long[iterations];
+          long[] repeatedCalls = new long[iterations];
+          // Match the exact test: one initialization call, then measure two
+          // 256-call batches. The independent Python digest checks that call
+          // and all measured hashes (not just consistency with ourselves).
+          Hash256 expected = HashSuiteHasher.Hash(HashSuiteIds.Blake3256V1, input);
+          bool valid = expected == reference;
+          long first, repeated;
+          switch (mode)
+          {
+              case "aggregate":
+                  first = Measure();
+                  repeated = Measure();
+                  break;
+              case "trace":
+                  first = Trace(firstCalls, true);
+                  repeated = Trace(repeatedCalls, true);
+                  break;
+              default:
+                  first = Trace(firstCalls, false);
+                  repeated = Trace(repeatedCalls, false);
+                  break;
+          }
+          // Output and LINQ/serialization are outside both measurement windows.
+          Console.WriteLine(JsonSerializer.Serialize(new {
+              mode, valid, first, repeated,
+              firstCalls = mode == "aggregate" ? null : firstCalls,
+              repeatedCalls = mode == "aggregate" ? null : repeatedCalls,
+              withinOriginalBudget = Math.Min(first, repeated) >= 0 && Math.Min(first, repeated) <= 1024 && Math.Max(first, repeated) <= 4096,
+              digest = expected.ToHexLower(), runtime = RuntimeInformation.FrameworkDescription,
+              arch = RuntimeInformation.ProcessArchitecture.ToString(), cpus = Environment.ProcessorCount,
+              serverGC = GCSettings.IsServerGC, poolThread = Thread.CurrentThread.IsThreadPoolThread,
+              syncContext = SynchronizationContext.Current?.GetType().Name ?? "none",
+              tieredCompilation = Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") ?? "default"
+          }));
+          return valid ? 0 : 1;
+
+          long Measure()
+          {
+              bool allEqual = true;
+              long before = GC.GetAllocatedBytesForCurrentThread();
+              for (int i = 0; i < iterations; i++)
+                  allEqual &= HashSuiteHasher.Hash(HashSuiteIds.Blake3256V1, input) == expected;
+              long delta = GC.GetAllocatedBytesForCurrentThread() - before;
+              valid &= allEqual;
+              return delta;
+          }
+
+          long Trace(long[] calls, bool hash)
+          {
+              bool allEqual = true;
+              long before = GC.GetAllocatedBytesForCurrentThread();
+              for (int i = 0; i < iterations; i++)
+              {
+                  long callBefore = GC.GetAllocatedBytesForCurrentThread();
+                  if (hash) allEqual &= HashSuiteHasher.Hash(HashSuiteIds.Blake3256V1, input) == expected;
+                  calls[i] = GC.GetAllocatedBytesForCurrentThread() - callBefore;
+              }
+              long delta = GC.GetAllocatedBytesForCurrentThread() - before;
+              valid &= allEqual;
+              return delta;
+          }
+          CS
+          dotnet build "$probe/Probe.csproj" -c Release
+          find "$probe/bin/Release" -type f \( -name ChunkShift.dll -o -name Blake3.dll \) -exec sha256sum {} + > "$RUNNER_TEMP/blake3-evidence/probe-core.sha256"
+          for tfm in net8.0 net10.0 net11.0; do
+            for assembly in ChunkShift.dll Blake3.dll; do
+              cmp "tests/ChunkShift.Tests/bin/Release/$tfm/$assembly" "$probe/bin/Release/$tfm/$assembly"
+            done
+          done
+          # Assert the independent reference against its own committed vectors.
+          python3 -B tools/csm-fixtures/blake3_reference.py
+          python3 -B - <<'PY' > "$RUNNER_TEMP/blake3-evidence/reference.txt"
+          import sys
+          sys.path.insert(0, 'tools/csm-fixtures')
+          from blake3_reference import blake3
+          print(blake3(bytes(i % 251 for i in range(65537))).hexdigest())
+          PY
+      - name: Collect every result without retrying failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/blake3-evidence"
+          probe="$RUNNER_TEMP/blake3-probe"
+          reference=$(cat "$out/reference.txt")
+          failed=0
+          filter='FullyQualifiedName=ChunkShift.Tests.Hashing.HashSuiteHasherTests.Blake3_OneShotStaysWithinAllocationBudgetFromTheFirstBatch'
+          printf 'tfm\ttier\tsample\tmode\tprocess_exit\n' > "$out/status.tsv"
+          for tfm in net8.0 net10.0 net11.0; do
+            for tier in default no-tiering; do
+              # Keep the ordinary default distinct from an explicit experiment.
+              # No-tiering is diagnostic only and never substitutes for default.
+              prefix=(env -u DOTNET_TieredCompilation -u COMPlus_TieredCompilation)
+              repetitions=8
+              if [[ "$tier" == no-tiering ]]; then
+                prefix+=(DOTNET_TieredCompilation=0)
+                repetitions=4
+              fi
+              for sample in $(seq "$repetitions"); do
+                stem="$tfm-$tier-$sample"
+                # Fresh testhost with the unmodified original test and its exact budget.
+                code=0
+                "${prefix[@]}" timeout 90s dotnet test tests/ChunkShift.Tests -c Release -f "$tfm" --no-build --no-restore \
+                  --filter "$filter" --results-directory "$out" --logger "trx;LogFileName=$stem.trx" > "$out/$stem-test.log" 2>&1 || code=$?
+                printf '%s\t%s\t%s\toriginal\t%s\n' "$tfm" "$tier" "$sample" "$code" >> "$out/status.tsv"
+                cat "$out/$stem-test.log"
+                if [[ "$code" != 0 ]]; then failed=1; fi
+                # Fresh standalone processes, identical Core binaries; traced
+                # calls intentionally perturb the loop, unlike aggregate mode.
+                for mode in aggregate trace; do
+                  code=0
+                  "${prefix[@]}" timeout 90s dotnet "$probe/bin/Release/$tfm/ChunkShift.Tests.dll" "$mode" "$reference" > "$out/$stem-$mode.json" 2> "$out/$stem-$mode.stderr" || code=$?
+                  printf '%s\t%s\t%s\t%s\t%s\n' "$tfm" "$tier" "$sample" "$mode" "$code" >> "$out/status.tsv"
+                  if [[ "$code" != 0 ]]; then failed=1; fi
+                done
+              done
+              code=0
+              "${prefix[@]}" timeout 90s dotnet "$probe/bin/Release/$tfm/ChunkShift.Tests.dll" counter-control "$reference" > "$out/$tfm-$tier-control.json" 2> "$out/$tfm-$tier-control.stderr" || code=$?
+              printf '%s\t%s\tcontrol\tcounter-control\t%s\n' "$tfm" "$tier" "$code" >> "$out/status.tsv"
+              if [[ "$code" != 0 ]]; then failed=1; fi
+            done
+            # Once per TFM, run the full Core suite with ordinary xUnit
+            # scheduling. This is not the full solution/Heavy workflow.
+            code=0
+            env -u DOTNET_TieredCompilation -u COMPlus_TieredCompilation \
+              timeout 180s dotnet test tests/ChunkShift.Tests -c Release -f "$tfm" --no-build --no-restore \
+              --results-directory "$out" --logger "trx;LogFileName=$tfm-full-core.trx" > "$out/$tfm-full-core.log" 2>&1 || code=$?
+            printf '%s\tdefault\tfull\tfull-core\t%s\n' "$tfm" "$code" >> "$out/status.tsv"
+            cat "$out/$tfm-full-core.log"
+            if [[ "$code" != 0 ]]; then failed=1; fi
+          done
+          # Check inventory and the measured values. VSTest may exit zero when a
+          # filter matches nothing: require exactly the intended test each time.
+          python3 -B - "$out" <<'PY' || failed=1
+          import csv, json, pathlib, sys, xml.etree.ElementTree as ET
+          from collections import Counter
+          out = pathlib.Path(sys.argv[1])
+          rows = list(csv.DictReader((out / 'status.tsv').open(), delimiter='\t'))
+          expected = {(tfm, tier, str(i), mode) for tfm in ('net8.0','net10.0','net11.0')
+                      for tier, n in [('default',8),('no-tiering',4)] for i in range(1,n+1)
+                      for mode in ('original','aggregate','trace')}
+          expected.update((tfm,tier,'control','counter-control') for tfm in ('net8.0','net10.0','net11.0') for tier in ('default','no-tiering'))
+          expected.update((tfm,'default','full','full-core') for tfm in ('net8.0','net10.0','net11.0'))
+          keys = [(row['tfm'],row['tier'],row['sample'],row['mode']) for row in rows]
+          if len(keys) != len(expected) or set(keys) != expected: raise SystemExit('missing/duplicate measurement')
+          incomplete = False
+          for row in rows:
+              tfm,tier,sample,mode = (row[k] for k in ('tfm','tier','sample','mode'))
+              stem = f'{tfm}-{tier}-{sample}'
+              if mode in ('original','full-core'):
+                  try:
+                      filename = f'{stem}.trx' if mode == 'original' else f'{tfm}-full-core.trx'
+                      root = ET.parse(out / filename)
+                      tests = root.findall('./{*}Results/{*}UnitTestResult')
+                      target = [test for test in tests if test.get('testName') == 'ChunkShift.Tests.Hashing.HashSuiteHasherTests.Blake3_OneShotStaysWithinAllocationBudgetFromTheFirstBatch']
+                      if len(target) != 1 or (mode == 'original' and len(tests) != 1) or (mode == 'full-core' and len(tests) <= 1):
+                          raise ValueError('wrong test inventory')
+                      counters = root.find('./{*}ResultSummary/{*}Counters')
+                      if counters is None or int(counters.attrib['total']) != len(tests) or int(counters.attrib['failed']) != sum(test.get('outcome') == 'Failed' for test in tests):
+                          raise ValueError('inconsistent TRX counters')
+                      outcome = target[0].get('outcome')
+                      suite_failed = any(test.get('outcome') == 'Failed' for test in tests)
+                      if outcome not in ('Passed','Failed') or suite_failed != (row['process_exit'] != '0'):
+                          raise ValueError('inconsistent test outcome and process exit')
+                      print(stem, mode, 'target:', outcome, 'total tests=',len(tests),'process_exit=', row['process_exit'])
+                  except (OSError,ValueError,KeyError,ET.ParseError) as error:
+                      print(stem, 'INVALID TRX:', error); incomplete = True
+              else:
+                  name = f'{stem}-{mode}.json' if mode != 'counter-control' else f'{tfm}-{tier}-control.json'
+                  try:
+                      result = json.loads((out / name).read_text())
+                      if result['valid'] is not True or result['digest'] != (out / 'reference.txt').read_text().strip() or result['arch'] != 'Arm64' or not result['runtime'].startswith(f'.NET {tfm[3:]}'):
+                          raise ValueError('wrong digest, architecture or runtime')
+                      if result['mode'] != mode or result['tieredCompilation'] != ('default' if tier == 'default' else '0'):
+                          raise ValueError('wrong probe mode or tier setting')
+                      first, repeated = result['first'], result['repeated']
+                      if any(type(x) is not int or x < 0 for x in (first,repeated)):
+                          raise ValueError('invalid batch allocation counters')
+                      within = min(first,repeated) <= 1024 and max(first,repeated) <= 4096
+                      if result['withinOriginalBudget'] is not within:
+                          raise ValueError('inconsistent allocation budget verdict')
+                      if mode == 'aggregate':
+                          if result['firstCalls'] is not None or result['repeatedCalls'] is not None:
+                              raise ValueError('unexpected trace in aggregate')
+                      else:
+                          for batch in ('first','repeated'):
+                              calls = result[batch+'Calls']
+                              if len(calls) != 256 or any(type(delta) is not int or delta < 0 for delta in calls) or sum(calls) > result[batch]:
+                                  raise ValueError('invalid call deltas')
+                              nonzero = [i+1 for i, delta in enumerate(calls) if delta]
+                              histogram = dict(sorted(Counter(delta for delta in calls if delta).items()))
+                              span = (nonzero[0], nonzero[-1]) if nonzero else None
+                              print(stem, mode, batch, 'nonzero=',len(nonzero),'histogram=',histogram,'1-based first/last=',span, 'outside-call-bytes=',result[batch]-sum(calls))
+                      print(stem, mode, result['first'], result['repeated'], 'within original budget=',result['withinOriginalBudget'])
+                      # Only default aggregate is a like-for-like budget lane.
+                      # Trace/no-tiering/control diagnose deviations, not replace it.
+                      if mode == 'aggregate' and tier == 'default' and not result['withinOriginalBudget']: incomplete = True
+                  except (OSError,ValueError,KeyError,TypeError) as error:
+                      print(name,'INVALID PROBE:',error); incomplete = True
+          if incomplete: raise SystemExit('missing/invalid evidence or default aggregate budget failure')
+          PY
+          git diff --exit-code
+          exit "$failed"
+      - name: Preserve test results and all allocation samples
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: blake3-arm64-diagnostic
+          path: ${{ runner.temp }}/blake3-evidence/
+          if-no-files-found: error
+          retention-days: 7
