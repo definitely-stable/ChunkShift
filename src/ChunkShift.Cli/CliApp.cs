@@ -269,9 +269,8 @@ internal static class CliApp
                 nameof(args));
         }
 
-        string temporaryPath = Path.Combine(
-            directory,
-            $".{Path.GetFileName(manifestPath)}.{Guid.NewGuid():N}.tmp");
+        // A short ASCII sibling name also works for long or multibyte destination names.
+        string temporaryPath = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
 
         try
         {
@@ -804,9 +803,7 @@ internal static class CliApp
                 nameof(args));
         }
 
-        string temporaryPath = Path.Combine(
-            directory,
-            $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.tmp");
+        string temporaryPath = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
 
         try
         {
@@ -956,7 +953,7 @@ internal static class CliApp
         // before it. No second copy or reconstruction is needed.
         string stagedOutput = Path.Combine(
             Path.GetDirectoryName(outputFullPath)!,
-            $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.cli-stage");
+            $".{Guid.NewGuid():N}.cli-stage");
 
         PatchApplyResult result;
         try
