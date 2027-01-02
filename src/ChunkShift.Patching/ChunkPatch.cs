@@ -334,6 +334,15 @@ public static class ChunkPatch
     /// crash-durable, because the destination directory is not flushed.
     /// </para>
     /// <para>
+    /// CSP verifies the reconstructed bytes, not filesystem metadata. A new
+    /// file uses platform-default creation permissions; replacing a file
+    /// does not guarantee preservation of its permissions (including Unix
+    /// executable bits), ownership or ACLs. The caller owns the target
+    /// metadata and installation policy. When these properties matter,
+    /// reconstruct in a protected staging directory, establish the required
+    /// trusted metadata there and publish under the application's policy.
+    /// </para>
+    /// <para>
     /// When <paramref name="patch"/> is seekable, the patch structure, physical
     /// digest and base binding are verified before any temporary file is
     /// created. When <paramref name="patch"/> is non-seekable, it is
@@ -453,6 +462,15 @@ public static class ChunkPatch
     /// manifest. An existing destination file is replaced; the replacement is
     /// not advertised as crash-durable, because the destination directory is not
     /// flushed.
+    /// </para>
+    /// <para>
+    /// CSP verifies the reconstructed bytes, not filesystem metadata. A new
+    /// file uses platform-default creation permissions; replacing a file
+    /// does not guarantee preservation of its permissions (including Unix
+    /// executable bits), ownership or ACLs. The caller owns the target
+    /// metadata and installation policy. When these properties matter,
+    /// reconstruct in a protected staging directory, establish the required
+    /// trusted metadata there and publish under the application's policy.
     /// </para>
     /// <para>
     /// When <paramref name="patch"/> is seekable, the patch structure and

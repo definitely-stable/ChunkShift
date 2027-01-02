@@ -13,8 +13,22 @@ against the package it just produced and runs them end to end.
 
 ## Running locally
 
-ChunkShift is not on NuGet.org yet, so pack it into a local feed first. Use a
-new version for each pack; NuGet caches packages by version.
+These samples can consume the published Core `0.1.1` package. Run these
+commands from the repository root (replace `<file>` with a content path):
+
+```text
+dotnet run --project samples/ChunkShift.Samples.Console -c Release -p:ChunkShiftPackageVersion=0.1.1 -- scan <file>
+dotnet run --project samples/ChunkShift.Samples.Console -c Release -p:ChunkShiftPackageVersion=0.1.1 -- create <file> <file>.csm
+dotnet run --project samples/ChunkShift.Samples.Console -c Release -p:ChunkShiftPackageVersion=0.1.1 -- verify <file> <file>.csm
+```
+
+```text
+dotnet run --project samples/ChunkShift.Samples.AspNetCore -c Release -p:ChunkShiftPackageVersion=0.1.1 -- --urls http://127.0.0.1:5080
+```
+
+To try unreleased Core changes, pack engineering `main` into a local feed
+instead. Use a new version for each pack; NuGet caches packages by version.
+Use an absolute `<repo>` path in `RestoreAdditionalProjectSources`.
 
 ```text
 dotnet pack src/ChunkShift/ChunkShift.csproj -c Release -o artifacts/packages -p:PackageVersion=0.0.0-local.1
