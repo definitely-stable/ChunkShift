@@ -194,3 +194,23 @@ different threads. A thrown observation aborts that request. Cancellation
 and malformed responses have no ordinary transport retry. Only a
 verified new key resets the reconstruction watchdog. Permanent failure
 of the stream or staging sink never installs a target.
+
+### Verified progress
+
+The successful range result records the elapsed time to the first
+verified key and the longest wait for a new key. The monotonic clock
+starts on entry to the range reader for that window. Count the initial
+wait and then each interval between consecutive first verifications
+of distinct keys. The clock is sampled under the same lock as the
+watchdog reset. A verified seed counts. A retry, duplicated occurrence
+or second verification of the same key does not start a new interval.
+An empty window reports zero. The reader keeps the existing bounded
+key set and three scalar durations.
+
+The manifest summary reports the first window's initial wait and the
+largest wait in any window. Windows are admitted separately. There is
+no cross-window clock. Metadata pinning, manifest planning, final sink
+drain and full-file verification can take additional time. Time to a
+verified key is distinct from time to first output. A failed operation
+returns no success summary. Measure timeout and cancellation separately
+at the caller, including any wait after the last verified key.

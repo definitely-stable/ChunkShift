@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ChunkShift.Primitives;
@@ -87,9 +88,11 @@ internal static class Program
             long prior = source.ReceivedBytes;
             using var pin = await metadata.PinAsync("main", expected, ct: ct);
             string path = Path.GetFullPath($"result-{i}");
+            long start = Stopwatch.GetTimestamp();
             var result = await pin.ToNewFileAsync(0, 0, Bytes, path,
                 pack => source.BindRepositoryPack(pack, multipart: mode == "multipart"),
                 new(Parallelism: 2, GapBytes: mode == "join" ? Gap : 0), ct: ct);
+            long restoreTicks = Stopwatch.GetElapsedTime(start).Ticks;
             var restored = await File.ReadAllBytesAsync(path, ct);
             Require(restored.AsSpan().SequenceEqual(Payload()) && pin.Head == expected &&
                 result.OutputBytes == Bytes && result.Windows == 1 && result.Packs == 1 &&
@@ -97,6 +100,8 @@ internal static class Program
             reads.Add(new { requests = source.Requests - before, received = source.ReceivedBytes - prior,
                 pin.ImmutableDownloads, pin.CacheHits, pin.MetadataBytesDownloaded, result.Occurrences,
                 result.Ranges, result.Fetched, result.OutputBytes, source.MultipartAvailable,
+                firstVerifiedTicks = result.FirstVerified.Ticks, longestWaitTicks = result.LongestWaitForKey.Ticks,
+                restoreTicks,
                 digest = Convert.ToHexStringLower(SHA256.HashData(restored)) });
         }
         Require(source.PeakConcurrency is 1 or 2);
