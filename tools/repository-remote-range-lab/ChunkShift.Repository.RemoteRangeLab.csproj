@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Independent lab using the existing internal friend boundary. -->
+    <AssemblyName>ChunkShift.Repository.RemoteLab</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ChunkShift.Repository/ChunkShift.Repository.csproj" />
+    <Compile Include="../repository-remote-lab/Channel.cs" Link="Channel.cs" />
+    <Compile Include="../repository-remote-lab/Fixture.cs" Link="Fixture.cs" />
+  </ItemGroup>
+</Project>

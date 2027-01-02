@@ -983,6 +983,36 @@
       "decision": "Adopt the local interoperability test. Reject assuming multipart support on a cold proxy and defer default policy."
     },
     {
+      "id": "REPO-REMOTE-010",
+      "issues": [13],
+      "area": "repository-remote-metadata",
+      "status": "DEFER",
+      "question": "Does an exact interval backed by a verified publication reduce cold metadata under the same budgets?",
+      "protocol": "tools/repository-pin-screen/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-010-EVIDENCE-20270101-001.md",
+      "decision": "DEFER automatic selection and hosted qualification. Retain the explicit receipt scope only."
+    },
+    {
+      "id": "REPO-REMOTE-011",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a verified publisher read one exact range on both local object services, reject an intervening ref change and resume from a fresh receipt?",
+      "protocol": "tools/repository-remote-range-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-011-EVIDENCE-20270101-002.md",
+      "decision": "Adopt only this local test for positive reads in the publisher process. Independent clients require full admission. Hosted qualification and production performance remain open."
+    },
+    {
+      "id": "REPO-REMOTE-012",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "EVIDENCE_READY",
+      "question": "Can the verified-progress watchdog distinguish a retry, an interrupted throttle and a verified delivery?",
+      "protocol": "tools/repository-progress-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-012-EVIDENCE-20270101-001.md",
+      "decision": "Adopt the single-key diagnostic and offline replay. Defer latency or policy changes."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
