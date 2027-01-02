@@ -1,0 +1,253 @@
+{
+  "inputs": {
+    "REPO-REMOTE-004-20270101-001/raw-004.tsv.gz": "2a94b46842292fcd61a072b14320e57d8ca16abb55fdd5fb16792850a9b5b232",
+    "REPO-REMOTE-006-20270101-001/local-commit.json": "b2940eb83ab07b191df6c05e6b29671aa2ac60eb33739364c5afaef240d1f606"
+  },
+  "prices_cents": {
+    "charged": [
+      40,
+      500,
+      9
+    ],
+    "included": [
+      36,
+      450,
+      0
+    ]
+  },
+  "providers": {
+    "G1 cold": {
+      "body": 526464,
+      "body_ratio": "1.004003",
+      "gets": 9,
+      "logical": 524365,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "106.900800",
+        "included": "6.793775"
+      }
+    },
+    "G1 warm": {
+      "body": 524621,
+      "body_ratio": "1.000488",
+      "gets": 3,
+      "logical": 524365,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "101.520571",
+        "included": "2.264592"
+      }
+    },
+    "G2 commit": {
+      "body": 984036,
+      "body_ratio": "1.072478",
+      "gets": 11,
+      "logical": 917535,
+      "puts": 10,
+      "usd_per_tib": {
+        "charged": "171.317437",
+        "included": "58.670339"
+      }
+    },
+    "G2 delta": {
+      "body": 920140,
+      "body_ratio": "1.002839",
+      "gets": 10,
+      "logical": 917535,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "104.030324",
+        "included": "4.313995"
+      }
+    },
+    "G2 held 4 MiB": {
+      "body": 917535,
+      "body_ratio": "1.000000",
+      "gets": 2,
+      "logical": 917535,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "99.914712",
+        "included": "0.862799"
+      }
+    },
+    "G2 held 64 KiB": {
+      "body": 917535,
+      "body_ratio": "1.000000",
+      "gets": 15,
+      "logical": 917535,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "106.146039",
+        "included": "6.470993"
+      }
+    },
+    "G2 warm 4 MiB": {
+      "body": 917791,
+      "body_ratio": "1.000279",
+      "gets": 4,
+      "logical": 917535,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "100.900987",
+        "included": "1.725598"
+      }
+    },
+    "G2 warm 64 KiB": {
+      "body": 917791,
+      "body_ratio": "1.000279",
+      "gets": 17,
+      "logical": 917535,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "107.132314",
+        "included": "7.333792"
+      }
+    },
+    "G2 warm clip": {
+      "body": 314432,
+      "body_ratio": "1.968473",
+      "gets": 4,
+      "logical": 159734,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "205.805691",
+        "included": "9.912083"
+      }
+    }
+  },
+  "tcp": {
+    "tcp/batch": {
+      "body": 2368246,
+      "body_ratio": "0.618225",
+      "gets": 8,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "62.095591",
+        "included": "0.826632"
+      }
+    },
+    "tcp/batch4": {
+      "body": 2368246,
+      "body_ratio": "0.618225",
+      "gets": 8,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "62.095591",
+        "included": "0.826632"
+      }
+    },
+    "tcp/cover": {
+      "body": 2366367,
+      "body_ratio": "0.617735",
+      "gets": 1,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "61.243382",
+        "included": "0.103329"
+      }
+    },
+    "tcp/local": {
+      "body": 0,
+      "body_ratio": "0.000000",
+      "gets": 0,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "0.000000",
+        "included": "0.000000"
+      }
+    },
+    "tcp/merge": {
+      "body": 3967232,
+      "body_ratio": "1.035637",
+      "gets": 8,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "103.400989",
+        "included": "0.826632"
+      }
+    },
+    "tcp/mixed": {
+      "body": 1742223,
+      "body_ratio": "0.454803",
+      "gets": 9,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "46.038821",
+        "included": "0.929961"
+      }
+    },
+    "tcp/prefer": {
+      "body": 1136292,
+      "body_ratio": "0.296626",
+      "gets": 12,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "30.730693",
+        "included": "1.239948"
+      }
+    },
+    "tcp/primary": {
+      "body": 2366367,
+      "body_ratio": "0.617735",
+      "gets": 32,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "64.802492",
+        "included": "3.306527"
+      }
+    },
+    "tcp/single": {
+      "body": 2366367,
+      "body_ratio": "0.617735",
+      "gets": 32,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "64.802492",
+        "included": "3.306527"
+      }
+    },
+    "tcp/single4": {
+      "body": 2366367,
+      "body_ratio": "0.617735",
+      "gets": 32,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "64.802492",
+        "included": "3.306527"
+      }
+    },
+    "tcp/throttle/cold": {
+      "body": 2368246,
+      "body_ratio": "0.618225",
+      "gets": 9,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "62.210401",
+        "included": "0.929961"
+      }
+    },
+    "tcp/throttle/warm": {
+      "body": 2368246,
+      "body_ratio": "0.618225",
+      "gets": 8,
+      "logical": 3830718,
+      "puts": 0,
+      "usd_per_tib": {
+        "charged": "62.095591",
+        "included": "0.826632"
+      }
+    }
+  }
+}

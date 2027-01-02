@@ -920,6 +920,56 @@
       "decision": "Adopt shared plans and opt-in compatible multipart. Defer automatic selection or cloud throughput claims."
     },
     {
+      "id": "REPO-REMOTE-005",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Do the two local S3 endpoints honor range validators and competing conditional writes?",
+      "protocol": "tools/repository-remote-lab/providers/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-005-EVIDENCE-20270101-002.md",
+      "decision": "Adopt the disposable local provider controls only. No hosted account, durability or latency qualification."
+    },
+    {
+      "id": "REPO-REMOTE-006",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can conditional publication and pinned reconstruction preserve both generations under contention?",
+      "protocol": "tools/repository-remote-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-006-EVIDENCE-20270101-002.md",
+      "decision": "Adopt both local integration fixtures for this verified publication and restore profile. Hosted providers and throughput claims remain open."
+    },
+    {
+      "id": "REPO-REMOTE-007",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a fresh process restore the pinned generation from only its trusted head, ref name, origin and read grants on both local object services?",
+      "protocol": "tools/repository-remote-lab/COLD.md",
+      "evidence": "docs/research/results/REPO-REMOTE-007-EVIDENCE-20270101-003.md",
+      "decision": "ADOPT the local interoperability test. Fresh readers need no publisher state or validator probes. Hosted storage and performance decisions remain open."
+    },
+    {
+      "id": "REPO-REMOTE-008",
+      "issues": [13, 148, 146],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "How do measured response bytes and request counts affect modelled cost per restored TiB?",
+      "protocol": "tools/repository-cost-model/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-008-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the controlled sensitivity analysis. Defer provider rates, WAN costs and storage policy."
+    },
+    {
+      "id": "REPO-REMOTE-009",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a static server or caching proxy serve exact cold and warm multipart restores?",
+      "protocol": "tools/repository-static-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-009-EVIDENCE-20270101-001.md",
+      "decision": "Adopt the local interoperability test. Reject assuming multipart support on a cold proxy and defer default policy."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,

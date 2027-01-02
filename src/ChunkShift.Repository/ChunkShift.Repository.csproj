@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="ChunkShift.Repository.LocalityLab.Tests" />
     <InternalsVisibleTo Include="ChunkShift.Repository.CrashLab" />
     <InternalsVisibleTo Include="ChunkShift.Repository.PackLab" />
+    <InternalsVisibleTo Include="ChunkShift.Repository.RemoteLab" />
     <InternalsVisibleTo Include="ChunkShift.Repository.PackV1Bench" />
     <InternalsVisibleTo Include="ChunkShift.Repository.NativeAotProbe" />
     <InternalsVisibleTo Include="ChunkShift.Repository.VerificationLab" />

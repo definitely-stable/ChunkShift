@@ -1,0 +1,49 @@
+name: Repository remote lab offline replay
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/repository-remote-lab.yml'
+      - 'tools/repository-remote-ci/**'
+      - 'tools/repository-remote-lab/**'
+      - 'tools/repository-cost-model/**'
+      - 'tools/repository-static-lab/**'
+      - 'tools/repository-verification-lab/audit_plan.py'
+      - 'tools/reference/fastcdc_reference.py'
+      - 'docs/architecture/FASTCDC-GEAR-V1.txt'
+      - 'docs/research/results/REPO-REMOTE-00[5-9]-*.md'
+      - 'docs/research/results/data/REPO-REMOTE-00[4-9]-*/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-remote-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Replay REPO-REMOTE-005 through 008 from pinned local captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 45
+          timeout 60s python -I -S -B tools/repository-remote-ci/replay.py
+      - name: Replay static HTTP records and the rejected cold proxy trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 393216 -t 45
+          timeout 60s python -I -S -B -m unittest discover -s tools/repository-static-lab
