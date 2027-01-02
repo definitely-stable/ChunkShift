@@ -1128,10 +1128,15 @@ internal static class CliApp
     private static string ResolveFinalPath(string path)
     {
         string fullPath = Path.GetFullPath(path);
+        string? parent = Path.GetDirectoryName(fullPath);
+        if (parent is null)
+        {
+            return fullPath;
+        }
 
         try
         {
-            string resolvedParent = ResolveDirectoryPath(Path.GetDirectoryName(fullPath)!);
+            string resolvedParent = ResolveDirectoryPath(parent);
             string candidate = Path.Combine(resolvedParent, Path.GetFileName(fullPath));
             FileSystemInfo? target = File.ResolveLinkTarget(candidate, returnFinalTarget: true);
             return target is null ? candidate : Path.GetFullPath(target.FullName);
