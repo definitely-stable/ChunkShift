@@ -138,6 +138,80 @@ public sealed class CliPathPublicationTests
         AssertNoStages(work);
     }
 
+    [Theory]
+    [InlineData("manifest.create", 'a', 250, false)]
+    [InlineData("manifest.create", 'a', 250, true)]
+    [InlineData("manifest.create", '\u754C', 80, false)]
+    [InlineData("manifest.create", '\u754C', 80, true)]
+    [InlineData("patch.create", 'a', 250, false)]
+    [InlineData("patch.create", 'a', 250, true)]
+    [InlineData("patch.create", '\u754C', 80, false)]
+    [InlineData("patch.create", '\u754C', 80, true)]
+    [InlineData("patch.apply", 'a', 250, false)]
+    [InlineData("patch.apply", 'a', 250, true)]
+    [InlineData("patch.apply", '\u754C', 80, false)]
+    [InlineData("patch.apply", '\u754C', 80, true)]
+    public async Task LongDestinationName_PublishesWithoutStagingResidue(
+        string operation, char character, int count, bool existing)
+    {
+        using var work = new CliWorkspace();
+        Inputs input = await PrepareAsync(work);
+        string output = work.PathFor(new string(character, count));
+        if (existing)
+        {
+            byte[] sentinel = [1, 2, 3];
+            await File.WriteAllBytesAsync(output, sentinel);
+            AssertUsage(await CliProcess.RunAsync(work.Root, Args(input, operation, output)), operation);
+            Assert.Equal(sentinel, await File.ReadAllBytesAsync(output));
+            AssertNoStages(work);
+        }
+
+        CliResult result = await CliProcess.RunAsync(work.Root,
+            Args(input, operation, output, existing ? ["--overwrite"] : []));
+        AssertSuccess(result, operation);
+        if (operation == "manifest.create")
+        {
+            Assert.Equal(0, (await CliProcess.RunAsync(work.Root,
+                "manifest", "verify", output, "--content", input.Target)).ExitCode);
+        }
+        else if (operation == "patch.create")
+        {
+            string reconstructed = work.PathFor("reconstructed.bin");
+            Assert.Equal(0, (await CliProcess.RunAsync(work.Root,
+                "patch", "apply", output, "-o", reconstructed)).ExitCode);
+            Assert.Equal(await File.ReadAllBytesAsync(input.Target),
+                await File.ReadAllBytesAsync(reconstructed));
+        }
+        else
+        {
+            Assert.Equal(await File.ReadAllBytesAsync(input.Target),
+                await File.ReadAllBytesAsync(output));
+        }
+
+        AssertNoStages(work);
+    }
+
+    [Theory]
+    [InlineData('a', 250)]
+    [InlineData('\u754C', 80)]
+    public async Task LongDestinationName_InPlaceApplyPublishesWithoutStagingResidue(
+        char character, int count)
+    {
+        using var work = new CliWorkspace();
+        Inputs input = await PrepareAsync(work);
+        string longBase = work.PathFor(new string(character, count));
+        File.Move(input.Base, longBase);
+
+        CliResult result = await CliProcess.RunAsync(work.Root,
+            "patch", "apply", input.Delta, "-o", longBase,
+            "--base-manifest", input.BaseManifest, "--base", longBase,
+            "--in-place", "--json");
+        AssertSuccess(result, "patch.apply");
+        Assert.Equal(await File.ReadAllBytesAsync(input.Target),
+            await File.ReadAllBytesAsync(longBase));
+        AssertNoStages(work);
+    }
+
     [Fact]
     public async Task InPlace_AlternateHardlinkSpelling_IsRejected()
     {
