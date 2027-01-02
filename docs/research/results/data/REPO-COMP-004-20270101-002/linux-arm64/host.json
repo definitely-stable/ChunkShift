@@ -1,0 +1,24 @@
+{
+  "attempt": 1,
+  "sdk": "11.0.101",
+  "protocol": "41b588203a96afde3d8cd882e4c2c0f040e221ffe997b12b7a8099ed799fe6d3",
+  "issue": 138,
+  "utc": "2027-01-01T22:55:28.2359382Z",
+  "experiment": "REPO-COMP-004",
+  "cpu": [
+    "CPU implementer\t: 0x41",
+    "CPU architecture: 8",
+    "CPU part\t: 0xd49",
+    "CPU implementer\t: 0x41",
+    "CPU architecture: 8",
+    "CPU part\t: 0xd49",
+    "CPU implementer\t: 0x41",
+    "CPU architecture: 8"
+  ],
+  "os": "Linux",
+  "arch": "ARM64",
+  "commit": "d99d5b9fe46c224610002a3a2018bb09f6038374",
+  "python": "Python 3.14.11",
+  "githubRun": "53211767270",
+  "purpose": "correctness and single-sample cost diagnostics"
+}

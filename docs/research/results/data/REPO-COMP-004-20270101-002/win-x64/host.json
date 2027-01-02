@@ -1,0 +1,15 @@
+{
+  "experiment": "REPO-COMP-004",
+  "utc": "2027-01-01T22:49:34.0558245Z",
+  "issue": 138,
+  "githubRun": "53211767270",
+  "attempt": 1,
+  "sdk": "11.0.101",
+  "purpose": "correctness and single-sample cost diagnostics",
+  "python": "Python 3.14.11",
+  "arch": "X64",
+  "os": "Windows",
+  "protocol": "41b588203a96afde3d8cd882e4c2c0f040e221ffe997b12b7a8099ed799fe6d3",
+  "cpu": "AMD EPYC 7763 64-Core Processor                ",
+  "commit": "d99d5b9fe46c224610002a3a2018bb09f6038374"
+}
