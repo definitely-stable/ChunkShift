@@ -188,7 +188,7 @@ storage and restore benefit under [R0](REPOSITORY-R0-PREFLIGHT-20261124.md#pre-r
 The [pre-freeze comparison](../research/results/REPO-PACK-001-PREFREEZE-EVIDENCE-20261227-001.md)
 tested checkpoint and variable-length alternatives. Its
 [PrefixSumCompact24 control](../../tools/repository-pack-lab/DirectoryEncodingBench.cs#L207)
-uses the same 24-byte row layout as [Fixed24](PACK-V1-CANDIDATE.md#L75),
+uses the same 24-byte row layout as [Fixed24](PACK-V1-CANDIDATE.md#22-framedirectory-and-hashindex),
 including an explicit UInt64 physical offset. That directory experiment
 did not cover the complete Pack v1 wire contract.
 The [full-key controls](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#full-key-lookup-alternatives-for-145)
