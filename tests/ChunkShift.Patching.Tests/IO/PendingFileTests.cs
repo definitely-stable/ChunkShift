@@ -184,17 +184,27 @@ public sealed class PendingFileTests : IDisposable
         Assert.Equal([destination], Directory.GetFiles(_directory));
     }
 
-    [Fact]
-    public async Task LongDestinationName_GetsAValidTemporaryName()
+    [Theory]
+    [InlineData('a', 250, false)]
+    [InlineData('a', 250, true)]
+    [InlineData('\u754C', 80, false)]
+    [InlineData('\u754C', 80, true)]
+    public async Task LongDestinationName_GetsAValidTemporaryName(char character, int count, bool existing)
     {
-        string destination = Path.Combine(_directory, new string('a', 250));
+        string destination = Path.Combine(_directory, new string(character, count));
+        if (existing)
+        {
+            File.WriteAllBytes(destination, [1, 2, 3]);
+        }
 
         await using (PendingFile pending = PendingFile.Create(destination))
         {
+            await pending.Stream.WriteAsync(new byte[] { 9, 8 });
             await pending.CommitAsync(CancellationToken.None);
         }
 
-        Assert.True(File.Exists(destination));
+        Assert.Equal([9, 8], File.ReadAllBytes(destination));
+        Assert.Equal([destination], Directory.GetFiles(_directory));
     }
 
     private sealed class FailingCloseStream(string path, IOException error, Action? afterClose = null)
