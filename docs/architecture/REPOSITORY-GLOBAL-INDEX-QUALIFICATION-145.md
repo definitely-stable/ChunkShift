@@ -107,9 +107,22 @@ accounts separately for duplicated tables, sort passes and retained generations.
   recovery. Process exits do not establish power-loss safety, provider
   durability or a public compatibility contract.
 
+## Follow-up · first access to sparse keys
+
+The [memory-backed study](../research/results/REPO-INDEX-002-EVIDENCE-20270102-001.md)
+adds three RunIds to the original review. With 100M synthetic keys,
+the 1 MiB target reduced GIX bytes read from 1.74 GB to 66.7 MB for
+64 keys and from 6.17 GB to 0.96 GB for 1,000. In the latter case the
+reader opened 920 files instead of 199. The files occupied 12.41 GB
+of tmpfs for both layouts combined, outside the reader's memory budget.
+Both are direct A. Keep the existing default. Sparse misses clustered
+in just a few images and storage with high open costs can reverse the
+benefit. The [generation assessment](REPOSITORY-GENERATION-QUALIFICATION-11.md)
+separates this lookup result from ingest and recovery.
+
 ## Offline review
 
-The 19 REPO-INDEX evidence records trace to 28 RunIds in 27 raw JSON
+The original 19 REPO-INDEX evidence records trace to 28 RunIds in 27 raw JSON
 files. All 27 definition hashes matched. The 908 recorded source entries
 matched local Git objects or the three documented overlay inputs for
 REPO-INDEX-007. The [first-read study](../research/results/REPO-INDEX-002-EVIDENCE-20261231-001.md#run-provenance)

@@ -1,12 +1,18 @@
 # Repository pack qualification
 
-**2027-01-01 · Candidate retained · Freeze deferred.** Review of
-`6d0da83ea93154a82ad5f9425b58c99cae2ca791`. The table numbers follow
+**2027-01-02 · Candidate retained · Freeze deferred.** The
+[hosted comparisons](#two-hosted-comparisons) answer the #138 read-cost
+question and check the Fixed24 writer independently. The [remaining
+decisions](#remaining-decisions) include #144 row 11 and #10 row 9.
+
+This update reviewed `8e1f72f` and the [#683](https://github.com/definitely-stable/ChunkShift/pull/683)
+sources at `e450125`. The [initial review](#independent-replay) used
+`6d0da83ea93154a82ad5f9425b58c99cae2ca791` on 2027-01-01.
+The table numbers follow
 the issue checklists. **Covered** means implementation and tests or
 the stated prior experiment address the criterion within their stated
 limits. **Partial** identifies the missing step. A test path describes
-what to review. Only the checks under [replay](#independent-replay)
-were run for that review. The [#133 follow-up](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md)
+what to review. The [#133 follow-up](../research/results/REPO-INGEST-004-EVIDENCE-20270101-001.md)
 records the separate implementation revision and contention screen.
 The [recovery contract](REPOSITORY-MANAGED-INGEST-133.md), accounting and
 populated-root checks below are later follow-ups. Each study names its
@@ -104,14 +110,56 @@ or proves crash durability after power loss.
 | 9. Logical compatibility | Covered | [Core project](../../src/ChunkShift/ChunkShift.csproj) has no Repository codec dependency. [Independent replay](#independent-replay) includes unchanged CSM, CSP and FastCDC fixtures. |
 | 10. Design consequence | Covered for the candidate | [Wire profile](PACK-V1-CANDIDATE.md#3-frame-contract) admits raw or one independent zstd frame. [Copy tests](../../tests/ChunkShift.Repository.Tests/Packs/PackRecoveryTests.cs) bind exact stored bytes to a trusted descriptor. [Integrated GC cost](../research/results/REPO-GC-001-EVIDENCE-20270101-001.md#integrated-small-fixture) separates prior verification, transfer and re-encoding. |
 
+### Two hosted comparisons
+
+Each study used .NET 10 Release JIT on Linux x64, Linux ARM64 and Windows
+x64 with both suites. The readers used `sse42-x64` or `arm64-crc`.
+Each hosted record links its three original RunIds and offline checks.
+
+| Question | Local control | Hosted result |
+|---|---|---|
+| Does the internal Fixed24 writer preserve the savings rule and exact verified transfer? | [004/001](../research/results/REPO-COMP-004-EVIDENCE-20270101-001.md) | [004/002](../research/results/REPO-COMP-004-EVIDENCE-20270101-002.md) · [#680 run](https://github.com/definitely-stable/ChunkShift/actions/runs/53211767270) |
+| What does the original A2.4d Z1-L3 reader cost relative to C0H? | [005/001](../research/results/REPO-COMP-005-EVIDENCE-20270101-001.md) | [005/002](../research/results/REPO-COMP-005-EVIDENCE-20270102-002.md) · [#683 run](https://github.com/definitely-stable/ChunkShift/actions/runs/53216941835) |
+
+**Fixed24.** Three pinned files and four generated inputs were split into
+4 KiB objects with their final tails. Across seven ingests per host, suite
+and policy, 426 occurrences yielded 199 unique objects. Each opt-in policy
+attempted compression 199 times. At 500 bps including the 60-byte row, L1
+fell back 72 times and L3 fell back 71 times. Complete packs totaled
+823,330 / 509,040 / 503,971 bytes for Raw / L1 / L3. All 126 cells matched
+the local accounting. All 12 threshold pairs passed. Copy moved 10,781,958
+stored bytes in 3,582 frames with zero codec calls during transfer.
+Separate verification checked the destination. One observation per cell
+cannot rank speeds.
+
+**Historical readers.** [The pair protocol](../../tools/repository-a24d-pair/PROTOCOL.md)
+used P0 and CSCLAB03 from `73dae54` on four synthetic CDC holdouts.
+Z1-L3 kept strictly smaller payloads with zero minimum savings. Each
+reader ran one warmup and five alternating measured blocks of 256 point
+reads and a sequential restore. Across the 18 comparisons using compressed
+frames, physical savings were 22.149–93.070%. Z1-L3 / C0H ratios of the
+five-block medians were **1.634–3.603×** for random p95 latency and
+**0.361–0.669×** for sequential throughput. All 90 paired blocks agreed
+on both directions. The six remaining comparisons fell back entirely to
+Raw and measured no zstd decode. On ARM64 the managed-binary SHA-256
+p95 ratio was higher than BLAKE3 (3.603 vs 2.854) despite its lower
+absolute Z1-L3 p95 (417.8 vs 503.2 µs). Keep suites and hosts separate.
+
+This supplies the focused hosted comparison in [decision §5, item 1](../research/results/REPO-COMP-138-DECISION-20261227-001.md#5-remaining-open-gates-before-production-default-promotion).
+The ratios belong to those historical formats. Neither study measures a
+portable-versus-hardware speedup. Item 2 still depends on #144. Keep the
+Raw default, opt-in L1/L3, explicit CRC acceleration and independent frames.
+
+### Deferred scope
+
 The dictionary study used **generated** version families, training on
 v1–v3 and testing v4, v5 and v8. The trained dictionary choice remains
 deferred. A real release family, measured cache hits and dictionary fetch
 and retention costs remain necessary for a positive dictionary decision.
 A2.4d includes real managed assemblies and synthetic controls. Do not
 generalize that evidence to owner PAK, installer, VM/database and media
-corpora. The decision's hosted hardware-CRC and level comparisons remain
-open for promotion of runtime defaults. Keep the candidate's raw default.
+corpora. A production default needs workload weights and an end-to-end
+storage and restore benefit under [R0](REPOSITORY-R0-PREFLIGHT-20261124.md#pre-registered-experimental-gates).
 
 ## #144 · Fixed24 Pack v1
 
@@ -128,7 +176,7 @@ open for promotion of runtime defaults. Keep the candidate's raw default.
 | 4. Tail discovery | Covered | [Range tests](../../tests/ChunkShift.Repository.Tests/Packs/PackRangeTests.cs). One logical 104-byte suffix. Header and index reads are separate. No payload at structural open. |
 | 5. Independent decoding | Covered | #138 rows 6–8, [independent decoder](../../tools/repository-pack-lab/v1_pack_verifier.py). No previous frame or dictionary required. |
 | 6. Independent orderings | Covered | [Writer](../../src/ChunkShift.Repository/Packs/PackWriter.cs), [lookup](../../src/ChunkShift.Repository/Packs/PackIndex.cs), [raw tests](../../tests/ChunkShift.Repository.Tests/Packs/PackRawTests.cs). Each physical ordinal has one strictly sorted full-key entry. |
-| 7. Physical checksum | Covered for the wire | [CRC measurements](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#physical-crc-decision), [backend checks](../../tests/ChunkShift.Repository.Tests/RawPackCrc32CAccelerationTests.cs). Preserve Castagnoli CRC32C over exact stored bytes. Keep acceleration policy separate. |
+| 7. Physical checksum | Covered for the wire | [CRC measurements](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#physical-crc-decision), [backend checks](../../tests/ChunkShift.Repository.Tests/RawPackCrc32CAccelerationTests.cs). [Hosted readers](#two-hosted-comparisons) exercised both hardware backends. Preserve Castagnoli CRC32C over exact stored bytes. Keep acceleration policy separate. |
 | 8. Exact recovery | Covered | [Pack recovery](../../tests/ChunkShift.Repository.Tests/Packs/PackRecoveryTests.cs), [external runs and exact multiset](../../tests/ChunkShift.Repository.Tests/Indexes/IndexRecoveryTests.cs#L35). Include alternate locations, suites, lengths, checksums, ordinal and encoding. |
 | 9. Hostile parsing | Covered within tested bounds | [Range and allocation guards](../../tests/ChunkShift.Repository.Tests/Packs/PackRangeTests.cs#L100), [prior differential campaign](../research/results/data/REPO-PACK-001-20261230-002/verification.json). Recheck the reviewed head before freeze. |
 | 10. Worst-case writer | Covered for configured bounds | [65,536-frame case](../../tests/ChunkShift.Repository.Tests/Packs/PackBudgetTests.cs#L11), [accounting](PACK-V1-CANDIDATE.md#71-accounting-and-complexity). Bound count, physical and index bytes independently. Dedicated legal oversize objects preserve logical chunks. |
@@ -158,16 +206,24 @@ requires its own bounded-access, corruption and platform evidence.
 | 4. Self-indexed pack truth | Covered | [PackRebuilder](../../src/ChunkShift.Repository/Packs/PackRebuilder.cs) accepts an explicit set of pack paths. Root, manifest and ref membership cannot be inferred by listing files. |
 | 5. Bounded writer and readers | Covered under limits | #144 rows 9–10 and [memory and count record](../research/results/REPO-PACK-001-EVIDENCE-20261230-004.md). A million locations in the flat rebuild reached 344.11 MiB process peak. Never interpret a metadata budget as a process limit. |
 | 6. No unchecked output | Covered | #138 row 7 and #144 rows 4–5, 9. Discovery and open grant no payload or copy trust. |
-| 7. #138 integrated | Covered for the candidate | [Encoding decision](../research/results/REPO-COMP-138-DECISION-20261227-001.md), [implementation](../../src/ChunkShift.Repository/Packs/PackEncoder.cs). Retain separate production gates. |
-| 8. #146 integrated | Covered for capability | [Scorecard](../research/results/REPO-LOC-001-EVIDENCE-20261227-001.md), [placement policy](REPOSITORY-LOCALITY-146.md), [multiversion restores](../../tests/ChunkShift.Repository.Tests/Placement/MultiversionRestoreTests.cs). Preserve sparse alternatives and direct A. No automatic duplication. |
+| 7. #138 integrated | Covered for the candidate | [Encoding decision](../research/results/REPO-COMP-138-DECISION-20261227-001.md), [implementation](../../src/ChunkShift.Repository/Packs/PackEncoder.cs), [hosted comparisons](#two-hosted-comparisons). Retain separate production gates. |
+| 8. #146 integrated | Covered for capability | [Scorecard](../research/results/REPO-LOC-001-EVIDENCE-20261227-001.md), [overlapping levels](../research/results/REPO-LOC-002-EVIDENCE-20270101-001.md), [placement policy](REPOSITORY-LOCALITY-146.md), [multiversion restores](../../tests/ChunkShift.Repository.Tests/Placement/MultiversionRestoreTests.cs). Preserve sparse alternatives and direct A. No automatic duplication. |
 | 9. Policy target and matrix | Partial | #144 row 11. The matrix and explicit range model exist. Representative device qualification is outstanding. |
 | 10. Destructive derived-index recovery | Covered | [Delete the derived directory](../../tests/ChunkShift.Repository.Tests/Catalogs/PublicationTests.cs#L161), [compare exact physical rows and recover a lost segment](../../tests/ChunkShift.Repository.Tests/Indexes/IndexRecoveryTests.cs#L35). Use the same retained membership. |
 | 11. Internal boundary | Covered | #133 row 8. No public Repository provider contract is frozen. |
 | 12. Core and CSM compatibility | Covered | #138 row 9 and #144 row 14. |
 
+For the #10 measurement gate use the [32 MiB paths](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#full-file-paths-at-32-mib-on-mixed),
+[open and mapped reads](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#open-direct-access-and-mapped-views),
+[dense rebuild](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#stress-and-dense-rebuild)
+and [memory accounting](../research/results/REPO-PACK-001-EVIDENCE-20261230-002.md#memory-accounting)
+alongside rows 1, 7–9. Distinguish pack completion, physical verification,
+promotion and named-ref publication. The codec studies supply no new device
+timings for that sequence.
+
 ## Independent replay
 
-The review used Python 3.14.10 with libzstd 1.5.7 on Linux x64. These
+The 2027-01-01 review used Python 3.14.10 with libzstd 1.5.7 on Linux x64. These
 are checks of retained evidence and existing fixtures. No new performance
 samples were collected.
 
@@ -190,7 +246,7 @@ samples were collected.
    all 12 recorded observations matched the retained oracle projections
    with 60 index bytes per location, both limit guards rejected and all
    raw-only file sizes equaled `168P + 60N + decoded bytes`.
-4. The present pack sources differ from the 002 timing revision in
+4. At `6d0da83` the pack sources differed from the 002 timing revision in
    `PackIndex.cs`, `PackRebuilder.cs` and `PackVerification.cs`. The
    004 source list also predates changes to `Program.cs` and `V1Scale.cs`.
    The earlier results belong to their recorded revisions.
@@ -227,27 +283,90 @@ for sample in data["samples"]:
 PY
 ```
 
+The 2027-01-02 update rechecked the hosted reports offline. The
+[004 verifier](../research/results/data/REPO-COMP-004-20270101-002/check.py)
+matched the 42 non-timing cell projections on all three platforms. The
+[005 verifier](../research/results/data/REPO-COMP-005-20270102-002/verify.py)
+reproduced all 24 comparisons and their order splits. The images were
+independently decoded during capture. These checks cover retained
+reports and require no new timing samples.
+
+The 24 hosted A2.4d holdout records also matched the independent
+[Pack v1 corpus lock](../../tools/repository-pack-v1-bench/corpus-lock.json)
+at `8e1f72f` on logical payload SHA-256, total bytes, chunk count and
+ordered ChunkId digest. This allows comparisons on the same inputs.
+The formats and read costs still differ.
+
+```sh
+data=docs/research/results/data
+python3.14 -I -S -B "$data/REPO-COMP-004-20270101-002/check.py"
+pair="$data/REPO-COMP-005-20270102-002"
+python3.14 -I -S -B "$pair/verify.py"
+python3.14 -I -S -B - "$pair" <<'LOCK'
+import gzip, json, sys
+from pathlib import Path
+lock = json.loads(Path("tools/repository-pack-v1-bench/corpus-lock.json").read_bytes())
+for host in ("linux-x64", "linux-arm64", "win-x64"):
+    path = Path(sys.argv[1]) / (host + ".json.gz")
+    report = json.loads(gzip.decompress(path.read_bytes()))
+    seen = set()
+    for c, a in zip(report["corpora"], report["audit"], strict=True):
+        suite, name = c["suite"], c["corpus"]
+        seen.add((suite, name))
+        assert (suite, name) == (a["suite"], a["corpus"])
+        assert c["logical_sha256"] == a["logical"] == lock[name]["payload_sha256"]
+        assert len(a["lengths"]) == c["unique_chunks"] == lock[name]["chunks"]
+        assert sum(r[0] for r in a["lengths"]) == c["raw_bytes"] == lock[name]["length"]
+        assert a["keys"] == lock[name][suite]
+    assert len(seen) == len(report["corpora"]) == 8
+LOCK
+```
+
 ## Remaining decisions
 
-- **Ingest qualification.** Repeat the local CPU and contention protocols
-  on representative large roots. Measure joint high-water marks during
-  rebase and sorting and separate allocated blocks from logical lengths.
-- **Hosted checks.** Run the existing
-  [JIT/NativeAOT probe and differential smoke](../../.github/workflows/repository-native-aot.yml),
-  solution CI, heavy validation and CodeQL against the reviewed revision.
-  CI coverage and retained benchmark qualification answer different questions.
-- **Longer qualification.** The [manual Pack workflow](../../.github/workflows/repository-pack-v1.yml)
-  defines a 65,536-case campaign and six full Linux x64, Linux ARM64 and
-  Windows x64 JIT/NativeAOT lanes. Retain the run IDs, source and corpus
-  locks, cross-engine maps, rejected cases and performance disposition for
-  the reviewed revision. Repeat the size, lookup, restore, verification
-  and copy measurements on known representative NVMe and owner corpora.
-  Keep projected Range costs labeled separately.
-- **Runtime policy.** Repeat A2.4d on the target platforms. Report actual
-  stored bytes, raw-fallback rate, encoder and decoder CPU, setup calls,
-  memory, single-read amplification, sequential restore and verified
-  transfer cost by workload and suite. Keep generated and owner-provided
-  data separate.
-- **Separate decisions.** Keep production codec and acceleration defaults,
-  physical placement policy and power-loss authority independent of the
-  byte-layout decision. The remaining coverage does not justify a freeze.
+### Pack v1 qualification before freeze
+
+1. **Check the reviewed revision.** Since the first review,
+   [PackIngest](../../src/ChunkShift.Repository/Packs/PackIngest.cs)
+   exposes terminal state to managed ingest and [PackReader](../../src/ChunkShift.Repository/Packs/PackReader.cs)
+   shares its copy budget check with [PackLimits](../../src/ChunkShift.Repository/Packs/PackLayout.cs).
+   Record [CI](../../.github/workflows/ci.yml), [Heavy Validation](../../.github/workflows/heavy-validation.yml)
+   and [CodeQL](../../.github/workflows/codeql.yml). Exercise the
+   [JIT/NativeAOT probe](../../.github/workflows/repository-native-aot.yml)
+   on Windows x64, Linux x64 and Linux ARM64. Its independent 500-case
+   differential smoke, fixture cuts, codec and installer checks call
+   the managed lab. Keep those results distinct from the native probe.
+2. **Run the full protocol.** The [manual Pack workflow](../../.github/workflows/repository-pack-v1.yml)
+   defines a 65,536-case seeded campaign and six full platform/engine
+   lanes. Reserve fresh RunIds, including one for the separate differential
+   campaign. Retain revision, tooling, source and corpus digests, raw
+   observations, failures and audits. Require exact index and payload
+   accounting, full-key and physical multiset recovery, identical restored
+   logical bytes and no false acceptance. Compare the [locked corpora](../../tools/repository-pack-v1-bench/corpus-lock.json)
+   across lanes. Match [fresh assembly inputs](../../tools/repository-pack-v1-bench/Workloads.cs)
+   by digest first. Only compare serialized bytes for fixed PackIds and
+   identical stored encodings. Check ARM CRC, Windows no-replace and
+   unaligned mapped reads. Reassess the [dense rebuild fix](../research/results/REPO-PACK-001-EVIDENCE-20261230-003.md)
+   on all six lanes and explain repeatable regressions.
+3. **Close the storage gap.** Repeat the 16/32/64/128 MiB comparison on
+   known representative local NVMe and owner workloads. Report target
+   sensitivity, cache state, lookup and restore, verification, rebuild,
+   copy-through and process and writer peaks. Keep the existing projected
+   Range model separate. Hosted images alone give no device guarantee.
+4. **Record an explicit decision.** Reconcile these results with the
+   #138 independent-frame contract and #146 sparse alternatives. Preserve
+   the separate rejection and compatibility rules for P0. Record the
+   disposition of the version, fields and feature bits before calling
+   #144 or the M5 foundation qualified.
+
+### Separate policy and operational work
+
+- Repeat the ingest contention protocols on representative large roots.
+  Measure joint high-water marks during rebase and sorting and separate
+  allocated blocks from logical lengths.
+- Use measured workload weights, actual Fixed24 frame sizes, verified
+  read and transfer costs, CPU and memory for any codec default proposal.
+  Keep generated and owner-provided inputs separate. The focused hosted
+  pair needs no repeat solely to check its three-platform coverage.
+- Keep production acceleration, target size, extra placement, public
+  API and power-loss guarantees independent of the wire decision.
