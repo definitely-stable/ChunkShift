@@ -224,4 +224,40 @@ public sealed partial class RemoteMetadataTests
         Assert.Equal(0, remote.Requests);
         Assert.Empty(output.ToArray());
     }
+
+    [Fact]
+    public async Task CancellationAtBindingPreventsDispatchAndReleasesTheMetadataPin()
+    {
+        byte[] image = new byte[65_537];
+        new Random(114).NextBytes(image);
+        var (head, _) = await PublishAsync(image, true);
+        await using var server = ColdOrigin(_ => Tag);
+        var origin = Origin(server);
+        using var remote = HttpRangeSource.ForRepository(origin);
+        using var cache = new RemoteMetadataCache(_cache, origin);
+        using var output = new MemoryStream();
+        using var cancel = new CancellationTokenSource();
+        int bindings = 0;
+        using (var pin = await cache.PinAsync("main", head))
+        {
+            int metadata = server.Requests;
+            var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                pin.ToStreamAsync(0, 0, image.Length, output, pack =>
+                {
+                    bindings++;
+                    cancel.Cancel();
+                    return remote.BindRepositoryPack(pack);
+                }, ct: cancel.Token));
+            Assert.Equal(cancel.Token, failure.CancellationToken);
+            Assert.Equal(1, bindings);
+            Assert.Equal(metadata, server.Requests);
+            Assert.Equal(0, remote.Requests);
+            Assert.Empty(output.ToArray());
+        }
+
+        using var next = await cache.PinAsync("main", head);
+        await next.ToStreamAsync(0, 0, image.Length, output, pack => remote.BindRepositoryPack(pack));
+        Assert.Equal(image, output.ToArray());
+        Assert.True(remote.Requests > 0);
+    }
 }

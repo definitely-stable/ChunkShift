@@ -74,7 +74,7 @@ internal sealed class FetchLimitException(string message) : InvalidOperationExce
 
 internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int RequestBytes = 4 << 20,
     bool PrimaryOnly = false, bool RequireProof = false, int Alternates = 0, TimeSpan? NoProgress = null,
-    bool PreferLocal = false)
+    bool PreferLocal = false, int ExtraBytes = FetchPolicy.MaximumFetch)
 {
     internal const int MaximumSources = 64;
     internal const int MaximumCandidates = 4096;
@@ -86,6 +86,7 @@ internal sealed record FetchPolicy(int Parallelism = 2, int GapBytes = 0, int Re
     internal void Validate()
     {
         if (PrimaryOnly && PreferLocal || Parallelism is < 1 or > 8 || GapBytes is < 0 or > 1 << 20 ||
+            ExtraBytes is < 0 or > MaximumFetch ||
             RequestBytes is < 16 << 10 or > MaximumRequest || Alternates is < 0 or > 2 ||
             Watchdog.TotalMilliseconds is < 1 or > uint.MaxValue - 1)
             throw new ArgumentOutOfRangeException(nameof(FetchPolicy));
@@ -162,7 +163,7 @@ internal sealed class FetchWindow
 
     private static long Requests(long length, int cap) => 1 + (length - 1) / cap;
 
-    private static FetchRange[]? Merge(FetchCandidate source, HashSet<ChunkObjectKey> pending, int gap, int cap)
+    private static FetchRange[]? Cover(FetchCandidate source, HashSet<ChunkObjectKey> pending)
     {
         List<FetchRange> ranges = [];
         List<StoredFrame> current = [];
@@ -174,11 +175,9 @@ internal sealed class FetchWindow
             if (!pending.Contains(frame.Key)) continue;
             long left = frame.Offset, right = left + frame.StoredLength;
             if (source.Proof != null) (left, right) = source.Proof.Cover(left, right);
-            // Touching/overlapping ranges always share their union. A
-            // positive gap must fit the price budget and save a read even
-            // after the endpoint splits the combined request at its cap.
-            if (current.Count != 0 && left > end && (left - end > gap ||
-                Requests(right - start, cap) >= Requests(end - start, cap) + Requests(right - left, cap)))
+            // This pass reserves only required bytes. Charge positive
+            // gaps after choosing coverage for every key in the window.
+            if (current.Count != 0 && left > end)
             {
                 ranges.Add(new(start, (int)(end - start), current.ToArray()));
                 current.Clear();
@@ -190,6 +189,50 @@ internal sealed class FetchWindow
         }
         if (current.Count != 0) ranges.Add(new(start, (int)(end - start), current.ToArray()));
         return ranges.ToArray();
+    }
+
+    // Price a possible join while scoring a candidate. Only the final
+    // pass materializes joins, using the spare budget across all packs.
+    private static long PriceRanges(FetchRange[] ranges, int price, int cap, ref int spare,
+        List<FetchRange>? emit = null)
+    {
+        long cost = 0;
+        for (int first = 0; first < ranges.Length;)
+        {
+            var start = ranges[first];
+            int length = start.Length, frames = start.Frames.Length;
+            int next = first + 1;
+            while (next < ranges.Length)
+            {
+                var part = ranges[next];
+                long gap = part.Offset - start.Offset - length;
+                if (gap > price || gap > spare) break;
+                int joined = length + (int)gap + part.Length;
+                if (Requests(joined, cap) >= Requests(length, cap) + Requests(part.Length, cap)) break;
+                spare -= (int)gap;
+                length = joined;
+                frames += part.Frames.Length;
+                next++;
+            }
+            cost += length + (long)price * Requests(length, cap);
+            if (emit != null)
+            {
+                if (next == first + 1) emit.Add(start);
+                else
+                {
+                    var all = new StoredFrame[frames];
+                    int index = 0;
+                    for (int i = first; i < next; ++i)
+                    {
+                        ranges[i].Frames.CopyTo(all, index);
+                        index += ranges[i].Frames.Length;
+                    }
+                    emit.Add(new(start.Offset, length, all));
+                }
+            }
+            first = next;
+        }
+        return cost;
     }
 
     // A dynamic binding has no caller-supplied pack order. Each key's
@@ -223,14 +266,16 @@ internal sealed class FetchWindow
         if (policy.PrimaryOnly) candidates = FirstHits(candidates, excluded);
         var pending = Occurrences.Keys.ToHashSet();
         List<PackFetchPlan> plans = [];
-        long remaining = FetchPolicy.MaximumFetch;
+        List<int>? caps = policy.GapBytes == 0 ? null : [];
+        int remaining = FetchPolicy.MaximumFetch;
         while (pending.Count != 0)
         {
             ct.ThrowIfCancellationRequested();
             PackFetchPlan? best = null;
             bool overBudget = false;
             int most = 0, priority = -1;
-            long cheapest = long.MaxValue, chosenBytes = 0;
+            int chosenBytes = 0, chosenCap = 0;
+            long cheapest = long.MaxValue;
             foreach (var candidate in candidates)
             {
                 if (excluded.Contains(candidate.Pack.Id)) continue;
@@ -241,26 +286,24 @@ internal sealed class FetchWindow
                     if (pending.Contains(frame.Key)) ++count;
                 if (count == 0 || rank == priority && count < most) continue;
                 int cap = Math.Min(policy.RequestBytes, candidate.MaxReadBytes);
-                var ranges = Merge(candidate, pending, policy.GapBytes, cap);
+                var ranges = Cover(candidate, pending);
                 if (ranges == null)
                 {
                     overBudget = true;
                     continue;
                 }
-                long bytes = 0, cost = 0;
-                foreach (var range in ranges)
-                {
-                    bytes += range.Length;
-                    cost += range.Length + (long)policy.GapBytes * Requests(range.Length, cap);
-                }
+                long bytes = 0;
+                foreach (var range in ranges) bytes += range.Length;
                 if (bytes > remaining)
                 {
                     overBudget = true;
                     continue;
                 }
+                int spare = Math.Min(remaining - (int)bytes, policy.ExtraBytes);
+                long cost = caps == null ? bytes : PriceRanges(ranges, policy.GapBytes, cap, ref spare);
                 if (rank == priority && count == most && cost >= cheapest) continue;
                 priority = rank;
-                (most, cheapest, chosenBytes) = (count, cost, bytes);
+                (most, cheapest, chosenBytes, chosenCap) = (count, cost, (int)bytes, cap);
                 best = new(candidate.Pack, ranges);
                 if (policy.PrimaryOnly) break;
             }
@@ -271,6 +314,22 @@ internal sealed class FetchWindow
                 foreach (var frame in range.Frames)
                     pending.Remove(frame.Key);
             plans.Add(best);
+            caps?.Add(chosenCap);
+        }
+
+        // A transport policy may spend spare bytes to save requests. It
+        // cannot consume capacity needed by a later pack, proof or frame.
+        remaining = Math.Min(remaining, policy.ExtraBytes);
+        if (caps != null && remaining != 0)
+        {
+            for (int i = 0; i < plans.Count && remaining != 0; i++)
+            {
+                var ranges = plans[i].Ranges;
+                if (ranges.Length < 2) continue;
+                List<FetchRange> joined = [];
+                PriceRanges(ranges, policy.GapBytes, caps[i], ref remaining, joined);
+                if (joined.Count != ranges.Length) plans[i] = new(plans[i].Pack, joined.ToArray());
+            }
         }
         return plans.ToArray();
     }

@@ -33,7 +33,15 @@ internal sealed class CommitOrigin : IAsyncDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            using var client = await _server.AcceptTcpClientAsync(ct);
+            TcpClient accepted;
+            try { accepted = await _server.AcceptTcpClientAsync(ct); }
+            catch (SocketException error) when (ct.IsCancellationRequested &&
+                                                error.SocketErrorCode == SocketError.OperationAborted)
+            {
+                // Windows can report a cancelled accept as ERROR_OPERATION_ABORTED.
+                return;
+            }
+            using var client = accepted;
             using var stream = client.GetStream();
             try
             {
