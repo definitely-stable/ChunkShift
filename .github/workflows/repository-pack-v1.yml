@@ -51,7 +51,7 @@ jobs:
           directory="$RUNNER_TEMP/pack-differential"
           git rev-parse HEAD > "$directory/head.txt"
           git status --porcelain > "$directory/status.txt"
-          dotnet --info > "$directory/dotnet.txt"
+          DOTNET_CLI_UI_LANGUAGE=en-US dotnet --info > "$directory/dotnet.txt"
           dotnet build "$lab/ChunkShift.Repository.PackLab.csproj" -c Release
           python -B "$lab/v1_vectors.py" --verify | tee "$directory/vectors.log"
           python -B "$lab/v1_windows.py" "$dll" | tee "$directory/windows.json"
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: pack-v1-differential
+          name: pack-v1-differential-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/pack-differential/
           if-no-files-found: error
           retention-days: 90
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: pack-v1-${{ matrix.os }}-${{ matrix.engine }}
+          name: pack-v1-${{ matrix.os }}-${{ matrix.engine }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/pack-results/
           if-no-files-found: error
           retention-days: 90

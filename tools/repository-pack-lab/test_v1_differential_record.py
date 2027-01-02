@@ -15,12 +15,28 @@ class Serials(unittest.TestCase):
         for first in range(1, 994):
             self.assertEqual([record.serial(str(first), str(i), "1") for i in range(7)],
                              list(range(first, first + 7)))
-        for first in ("", "0", "01", "-1", "+1", "1.5", "1e2", "12\n", "994", "999", "1000"):
-            with self.subTest(first=first), self.assertRaises(ValueError):
-                record.serial(first, "6", "1")
-        for lane, attempt in [("-1", "1"), ("7", "1"), ("6", "2"), ("0", "2"), ("5", "")]:
-            with self.subTest(lane=lane, attempt=attempt), self.assertRaises(ValueError):
-                record.serial("1", lane, attempt)
+
+    def test_partial_rerun_still_needs_a_full_fresh_block(self):
+        for attempt in range(1, 143):
+            last = 993 - 7 * (attempt - 1)
+            self.assertEqual([record.serial(str(last), str(i), str(attempt)) for i in range(7)],
+                             list(range(993, 1000)))
+            with self.assertRaises(ValueError):
+                record.serial(str(last + 1), "0", str(attempt))
+        self.assertEqual(record.serial("1", "5", "2"), 13)
+        self.assertEqual(record.serial("1", "0", "142"), 988)
+        with self.assertRaises(ValueError):
+            record.serial("1", "0", "143")
+
+    def test_canonical_decimal_only(self):
+        for value in ("", "0", "01", "-1", "+1", "1.5", "1e2", "12\n", " 1", "١", "994", "999", "1000", 1, True):
+            with self.subTest(first=value), self.assertRaises(ValueError):
+                record.serial(value, "6", "1")
+            with self.subTest(attempt=value), self.assertRaises(ValueError):
+                record.serial("1", "0", value)
+        for lane in ("-1", "7", "06", "1.0", " 2", "0\n"):
+            with self.subTest(lane=lane), self.assertRaises(ValueError):
+                record.serial("1", lane, "1")
 
 
 class Receipt(unittest.TestCase):
@@ -31,12 +47,16 @@ class Receipt(unittest.TestCase):
         self.enterContext(patch.object(record, "source", return_value=source))
         oracle = dict(python="3.14.10", zstd=[1, 5, 7])
         self.start = dict(source, **oracle, run_id="REPO-PACK-001/RUN-20270101-999-aaaaaaa-linux-x64",
-                          first_serial="993", started="2027-01-01T23:59:59+00:00", dispatch="111",
+                          first_serial="986", attempt="2", started="2027-01-01T23:59:59+00:00", dispatch="111",
                           cpu="test", os="Linux", **record.IDENTITY)
         self.enterContext(patch.object(record, "utc", return_value="2027-01-02T00:00:00+00:00"))
         (self.out / "head.txt").write_text(source["head"])
         (self.out / "status.txt").write_text("")
-        (self.out / "dotnet.txt").write_text(".NET SDK\nMicrosoft.NETCore.App 10.0.16")
+        (self.out / "dotnet.txt").write_text(
+            ".NET SDK:\n Version:           11.0.101\n\n.NET runtimes installed:\n"
+            "  Microsoft.AspNetCore.App 10.0.16 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]\n"
+            "  Microsoft.NETCore.App 10.0.16 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n"
+            "  Microsoft.NETCore.App 11.0.1 [/usr/share/dotnet/shared/Microsoft.NETCore.App]\n")
         vector = record.sha(record.LAB / "v1-vectors/vectors.json")
         (self.out / "vectors.log").write_text(f"Pack v1: 44 vectors, SHA-256 {vector}")
         self.windows = dict(seed=144, zstd=oracle["zstd"], levels=[1, 3, 7, 10, 19], cases=315,
@@ -67,10 +87,33 @@ class Receipt(unittest.TestCase):
                 record.verify(self.out, digest)
             path.write_bytes(data)
         receipt = json.loads(self.receipt.read_bytes())
-        receipt["run_id"] = "wrong"
-        self.receipt.write_text(json.dumps(receipt))
-        with self.assertRaises(ValueError):
-            record.verify(self.out, record.sha(self.receipt))
+        self.assertEqual(receipt["attempt"], "2")
+        self.assertEqual(receipt["sdk"], "11.0.101")
+        self.assertEqual(receipt["installed_runtimes"], ["10.0.16"])
+        for key, value in [("run_id", "wrong"), ("attempt", "1"), ("installed_runtimes", ["11.0.1"])]:
+            self.receipt.write_text(json.dumps({**receipt, key: value}))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                record.verify(self.out, record.sha(self.receipt))
+
+    def test_attempt_cannot_be_relabelled_in_replay(self):
+        record.finish(self.out, "success")
+        receipt = json.loads(self.receipt.read_bytes())
+        for attempt in ("1", "02", "3", 2):
+            (self.out / "start.json").write_text(json.dumps({**self.start, "attempt": attempt}))
+            receipt.update(attempt=attempt, raw_sha256=record.files(self.out))
+            self.receipt.write_text(json.dumps(receipt))
+            with self.subTest(attempt=attempt), self.assertRaises(ValueError):
+                record.verify(self.out, record.sha(self.receipt))
+
+    def test_runtime_identity(self):
+        path = self.out / "dotnet.txt"
+        info = path.read_text()
+        for old, new in (("11.0.101", "10.0.405"), ("10.0.16", "10.1.0"), ("10.0.16", "10.0.16rc1"),
+                         ("Microsoft.NETCore.App 10", "Microsoft.AspNetCore.App 10")):
+            path.write_text(info.replace(old, new))
+            with self.subTest(replacement=new), self.assertRaises(ValueError):
+                record.finish(self.out, "success")
+            self.receipt.unlink()
 
     def test_incomplete_or_failed_job_never_passes(self):
         for outcome in ("cancelled", "failure", "skipped", "success"):
@@ -96,7 +139,7 @@ class Receipt(unittest.TestCase):
 
     def test_invalid_claims_even_before_sealing(self):
         for name, row, mutations in (
-            ("start.json", self.start, dict(head="f"*40, dirty=True, definition_sha256="0"*64, first_serial="1",
+            ("start.json", self.start, dict(head="f"*40, dirty=True, definition_sha256="0"*64, first_serial="1", attempt="1",
                                           started="2027-01-02T00:00:01+00:00")),
             ("windows.json", self.windows, dict(seed=0, cases=314, singleSegment=dict(cases=454), zstd=[0])),
             ("run.log", self.diff, dict(seed=143, start=1, generated=64, crossChecked=0, allCuts=True,
