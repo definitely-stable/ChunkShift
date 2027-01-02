@@ -672,6 +672,10 @@ jobs:
           cmp "$work/content.csm" "$work/existing.csm"
           test -z "$(find "$work" -name '*.tmp')"
 
+          # Regression: use the actual packaged consumer, valid long file names, and a failed creation.
+          python3 -B tools/ci/check_console_sample_publication.py \
+            samples/ChunkShift.Samples.Console/bin/Release/net10.0/ChunkShift.Samples.Console.dll
+
           # ASP.NET Core: request-body streaming with an explicit 8 MiB limit.
           port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
           export ASPNETCORE_URLS="http://127.0.0.1:${port}"
