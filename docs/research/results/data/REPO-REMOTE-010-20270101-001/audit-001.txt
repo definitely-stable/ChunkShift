@@ -1,0 +1,29 @@
+full {'Bytes': 32710, 'Files': 57, 'View': 372, 'Decoded': 7591016, 'Pack': 4445288} tight {'Bytes': 13422, 'Files': 5, 'View': 372, 'Decoded': 7591016, 'Pack': 4445288} runtime {'Kind': 'end', 'Runtime': '10.0.16', 'PeakWorkingSet64': 253186048}
+case mode phase metadata_GETs body_B disk_count disk_B range_GETs data_B windows keys pin_allocated_B
+byte full cold 59 32838 57 32582 1 80421 1 1 5203936
+byte full warm 2 256 57 32582 1 80421 1 1 1929264
+byte range cold 7 13550 5 13294 1 80421 1 1 1121568
+byte range warm 2 256 5 13294 1 80421 1 1 827128
+cut full cold 59 32838 57 32582 1 146987 1 2 5201832
+cut full warm 2 256 57 32582 1 146987 1 2 1943376
+cut range cold 8 9494 6 9238 1 146987 1 2 1058104
+cut range warm 2 256 6 9238 1 146987 1 2 704344
+repeat full cold 59 32838 57 32582 4 8639592 2 115 5197920
+repeat full warm 2 256 57 32582 4 8639592 2 115 1929488
+repeat range cold 51 28792 49 28536 4 8639592 2 115 3862432
+repeat range warm 2 256 49 28536 4 8639592 2 115 1046880
+byte range tight 7 13550 5 13294 1 80421 1 1 1122576
+byte range omitted 7 13550 5 13294 1 80421 1 1 1113328
+control error metadata_GETs disk_count
+cold-full IndexLimitException 4 2
+warm-full IndexLimitException 1 5
+scope InvalidOperationException 0 5
+bytes IndexLimitException 6 4
+files IndexLimitException 6 4
+view IndexLimitException 5 4
+decoded IndexLimitException 0 0
+pack IndexLimitException 0 0
+receipt ArgumentException 0 0
+selected InvalidDataException 6 4
+omitted-full InvalidDataException 53 56
+mutations rejected 15 inventory missing-row missing-ref extra-get other-slot same-size-wrong-byte data range windows quota failure warm-hit bytes cold-disk trailing

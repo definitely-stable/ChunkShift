@@ -1,0 +1,735 @@
+diff --git README.md README.md
+index b1d2cb8..478d3cb 100644
+--- README.md
++++ README.md
+@@ -3 +3 @@
+-Protocol v3 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
++Protocol v2 for [the systems roadmap](../../docs/research/REPOSITORY-SIMILARITY-SYSTEMS-ROADMAP-20261205.md),
+@@ -8,30 +8 @@ that removing one guard at a time yields a reproducible counterexample.
+-## V3 review and frozen scope
+-
+-An independent [v2](../../docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-002.md)
+-review found three additional mutation paths. Ignoring cancellation,
+-ignoring close while busy or treating a no-replace loser as the owner
+-could pass the earlier oracle. The baseline honored each rule. This
+-revision adds 19 named single faults, allowed-write checks for every
+-event and systematic postcondition probes on the complete baseline.
+-
+-The reader contract requires separate cancelled, closing and failed
+-exits. All three retain the pin until the busy operation exits. Once
+-revocation is observed that operation cannot succeed.
+-
+-The GC projection now represents sealed intent, staged source and verified
+-destination separately. A failed install before rename leaves the staged
+-source. Interruption after atomic installation leaves the destination.
+-A collision leaves both names and reports conflict. A failed return
+-changes neither name. A successful return restores the private source.
+-The history annotation `ours` records whether this worker previously
+-completed the installation. The independent oracle checks this fact.
+-The GC eligibility test never reads that annotation. It relies on the
+-verified intent, absent staged name, valid installed bytes and absence of
+-a historical owner under a stable private directory and atomic rename.
+-See `Catalogs/RepackWorkspace.cs` lines 99–139 and
+-`Catalogs/CollectionRecovery.cs` lines 79–123. The stronger receipt rules
+-for managed ingest are outside this model. Loss or substitution of a
+-staged name after a collision, ambiguous storage failures and rollback
+-remain outside its assumptions.
+-
+-## V2 review history
++## Revision after independent review
+@@ -104 +75,2 @@ records use of an installed object, and Q- preserves that historical fact
+-even after the sibling moves away. One returned
++even after the sibling moves away. The ownership bit abstracts the exact
++intent, absent staged source and matching installed bytes. One returned
+@@ -152,21 +124 @@ For negative controls this covers the search up to and including failure.
+-Every baseline edge must match an explicit event contract. The frame
+-rule preserves all fields outside its declared write set. The oracle
+-checks phase and outcome classes, conservation of ownership and
+-membership from the intent history. It constructs no next states.
+-Unknown or missing coverage markers fail the check.
+-
+-After graph exhaustion, `challenge` injects the following changes into
+-each baseline edge. It requires the same oracle to reject every attempt.
+-
+-* Replace a changed result with the predecessor.
+-* Undo each changed top-level field individually. For the writer tuple
+-  also undo each changed field of each job individually.
+-* On every unchanged top-level field that varies anywhere in the graph,
+-  substitute the first observed distinct value in BFS discovery order.
+-
+-These extra edge probes never expand the graph. They exercise detected
+-and omitted effects without a candidate-specific fault list. They do
+-not enumerate every value, label change, missing transition or correlated
+-fault. Counts are separate from shortest named counterexamples.
+-
+-The 64 single-fault experiments and exact expected first violations are
++The 45 single-fault experiments and exact expected first violations are
+@@ -202,2 +154,2 @@ python3.14 -B "$lab/test_checker.py"
+-PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 003 /tmp/retention-003.json
+-python3.14 -B "$lab/run.py" verify /tmp/retention-003.json
++PYTHONHASHSEED=0 taskset -c 2 python3.14 -B "$lab/run.py" capture 002 /tmp/retention-002.json
++python3.14 -B "$lab/run.py" verify /tmp/retention-002.json
+@@ -215,4 +167,4 @@ For offline regression replay, run `bash tools/repository-retention-model/replay
+-after all three raw records are present. This post-capture check reconstructs
+-the exact v1 and v2 sources in private temporary directories from reverse
+-diffs, checks all raw records and source manifests, runs all three test
+-suites and replays all campaigns. A shallow checkout suffices. Linux, Bash, Git,
++after both raw records are present. This post-capture check reconstructs
++the exact v1 sources in a private temporary directory from a reverse diff,
++checks both records and both source manifests, runs both test suites and
++replays both campaigns. A shallow checkout suffices. Linux, Bash, Git,
+@@ -220 +172 @@ sha256sum and CPython 3.11+ are required. No fetch or external package
+-installation is involved. No historical capture is overwritten.
++installation is involved. Neither historical capture is overwritten.
+diff --git checker.py checker.py
+index 84a78e4..3dc14e0 100644
+--- checker.py
++++ checker.py
+@@ -26,4 +25,0 @@ MUTATIONS = {
+-        "overwrite-neighbor": "unrelated-write",
+-        "cancel-no-op": "writer-lifecycle",
+-        "seal-without-pack": "complete-before-visible",
+-        "keep-reader": "reader-snapshot",
+@@ -39,2 +34,0 @@ MUTATIONS = {
+-        "restart-no-op": "retirement-lineage",
+-        "unlink-no-op": "retirement-authority",
+@@ -50,8 +43,0 @@ MUTATIONS = {
+-        "own-collision": "positive-ownership",
+-        "erase-winner": "public-winner",
+-        "false-collision-ack": "collision-conflict",
+-        "failed-move-claim": "positive-ownership",
+-        "lost-source-on-error": "source-proof",
+-        "fake-return": "return-move",
+-        "failed-return-deletes": "return-move",
+-        "lose-confirmation": "acknowledgement",
+@@ -80,3 +65,0 @@ MUTATIONS = {
+-        "ignore-cancel": "cancel-revocation",
+-        "ignore-close": "busy-close",
+-        "release-forget": "proof-lifetime",
+@@ -84,2 +67 @@ MUTATIONS = {
+-    "fence": {"allow-stale": "stale-writer", "allow-wrong-owner": "wrong-owner",
+-              "same-epoch": "activation-epoch", "forget-parent": "conditional-ref"},
++    "fence": {"allow-stale": "stale-writer", "allow-wrong-owner": "wrong-owner"},
+@@ -102,37 +84 @@ def path(parent, index, action):
+-def challenge(queue, edges, check):
+-    """Probe postconditions using observed values, without event-specific mutations."""
+-    fields = queue[0]._fields
+-    # Distinct real values in discovery order. Two suffice to perturb a
+-    # preserved field. Never invent invalid type tags or sentinel objects.
+-    choices = {k: list(dict.fromkeys(getattr(row, k) for row in queue))[:2] for k in fields}
+-    counts = Counter()
+-
+-    def reject(kind, altered):
+-        if not check(before, action, altered):
+-            raise ValueError(f"{kind} survived {action}: {before} -> {altered}, expected {after}")
+-        counts[kind] += 1
+-
+-    for before in queue:
+-        for action, after in edges(before):
+-            counts["edges"] += 1
+-            if after != before:
+-                reject("noEffect", before)
+-            for name in fields:
+-                old, new = getattr(before, name), getattr(after, name)
+-                if old == new:
+-                    if len(choices[name]) == 2:
+-                        left, right = choices[name]
+-                        reject("spuriousWrite", after._replace(**{name: left if left != new else right}))
+-                    continue
+-                reject("lostWrite", after._replace(**{name: old}))
+-                if name == "jobs":
+-                    for i, (src, dst) in enumerate(zip(old, new, strict=True)):
+-                        for part in src._fields:
+-                            value = getattr(src, part)
+-                            if value != getattr(dst, part):
+-                                job = dst._replace(**{part: value})
+-                                reject("lostJobField", after._replace(jobs=new[:i] + (job,) + new[i + 1:]))
+-    return dict(counts)
+-
+-
+-def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH, probe=False):
++def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH):
+@@ -187,5 +133 @@ def explore(initial, edges, check, observe, *, cap=MAX_STATES, depth=MAX_DEPTH,
+-    result = summary()
+-    if probe:
+-        result["postconditionChecks"] = challenge(queue, edges, check)
+-        require(result["postconditionChecks"]["edges"] == transitions, "unexamined baseline edges")
+-    return result
++    return summary()
+@@ -220,2 +162 @@ def qualify(lane, variant, result):
+-        expected = oracle.obligations(lane)
+-        missing = expected - result["coverage"].keys()
++        missing = oracle.obligations(lane) - result["coverage"].keys()
+@@ -223 +163,0 @@ def qualify(lane, variant, result):
+-        require(expected == result["coverage"].keys(), f"unexpected observations {lane}")
+@@ -234,2 +174 @@ def campaign(report):
+-                None if variant else lambda *edge: oracle.observations(lane, *edge),
+-                probe=not variant)
++                None if variant else lambda *edge: oracle.observations(lane, *edge))
+diff --git machine.py machine.py
+index 9af32a4..dc1f9b4 100644
+--- machine.py
++++ machine.py
+@@ -44,4 +44 @@ def publication(s, variant, maintenance):
+-            begun = update(Work("building", s.head, s.root))
+-            if variant == "overwrite-neighbor" and name == "A":
+-                begun = begun._replace(jobs=(begun.jobs[0], Work("done"), begun.jobs[2]))
+-            yield prefix + "begin", begun
++            yield prefix + "begin", update(Work("building", s.head, s.root))
+@@ -49 +46 @@ def publication(s, variant, maintenance):
+-            yield prefix + "cancel", s if variant == "cancel-no-op" else update(Work("done"))
++            yield prefix + "cancel", update(Work("done"))
+@@ -55,2 +52,2 @@ def publication(s, variant, maintenance):
+-                installed = 0 if variant == "seal-without-pack" else root & ~job.root
+-                yield prefix + "seal", update(Work("ready", job.basis, root), files=s.files | installed)
++                yield prefix + "seal", update(Work("ready", job.basis, root),
++                                               files=s.files | (root & ~job.root))
+@@ -77 +74 @@ def publication(s, variant, maintenance):
+-        yield "reader.release", s if variant == "keep-reader" else s._replace(reader=())
++        yield "reader.release", s._replace(reader=())
+@@ -117 +114 @@ def retirement(s, variant):
+-        yield "store.restart", s if variant == "restart-no-op" else s._replace(epoch=1)
++        yield "store.restart", s._replace(epoch=1)
+@@ -146 +143 @@ def retirement(s, variant):
+-        yield "gc.unlink", s if variant == "unlink-no-op" else s._replace(present=False, planned=False)
++        yield "gc.unlink", s._replace(present=False, planned=False)
+@@ -155,2 +151,0 @@ class Repair(NamedTuple):
+-    intent: bool = False
+-    staged: bool = False
+@@ -158,2 +152,0 @@ class Repair(NamedTuple):
+-    # History annotation for the oracle. Never consulted by GC to infer
+-    # ownership. It is not a receipt or a file in the workspace.
+@@ -183 +176 @@ def repair(s, variant):
+-        yield "worker.intent", s._replace(phase="intent", intent=True, staged=True)
++        yield "worker.intent", s._replace(phase="intent")
+@@ -185,11 +178,2 @@ def repair(s, variant):
+-        installed = s._replace(phase="installed", staged=False, public=True, ours=True)
+-        yield "worker.install", installed
+-        # A failed move had no effect. Interruption after a complete move
+-        # leaves the destination installed even without an acknowledgement.
+-        yield "worker.install-error", s._replace(
+-            phase="stopped", staged=variant != "lost-source-on-error",
+-            ours=variant == "failed-move-claim", outcome="unknown")
+-        yield "worker.install-stop", installed._replace(phase="stopped", outcome="unknown")
+-        yield "worker.collision", s._replace(
+-            phase="stopped", public=variant != "erase-winner", ours=variant == "own-collision",
+-            outcome="confirmed" if variant == "false-collision-ack" else "conflict")
++        yield "worker.install", s._replace(phase="installed", public=True, ours=True)
++        yield "worker.collision", s._replace(phase="stopped", public=True, outcome="conflict")
+@@ -205,2 +189 @@ def repair(s, variant):
+-        answer = "unknown" if variant == "lose-confirmation" else "confirmed"
+-        yield "worker.ack", s._replace(phase="clean", intent=False, outcome=answer)
++        yield "worker.ack", s._replace(phase="clean", outcome="confirmed")
+@@ -211,6 +194,3 @@ def repair(s, variant):
+-        # One validated intent, a stable private directory, atomic rename
+-        # and a verified public candidate. Never claim a collision winner.
+-        moved = s.intent and (not s.staged or variant == "claim-collision") and s.public
+-        if moved and not adopted and "R" not in s.head and variant != "leave-orphan":
+-            yield "repair.return-error", s._replace(public=variant != "failed-return-deletes")
+-            yield "repair.return", s._replace(phase="returned", public=False, staged=variant != "fake-return")
++        if (s.public and (s.ours or variant == "claim-collision") and not adopted
++                and "R" not in s.head and variant != "leave-orphan"):
++            yield "repair.return", s._replace(phase="returned", public=False)
+@@ -218 +198 @@ def repair(s, variant):
+-            yield "repair.finish", s._replace(phase="clean", intent=False, staged=False)
++            yield "repair.finish", s._replace(phase="clean")
+@@ -221 +201 @@ def repair(s, variant):
+-        yield "repair.finish", s._replace(phase="clean", intent=False, staged=False)
++        yield "repair.finish", s._replace(phase="clean")
+@@ -253,2 +233 @@ def session(s, variant):
+-    previous = None if variant == "release-forget" else proof
+-    closed = s._replace(phase="closed", pinned=-1, previous=previous)
++    closed = s._replace(phase="closed", pinned=-1, previous=proof)
+@@ -262,3 +241,2 @@ def session(s, variant):
+-        yield "read.cancel", s if variant == "ignore-cancel" else s._replace(phase="cancelled")
+-        closing = s if variant == "ignore-close" else s._replace(phase="closing")
+-        yield "lease.close", closed if variant == "early-free" else closing
++        yield "read.cancel", s._replace(phase="cancelled")
++        yield "lease.close", closed if variant == "early-free" else s._replace(phase="closing")
+@@ -303 +281 @@ def fence(s, variant):
+-        yield "grant.renew", s if variant == "same-epoch" else s._replace(epoch=1)
++        yield "grant.renew", s._replace(epoch=1)
+@@ -313 +291 @@ def fence(s, variant):
+-        yield "new.publish", s._replace(head="N" if variant == "forget-parent" else s.head + "N")
++        yield "new.publish", s._replace(head=s.head + "N")
+diff --git oracle.py oracle.py
+index fb495a1..e47f134 100644
+--- oracle.py
++++ oracle.py
+@@ -32,60 +31,0 @@ def receipt(before, action, after, issue_event, vector):
+-def confined(before, after, *writes):
+-    """Frame rule. Everything outside the event's write set is immutable."""
+-    for field, old, new in zip(before._fields, before, after, strict=True):
+-        if field not in writes and (type(old) is not type(new) or old != new):
+-            return "unrelated-write"
+-
+-
+-# Writer phase contracts are independent of how each staged placement
+-# was built. Reconstruct the expected view only from committed intent.
+-WRITER_SLOT = {"A": 0, "B": 1, "R": 2, "C": 2}
+-WORK = {
+-    "begin": ({"idle"}, "building"),
+-    "replan": ({"lost"}, "building"),
+-    "rebase": ({"lost"}, "building"),
+-    "seal": ({"building"}, "ready"),
+-    "lose": ({"ready"}, "lost"),
+-    "cancel": ({"building", "ready", "lost"}, "done"),
+-    "publish": ({"ready"}, "done"),
+-}
+-
+-
+-def writer(before, actor, event, after):
+-    slot = WRITER_SLOT[actor]
+-    basis = before.jobs[slot]
+-    work = after.jobs[slot]
+-    if event not in WORK or (event in ("replan", "rebase") and (event == "replan") != (actor == "R")):
+-        return "unknown-event"
+-    if any(old != new for i, (old, new) in enumerate(zip(before.jobs, after.jobs, strict=True))
+-           if i != slot):
+-        return "unrelated-write"
+-    if event == "publish":
+-        if before.head != basis.basis or after.head != before.head + actor:
+-            return "conditional-ref"
+-        if basis.phase != "ready" or after.index != after.root or after.files & after.root != after.root:
+-            return "complete-before-visible"
+-        if actor == "C" and before.root != after.root:
+-            return "compact-preserves-placement"
+-    sources, destination = WORK[event]
+-    if basis.phase not in sources or work.phase != destination:
+-        return "writer-lifecycle"
+-    if destination == "building":
+-        if work.basis != before.head or work.root != membership(before.head):
+-            return "rebase-keeps-winner"
+-    elif destination == "done":
+-        if work.basis or work.root:
+-            return "writer-lifecycle"
+-    else:
+-        intent = membership(basis.basis + actor)
+-        if actor == "C" and work.root != membership(basis.basis):
+-            return "compact-preserves-placement"
+-        if work.basis != basis.basis or work.root != intent:
+-            return "rebase-keeps-winner"
+-        if event == "lose" and before.head == basis.basis:
+-            return "conditional-ref"
+-        if event == "seal" and after.files != before.files | intent:
+-            return "complete-before-visible"
+-    extra = {"publish": ("head", "root", "index"), "seal": ("files",)}
+-    return confined(before, after, "jobs", *extra.get(event, ()))
+-
+-
+@@ -96,0 +37,12 @@ def publication(before, action, after):
++    if event == "publish":
++        job = before.jobs[{"A": 0, "B": 1, "R": 2, "C": 2}[actor]]
++        if after.head != before.head + actor or job.basis != before.head:
++            return "conditional-ref"
++        if job.phase != "ready" or after.index != after.root or after.files & after.root != after.root:
++            return "complete-before-visible"
++        if actor == "C" and before.root != after.root:
++            return "compact-preserves-placement"
++    elif (before.head, before.root, before.index) != (after.head, after.root, after.index):
++        return "conditional-ref"
++    if after.root != membership(after.head):
++        return "rebase-keeps-winner"
+@@ -99,17 +51,3 @@ def publication(before, action, after):
+-    if actor in WRITER_SLOT:
+-        failure = writer(before, actor, event, after)
+-    elif action == "reader.pin":
+-        if before.reader is not None or after.reader != (before.head, membership(before.head)):
+-            return "reader-snapshot"
+-        failure = confined(before, after, "reader")
+-    elif action in ("reader.read", "reader.release"):
+-        if not before.reader or (action == "reader.release" and after.reader != ()):
+-            return "reader-snapshot"
+-        failure = confined(before, after, "reader")
+-    elif action == "gc.retire":
+-        failure = confined(before, after, "ticket", "mature")
+-    elif action == "gc.grace":
+-        if before.ticket != before.head or before.mature or not after.mature:
+-            return "grace"
+-        failure = confined(before, after, "mature")
+-    elif action == "gc.unlink":
++    if action == "reader.pin" and after.reader != (before.head, membership(before.head)):
++        return "reader-snapshot"
++    if action == "gc.unlink":
+@@ -122,9 +59,0 @@ def publication(before, action, after):
+-        if before.files ^ after.files != 1 or after.files & 1:
+-            return "last-reachable-copy"
+-        failure = confined(before, after, "files")
+-    else:
+-        return "unknown-event"
+-    if failure:
+-        return failure
+-    if after.root != membership(after.head) or after.index != after.root:
+-        return "rebase-keeps-winner"
+@@ -149,16 +78,6 @@ def retirement(before, action, after):
+-    if action == "gc.observe":
+-        if after.planned:
+-            return "fresh-plan"
+-        return confined(before, after, "ticket", "mature", "planned")
+-    if action == "gc.grace":
+-        if before.ticket is None or before.mature or not after.mature:
+-            return "retirement-grace"
+-        return confined(before, after, "mature")
+-    if action == "gc.reject":
+-        if not before.planned or not before.mature or before.ticket == observed:
+-            return "retirement-authority"
+-        return confined(before, after)
+-    if action in ("gc.plan", "gc.unlink"):
+-        delete = action == "gc.unlink"
+-        if (not before.present or before.ticket is None or before.planned != delete
+-                or (after.present, after.planned) != (not delete, not delete)):
++    if after.planned and (action == "gc.observe" or (not before.planned and action != "gc.plan")):
++        return "fresh-plan"
++    if action == "gc.plan" and before.ticket != observed:
++        return "ticket-binding"
++    if before.present and not after.present:
++        if action != "gc.unlink" or before.ticket is None or not before.planned:
+@@ -166 +85 @@ def retirement(before, action, after):
+-        if delete and not before.mature:
++        if not before.mature:
+@@ -173 +92,2 @@ def retirement(before, action, after):
+-        # Independently mark the retained suffix in both complete histories.
++        # Full histories from genesis. Mark the retained suffix independently
++        # of the candidate/plan computation. P and Q both contain x.
+@@ -180,29 +99,0 @@ def retirement(before, action, after):
+-        return confined(before, after, "present", "planned")
+-    field = {"main.append": "main", "store.restart": "epoch", "side.adopt": "side",
+-             "side.retire": "side", "side.append": "side"}.get(action)
+-    if field is None:
+-        return "unknown-event"
+-    if getattr(after, field) != getattr(before, field) + 1:
+-        return "retirement-lineage"
+-    if field == "side" and before.side != {"side.adopt": 0, "side.retire": 1, "side.append": 2}[action]:
+-        return "retirement-lineage"
+-    if action == "side.adopt" and not before.present:
+-        return "sibling-retention"
+-    return confined(before, after, field)
+-
+-# Record the only legitimate phase and result classes. No mutation names
+-# or next-state constructors are part of these contracts.
+-REPAIR_OUTCOME = {
+-    "worker.intent": ("intent", "pending"),
+-    "worker.install": ("installed", "pending"),
+-    "worker.install-error": ("stopped", "unknown"),
+-    "worker.install-stop": ("stopped", "unknown"),
+-    "worker.collision": ("stopped", "conflict"),
+-    "worker.lose": ("stopped", "conflict"),
+-    "worker.cancel": ("stopped", "cancelled"),
+-    "worker.stop": ("stopped", "unknown"),
+-    "worker.publish": ("swapped", "pending"),
+-    "worker.ack": ("clean", "confirmed"),
+-    "worker.lost-ack": ("stopped", "unknown"),
+-}
+-INSTALLED = {"worker.install", "worker.install-stop"}
+@@ -212,4 +103,7 @@ def repair(before, action, after):
+-    # The history marker is an independent observation of a completed
+-    # rename. It cannot be acquired from a collision or a failed attempt.
+-    if after.ours != (before.ours or action in INSTALLED):
+-        return "positive-ownership"
++    # The initial observation is the genesis pair. Neither a primary
++    # append nor a sibling adoption followed by retirement restores it.
++    if action == "worker.publish":
++        if before.head != "" or after.head != "R" or before.phase != "installed":
++            return "publication-parent"
++        if before.sibling != "" or after.sibling != before.sibling:
++            return "publication-sibling"
+@@ -217,0 +112,12 @@ def repair(before, action, after):
++    if action == "worker.stop" and (after.head != before.head or after.outcome != "unknown"):
++        return "pre-swap-stop"
++    if action == "worker.cancel" and (after.head != before.head or after.outcome != "cancelled"):
++        return "cancel-before-commit"
++    if action == "worker.lost-ack" and (after.outcome != "unknown" or after.head != before.head):
++        return "unknown-after-swap"
++    if action.startswith("reconcile."):
++        observed = "unknown"
++        if "R" in before.head:
++            observed = "current" if before.head.endswith("R") else "historical"
++        if action != "reconcile." + observed:
++            return "lineage-only"
+@@ -224,67 +129,0 @@ def repair(before, action, after):
+-    if action.startswith("reconcile."):
+-        observed = "unknown"
+-        if "R" in before.head:
+-            observed = "current" if before.head.endswith("R") else "historical"
+-        if before.outcome != "unknown" or action != "reconcile." + observed:
+-            return "lineage-only"
+-        return confined(before, after)
+-    if action == "other.append":
+-        if after.head != before.head + "A" or before.phase in ("swapped", "returned"):
+-            return "publication-parent"
+-        return confined(before, after, "head")
+-    if action in ("side.adopt", "side.retire"):
+-        if (not before.public or before.phase in ("swapped", "returned")
+-                or after.sibling != before.sibling + ("Q" if action == "side.adopt" else "-")):
+-            return "publication-sibling"
+-        return confined(before, after, "sibling")
+-    if action == "repair.again":
+-        return confined(before, after)
+-    if action in ("repair.return", "repair.return-error"):
+-        if not (before.intent and before.ours and before.public and not before.staged):
+-            return "positive-ownership"
+-        if before.sibling or "R" in before.head:
+-            return "historical-adoption"
+-        if action == "repair.return-error":
+-            return "return-move" if before != after else None
+-        if after.public or not after.staged or after.phase != "returned":
+-            return "return-move"
+-        return confined(before, after, "phase", "staged", "public")
+-    if action == "repair.stop":
+-        if before.phase != "returned" or after.phase != "stopped":
+-            return "return-move"
+-        return confined(before, after, "phase")
+-    if action == "repair.finish":
+-        if after.phase != "clean" or after.staged or after.intent:
+-            return "idempotent-recovery"
+-        return confined(before, after, "phase", "staged", "intent")
+-
+-    if action not in REPAIR_OUTCOME:
+-        return "unknown-event"
+-    if (after.phase, after.outcome) != REPAIR_OUTCOME[action]:
+-        return {"worker.collision": "collision-conflict", "worker.stop": "pre-swap-stop",
+-                "worker.lost-ack": "unknown-after-swap", "worker.cancel": "cancel-before-commit",
+-                "worker.ack": "acknowledgement"}.get(action, "positive-ownership")
+-    effects = ("phase", "outcome")
+-    if action == "worker.intent":
+-        if not after.intent or not after.staged:
+-            return "source-proof"
+-        return confined(before, after, *effects, "intent", "staged")
+-    if action in INSTALLED or action in ("worker.install-error", "worker.collision"):
+-        if not before.intent or not before.staged or after.staged == (action in INSTALLED):
+-            return "source-proof"
+-        if after.public != (action != "worker.install-error"):
+-            return "public-winner"
+-        return confined(before, after, *effects, "ours", "public", "staged")
+-    if action == "worker.publish":
+-        if before.head != "" or after.head != "R" or before.phase != "installed":
+-            return "publication-parent"
+-        if before.sibling != "" or after.sibling != before.sibling:
+-            return "publication-sibling"
+-        return confined(before, after, *effects, "head")
+-    if action == "worker.cancel" and after.head != before.head:
+-        return "cancel-before-commit"
+-    if action == "worker.ack":
+-        if before.phase != "swapped" or before.head != "R" or after.intent:
+-            return "acknowledgement"
+-        return confined(before, after, *effects, "intent")
+-    return confined(before, after, *effects)
+@@ -294,2 +132,0 @@ def session(before, action, after):
+-    # A busy owner retains the decoder while the right to succeed is
+-    # revoked. All three terminal errors must close through owner exit.
+@@ -298,3 +135 @@ def session(before, action, after):
+-        if kind not in {"exact", "generation", "pack", "digest", "frame", "stored", "old"}:
+-            return "unknown-event"
+-        if before.phase != "busy" or answer != ("hit" if kind == "exact" else "deny"):
++        if before.phase != "busy" or (answer == "hit") != (kind == "exact"):
+@@ -302,43 +137,15 @@ def session(before, action, after):
+-        if kind in ("frame", "stored"):
+-            if after.phase != "failed" or after.pinned != before.pinned:
+-                return "failed-witness"
+-            return confined(before, after, "phase")
+-        return confined(before, after)
+-    if action == "writer.swap":
+-        if before.pinned != after.pinned:
+-            return "reader-snapshot"
+-        if before.head != 0 or after.head != 1:
+-            return "conditional-ref"
+-        return confined(before, after, "head")
+-    if action == "old.release":
+-        return "stale-release" if before != after else None
+-    if action == "lease.open":
+-        if (before.phase != "closed" or after.epoch != before.epoch + 1
+-                or after.pinned != before.head or after.phase != "idle"):
+-            return "lease-admission"
+-        return confined(before, after, "epoch", "pinned", "phase")
+-    if action == "lease.close" and before.phase == "busy":
+-        if before.pinned != after.pinned:
+-            return "busy-owner"
+-        if after.phase != "closing":
+-            return "busy-close"
+-        return confined(before, after, "phase")
+-    if action in ("read.deny", "lease.close"):
+-        allowed = {"idle"} if action == "lease.close" else {"failed", "cancelled", "closing"}
+-        if before.phase not in allowed or after.phase != "closed" or after.pinned != -1:
+-            return "revoked-read"
+-        if after.previous != (before.epoch, before.pinned, "pack", "digest", "frame", "stored"):
+-            return "proof-lifetime"
+-        return confined(before, after, "phase", "pinned", "previous")
+-    if action == "read.cancel":
+-        if before.phase != "busy" or after.phase != "cancelled" or before.pinned != after.pinned:
+-            return "cancel-revocation"
+-    elif action == "read.enter":
+-        if before.phase != "idle" or after.phase != "busy":
+-            return "lease-admission"
+-    elif action == "read.finish":
+-        if before.phase != "busy" or after.phase != "idle":
+-            return "revoked-read"
+-    else:
+-        return "unknown-event"
+-    return confined(before, after, "phase")
++        if kind in ("frame", "stored") and (after.phase != "failed" or after.pinned != before.pinned):
++            return "failed-witness"
++    if action == "read.deny" and (after.phase != "closed" or after.pinned != -1):
++        return "revoked-read"
++    if action == "old.release" and before != after:
++        return "stale-release"
++    if action == "lease.close" and before.phase == "busy" and after.pinned != before.pinned:
++        return "busy-owner"
++    if action == "read.finish" and before.phase != "busy":
++        return "revoked-read"
++    if action == "lease.open" and (before.phase != "closed" or after.epoch != before.epoch + 1
++                                   or after.pinned != before.head):
++        return "lease-admission"
++    if action == "writer.swap" and before.pinned != after.pinned:
++        return "reader-snapshot"
+@@ -352,19 +159,4 @@ def fence(before, action, after):
+-    if action in ("old.deny", "other.deny", "reader.read"):
+-        return confined(before, after)
+-    if action in ("reader.pin", "reader.release"):
+-        if after.pinned != (before.head if action == "reader.pin" else "-"):
+-            return "reader-snapshot"
+-        return confined(before, after, "pinned")
+-    if action in ("grant.renew", "grant.transfer"):
+-        if after.epoch != before.epoch + 1:
+-            return "activation-epoch"
+-        if after.owner != ("B" if action == "grant.transfer" else before.owner):
+-            return "wrong-owner"
+-        return confined(before, after, "owner", "epoch")
+-    if action in ("old.publish", "new.publish"):
+-        if after.head != before.head + ("O" if action == "old.publish" else "N"):
+-            return "conditional-ref"
+-        if action == "new.publish" and before.epoch != 1:
+-            return "stale-writer"
+-        return confined(before, after, "head")
+-    return "unknown-event"
++    if action.endswith(".deny") and before != after:
++        return "conditional-ref"
++    if before.pinned is not None and action != "reader.release" and before.pinned != after.pinned:
++        return "reader-snapshot"
+@@ -397,4 +188,0 @@ def observations(lane, before, action, after):
+-        if action == "repair.finish" and before.staged and before.public and not before.ours:
+-            yield "preserve-winner"
+-        if action == "repair.return" and before.outcome == "unknown":
+-            yield "return-after-stop"
+@@ -410,2 +198,2 @@ def observations(lane, before, action, after):
+-        if action == "read.deny":
+-            yield before.phase + "-owner-exit"
++        if action == "read.deny" and before.phase == "failed":
++            yield "failed-owner-exit"
+@@ -419 +206,0 @@ def obligations(lane):
+-    """Cover every named baseline event as well as critical combinations."""
+@@ -421,12 +208,4 @@ def obligations(lane):
+-        third = "R" if lane == "append-repack" else "C"
+-        writers = "AB" + third
+-        events = {f"{actor}.{event}" for actor in writers
+-                  for event in ("begin", "seal", "lose", "cancel", "publish")}
+-        events.update("order:" + "".join(order) for order in permutations(writers))
+-        events.update({"A.rebase", "B.rebase", "reader.pin", "reader.read", "reader.release",
+-                       "historical-read"})
+-        if third == "R":
+-            events.update({"R.replan", "gc.retire", "gc.unlink", "gc.grace", "survives-repack"})
+-        else:
+-            events.add("C.rebase")
+-        return events
++        maintenance = "R" if lane == "append-repack" else "C"
++        extra = {"R.replan", "gc.unlink", "gc.grace", "survives-repack"} if maintenance == "R" else {"C.rebase"}
++        return ({"order:" + "".join(order) for order in permutations("AB" + maintenance)}
++                | {"A.rebase", "B.rebase", "historical-read", "reader.release", "B.cancel"} | extra)
+@@ -434,2 +213 @@ def obligations(lane):
+-        "retire": {"main.append", "side.adopt", "side.retire", "side.append", "store.restart",
+-                   "gc.observe", "gc.grace", "gc.plan", "gc.reject", "gc.unlink", "fresh-after-restart",
++        "retire": {"gc.plan", "gc.reject", "gc.unlink", "fresh-after-restart", "side.retire",
+@@ -437,12 +215,8 @@ def obligations(lane):
+-        "repair": set(REPAIR_OUTCOME) | {
+-            "other.append", "side.adopt", "side.retire", "repair.return", "repair.return-error",
+-            "repair.stop", "repair.finish", "repair.again", "repeat-returned", "reconcile.current",
+-            "reconcile.historical", "reconcile.unknown", "sibling-only-loss", "parent-only-loss",
+-            "preserve-winner", "return-after-stop"},
+-        "lease": {"writer.swap", "lease.open", "lease.close", "read.enter", "read.cancel", "read.deny",
+-                  "read.finish", "old.release", "proof.exact.hit", "proof.old.deny", "proof.digest.deny",
+-                  "proof.pack.deny", "proof.generation.deny", "proof.stored.deny", "proof.frame.deny",
+-                  "same-object-new-lease", "old-pinned-hit", "failed-owner-exit", "closing-owner-exit",
+-                  "cancelled-owner-exit"},
+-        "fence": {"grant.renew", "grant.transfer", "old.publish", "old.deny", "new.publish", "other.deny",
+-                  "reader.pin", "reader.read", "reader.release", "same-owner-stale", "other-owner-stale"},
++        "repair": {"worker.stop", "worker.ack", "worker.cancel", "worker.lose", "worker.collision", "worker.lost-ack",
++                   "repair.return", "repair.stop", "repeat-returned", "reconcile.current",
++                   "reconcile.historical", "reconcile.unknown", "sibling-only-loss", "parent-only-loss"},
++        "lease": {"same-object-new-lease", "old-pinned-hit", "old.release", "read.cancel",
++                  "read.deny", "read.finish", "proof.digest.deny", "proof.pack.deny",
++                  "proof.generation.deny", "proof.stored.deny", "proof.frame.deny", "failed-owner-exit"},
++        "fence": {"old.publish", "new.publish", "same-owner-stale", "other-owner-stale",
++                  "other.deny", "reader.read"},
+diff --git run.py run.py
+index 3428638..2cb19bc 100644
+--- run.py
++++ run.py
+@@ -22 +22 @@ BASE = Path(__file__).resolve().parent
+-VERSION = "explicit-bfs-v3"
++VERSION = "explicit-bfs-v2"
+@@ -70 +70 @@ def origin(sequence):
+-        "input": "Six complete baseline graphs and 64 single-fault searches through first failure",
++        "input": "Six complete baseline graphs and 45 single-fault searches through first failure",
+diff --git test_checker.py test_checker.py
+index 1174e57..2246bbd 100644
+--- test_checker.py
++++ test_checker.py
+@@ -71 +71 @@ class CheckerTests(unittest.TestCase):
+-        state = machine.Repair(phase="stopped", intent=True, public=True, ours=True, sibling="Q-")
++        state = machine.Repair(phase="stopped", public=True, ours=True, sibling="Q-")
+@@ -119,53 +118,0 @@ class CheckerTests(unittest.TestCase):
+-    def test_transitions_must_revoke_even_with_an_unchanged_pin(self):
+-        busy = baseline("lease", "lease.open read.enter")
+-        for event, phase, violation in (("read.cancel", "cancelled", "cancel-revocation"),
+-                                        ("lease.close", "closing", "busy-close")):
+-            with self.subTest(event=event):
+-                self.assertEqual(violation, oracle.session(busy, event, busy))
+-                revoked = dict(machine.session(busy, ""))[event]
+-                self.assertEqual((phase, busy.pinned), (revoked.phase, revoked.pinned))
+-                self.assertNotIn("read.finish", dict(machine.session(revoked, "")))
+-                closed = dict(machine.session(revoked, ""))["read.deny"]
+-                self.assertEqual({phase + "-owner-exit"},
+-                                 set(oracle.observations("lease", revoked, "read.deny", closed)))
+-
+-    def test_ownership_depends_on_actual_installation(self):
+-        prior = baseline("repair", "worker.intent")
+-        cases = dict(machine.repair(prior, ""))
+-        lost = cases["worker.collision"]
+-        self.assertTrue(lost.staged and lost.public and not lost.ours)
+-        self.assertEqual("positive-ownership",
+-                         oracle.repair(prior, "worker.collision", lost._replace(ours=True)))
+-        for name in ("worker.collision", "worker.install-error"):
+-            self.assertNotIn("repair.return", dict(machine.repair(cases[name], "")))
+-        moved = cases["worker.install-stop"]
+-        self.assertTrue(moved.public and not moved.staged and moved.ours)
+-        actions = dict(machine.repair(moved, ""))
+-        self.assertEqual(moved, actions["repair.return-error"])
+-        self.assertTrue(actions["repair.return"].staged and not actions["repair.return"].public)
+-
+-    def test_checker_detects_incomplete_field_guards(self):
+-        old = machine.Fence()
+-        changed = old._replace(epoch=1, owner="B")
+-        rows = [old, changed, changed._replace(head="N")]
+-
+-        def events(state):
+-            if state == old:
+-                yield "grant.transfer", changed
+-            else:
+-                yield "reader.read", state
+-
+-        for expected, check in (
+-                ("noEffect", lambda a, event, b: None),
+-                ("lostWrite", lambda a, event, b: "bad" if a == b else None),
+-                ("spuriousWrite", lambda a, event, b: "bad" if b.owner != "B" or b.epoch != 1 else None)):
+-            with self.subTest(kind=expected), self.assertRaisesRegex(ValueError, expected):
+-                checker.challenge(rows, events, check)
+-
+-    def test_read_only_probe_cannot_mutate_an_unrelated_field(self):
+-        busy = baseline("lease", "lease.open read.enter")
+-        self.assertEqual("unrelated-write", oracle.session(busy, "proof.exact.hit", busy._replace(epoch=2)))
+-        prior = baseline("repair", "worker.intent worker.install worker.stop")
+-        self.assertEqual("unrelated-write", oracle.repair(prior, "reconcile.unknown",
+-                                                          prior._replace(outcome="confirmed")))
+-
+@@ -173 +120 @@ class CheckerTests(unittest.TestCase):
+-        self.assertEqual(64, sum(len(variants) for variants in checker.MUTATIONS.values()))
++        self.assertEqual(45, sum(len(variants) for variants in checker.MUTATIONS.values()))

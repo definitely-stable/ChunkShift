@@ -7,10 +7,13 @@ on:
       - 'src/ChunkShift.Repository/**'
       - 'tests/ChunkShift.Repository.Tests/**'
       - 'tools/repository-verification-lab/**'
+      - 'tools/repository-gap-lab/**'
+      - 'docs/research/results/data/REPO-REMOTE-013-20270101-001/**'
       - 'tools/repository-pack-lab/**'
       - 'tools/repository-overlap-lab/**'
       - 'docs/research/results/data/REPO-INGEST-00[56]-*/**'
       - 'docs/research/results/data/REPO-PUBLISH-005-20270101-003/**'
+      - 'docs/research/results/data/REPO-PUBLISH-008-20270101-001/**'
       - 'Directory.*.props'
       - 'global.json'
       - '.github/workflows/repository-generation-verification.yml'
@@ -47,6 +50,20 @@ jobs:
             python -B tools/repository-verification-lab/qualify_stack.py --tests-only (Join-Path $env:RUNNER_TEMP 'generation-tests')
           }
           exit $LASTEXITCODE
+      - name: Verify policy-dependent transfer sizes on fresh loopback and retained ranges
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lab=tools/repository-gap-lab
+          data=docs/research/results/data/REPO-REMOTE-013-20270101-001
+          dotnet build "$lab" -c Release
+          DOTNET_PROCESSOR_COUNT=1 DOTNET_GCHeapHardLimit=18000000 \
+            timeout 90s dotnet "$lab/bin/Release/net10.0/ChunkShift.Repository.VerificationLab.dll" > "$RUNNER_TEMP/gaps.json"
+          ulimit -v 131072 -t 45
+          timeout 55s python -I -S -B "$lab/check.py" "$RUNNER_TEMP/gaps.json"
+          timeout 55s python -I -S -B "$lab/check.py" "$data/trace.json"
+
       - name: Check reader and writer exclusion across processes and restart after interrupted GC
         shell: pwsh
         run: |
@@ -79,6 +96,16 @@ jobs:
           python -B "$meter/check.py" "$data/REPO-INGEST-005-20270101-001/results.json"
           python -B -m unittest discover -s "$meter"
           python -B tools/repository-overlap-lab/check.py matrix "$data/REPO-INGEST-006-20270101-001"
+
+      - name: Check physical admission bounds and retained allocation controls
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        working-directory: docs/research/results/data/REPO-PUBLISH-008-20270101-001
+        run: |
+          set -euo pipefail
+          ulimit -v 131072 -t 25
+          sha256sum -c SHA256SUMS
+          timeout 30s python -E -s -S -B verify.py results.json
 
       - name: Check the recorded physical preparation ledger without publishing G1
         if: matrix.os == 'ubuntu-24.04'
