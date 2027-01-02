@@ -53,6 +53,14 @@ class CoverageSummaryTests(unittest.TestCase):
         for lane, row in zip(LANES[1:], rows[5:]):
             self.assertEqual(f"| {lane} | 50.0% (2/4) | 25.0% (1/4) |", row)
 
+    def test_empty_line_universe_is_not_coverage_evidence(self):
+        self.write_all()
+        empty = ZERO_REPORT.replace('lines-valid="4"', 'lines-valid="0"')
+        self.write_report("net8.0", empty)
+        self.write_report("patching-net11.0", empty)
+        self.assert_rejected("net8.0: invalid report", "patching-net11.0: invalid report",
+                             "no instrumented lines")
+
     def test_missing_one(self):
         for lane in LANES[:-1]:
             self.write_report(lane)

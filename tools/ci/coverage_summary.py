@@ -43,7 +43,10 @@ def summarize(directory: Path) -> str:
                 valid = int(root.attrib[f"{count}-valid"])
                 if not math.isfinite(rate) or not 0 <= rate <= 1 or not 0 <= covered <= valid:
                     raise ValueError(f"invalid {category} metric")
-                # Zero counts/rates are valid; no coverage threshold is imposed.
+                if count == "lines" and valid == 0:
+                    raise ValueError("coverage report has no instrumented lines")
+                # Zero covered counts/rates and an empty branch universe are valid.
+                # No coverage percentage threshold is imposed.
                 return f"{rate:.1%} ({covered}/{valid})"
 
             lines = metric("line", "lines")
