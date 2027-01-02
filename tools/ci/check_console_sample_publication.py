@@ -22,7 +22,8 @@ class PublicationTests(unittest.TestCase):
 
     def console(self, *args):
         return subprocess.run(["dotnet", str(self.dll), *map(str, args)],
-                              capture_output=True, text=True, check=False, timeout=30)
+                              cwd=self.directory, capture_output=True, text=True, check=False,
+                              timeout=30)
 
     def test_create_verify_and_no_clobber(self):
         # Valid component lengths on the Linux package-smoke runner (255 bytes).
@@ -52,6 +53,26 @@ class PublicationTests(unittest.TestCase):
                 failed = self.console("create", self.directory / "absent.bin", self.directory / name)
                 self.assertEqual(2, failed.returncode, failed.stderr)
                 self.assertEqual(before, set(self.directory.iterdir()))
+
+    def test_missing_source_same_destination_leaves_no_reservation(self):
+        before = set(self.directory.iterdir())
+        absolute = self.directory / "same-absent.csm"
+        for source, destination in ((absolute, absolute),
+                                    ("./relative-absent.csm", "relative-absent.csm")):
+            with self.subTest(source=source, destination=destination):
+                failed = self.console("create", source, destination)
+                self.assertEqual(2, failed.returncode, failed.stdout + failed.stderr)
+                self.assertEqual("", failed.stdout)
+                self.assertEqual(before, set(self.directory.iterdir()))
+
+    def test_existing_source_same_destination_keeps_original_bytes(self):
+        before = set(self.directory.iterdir())
+        original = self.source.read_bytes()
+        denied = self.console("create", self.source, self.source)
+        self.assertEqual(2, denied.returncode, denied.stdout + denied.stderr)
+        self.assertEqual("", denied.stdout)
+        self.assertEqual(original, self.source.read_bytes())
+        self.assertEqual(before, set(self.directory.iterdir()))
 
 
 def main():

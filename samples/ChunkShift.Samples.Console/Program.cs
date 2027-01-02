@@ -70,25 +70,29 @@ static async Task<int> CreateAsync(string contentPath, string manifestPath, Canc
 
     try
     {
-        // Reserve the target first with CreateNew (O_EXCL): an existing manifest
-        // fails the run at once, before any content is read. Until publication,
-        // the reservation is an empty file, which verify rejects.
-        using (var reservation = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        {
-            ownsReservation = true;
-        }
-
-        // Write the manifest privately: a failed or cancelled run must not
-        // publish an incomplete CSM. Mark ownership only after CreateNew succeeds.
+        // Open the source before reserving the target: otherwise an absent
+        // source at the same path could be mistaken for empty content.
         await using (FileStream content = OpenRead(contentPath))
-        await using (FileStream manifest = new(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            ownsTemporary = true;
-            info = await ChunkManifest.CreateAsync(
-                content,
-                manifest,
-                new ManifestCreationOptions { IncludeBlockIndex = true },
-                cancellationToken);
+            // Reserve the target with CreateNew (O_EXCL) before reading any
+            // content. An existing destination is never overwritten. Until
+            // publication, the empty reservation fails verification.
+            using (var reservation = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                ownsReservation = true;
+            }
+
+            // Write the manifest privately: a failed or cancelled run must not
+            // publish an incomplete CSM. Mark ownership only after CreateNew succeeds.
+            await using (FileStream manifest = new(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                ownsTemporary = true;
+                info = await ChunkManifest.CreateAsync(
+                    content,
+                    manifest,
+                    new ManifestCreationOptions { IncludeBlockIndex = true },
+                    cancellationToken);
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
