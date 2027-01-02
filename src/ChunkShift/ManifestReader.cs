@@ -61,9 +61,10 @@ public sealed class ManifestReader : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets whether the complete CSM representation has been consumed and verified.
+    /// Gets whether <see cref="ReadAsync"/> has returned zero and the final
+    /// verification result is available, even if it reports an integrity mismatch.
     /// </summary>
-    public bool IsCompleted => _core.IsCompleted;
+    public bool IsCompleted => VerificationResult is not null;
 
     /// <summary>
     /// Gets the final verification result after <see cref="ReadAsync"/> returns zero;
@@ -217,7 +218,12 @@ public sealed class ManifestReader : IDisposable, IAsyncDisposable
 
                 if (count == 0)
                 {
-                    EnsureVerificationResult();
+                    // A short positive batch still contains provisional entries.
+                    // Publish the result only on a public read that returns zero.
+                    if (written == 0)
+                    {
+                        EnsureVerificationResult();
+                    }
                     break;
                 }
 
