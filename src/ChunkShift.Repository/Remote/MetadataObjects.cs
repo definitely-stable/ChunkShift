@@ -38,7 +38,7 @@ internal sealed class MetadataObjects : IDisposable
         _limit = maxBytes - MetadataHttpSource.RefBytes;
         _files = maxFiles;
         DirectoryPath = NativeDirectoryBarrier.ValidatePath(directory);
-        RequireKind(DirectoryPath, true);
+        RequireOrdinaryDirectoryAncestry(DirectoryPath);
 
         string marker = Path.Combine(DirectoryPath, Guard);
         bool initialize = !Directory.EnumerateFileSystemEntries(DirectoryPath).Any();
@@ -62,6 +62,14 @@ internal sealed class MetadataObjects : IDisposable
     }
 
     public void Dispose() => _owner.Dispose();
+
+    // Stable, ordinary directories only. A link in an ancestor can alias
+    // the cache even when the final directory itself is not a reparse point.
+    internal static void RequireOrdinaryDirectoryAncestry(string directory)
+    {
+        for (string? path = directory; path != null; path = Path.GetDirectoryName(path))
+            RequireKind(path, true);
+    }
 
     private static void RequireKind(string path, bool directory)
     {

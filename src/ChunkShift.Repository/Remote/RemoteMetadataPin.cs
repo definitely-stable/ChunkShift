@@ -47,6 +47,18 @@ internal sealed class RemoteMetadataPin(
         if (!Path.IsPathFullyQualified(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar,
                 StringComparison.Ordinal))
             throw new ArgumentException("Choose a destination outside the metadata cache.", nameof(destination));
+        if (ct.IsCancellationRequested) return Task.FromCanceled<RestoreSummary>(ct);
+        string parent = Path.GetDirectoryName(path) ??
+            throw new ArgumentException("Expected a file destination.", nameof(destination));
+        try
+        {
+            MetadataObjects.RequireOrdinaryDirectoryAncestry(parent);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new ArgumentException("Expected an ordinary destination directory outside the metadata cache.",
+                nameof(destination), ex);
+        }
         return RestoreAsync(ordinal, start, length, bind, policy, (manifest, reader) =>
             ManifestRestore.ToNewFileAsync(manifest, reader, start, length, path, inputs, ct: ct), ct);
     }

@@ -89,6 +89,13 @@ file sharing and same-filesystem rename. Untrusted processes with arbitrary
 write access to that directory are outside this model. Root paths, unexpected
 files and reparse points in the cache are rejected. The remote service never
 supplies a filesystem path. Restore destinations belong outside the cache.
+The cache directory and the parent of a file restore must be existing,
+ordinary directories, including every ancestor. Symbolic links and other
+reparse points in those paths are refused before creating the cache owner
+file or starting a restore. The caller must supply non-aliased paths and
+keep the namespace stable; this check does not resolve other filesystem
+aliases (for example mount aliases or Windows short names) or protect
+against concurrent namespace substitution.
 
 | Limit | Default | Scope |
 | --- | ---: | --- |
