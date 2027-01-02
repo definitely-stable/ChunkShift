@@ -4,7 +4,8 @@ Private implementation for #134, #139 and #148. Related [CSM ranges](CSM-LOGICAL
 [reader verification](REPOSITORY-READER-VERIFICATION-20270101.md) and
 [transport constraints](REPOSITORY-VERIFIED-RANGES-20270101.md). This adds no
 public API, identifier or persisted field. The reader uses GlobalIndex A
-and the existing Fixed24 pack layout.
+and the existing Fixed24 pack layout. See the [acceptance matrix and
+evidence](REPOSITORY-RECONSTRUCTION-QUALIFICATION-148.md).
 
 ## One operation
 

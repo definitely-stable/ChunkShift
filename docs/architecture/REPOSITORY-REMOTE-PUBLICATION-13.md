@@ -3,7 +3,9 @@
 Refs #13, #11 and #148. Internal prototype. The [pinned metadata
 reader](REPOSITORY-REMOTE-METADATA-13.md) consumes the same objects as
 local readers. Remote deployment adds a separate commit point. Local
-success alone makes no remote state visible.
+success alone makes no remote state visible. The
+[distribution qualification](REPOSITORY-DISTRIBUTION-QUALIFICATION-13.md)
+tracks the remaining deployment requirements.
 
 ## Deployment prerequisites
 

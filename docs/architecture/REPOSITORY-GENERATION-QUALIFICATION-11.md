@@ -42,9 +42,24 @@ ambiguous swap, [reconcile](../../src/ChunkShift.Repository/Catalogs/RepositoryS
 against named history. Historical acceptance alone cannot establish
 continued readability.
 
-[Recorded process coverage](REPOSITORY-GENERATIONS-CANDIDATE.md#reproduction-and-review)
-is Linux x64. Qualify Windows and Linux ARM64 exits on the target
-revision separately. [Bounded schedules](../research/results/REPO-VERIFY-001-EVIDENCE-20270101-003.md)
+The [original local probe](REPOSITORY-GENERATIONS-CANDIDATE.md#reproduction-and-review)
+ran on Linux x64. The [hosted restart check](https://github.com/definitely-stable/ChunkShift/pull/693)
+used the merge checkout `956e4ada5256dd103ee417516367b493ddd84359`.
+Its tree matched both the PR head `f0595e3` and the accepted `b49a65e`.
+It exercised the small fixture
+on [Windows x64](https://github.com/definitely-stable/ChunkShift/actions/runs/53228925418/job/164837082836),
+[Linux x64](https://github.com/definitely-stable/ChunkShift/actions/runs/53228925418/job/164837083111)
+and [Linux ARM64](https://github.com/definitely-stable/ChunkShift/actions/runs/53228925418/job/164837083145).
+All three reports matched the local JSON, including generation, root,
+catalog and manifest IDs, 14 publication and three compaction exits,
+one race winner, one successful rebase, all three derived-object recoveries
+and rejection of pack loss. SHA-256 of each indented UTF-8 report with
+LF line endings and a single final LF was
+`84d8f23cb861305e829a5794567e0c748a7a3e228fc66ddaa57cc512234ac0d4`.
+Each job also passed 1,295 Repository tests on each of .NET 10 and 11.
+Optional larger inputs and eight-way contention were separate Linux trials.
+
+[Bounded schedules](../research/results/REPO-VERIFY-001-EVIDENCE-20270101-003.md)
 and the [hosted replay](../research/results/REPO-VERIFY-001-EVIDENCE-20270101-004.md)
 supplement process tests. Cooperative writers, a stable private directory,
 atomic replacement and working barriers are prerequisites. Power loss
