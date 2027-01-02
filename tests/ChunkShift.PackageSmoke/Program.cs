@@ -449,7 +449,11 @@ static string DigestIds(List<ChunkId> ids)
         hash.AppendData(buffer);
     }
 
+#if NET8_0
+    return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+#else
     return Convert.ToHexStringLower(hash.GetHashAndReset());
+#endif
 }
 
 // Larger-than-memory scenario over a real file. The memory limit itself is
