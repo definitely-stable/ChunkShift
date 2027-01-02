@@ -1,0 +1,72 @@
+name: Repository A2.4d read pair
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/repository-a24d-pair/**'
+      - 'tools/repository-pack-lab/p0_pack_verifier.py'
+      - 'global.json'
+      - '.github/workflows/repository-a24d-pair.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: trial
+    env:
+      DOTNET_PROCESSOR_COUNT: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: trial
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: history
+          ref: 73dae5419327e337089e3d747ecf3c2faa52cad5
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: trial/global.json
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Stage the original pair and compile outside both checkouts
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'pair-build'
+          python -I -S -B tools/repository-a24d-pair/stage.py ../history $build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build "$build/tools/repository-compression-lab" -c Release -f net10.0 -m:1 -p:UseSharedCompilation=false --disable-build-servers
+          exit $LASTEXITCODE
+      - name: Measure both suites and independently verify all 16 images
+        timeout-minutes: 2
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'pair-build'
+          $out = Join-Path $env:RUNNER_TEMP 'pair-data'
+          $serial = 100 + [int]$env:GITHUB_RUN_ATTEMPT
+          python -I -S -B tools/repository-a24d-pair/capture.py $build $out $serial
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -S -B tools/repository-a24d-pair/check.py "$out/results.json.gz"
+          exit $LASTEXITCODE
+      - name: Retain the host record and compact diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a24d-pair-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/pair-data/host.json
+            ${{ runner.temp }}/pair-data/results.json.gz
+          if-no-files-found: error
+          retention-days: 14
