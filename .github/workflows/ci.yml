@@ -97,24 +97,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          reports = sorted(Path("artifacts/coverage").rglob("coverage.cobertura.xml"))
-          if not reports:
-              raise SystemExit("no coverage reports were produced")
-
-          print("### Coverage\n")
-          print("| Test run | Lines | Branches |")
-          print("|---|---|---|")
-          for report in reports:
-              root = ET.parse(report).getroot()
-              tfm = report.relative_to("artifacts/coverage").parts[0]
-              lines = f"{float(root.get('line-rate')):.1%} ({root.get('lines-covered')}/{root.get('lines-valid')})"
-              branches = f"{float(root.get('branch-rate')):.1%} ({root.get('branches-covered')}/{root.get('branches-valid')})"
-              print(f"| {tfm} | {lines} | {branches} |")
-          PY
+          python3 -B -m unittest discover -s tools/ci -p test_coverage_summary.py
+          python3 -B tools/ci/coverage_summary.py artifacts/coverage | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage
         if: matrix.os == 'ubuntu-24.04'
