@@ -1,0 +1,60 @@
+{
+  "addressSpaceBytes": 134217728,
+  "affinity": [
+    3
+  ],
+  "archiveSha256": "c1d5ba5052b24f3fbde80e042f701ca695572c6fd5fb32b0843722835c264f22",
+  "childrenCpu": 2.247795,
+  "childrenMajorFaults": 0,
+  "childrenPeakKiB": 18464,
+  "command": "(ulimit -v 131072 -t 45; timeout 55s taskset -c 3 python3.14 -I -S -B \"$data/replay.py\" --private \"$PRIVATE\")",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpuCapSeconds": 45,
+  "deadlineSeconds": 55,
+  "dirty": false,
+  "elapsed": 2.3101966250033,
+  "ended": "2027-01-01T22:32:56.103712+00:00",
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "purpose": "Single aggregate preparation byte check only",
+  "python": "3.14.10",
+  "pythonSha256After": "32b6777d62aba66726091c65e4a4631073a49b069e4267cc83d4a5df14009f91",
+  "rc": 0,
+  "rev": "5b6f5e035823d91057a8f0edf0c579dff668acd8",
+  "run": "REPO-PUBLISH-005/RUN-20270101-026-5b6f5e0-linux-x64",
+  "sourceSha256": "4df69be3ee9d77f770e106515f8ce5d31fdef314d42716d0262631f070b512eb",
+  "started": "2027-01-01T22:32:53.793474+00:00",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdoutSha256": "4ce568914d42457e242cdc841df831fc3cfb59065f400f072529a7befe2258d5",
+  "storage": "private overlay, no physical device model exported",
+  "summary": {
+    "accepted": [
+      "011",
+      "012",
+      "013",
+      "014",
+      "015",
+      "016",
+      "017",
+      "018",
+      "023",
+      "024",
+      "025"
+    ],
+    "checkpoint": "3152f1f95bcc37cf240e27cf3aaefcad839f5cd6bcdc3ecbf98c6184e39f1d93",
+    "descriptorsSha256": "493dfb5dc099e1e5ccbf775b7f0daa2821d7af1285a0d695765bde28845d9172",
+    "distinct": 10000000,
+    "frames": 10000001,
+    "logicalSha256": "8a966ce88ca6210619d99704f93a981eaa59665c5033711826783c127ff88c01",
+    "next": "publish",
+    "packBytes": 640034000,
+    "packStreamSha256": "0217b956fe44edae7e447881d4db0e6934641eb497c5594d46f45166eee8c239",
+    "packs": 202,
+    "rejected": [
+      "019",
+      "022"
+    ],
+    "samples": 563
+  },
+  "system": "Debian GNU/Linux 13 (trixie)"
+}

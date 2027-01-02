@@ -1,0 +1,1013 @@
+{
+  "distinct": 100000000,
+  "physical": 100000001,
+  "packs": 2002,
+  "packBytes": 6400336400,
+  "upperImageBytes": 6230601910,
+  "maxGixBytes": 31152248,
+  "recoveredGicBytes": 22608,
+  "maxCatalogBytes": 22720,
+  "upperTableRows": 402402,
+  "upperTableBytes": 30582552,
+  "permanent": 25159250994,
+  "scratch": 9200000092,
+  "stagedPlusScratch": 9231152340,
+  "runs": 201,
+  "upperSegments": 201,
+  "maxCumulativeSortWrites": 73600000736,
+  "maxRunReaderBlocks": 9467904,
+  "groups": 101,
+  "repeatedHashBytes": 380819930232,
+  "execution": [
+    {
+      "name": "prepare-1",
+      "physicalFrames": 1000000,
+      "recheckBytes": 0,
+      "admissions": 0,
+      "nominalCpu": 16.351,
+      "stressCpu": 16.351,
+      "proposedWall": 50
+    },
+    {
+      "name": "prepare-2",
+      "physicalFrames": 1000000,
+      "recheckBytes": 64003360,
+      "admissions": 0,
+      "nominalCpu": 16.9910336,
+      "stressCpu": 16.9910336,
+      "proposedWall": 51
+    },
+    {
+      "name": "prepare-3",
+      "physicalFrames": 1000000,
+      "recheckBytes": 128006720,
+      "admissions": 0,
+      "nominalCpu": 17.6310672,
+      "stressCpu": 17.6310672,
+      "proposedWall": 53
+    },
+    {
+      "name": "prepare-4",
+      "physicalFrames": 1000000,
+      "recheckBytes": 192010080,
+      "admissions": 0,
+      "nominalCpu": 18.2711008,
+      "stressCpu": 18.2711008,
+      "proposedWall": 55
+    },
+    {
+      "name": "prepare-5",
+      "physicalFrames": 1000000,
+      "recheckBytes": 256013440,
+      "admissions": 0,
+      "nominalCpu": 18.9111344,
+      "stressCpu": 18.9111344,
+      "proposedWall": 57
+    },
+    {
+      "name": "prepare-6",
+      "physicalFrames": 1000000,
+      "recheckBytes": 320016800,
+      "admissions": 0,
+      "nominalCpu": 19.551168,
+      "stressCpu": 19.551168,
+      "proposedWall": 59
+    },
+    {
+      "name": "prepare-7",
+      "physicalFrames": 1000000,
+      "recheckBytes": 384020160,
+      "admissions": 0,
+      "nominalCpu": 20.1912016,
+      "stressCpu": 20.1912016,
+      "proposedWall": 61
+    },
+    {
+      "name": "prepare-8",
+      "physicalFrames": 1000000,
+      "recheckBytes": 448023520,
+      "admissions": 0,
+      "nominalCpu": 20.831235200000002,
+      "stressCpu": 20.831235200000002,
+      "proposedWall": 63
+    },
+    {
+      "name": "prepare-9",
+      "physicalFrames": 1000000,
+      "recheckBytes": 512026880,
+      "admissions": 0,
+      "nominalCpu": 21.4712688,
+      "stressCpu": 21.4712688,
+      "proposedWall": 65
+    },
+    {
+      "name": "prepare-10",
+      "physicalFrames": 1000000,
+      "recheckBytes": 576030240,
+      "admissions": 0,
+      "nominalCpu": 22.1113024,
+      "stressCpu": 22.1113024,
+      "proposedWall": 67
+    },
+    {
+      "name": "prepare-11",
+      "physicalFrames": 1000000,
+      "recheckBytes": 640033600,
+      "admissions": 0,
+      "nominalCpu": 22.751336000000002,
+      "stressCpu": 22.751336000000002,
+      "proposedWall": 69
+    },
+    {
+      "name": "prepare-12",
+      "physicalFrames": 1000000,
+      "recheckBytes": 704036960,
+      "admissions": 0,
+      "nominalCpu": 23.3913696,
+      "stressCpu": 23.3913696,
+      "proposedWall": 71
+    },
+    {
+      "name": "prepare-13",
+      "physicalFrames": 1000000,
+      "recheckBytes": 768040320,
+      "admissions": 0,
+      "nominalCpu": 24.0314032,
+      "stressCpu": 24.0314032,
+      "proposedWall": 73
+    },
+    {
+      "name": "prepare-14",
+      "physicalFrames": 1000000,
+      "recheckBytes": 832043680,
+      "admissions": 0,
+      "nominalCpu": 24.671436800000002,
+      "stressCpu": 24.671436800000002,
+      "proposedWall": 75
+    },
+    {
+      "name": "prepare-15",
+      "physicalFrames": 1000000,
+      "recheckBytes": 896047040,
+      "admissions": 0,
+      "nominalCpu": 25.3114704,
+      "stressCpu": 25.3114704,
+      "proposedWall": 76
+    },
+    {
+      "name": "prepare-16",
+      "physicalFrames": 1000000,
+      "recheckBytes": 960050400,
+      "admissions": 0,
+      "nominalCpu": 25.951504,
+      "stressCpu": 25.951504,
+      "proposedWall": 78
+    },
+    {
+      "name": "prepare-17",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1024053760,
+      "admissions": 0,
+      "nominalCpu": 26.591537600000002,
+      "stressCpu": 26.591537600000002,
+      "proposedWall": 80
+    },
+    {
+      "name": "prepare-18",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1088057120,
+      "admissions": 0,
+      "nominalCpu": 27.2315712,
+      "stressCpu": 27.2315712,
+      "proposedWall": 82
+    },
+    {
+      "name": "prepare-19",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1152060480,
+      "admissions": 0,
+      "nominalCpu": 27.8716048,
+      "stressCpu": 27.8716048,
+      "proposedWall": 84
+    },
+    {
+      "name": "prepare-20",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1216063840,
+      "admissions": 0,
+      "nominalCpu": 28.511638400000002,
+      "stressCpu": 28.511638400000002,
+      "proposedWall": 86
+    },
+    {
+      "name": "prepare-21",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1280067200,
+      "admissions": 0,
+      "nominalCpu": 29.151672,
+      "stressCpu": 29.151672,
+      "proposedWall": 88
+    },
+    {
+      "name": "prepare-22",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1344070560,
+      "admissions": 0,
+      "nominalCpu": 29.7917056,
+      "stressCpu": 29.7917056,
+      "proposedWall": 90
+    },
+    {
+      "name": "prepare-23",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1408073920,
+      "admissions": 0,
+      "nominalCpu": 30.431739200000003,
+      "stressCpu": 30.431739200000003,
+      "proposedWall": 92
+    },
+    {
+      "name": "prepare-24",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1472077280,
+      "admissions": 0,
+      "nominalCpu": 31.071772799999998,
+      "stressCpu": 31.071772799999998,
+      "proposedWall": 94
+    },
+    {
+      "name": "prepare-25",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1536080640,
+      "admissions": 0,
+      "nominalCpu": 31.7118064,
+      "stressCpu": 31.7118064,
+      "proposedWall": 96
+    },
+    {
+      "name": "prepare-26",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1600084000,
+      "admissions": 0,
+      "nominalCpu": 32.35184,
+      "stressCpu": 32.35184,
+      "proposedWall": 98
+    },
+    {
+      "name": "prepare-27",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1664087360,
+      "admissions": 0,
+      "nominalCpu": 32.9918736,
+      "stressCpu": 32.9918736,
+      "proposedWall": 99
+    },
+    {
+      "name": "prepare-28",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1728090720,
+      "admissions": 0,
+      "nominalCpu": 33.6319072,
+      "stressCpu": 33.6319072,
+      "proposedWall": 101
+    },
+    {
+      "name": "prepare-29",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1792094080,
+      "admissions": 0,
+      "nominalCpu": 34.2719408,
+      "stressCpu": 34.2719408,
+      "proposedWall": 103
+    },
+    {
+      "name": "prepare-30",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1856097440,
+      "admissions": 0,
+      "nominalCpu": 34.9119744,
+      "stressCpu": 34.9119744,
+      "proposedWall": 105
+    },
+    {
+      "name": "prepare-31",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1920100800,
+      "admissions": 0,
+      "nominalCpu": 35.552008,
+      "stressCpu": 35.552008,
+      "proposedWall": 107
+    },
+    {
+      "name": "prepare-32",
+      "physicalFrames": 1000000,
+      "recheckBytes": 1984104160,
+      "admissions": 0,
+      "nominalCpu": 36.1920416,
+      "stressCpu": 36.1920416,
+      "proposedWall": 109
+    },
+    {
+      "name": "prepare-33",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2048107520,
+      "admissions": 0,
+      "nominalCpu": 36.8320752,
+      "stressCpu": 36.8320752,
+      "proposedWall": 111
+    },
+    {
+      "name": "prepare-34",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2112110880,
+      "admissions": 0,
+      "nominalCpu": 37.4721088,
+      "stressCpu": 37.4721088,
+      "proposedWall": 113
+    },
+    {
+      "name": "prepare-35",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2176114240,
+      "admissions": 0,
+      "nominalCpu": 38.1121424,
+      "stressCpu": 38.1121424,
+      "proposedWall": 115
+    },
+    {
+      "name": "prepare-36",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2240117600,
+      "admissions": 0,
+      "nominalCpu": 38.752176,
+      "stressCpu": 38.752176,
+      "proposedWall": 117
+    },
+    {
+      "name": "prepare-37",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2304120960,
+      "admissions": 0,
+      "nominalCpu": 39.3922096,
+      "stressCpu": 39.3922096,
+      "proposedWall": 119
+    },
+    {
+      "name": "prepare-38",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2368124320,
+      "admissions": 0,
+      "nominalCpu": 40.0322432,
+      "stressCpu": 40.0322432,
+      "proposedWall": 121
+    },
+    {
+      "name": "prepare-39",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2432127680,
+      "admissions": 0,
+      "nominalCpu": 40.6722768,
+      "stressCpu": 40.6722768,
+      "proposedWall": 123
+    },
+    {
+      "name": "prepare-40",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2496131040,
+      "admissions": 0,
+      "nominalCpu": 41.3123104,
+      "stressCpu": 41.3123104,
+      "proposedWall": 124
+    },
+    {
+      "name": "prepare-41",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2560134400,
+      "admissions": 0,
+      "nominalCpu": 41.952344000000004,
+      "stressCpu": 41.952344000000004,
+      "proposedWall": 126
+    },
+    {
+      "name": "prepare-42",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2624137760,
+      "admissions": 0,
+      "nominalCpu": 42.5923776,
+      "stressCpu": 42.5923776,
+      "proposedWall": 128
+    },
+    {
+      "name": "prepare-43",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2688141120,
+      "admissions": 0,
+      "nominalCpu": 43.2324112,
+      "stressCpu": 43.2324112,
+      "proposedWall": 130
+    },
+    {
+      "name": "prepare-44",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2752144480,
+      "admissions": 0,
+      "nominalCpu": 43.872444800000004,
+      "stressCpu": 43.872444800000004,
+      "proposedWall": 132
+    },
+    {
+      "name": "prepare-45",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2816147840,
+      "admissions": 0,
+      "nominalCpu": 44.5124784,
+      "stressCpu": 44.5124784,
+      "proposedWall": 134
+    },
+    {
+      "name": "prepare-46",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2880151200,
+      "admissions": 0,
+      "nominalCpu": 45.152512,
+      "stressCpu": 45.152512,
+      "proposedWall": 136
+    },
+    {
+      "name": "prepare-47",
+      "physicalFrames": 1000000,
+      "recheckBytes": 2944154560,
+      "admissions": 0,
+      "nominalCpu": 45.792545600000004,
+      "stressCpu": 45.792545600000004,
+      "proposedWall": 138
+    },
+    {
+      "name": "prepare-48",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3008157920,
+      "admissions": 0,
+      "nominalCpu": 46.4325792,
+      "stressCpu": 46.4325792,
+      "proposedWall": 140
+    },
+    {
+      "name": "prepare-49",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3072161280,
+      "admissions": 0,
+      "nominalCpu": 47.0726128,
+      "stressCpu": 47.0726128,
+      "proposedWall": 142
+    },
+    {
+      "name": "prepare-50",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3136164640,
+      "admissions": 0,
+      "nominalCpu": 47.7126464,
+      "stressCpu": 47.7126464,
+      "proposedWall": 144
+    },
+    {
+      "name": "prepare-51",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3200168000,
+      "admissions": 0,
+      "nominalCpu": 48.35268,
+      "stressCpu": 48.35268,
+      "proposedWall": 146
+    },
+    {
+      "name": "prepare-52",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3264171360,
+      "admissions": 0,
+      "nominalCpu": 48.9927136,
+      "stressCpu": 48.9927136,
+      "proposedWall": 147
+    },
+    {
+      "name": "prepare-53",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3328174720,
+      "admissions": 0,
+      "nominalCpu": 49.6327472,
+      "stressCpu": 49.6327472,
+      "proposedWall": 149
+    },
+    {
+      "name": "prepare-54",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3392178080,
+      "admissions": 0,
+      "nominalCpu": 50.2727808,
+      "stressCpu": 50.2727808,
+      "proposedWall": 151
+    },
+    {
+      "name": "prepare-55",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3456181440,
+      "admissions": 0,
+      "nominalCpu": 50.9128144,
+      "stressCpu": 50.9128144,
+      "proposedWall": 153
+    },
+    {
+      "name": "prepare-56",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3520184800,
+      "admissions": 0,
+      "nominalCpu": 51.552848,
+      "stressCpu": 51.552848,
+      "proposedWall": 155
+    },
+    {
+      "name": "prepare-57",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3584188160,
+      "admissions": 0,
+      "nominalCpu": 52.1928816,
+      "stressCpu": 52.1928816,
+      "proposedWall": 157
+    },
+    {
+      "name": "prepare-58",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3648191520,
+      "admissions": 0,
+      "nominalCpu": 52.8329152,
+      "stressCpu": 52.8329152,
+      "proposedWall": 159
+    },
+    {
+      "name": "prepare-59",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3712194880,
+      "admissions": 0,
+      "nominalCpu": 53.4729488,
+      "stressCpu": 53.4729488,
+      "proposedWall": 161
+    },
+    {
+      "name": "prepare-60",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3776198240,
+      "admissions": 0,
+      "nominalCpu": 54.1129824,
+      "stressCpu": 54.1129824,
+      "proposedWall": 163
+    },
+    {
+      "name": "prepare-61",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3840201600,
+      "admissions": 0,
+      "nominalCpu": 54.753016,
+      "stressCpu": 54.753016,
+      "proposedWall": 165
+    },
+    {
+      "name": "prepare-62",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3904204960,
+      "admissions": 0,
+      "nominalCpu": 55.3930496,
+      "stressCpu": 55.3930496,
+      "proposedWall": 167
+    },
+    {
+      "name": "prepare-63",
+      "physicalFrames": 1000000,
+      "recheckBytes": 3968208320,
+      "admissions": 0,
+      "nominalCpu": 56.0330832,
+      "stressCpu": 56.0330832,
+      "proposedWall": 169
+    },
+    {
+      "name": "prepare-64",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4032211680,
+      "admissions": 0,
+      "nominalCpu": 56.6731168,
+      "stressCpu": 56.6731168,
+      "proposedWall": 171
+    },
+    {
+      "name": "prepare-65",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4096215040,
+      "admissions": 0,
+      "nominalCpu": 57.3131504,
+      "stressCpu": 57.3131504,
+      "proposedWall": 172
+    },
+    {
+      "name": "prepare-66",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4160218400,
+      "admissions": 0,
+      "nominalCpu": 57.953184,
+      "stressCpu": 57.953184,
+      "proposedWall": 174
+    },
+    {
+      "name": "prepare-67",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4224221760,
+      "admissions": 0,
+      "nominalCpu": 58.593217599999996,
+      "stressCpu": 58.593217599999996,
+      "proposedWall": 176
+    },
+    {
+      "name": "prepare-68",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4288225120,
+      "admissions": 0,
+      "nominalCpu": 59.2332512,
+      "stressCpu": 59.2332512,
+      "proposedWall": 178
+    },
+    {
+      "name": "prepare-69",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4352228480,
+      "admissions": 0,
+      "nominalCpu": 59.8732848,
+      "stressCpu": 59.8732848,
+      "proposedWall": 180
+    },
+    {
+      "name": "prepare-70",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4416231840,
+      "admissions": 0,
+      "nominalCpu": 60.513318399999996,
+      "stressCpu": 60.513318399999996,
+      "proposedWall": 182
+    },
+    {
+      "name": "prepare-71",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4480235200,
+      "admissions": 0,
+      "nominalCpu": 61.153352,
+      "stressCpu": 61.153352,
+      "proposedWall": 184
+    },
+    {
+      "name": "prepare-72",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4544238560,
+      "admissions": 0,
+      "nominalCpu": 61.7933856,
+      "stressCpu": 61.7933856,
+      "proposedWall": 186
+    },
+    {
+      "name": "prepare-73",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4608241920,
+      "admissions": 0,
+      "nominalCpu": 62.433419199999996,
+      "stressCpu": 62.433419199999996,
+      "proposedWall": 188
+    },
+    {
+      "name": "prepare-74",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4672245280,
+      "admissions": 0,
+      "nominalCpu": 63.0734528,
+      "stressCpu": 63.0734528,
+      "proposedWall": 190
+    },
+    {
+      "name": "prepare-75",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4736248640,
+      "admissions": 0,
+      "nominalCpu": 63.7134864,
+      "stressCpu": 63.7134864,
+      "proposedWall": 192
+    },
+    {
+      "name": "prepare-76",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4800252000,
+      "admissions": 0,
+      "nominalCpu": 64.35352,
+      "stressCpu": 64.35352,
+      "proposedWall": 194
+    },
+    {
+      "name": "prepare-77",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4864255360,
+      "admissions": 0,
+      "nominalCpu": 64.9935536,
+      "stressCpu": 64.9935536,
+      "proposedWall": 195
+    },
+    {
+      "name": "prepare-78",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4928258720,
+      "admissions": 0,
+      "nominalCpu": 65.63358720000001,
+      "stressCpu": 65.63358720000001,
+      "proposedWall": 197
+    },
+    {
+      "name": "prepare-79",
+      "physicalFrames": 1000000,
+      "recheckBytes": 4992262080,
+      "admissions": 0,
+      "nominalCpu": 66.2736208,
+      "stressCpu": 66.2736208,
+      "proposedWall": 199
+    },
+    {
+      "name": "prepare-80",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5056265440,
+      "admissions": 0,
+      "nominalCpu": 66.9136544,
+      "stressCpu": 66.9136544,
+      "proposedWall": 201
+    },
+    {
+      "name": "prepare-81",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5120268800,
+      "admissions": 0,
+      "nominalCpu": 67.55368800000001,
+      "stressCpu": 67.55368800000001,
+      "proposedWall": 203
+    },
+    {
+      "name": "prepare-82",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5184272160,
+      "admissions": 0,
+      "nominalCpu": 68.1937216,
+      "stressCpu": 68.1937216,
+      "proposedWall": 205
+    },
+    {
+      "name": "prepare-83",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5248275520,
+      "admissions": 0,
+      "nominalCpu": 68.8337552,
+      "stressCpu": 68.8337552,
+      "proposedWall": 207
+    },
+    {
+      "name": "prepare-84",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5312278880,
+      "admissions": 0,
+      "nominalCpu": 69.47378880000001,
+      "stressCpu": 69.47378880000001,
+      "proposedWall": 209
+    },
+    {
+      "name": "prepare-85",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5376282240,
+      "admissions": 0,
+      "nominalCpu": 70.1138224,
+      "stressCpu": 70.1138224,
+      "proposedWall": 211
+    },
+    {
+      "name": "prepare-86",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5440285600,
+      "admissions": 0,
+      "nominalCpu": 70.753856,
+      "stressCpu": 70.753856,
+      "proposedWall": 213
+    },
+    {
+      "name": "prepare-87",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5504288960,
+      "admissions": 0,
+      "nominalCpu": 71.39388960000001,
+      "stressCpu": 71.39388960000001,
+      "proposedWall": 215
+    },
+    {
+      "name": "prepare-88",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5568292320,
+      "admissions": 0,
+      "nominalCpu": 72.0339232,
+      "stressCpu": 72.0339232,
+      "proposedWall": 217
+    },
+    {
+      "name": "prepare-89",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5632295680,
+      "admissions": 0,
+      "nominalCpu": 72.6739568,
+      "stressCpu": 72.6739568,
+      "proposedWall": 219
+    },
+    {
+      "name": "prepare-90",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5696299040,
+      "admissions": 0,
+      "nominalCpu": 73.31399040000001,
+      "stressCpu": 73.31399040000001,
+      "proposedWall": 220
+    },
+    {
+      "name": "prepare-91",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5760302400,
+      "admissions": 0,
+      "nominalCpu": 73.954024,
+      "stressCpu": 73.954024,
+      "proposedWall": 222
+    },
+    {
+      "name": "prepare-92",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5824305760,
+      "admissions": 0,
+      "nominalCpu": 74.5940576,
+      "stressCpu": 74.5940576,
+      "proposedWall": 224
+    },
+    {
+      "name": "prepare-93",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5888309120,
+      "admissions": 0,
+      "nominalCpu": 75.23409120000001,
+      "stressCpu": 75.23409120000001,
+      "proposedWall": 226
+    },
+    {
+      "name": "prepare-94",
+      "physicalFrames": 1000000,
+      "recheckBytes": 5952312480,
+      "admissions": 0,
+      "nominalCpu": 75.8741248,
+      "stressCpu": 75.8741248,
+      "proposedWall": 228
+    },
+    {
+      "name": "prepare-95",
+      "physicalFrames": 1000000,
+      "recheckBytes": 6016315840,
+      "admissions": 0,
+      "nominalCpu": 76.5141584,
+      "stressCpu": 76.5141584,
+      "proposedWall": 230
+    },
+    {
+      "name": "prepare-96",
+      "physicalFrames": 1000000,
+      "recheckBytes": 6080319200,
+      "admissions": 0,
+      "nominalCpu": 77.15419200000001,
+      "stressCpu": 77.15419200000001,
+      "proposedWall": 232
+    },
+    {
+      "name": "prepare-97",
+      "physicalFrames": 1000000,
+      "recheckBytes": 6144322560,
+      "admissions": 0,
+      "nominalCpu": 77.7942256,
+      "stressCpu": 77.7942256,
+      "proposedWall": 234
+    },
+    {
+      "name": "prepare-98",
+      "physicalFrames": 1000000,
+      "recheckBytes": 6208325920,
+      "admissions": 0,
+      "nominalCpu": 78.4342592,
+      "stressCpu": 78.4342592,
+      "proposedWall": 236
+    },
+    {
+      "name": "prepare-99",
+      "physicalFrames": 1000000,
+      "recheckBytes": 6272329280,
+      "admissions": 0,
+      "nominalCpu": 79.0742928,
+      "stressCpu": 79.0742928,
+      "proposedWall": 238
+    },
+    {
+      "name": "prepare-100",
+      "physicalFrames": 998976,
+      "recheckBytes": 6336332640,
+      "admissions": 0,
+      "nominalCpu": 79.69963097600001,
+      "stressCpu": 79.69963097600001,
+      "proposedWall": 240
+    },
+    {
+      "name": "prepare-101",
+      "physicalFrames": 1025,
+      "recheckBytes": 6400270632,
+      "admissions": 0,
+      "nominalCpu": 66.017416095,
+      "stressCpu": 66.017416095,
+      "proposedWall": 199
+    },
+    {
+      "name": "publish",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 1,
+      "nominalCpu": 4343.736390023092,
+      "stressCpu": 5677.0696275704195,
+      "proposedWall": 17032
+    },
+    {
+      "name": "append",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 3,
+      "nominalCpu": 4777.715552208642,
+      "stressCpu": 8777.715264850625,
+      "proposedWall": 26334
+    },
+    {
+      "name": "compact",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 1,
+      "nominalCpu": 1878.3332655352228,
+      "stressCpu": 3211.6665030825507,
+      "proposedWall": 9635
+    },
+    {
+      "name": "baseline",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 0,
+      "nominalCpu": 195.22293813224945,
+      "stressCpu": 195.22293813224945,
+      "proposedWall": 586
+    },
+    {
+      "name": "recover",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 1,
+      "nominalCpu": 2853.2031637689342,
+      "stressCpu": 4186.536401316262,
+      "proposedWall": 12560
+    },
+    {
+      "name": "projection",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 0,
+      "nominalCpu": 687.5836793826555,
+      "stressCpu": 687.5836793826555,
+      "proposedWall": 2063
+    },
+    {
+      "name": "verify",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 0,
+      "nominalCpu": 323.60336400000006,
+      "stressCpu": 323.60336400000006,
+      "proposedWall": 971
+    },
+    {
+      "name": "history",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 0,
+      "nominalCpu": 69.63871815005567,
+      "stressCpu": 69.63871815005567,
+      "proposedWall": 209
+    },
+    {
+      "name": "queries",
+      "physicalFrames": null,
+      "recheckBytes": 6400336400,
+      "admissions": 0,
+      "nominalCpu": 1180.8903871089035,
+      "stressCpu": 1180.8903871089035,
+      "proposedWall": 3543
+    }
+  ]
+}
