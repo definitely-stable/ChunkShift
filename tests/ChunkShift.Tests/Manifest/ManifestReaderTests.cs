@@ -56,6 +56,64 @@ public sealed class ManifestReaderTests
         Assert.Equal(0, await reader.ReadAsync(batch));
     }
 
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 1)]
+    [InlineData(1, 2)]
+    [InlineData(257, 258)]
+    public async Task CompletionAndVerification_ArePublishedOnlyAfterZeroRead(int entryCount, int batchSize)
+    {
+        using var manifest = new MemoryStream();
+        await EncodeSyntheticManifestAsync(manifest, entryCount);
+        manifest.Position = 0;
+        await using ManifestReader reader = await ManifestReader.OpenAsync(manifest);
+        var batch = new ChunkInfo[batchSize];
+        Assert.False(reader.IsCompleted);
+        Assert.Null(reader.VerificationResult);
+
+        int seen = 0;
+        int read;
+        while ((read = await reader.ReadAsync(batch)) != 0)
+        {
+            for (int index = 0; index < read; index++)
+            {
+                Assert.Equal((long)seen++, batch[index].Index);
+            }
+            Assert.False(reader.IsCompleted);
+            Assert.Null(reader.VerificationResult);
+        }
+
+        Assert.Equal(entryCount, seen);
+        Assert.True(reader.IsCompleted);
+        ManifestVerificationResult verification = Assert.IsType<ManifestVerificationResult>(reader.VerificationResult);
+        Assert.True(verification.IsValid);
+        Assert.Equal((long)entryCount, verification.Manifest.ChunkCount);
+        Assert.Equal(0, await reader.ReadAsync(batch));
+        Assert.Same(verification, reader.VerificationResult);
+    }
+
+    [Fact]
+    public async Task PreCanceledTerminalRead_DoesNotPublishAndRemainsUsable()
+    {
+        using var manifest = new MemoryStream();
+        await EncodeSyntheticManifestAsync(manifest, 1);
+        manifest.Position = 0;
+        await using ManifestReader reader = await ManifestReader.OpenAsync(manifest);
+        var batch = new ChunkInfo[2];
+
+        Assert.Equal(1, await reader.ReadAsync(batch));
+        long position = manifest.Position;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => reader.ReadAsync(batch, new CancellationToken(canceled: true)).AsTask());
+        Assert.Equal(position, manifest.Position);
+        Assert.False(reader.IsCompleted);
+        Assert.Null(reader.VerificationResult);
+
+        Assert.Equal(0, await reader.ReadAsync(batch));
+        Assert.True(reader.IsCompleted);
+        Assert.True(reader.VerificationResult!.IsValid);
+    }
+
     [Fact]
     public async Task BadFirstBlockCrc_IsFailClosedAndReportedAsResult()
     {
@@ -123,6 +181,8 @@ public sealed class ManifestReaderTests
 
         while ((read = await reader.ReadAsync(batch)) != 0)
         {
+            Assert.False(reader.IsCompleted);
+            Assert.Null(reader.VerificationResult);
             for (int index = 0; index < read; index++)
             {
                 Assert.Equal(exposed, batch[index].Index);
