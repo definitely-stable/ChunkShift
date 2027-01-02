@@ -13,7 +13,10 @@ internal sealed record RemoteWritePolicy(bool ConditionalPut, bool RetainHistory
     int MaxObjects = 4096, long MaxBytes = 4L << 30, long MaxLogicalBytes = 4L << 30);
 
 internal readonly record struct RemotePublication(RepositoryHead Head, string StrongETag,
-    bool AlreadyCurrent, int Created, int Verified, long VerifiedBytes);
+    bool AlreadyCurrent, int Created, int Verified, long VerifiedBytes)
+{
+    internal RemotePublisher.ReadReceipt? Receipt { get; init; }
+}
 
 internal sealed class RemotePublicationConflictException()
     : IOException("Remote ref differs from the intended transition. Reopen the winner before rebasing.");
@@ -35,6 +38,26 @@ internal sealed class RemotePublicationCancelledException(RepositoryHead head, C
 // retain all objects. This implementation never issues DELETE or LIST.
 internal sealed class RemotePublisher : IDisposable
 {
+    // A positive-only range read requires evidence of the full verification
+    // above the transport. Only this publisher can issue the private subtype.
+    // Copies of public counters and HTTP validators confer no such authority.
+    internal abstract record ReadReceipt;
+    private sealed record Issued(Uri Origin, string Name, RepositoryHead Head, string Validator,
+        RepositoryReadView.VerifiedTotals Totals) : ReadReceipt;
+
+    internal static void RequireReceipt(RemotePublication publication, Uri origin, string name, IndexLimits limits)
+    {
+        if (publication.Receipt is not Issued proof || proof.Origin != origin || proof.Name != name ||
+            proof.Head != publication.Head || proof.Validator != publication.StrongETag)
+            throw new ArgumentException("Expected a verified publication for this ref.", nameof(publication));
+        var totals = proof.Totals;
+        if (totals.MostCopies > 1)
+            limits.CheckSegment(1, totals.MostCopies - 1, totals.MostCopies);
+        if (totals.DecodedBytes > limits.MaxDecodedBytes || totals.LargestDecodedPack > limits.Pack.MaxDecodedBytes ||
+            totals.LargestRawFrame > limits.Pack.MaxRawBytes || totals.LargestStoredFrame > limits.Pack.MaxStoredBytes)
+            throw new IndexLimitException("Verified generation exceeds range reader limits.");
+    }
+
     private readonly MetadataHttpSource _transport;
     private readonly RemoteWritePolicy _policy;
     private readonly RepositoryLimits _limits;
@@ -92,7 +115,7 @@ internal sealed class RemotePublisher : IDisposable
             // first PUT. A full local scrub checks pack and projection
             // equality, including reused objects. No trust from an ETag.
             var images = await InventoryAsync(files, view, ct).ConfigureAwait(false);
-            await view.VerifyAsync(ct).ConfigureAwait(false);
+            var totals = await view.VerifyWithTotalsAsync(ct).ConfigureAwait(false);
             await PublicationContent.CheckAsync(view, files.DirectoryPath, name, _limits, _policy.MaxLogicalBytes, ct)
                 .ConfigureAwait(false);
             long bytes = 0;
@@ -114,7 +137,10 @@ internal sealed class RemotePublisher : IDisposable
 
             var (observed, reused) = await FinalizeAsync(name, key, current, candidate, already, ct)
                 .ConfigureAwait(false);
-            return new(candidate, observed.Tag.Tag, reused, created, images.Count, bytes);
+            return new(candidate, observed.Tag.Tag, reused, created, images.Count, bytes)
+            {
+                Receipt = new Issued(_transport.Origin, name, candidate, observed.Tag.Tag, totals)
+            };
         }
         finally
         {

@@ -137,13 +137,73 @@ authority. All hits are reopened and verified again. Missing immutable
 objects can be fetched on the next admission. A malformed or changed hit
 fails closed. This disposable cache needs no publication durability barrier.
 
-The first version downloads the **entire metadata closure of one selected
+The ordinary `PinAsync` path downloads the **entire metadata closure of one selected
 generation**, including every CSM and A segment. Even warm opens reread
 local metadata for integrity. A closure larger than the configured quotas,
 or one that cannot fit alongside live pins, fails. This design does not
-qualify billion-key remote indexes. Selective authenticated index reads
-require separate evidence. The [publication contract](REPOSITORY-REMOTE-PUBLICATION-13.md)
+qualify billion-key remote indexes. The [publication contract](REPOSITORY-REMOTE-PUBLICATION-13.md)
 describes the optional query grant shared with metadata downloads, the
 conditional ref transition and the stronger requirements for writes.
 Hosted S3-compatible and R2 qualification and the full measurement matrix
 remain separate M7 work.
+
+## One exact range after verified publication
+
+A cooperating publisher may retain its in-process `RemotePublication`
+result and call `PinRangeAsync` for one CSM ordinal, byte offset and
+length. This operation is explicit. Failure of full admission never
+switches to a partial check. Independent readers without the original
+receipt must still pass full admission. The receipt is ephemeral and
+has no wire encoding.
+
+* Only a successful remote publication or a fully verified idempotent
+  retry issues a receipt. It binds the approved base URI, ref name,
+  generation, sequence and strong ref validator. Both reads of the ref
+  require that exact validator and exact content. A retrieved ETag,
+  cached generation, byte counters or manifest alone cannot issue it.
+  The same trusted process must retain the result, respect its freshness
+  policy and keep the deployment's retention guarantee in effect.
+* The publisher records total decoded bytes, the largest decoded pack,
+  maximum raw and stored frame sizes and the largest number of copies of
+  a single key. These come from its full scrub of all physical rows and
+  payloads. The range reader checks its own limits against these bounds
+  before any HTTP transfer. It also checks the count and aggregate
+  serialized sizes of the complete immutable inventory against that
+  receipt, subtracting lengths from the verified byte budget.
+* Recheck the entire generation, root, GIC and requested CSM. Use
+  `ManifestWindows` to enumerate the exact logical requirements. In
+  each window sort and deduplicate the keys. For **every** layer,
+  acquire each intersecting full segment at most once per admission.
+  Use the catalog's inclusive key ranges and exact hash suite. Load
+  overlapping L0 slots too. Check the full GIX identity, structure and
+  all PackTable descriptors against the root. Recheck positive coverage
+  and lengths with the ordinary direct A `BatchLocate` before returning
+  a pin. No remote pack data is read during this step.
+* Keep the verified metadata pinned for that exact range. A request for
+  another manifest, a smaller range or a shifted boundary requires a
+  separate pin. The normal reconstruction path still verifies frames
+  before delivering any of their bytes. Whole staged files also receive
+  the strict content-boundary check before installation.
+* Presence and freshness of **unrequested** remote objects are unknown.
+  This pin cannot certify absence, validate an entire generation for
+  recovery, authorize a writer, or supply deletion evidence. Use the
+  full closure checks for those operations wherever they apply.
+
+The cache charges all downloaded objects and reserved staging space
+against the existing byte and file quotas. The root and catalog can
+describe more objects than the file quota. Their complete representations
+must fit. The full root and catalog limits, including manifest inventory
+and segment counts from the caller's repository policy, still apply.
+A selected CSM has to fit in full, even with BIDX. Readers can fail if
+the requested keys span too many distinct segments or other live pins
+prevent eviction. The partial result grants no access after a failure.
+
+Disk quotas do not bound process RSS. In addition to root, catalog and
+manifest validation, range planning keeps one flag per slot and the
+current window's keys and lengths. Checking a new segment temporarily
+requires its full image and validation scratch. During restore a pin can
+have an admission view and a reconstruction reader, each with its own
+bounded index windows. The per-view image limit is the smaller of the
+configured view budget and cache byte limit. Bound concurrency and
+account separately for the metadata admission lane, each reader and
+its transfer, decode and output buffers.
