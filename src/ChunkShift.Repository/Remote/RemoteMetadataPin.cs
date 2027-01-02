@@ -6,7 +6,7 @@ namespace ChunkShift.Repository.Remote;
 // closed. No independently disposable reader can outlive the eviction guard.
 internal sealed class RemoteMetadataPin(
     RepositoryReadView view, VerifiedRepositorySnapshot snapshot, string directory,
-    int hits, int downloads, long downloadedBytes, Action release) : IDisposable
+    int hits, int downloads, long downloadedBytes, Action release, RemoteReadScope? scope) : IDisposable
 {
     private int _state;
     private RepositoryReadView? _view = view;
@@ -35,7 +35,7 @@ internal sealed class RemoteMetadataPin(
     internal Task<RestoreSummary> ToStreamAsync(int ordinal, long start, long length, Stream output,
         Func<RangePack, RangeEndpoint?> bind, FetchPolicy? policy = null, RestoreInputs? inputs = null,
         CancellationToken ct = default) =>
-        RestoreAsync(ordinal, bind, policy, (manifest, reader) =>
+        RestoreAsync(ordinal, start, length, bind, policy, (manifest, reader) =>
             ManifestRestore.ToStreamAsync(manifest, reader, start, length, output, inputs, ct: ct), ct);
 
     internal Task<RestoreSummary> ToNewFileAsync(int ordinal, long start, long length, string destination,
@@ -47,11 +47,12 @@ internal sealed class RemoteMetadataPin(
         if (!Path.IsPathFullyQualified(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar,
                 StringComparison.Ordinal))
             throw new ArgumentException("Choose a destination outside the metadata cache.", nameof(destination));
-        return RestoreAsync(ordinal, bind, policy, (manifest, reader) =>
+        return RestoreAsync(ordinal, start, length, bind, policy, (manifest, reader) =>
             ManifestRestore.ToNewFileAsync(manifest, reader, start, length, path, inputs, ct: ct), ct);
     }
 
-    private async Task<RestoreSummary> RestoreAsync(int ordinal, Func<RangePack, RangeEndpoint?> bind,
+    private async Task<RestoreSummary> RestoreAsync(int ordinal, long start, long length,
+        Func<RangePack, RangeEndpoint?> bind,
         FetchPolicy? policy, Func<ManifestWindows, VerifiedRangeReader, Task<RestoreSummary>> run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -60,6 +61,8 @@ internal sealed class RemoteMetadataPin(
         if (state != 0) throw new InvalidOperationException("Use one restore at a time per metadata pin.");
         try
         {
+            if (scope is { } range && (range.Ordinal != ordinal || range.Start != start || range.Length != length))
+                throw new InvalidOperationException("Requested restore differs from the admitted range.");
             using var manifest = await ManifestWindows.OpenAsync(_view!, ordinal, ct).ConfigureAwait(false);
             using var reader = _snapshot!.BindRanges(bind, policy, ct);
             return await run(manifest, reader).ConfigureAwait(false);

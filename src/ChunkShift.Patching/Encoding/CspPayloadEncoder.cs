@@ -2,6 +2,7 @@
 using System.Buffers;
 using System.IO.Compression;
 #else
+using System.Buffers;
 using System.Runtime.InteropServices;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
@@ -127,9 +128,16 @@ internal sealed class CspPayloadEncoder : IDisposable
 
         if (_prefixBuffer.Length < dictionary.Length)
         {
-            _prefixBuffer = new byte[Math.Min(
+            int nextSize = Math.Min(
                 CspDictionary.MaximumBytes,
-                Math.Max(dictionary.Length, _prefixBuffer.Length * 2))];
+                Math.Max(dictionary.Length, _prefixBuffer.Length * 2));
+            byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
+            if (_prefixBuffer.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(_prefixBuffer);
+            }
+
+            _prefixBuffer = next;
         }
 
         dictionary.CopyTo(_prefixBuffer);
@@ -156,7 +164,14 @@ internal sealed class CspPayloadEncoder : IDisposable
 
         if (_frameBuffer.Length < bound)
         {
-            _frameBuffer = new byte[Math.Max(bound, _frameBuffer.Length * 2)];
+            int nextSize = Math.Max(bound, _frameBuffer.Length * 2);
+            byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
+            if (_frameBuffer.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(_frameBuffer);
+            }
+
+            _frameBuffer = next;
         }
 
         OperationStatus status;
@@ -226,6 +241,18 @@ internal sealed class CspPayloadEncoder : IDisposable
         }
 
         _disposed = true;
+        if (_frameBuffer.Length != 0)
+        {
+            ArrayPool<byte>.Shared.Return(_frameBuffer);
+            _frameBuffer = [];
+        }
+
+        if (_prefixBuffer.Length != 0)
+        {
+            ArrayPool<byte>.Shared.Return(_prefixBuffer);
+            _prefixBuffer = [];
+        }
+
         _encoder.Dispose();
     }
 
@@ -377,7 +404,14 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
 
         if (_frameBuffer.Length < bound)
         {
-            _frameBuffer = new byte[Math.Max(bound, _frameBuffer.Length * 2)];
+            int nextSize = Math.Max(bound, _frameBuffer.Length * 2);
+            byte[] next = ArrayPool<byte>.Shared.Rent(nextSize);
+            if (_frameBuffer.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(_frameBuffer);
+            }
+
+            _frameBuffer = next;
         }
 
         (int hashLog, int chainLog) = TableLogs(chunk.Length, dictionary.Length);
@@ -409,6 +443,12 @@ internal sealed unsafe class CspPayloadEncoder : IDisposable
         }
 
         _disposed = true;
+        if (_frameBuffer.Length != 0)
+        {
+            ArrayPool<byte>.Shared.Return(_frameBuffer);
+            _frameBuffer = [];
+        }
+
         _compressor?.Dispose();
         _context?.Dispose();
     }

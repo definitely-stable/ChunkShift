@@ -21,6 +21,7 @@ internal static partial class CspPatchBuilder
         HashSet<ChunkId> baseIds,
         Stream? baseContent,
         Stream targetManifest,
+        List<ChunkInfo>? targetRecords,
         Stream targetContent,
         HashSuiteId hashSuite,
         CspEncoderPolicy policy,
@@ -57,15 +58,16 @@ internal static partial class CspPatchBuilder
             workers[index] = new WorkerState(cancellationToken);
         }
 
-        // H3: only the producer reads the base, through the cache. H2: the
-        // workers share the stream, one seek and read at a time.
+        // H3: only the producer reads the base, through the cache. H2: read-only
+        // FileStreams use lock-free RandomAccess; other streams share one gate.
         BaseCandidateCache? cache = readsBase && execution.UseBaseCandidateCache
             ? new BaseCandidateCache(baseRecords, baseContent!, policy, pool, window, statistics)
             : null;
-        using SemaphoreSlim? gate = readsBase && cache is null ? new SemaphoreSlim(1, 1) : null;
-        BaseChunkSource? shared = gate is null
-            ? null
-            : new StreamBaseChunkSource(baseRecords, baseContent!, gate);
+        SemaphoreSlim? gate = null;
+        BaseChunkSource? shared = readsBase && cache is null
+            ? CreateDirectBaseChunkSource(baseRecords, baseContent!, concurrent: true, out gate)
+            : null;
+        using SemaphoreSlim? ownedGate = gate;
 
         var context = new PipelineContext(
             baseRecords,
@@ -82,6 +84,7 @@ internal static partial class CspPatchBuilder
             context,
             baseIds,
             targetManifest,
+            targetRecords,
             targetContent,
             cache,
             progress,
@@ -203,6 +206,7 @@ internal static partial class CspPatchBuilder
         PipelineContext context,
         HashSet<ChunkId> baseIds,
         Stream targetManifest,
+        List<ChunkInfo>? targetRecords,
         Stream targetContent,
         BaseCandidateCache? cache,
         TargetProgress progress,
@@ -217,6 +221,7 @@ internal static partial class CspPatchBuilder
             await ReadTargetEntriesAsync(
                 baseIds,
                 targetManifest,
+                targetRecords,
                 targetContent,
                 context.HashSuite,
                 buffer,
@@ -276,7 +281,7 @@ internal static partial class CspPatchBuilder
         {
             using CspPayloadEncoder? encoder = CreateEncoder(context.Policy);
             using CspPayloadEncoder? cheapEncoder = CreateCheapEncoder(context.Policy);
-            var buffers = new EntryBuffers();
+            using var buffers = new EntryBuffers();
 
             // The producer always completes the queue, so waiting needs no token.
             while (await queue.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))

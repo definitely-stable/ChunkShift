@@ -689,8 +689,11 @@
         147
       ],
       "area": "repository-correctness",
-      "status": "PLANNED",
-      "question": "bounded concurrent publication/retention model checking"
+      "status": "DEFER",
+      "question": "bounded concurrent publication/retention model checking",
+      "protocol": "tools/repository-retention-model/README.md",
+      "evidence": "docs/research/results/REPO-VERIFY-001-EVIDENCE-20270101-003.md",
+      "decision": "DEFER pending hosted replay of v3. Three local snapshots replay offline. V3 covered 5,809 states, 22,148 baseline edges, 210,115 postcondition probes and 64/64 named faults. The GC model assumes stable staging and atomic moves. No backend or durability promotion."
     },
     {
       "id": "REPO-VERIFY-002",
@@ -920,6 +923,56 @@
       "decision": "Adopt shared plans and opt-in compatible multipart. Defer automatic selection or cloud throughput claims."
     },
     {
+      "id": "REPO-REMOTE-005",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Do the two local S3 endpoints honor range validators and competing conditional writes?",
+      "protocol": "tools/repository-remote-lab/providers/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-005-EVIDENCE-20270101-002.md",
+      "decision": "Adopt the disposable local provider controls only. No hosted account, durability or latency qualification."
+    },
+    {
+      "id": "REPO-REMOTE-006",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can conditional publication and pinned reconstruction preserve both generations under contention?",
+      "protocol": "tools/repository-remote-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-006-EVIDENCE-20270101-002.md",
+      "decision": "Adopt both local integration fixtures for this verified publication and restore profile. Hosted providers and throughput claims remain open."
+    },
+    {
+      "id": "REPO-REMOTE-007",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a fresh process restore the pinned generation from only its trusted head, ref name, origin and read grants on both local object services?",
+      "protocol": "tools/repository-remote-lab/COLD.md",
+      "evidence": "docs/research/results/REPO-REMOTE-007-EVIDENCE-20270101-003.md",
+      "decision": "ADOPT the local interoperability test. Fresh readers need no publisher state or validator probes. Hosted storage and performance decisions remain open."
+    },
+    {
+      "id": "REPO-REMOTE-008",
+      "issues": [13, 148, 146],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "How do measured response bytes and request counts affect modelled cost per restored TiB?",
+      "protocol": "tools/repository-cost-model/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-008-EVIDENCE-20270101-001.md",
+      "decision": "ADOPT the controlled sensitivity analysis. Defer provider rates, WAN costs and storage policy."
+    },
+    {
+      "id": "REPO-REMOTE-009",
+      "issues": [13, 148],
+      "area": "repository-reconstruction",
+      "status": "ADOPT",
+      "question": "Can a static server or caching proxy serve exact cold and warm multipart restores?",
+      "protocol": "tools/repository-static-lab/README.md",
+      "evidence": "docs/research/results/REPO-REMOTE-009-EVIDENCE-20270101-001.md",
+      "decision": "Adopt the local interoperability test. Reject assuming multipart support on a cold proxy and defer default policy."
+    },
+    {
       "id": "TRUST-SIG-001",
       "issues": [
         185,
@@ -1077,6 +1130,20 @@
       "machineLedger": "benchmarks/experiments/patch-corpus-001-verticals-20270101.json",
       "runId": "PATCH-CORPUS-001/RUN-20270101-001-4896021-linux-x64",
       "note": "Zero src/ changes; 23/23 scenarios SHA-256 verified and 14/14 independent decode.py checks passed across Godot PCK v2, UnityFS v7 (Uncompressed/LZ4-shifted/LZ4-aligned/LZMA-solid), Unreal PAK v8, 3.0 GiB >int.MaxValue isolated net10.0/net11.0 runs (+51.2-52.9 MiB Apply RSS over idle), SQLite+FTS5 (1%/10%/VACUUM), GGUF v3, ONNX, and Desktop App Folder control."
+    },
+    {
+      "id": "PATCH-CREATE-001",
+      "issues": [
+        220,
+        225,
+        181
+      ],
+      "area": "patching-create",
+      "status": "ADOPT",
+      "question": "Create I/O & LOH optimization (CspPatchBuilder/CspWriter/CliApp), CDict loop-inversion gate, and multi-base v1..v5 -> v6 CI fan-out memoization",
+      "evidence": "docs/benchmarks/PATCH-CREATE-R2-EVIDENCE-2027-01.md",
+      "machineLedger": "benchmarks/experiments/patch-create-r2-20270101.json",
+      "decision": "Part 1 I/O, single-pass targetManifest and lazy/pooled LOH buffers ADOPT (-62.9% to -86.8% steady allocs, 3.29x-4.00x fewer base seeks, 2->1 targetManifest seeks, 100% byte-identical CSP SHA-256); Part 2 batched CDict DEFER (1.28x-1.48x wall vs +16.4 MiB net10.0 / +29.2 MiB net11.0 VmHWM); Part 3 #220 persisted sidecar stays DEFER while #225 ephemeral keyed CI fan-out memoization is EVIDENCE_READY (-29.6%..-44.7% wall / -30.7%..-45.1% CPU, 5/5 byte-identical + 4/4 negative controls pass)."
     },
     {
       "id": "REPO-INGEST-001",

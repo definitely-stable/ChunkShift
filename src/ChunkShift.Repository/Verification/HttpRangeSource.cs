@@ -43,6 +43,8 @@ internal sealed partial class HttpRangeSource : IDisposable
     private int _limit, _active, _successes, _requests, _retries, _peak;
     private long _received;
 
+    internal TimeProvider AttemptClock { private get; init; } = TimeProvider.System;
+
     // Count application sends and actual 206 body reads, including partial attempts.
     // HttpClient can replay an idempotent request before receiving any response bytes.
     internal int Requests => Volatile.Read(ref _requests);
@@ -158,8 +160,11 @@ internal sealed partial class HttpRangeSource : IDisposable
         {
             for (int attempt = 1; ; ++attempt)
             {
-                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                deadline.CancelAfter(_timeout);
+                // CancelAfter uses the system clock. Arm one timed source and
+                // disconnect the lifetime callback before disposing the source.
+                using var deadline = new CancellationTokenSource(_timeout, AttemptClock);
+                using var link = lifetime.Token.UnsafeRegister(
+                    static state => ((CancellationTokenSource)state!).Cancel(), deadline);
                 bool entered = false, success = false, reduce = false, observerFailed = false;
                 var outcome = RangeOutcome.Permanent;
                 int active = 0;
