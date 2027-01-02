@@ -53,13 +53,9 @@ internal sealed class PendingFile : IAsyncDisposable
         string directory = Path.GetDirectoryName(fullPath)
             ?? throw new ArgumentException("The destination path has no parent directory.", nameof(destinationPath));
 
-        // Hidden on Unix, unique per attempt, recognizably tied to its destination.
-        // The name prefix is capped so the temporary name stays within the
-        // 255-character file-name limit even for a long destination name.
-        string name = Path.GetFileName(fullPath);
-        string temporaryPath = Path.Combine(
-            directory,
-            $".{name[..Math.Min(name.Length, 200)]}.{Guid.NewGuid():N}.tmp");
+        // Hidden on Unix and unique per attempt. A fixed ASCII name avoids
+        // exceeding file-name byte limits when the destination contains Unicode.
+        string temporaryPath = Path.Combine(directory, $".chunkshift-{Guid.NewGuid():N}.tmp");
 
         var stream = new FileStream(
             temporaryPath,
